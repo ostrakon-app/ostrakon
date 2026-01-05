@@ -1,7 +1,9 @@
 .PHONY: help dev dev-logs dev-down dev-clean \
         prod prod-build prod-down prod-logs prod-restart \
         api-build api-test api-swagger web-build web-lint \
-        push pull ai-up ai-down ai-logs \
+        docker-build-api docker-build-web docker-build-all \
+        push-api push-web push pull-api pull-web pull release \
+        ai-up ai-down ai-logs \
         submodule-init submodule-update submodule-pull submodule-push submodule-status \
         clean status shell-api shell-web shell-db
 
@@ -11,6 +13,12 @@
 COMPOSE_DEV  := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
 COMPOSE_AI   := docker compose -f docker-compose.ai.yml
+
+# Registry configuration
+REGISTRY     ?= 192.0.2.10:5000
+API_IMAGE    := $(REGISTRY)/becounted-api
+WEB_IMAGE    := $(REGISTRY)/becounted-web
+TAG          ?= latest
 
 # Colors
 CYAN   := \033[36m
@@ -43,6 +51,12 @@ help: ## Show this help
 	@echo "  $(GREEN)api-build$(RESET)        Build API binary and Docker image"
 	@echo "  $(GREEN)api-test$(RESET)         Run API tests"
 	@echo "  $(GREEN)web-build$(RESET)        Build web assets"
+	@echo ""
+	@echo "$(YELLOW)Registry ($(REGISTRY)):$(RESET)"
+	@echo "  $(GREEN)docker-build-all$(RESET) Build all Docker images"
+	@echo "  $(GREEN)push$(RESET)             Push all images to registry"
+	@echo "  $(GREEN)pull$(RESET)             Pull all images from registry"
+	@echo "  $(GREEN)release$(RESET)          Build and push all images"
 	@echo ""
 	@echo "$(YELLOW)Git Submodules:$(RESET)"
 	@echo "  $(GREEN)submodule-init$(RESET)   Initialize and clone submodules"
@@ -121,11 +135,43 @@ web-lint: ## Lint web code
 # Docker Image Management
 # ==============================================================================
 
-push: ## Push API image to registry
-	docker push 192.0.2.10:5000/becounted-api:latest
+docker-build-api: ## Build API Docker image
+	@echo "$(CYAN)Building API image...$(RESET)"
+	docker build -t $(API_IMAGE):$(TAG) ./api
+	@echo "$(GREEN)API image built: $(API_IMAGE):$(TAG)$(RESET)"
 
-pull: ## Pull latest API image from registry
-	docker pull 192.0.2.10:5000/becounted-api:latest
+docker-build-web: web-build ## Build Web Docker image (builds assets first)
+	@echo "$(CYAN)Building Web image...$(RESET)"
+	docker build -t $(WEB_IMAGE):$(TAG) ./web
+	@echo "$(GREEN)Web image built: $(WEB_IMAGE):$(TAG)$(RESET)"
+
+docker-build-all: docker-build-api docker-build-web ## Build all Docker images
+	@echo "$(GREEN)All images built$(RESET)"
+
+push-api: ## Push API image to registry
+	@echo "$(CYAN)Pushing API image to $(REGISTRY)...$(RESET)"
+	docker push $(API_IMAGE):$(TAG)
+	@echo "$(GREEN)API image pushed$(RESET)"
+
+push-web: ## Push Web image to registry
+	@echo "$(CYAN)Pushing Web image to $(REGISTRY)...$(RESET)"
+	docker push $(WEB_IMAGE):$(TAG)
+	@echo "$(GREEN)Web image pushed$(RESET)"
+
+push: push-api push-web ## Push all images to registry
+	@echo "$(GREEN)All images pushed to $(REGISTRY)$(RESET)"
+
+pull-api: ## Pull API image from registry
+	docker pull $(API_IMAGE):$(TAG)
+
+pull-web: ## Pull Web image from registry
+	docker pull $(WEB_IMAGE):$(TAG)
+
+pull: pull-api pull-web ## Pull all images from registry
+	@echo "$(GREEN)All images pulled from $(REGISTRY)$(RESET)"
+
+release: docker-build-all push ## Build and push all images (release)
+	@echo "$(GREEN)Release complete: $(TAG)$(RESET)"
 
 # ==============================================================================
 # AI Services

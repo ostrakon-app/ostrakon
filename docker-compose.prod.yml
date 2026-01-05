@@ -3,7 +3,7 @@
 
 services:
   api:
-    image: 192.0.2.10:5000/becounted-api:latest
+    image: ${REGISTRY:-192.0.2.10:5000}/becounted-api:${TAG:-latest}
     container_name: becounted-api
     volumes:
       - ./docker/api/config.prod.yaml:/app/config.yaml:ro
@@ -31,15 +31,14 @@ services:
       - becounted-internal
     # No port exposure - accessed via Caddy reverse proxy
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: becounted-caddy
+  web:
+    image: ${REGISTRY:-192.0.2.10:5000}/becounted-web:${TAG:-latest}
+    container_name: becounted-web
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./web/dist:/srv:ro              # Pre-built web assets
       - caddy_data:/data                # Certificate storage
       - caddy_config:/config            # Caddy configuration
     environment:
