@@ -1,0 +1,69 @@
+server:
+  host: "0.0.0.0"
+  port: 3000
+  read_timeout: 5s
+  write_timeout: 10s
+  shutdown_timeout: 30s
+  swagger_host: "localhost:3000"
+
+database:
+  host: "localhost"
+  port: 5432
+  user: "becounted"
+  # SECURITY: Password must be set via BECOUNTED_DATABASE_PASSWORD env var
+  password: "becounted"
+  database: "becounted"
+  # SECURITY: Use "require" or "verify-full" in production
+  ssl_mode: "disable"
+  # Increased pool size for production workloads
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_lifetime: 5m
+
+redis:
+  host: "localhost"
+  port: 6379
+  password: ""
+  db: 0
+
+auth:
+  # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
+  # Must be at least 32 characters
+  jwt_secret: "please-change-this-to-a-secure-secret-key-of-at-least-32-characters"
+  jwt_expiry: 15m
+  refresh_expiry: 168h  # 7 days
+  osp_length: 16
+  argon_memory: 65536    # 64 * 1024
+  argon_iterations: 3
+  argon_parallelism: 2
+  argon_salt_length: 16
+  argon_key_length: 32
+
+buffer:
+  size: 10000
+  batch_size: 500
+  flush_interval: 1s
+  workers: 4
+
+geoip:
+  enabled: false
+  database: ""
+
+sse:
+  enabled: true
+  max_clients: 50000
+  max_clients_per_user: 10
+  heartbeat_interval: 30s
+  client_buffer_size: 1000
+  batch_size: 100
+  batch_delay: 10ms
+
+# CORS origins (comma-separated)
+# Example: "https://app.example.com,https://admin.example.com"
+cors:
+  origins: "*"
+
+# Logging configuration
+# Level: debug, info, warn, error
+log:
+  level: "debug"

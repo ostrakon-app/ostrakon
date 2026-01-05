@@ -1,0 +1,22 @@
+services:
+  serena:
+    # image: ghcr.io/oraios/serena:latest
+    build:
+      context: .serena
+      dockerfile: Dockerfile
+    ports:
+      - "${SERENA_PORT:-9121}:9121"
+      - "${SERENA_DASHBOARD_PORT:-24282}:24282"
+    volumes:
+      - ./:/workspaces/becounted
+      - ./docker/serena_config.yml:/workspaces/serena/config/serena_config.yml
+    environment:
+      - SERENA_DOCKER=1
+    command:
+      - "uv run --directory . serena-mcp-server --transport sse --port 9121 --host 0.0.0.0 --context claude-code"
+    networks:
+      - ai-network
+
+networks:
+  ai-network:
+    external: true

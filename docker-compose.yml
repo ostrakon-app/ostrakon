@@ -1,0 +1,47 @@
+# Base configuration - Infrastructure services only
+# This file is used as base for both dev and prod environments
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: becounted-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-becounted}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-becounted}
+      POSTGRES_DB: ${POSTGRES_DB:-becounted}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Note: init.sql désactivé - les migrations gèrent le schéma
+      # - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-becounted} -d ${POSTGRES_DB:-becounted}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - becounted-internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: becounted-redis
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - becounted-internal
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  becounted-internal:
+    driver: bridge

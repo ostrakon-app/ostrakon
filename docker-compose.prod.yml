@@ -1,0 +1,65 @@
+# Production override - Caddy as entry point
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  api:
+    image: 192.0.2.10:5000/becounted-api:latest
+    container_name: becounted-api
+    volumes:
+      - ./docker/api/config.prod.yaml:/app/config.yaml:ro
+      - ./docker/api/data/GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
+    environment:
+      - BECOUNTED_DATABASE_HOST=postgres
+      - BECOUNTED_DATABASE_PORT=5432
+      - BECOUNTED_DATABASE_USER=${POSTGRES_USER:-becounted}
+      - BECOUNTED_DATABASE_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - BECOUNTED_DATABASE_DATABASE=${POSTGRES_DB:-becounted}
+      - BECOUNTED_DATABASE_SSL_MODE=disable
+      - BECOUNTED_REDIS_HOST=redis
+      - BECOUNTED_REDIS_PORT=6379
+      - BECOUNTED_AUTH_JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - BECOUNTED_GEOIP_ENABLED=true
+      - BECOUNTED_GEOIP_DATABASE=/data/GeoLite2-City.mmdb
+      - BECOUNTED_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - becounted-internal
+    # No port exposure - accessed via Caddy reverse proxy
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: becounted-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web/dist:/srv:ro              # Pre-built web assets
+      - caddy_data:/data                # Certificate storage
+      - caddy_config:/config            # Caddy configuration
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - HTTPS_ENABLED=${HTTPS_ENABLED:-off}
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - becounted-internal
+      - becounted-external
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  becounted-internal:
+    driver: bridge
+  becounted-external:
+    driver: bridge

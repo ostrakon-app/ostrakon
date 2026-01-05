@@ -1,0 +1,71 @@
+# Development override - Hot reload for API and Web
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"  # Expose for local tooling (DBeaver, psql, etc.)
+
+  redis:
+    ports:
+      - "6379:6379"  # Expose for local tooling (redis-cli, etc.)
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.dev
+    container_name: becounted-api-dev
+    volumes:
+      - ./api:/app                          # Source code mount for hot reload
+      - ./docker/api/config.yaml:/app/config.yaml:ro  # Dev config from docker/
+      - api_go_mod:/go/pkg/mod              # Go modules cache (persistent)
+      - api_go_build:/root/.cache/go-build  # Build cache (persistent)
+    environment:
+      - BECOUNTED_DATABASE_HOST=postgres
+      - BECOUNTED_DATABASE_PORT=5432
+      - BECOUNTED_DATABASE_USER=${POSTGRES_USER:-becounted}
+      - BECOUNTED_DATABASE_PASSWORD=${POSTGRES_PASSWORD:-becounted}
+      - BECOUNTED_DATABASE_DATABASE=${POSTGRES_DB:-becounted}
+      - BECOUNTED_DATABASE_SSL_MODE=disable
+      - BECOUNTED_REDIS_HOST=redis
+      - BECOUNTED_REDIS_PORT=6379
+      - BECOUNTED_AUTH_JWT_SECRET=dev-secret-key-at-least-32-characters-long
+      - BECOUNTED_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+      - BECOUNTED_LOG_LEVEL=debug
+    ports:
+      - "3000:3000"  # API direct access
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - becounted-internal
+      - becounted-external
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.dev
+    container_name: becounted-web-dev
+    volumes:
+      - ./web:/app                  # Source code mount for hot reload
+      - /app/node_modules           # Exclude node_modules from mount (use container's)
+    environment:
+      - VITE_API_BASE_URL=http://localhost:3000/api/v1
+    ports:
+      - "5173:5173"  # Vite dev server
+    networks:
+      - becounted-external
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_go_mod:
+  api_go_build:
+
+networks:
+  becounted-internal:
+    driver: bridge
+  becounted-external:
+    driver: bridge

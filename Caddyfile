@@ -1,0 +1,49 @@
+# BeCounted Production Caddyfile
+# Caddy serves static web files and proxies API requests
+
+{
+	# Global options
+	# email admin@example.com  # Uncomment and set for Let's Encrypt notifications
+	admin off  # Disable admin API in production
+
+	# Disable automatic HTTPS (set HTTPS_ENABLED=true to enable)
+	# For local/dev: leave HTTPS_ENABLED unset or empty
+	# For production with real domain: set HTTPS_ENABLED=true
+	auto_https {$HTTPS_ENABLED:off}
+}
+
+# Main site configuration
+# Use environment variable DOMAIN, fallback to localhost for local testing
+:80 {
+	# Serve static web files
+	root * /srv
+	file_server
+
+	# Proxy API requests to backend
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# SPA fallback - serve index.html for client-side routing
+	handle {
+		try_files {path} /index.html
+	}
+
+	# Security headers
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Compression
+	encode gzip zstd
+
+	# Logging
+	log {
+		output stdout
+		format json
+	}
+}
