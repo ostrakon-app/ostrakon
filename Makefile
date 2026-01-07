@@ -177,6 +177,11 @@ release: docker-build-all push ## Build and push all images (release)
 # AI Services
 # ==============================================================================
 
+ai-build: ## Build AI service images
+	@echo "$(CYAN)Building AI service images...$(RESET)"
+	$(COMPOSE_AI) build
+	@echo "$(GREEN)AI service images built$(RESET)"
+
 ai-up: ## Start AI services (Serena)
 	@docker network inspect ai-network >/dev/null 2>&1 || docker network create ai-network
 	$(COMPOSE_AI) up -d --build

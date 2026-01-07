@@ -8,3 +8,5 @@ RUN curl -LO https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz \
 ENV PATH="${PATH}:/usr/local/go/bin:/root/go/bin"
 RUN go install golang.org/x/tools/gopls@latest
 
+# Install TypeScript language server
+RUN npm install -g typescript typescript-language-server

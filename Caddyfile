@@ -21,7 +21,26 @@
 
 	# Proxy API requests to backend
 	handle /api/* {
-		reverse_proxy api:3000
+		# Use matcher to detect CloudFlare requests
+		@has_cf_ip header Cf-Connecting-Ip *
+
+		# When CloudFlare is in front, use their Cf-Connecting-Ip header
+		handle @has_cf_ip {
+			reverse_proxy api:3000 {
+				header_up X-Real-IP {http.request.header.Cf-Connecting-Ip}
+				header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+				header_up X-Forwarded-Proto {scheme}
+			}
+		}
+
+		# For direct connections, use remote host IP
+		handle {
+			reverse_proxy api:3000 {
+				header_up X-Real-IP {remote_host}
+				header_up X-Forwarded-For {remote_host}
+				header_up X-Forwarded-Proto {scheme}
+			}
+		}
 	}
 
 	# SPA fallback - serve index.html for client-side routing
