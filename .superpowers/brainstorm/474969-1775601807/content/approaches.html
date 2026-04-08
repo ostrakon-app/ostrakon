@@ -1,0 +1,74 @@
+<h2>EventsLog UX — 3 approches</h2>
+<p class="subtitle">Problème : liste plate illisible à fort volume. Quelle direction prendre ?</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Log viewer dense — style terminal</h3>
+      <p>Table compacte, monospace, scrollable. Colonnes fixes : timestamp · IP · browser · metadata. Virtualisation pour tenir 10k+ events. Recherche full-text en haut. Le plus proche d'un vrai log viewer (Datadog/Kibana feel).</p>
+      <div style="margin-top:10px;background:#0d1117;border-radius:6px;padding:10px;font-family:monospace;font-size:11px;color:#8b949e;">
+        <div style="color:#58a6ff;margin-bottom:4px;">TIME&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; IP&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BROWSER&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; METADATA</div>
+        <div style="color:#e6edf3;">01:23:45&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 172.19.0.1&nbsp;&nbsp;&nbsp;&nbsp; Firefox 149&nbsp;&nbsp; <span style="color:#3fb950;">count=5</span></div>
+        <div style="color:#e6edf3;">01:23:44&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 172.19.0.1&nbsp;&nbsp;&nbsp;&nbsp; Firefox 149&nbsp;&nbsp; —</div>
+        <div style="color:#e6edf3;">01:23:43&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 10.0.0.5&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Chrome 124&nbsp;&nbsp;&nbsp; <span style="color:#3fb950;">user=alice</span></div>
+        <div style="color:#6e7681;">· · · 2 847 events</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Timeline groupée par bucket temporel</h3>
+      <p>Events regroupés par tranches (dernière minute / dernière heure / aujourd'hui). Chaque groupe est collapsible, affiche un count et un mini-sparkline. On voit la densité avant de zoomer. Bonne lisibilité pour les patterns temporels.</p>
+      <div style="margin-top:10px;background:#0d1117;border-radius:6px;padding:10px;font-size:12px;color:#8b949e;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="width:8px;height:8px;background:#3fb950;border-radius:50%;display:inline-block;"></span>
+          <span style="color:#e6edf3;font-weight:600;">Dernière minute</span>
+          <span style="background:#21262d;padding:1px 8px;border-radius:12px;font-size:11px;">12 events</span>
+          <span style="margin-left:auto;color:#58a6ff;">▾</span>
+        </div>
+        <div style="border-left:2px solid #21262d;margin-left:4px;padding-left:12px;margin-bottom:8px;">
+          <div style="color:#e6edf3;font-size:11px;">01:24:01 · 172.19.0.1 · Firefox 149</div>
+          <div style="color:#e6edf3;font-size:11px;">01:24:00 · 172.19.0.1 · Firefox 149</div>
+          <div style="color:#6e7681;font-size:11px;">+10 autres…</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="width:8px;height:8px;background:#6e7681;border-radius:50%;display:inline-block;"></span>
+          <span style="color:#8b949e;">Il y a 1 heure</span>
+          <span style="background:#21262d;padding:1px 8px;border-radius:12px;font-size:11px;">847 events</span>
+          <span style="margin-left:auto;color:#58a6ff;">▸</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Stats panel + liste filtrée</h3>
+      <p>Bande d'agrégats en haut : top IPs, top valeurs de metadata, répartition browser. Cliquer sur un agrégat filtre la liste en dessous. Approche "facets" à la Elasticsearch. Puissant pour l'exploration analytique.</p>
+      <div style="margin-top:10px;background:#0d1117;border-radius:6px;padding:10px;font-size:11px;color:#8b949e;">
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <div style="background:#21262d;border-radius:6px;padding:6px 10px;flex:1;">
+            <div style="color:#6e7681;margin-bottom:4px;">TOP IPs</div>
+            <div style="color:#e6edf3;">172.19.0.1 <span style="color:#58a6ff;">1842</span></div>
+            <div style="color:#e6edf3;">10.0.0.5 <span style="color:#58a6ff;">403</span></div>
+          </div>
+          <div style="background:#21262d;border-radius:6px;padding:6px 10px;flex:1;">
+            <div style="color:#6e7681;margin-bottom:4px;">BROWSERS</div>
+            <div style="color:#e6edf3;">Firefox <span style="color:#58a6ff;">78%</span></div>
+            <div style="color:#e6edf3;">Chrome <span style="color:#58a6ff;">22%</span></div>
+          </div>
+          <div style="background:#21262d;border-radius:6px;padding:6px 10px;flex:1;">
+            <div style="color:#6e7681;margin-bottom:4px;">METADATA</div>
+            <div style="color:#e6edf3;">count=5 <span style="color:#58a6ff;">234</span></div>
+            <div style="color:#e6edf3;">user=alice <span style="color:#58a6ff;">102</span></div>
+          </div>
+        </div>
+        <div style="border-top:1px solid #21262d;padding-top:6px;color:#6e7681;">↓ liste filtrée selon sélection</div>
+      </div>
+    </div>
+  </div>
+</div>

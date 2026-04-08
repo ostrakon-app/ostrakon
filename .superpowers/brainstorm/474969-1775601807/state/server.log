@@ -1,0 +1,4 @@
+{"type":"server-started","port":60416,"host":"127.0.0.1","url_host":"localhost","url":"http://localhost:60416","screen_dir":"/home/user/src/ostrakon/.superpowers/brainstorm/474969-1775601807/content","state_dir":"/home/user/src/ostrakon/.superpowers/brainstorm/474969-1775601807/state"}
+{"type":"screen-added","file":"/home/user/src/ostrakon/.superpowers/brainstorm/474969-1775601807/content/approaches.html"}
+{"type":"screen-added","file":"/home/user/src/ostrakon/.superpowers/brainstorm/474969-1775601807/content/events-panel-stitch.html"}
+{"type":"server-stopped","reason":"idle timeout"}
