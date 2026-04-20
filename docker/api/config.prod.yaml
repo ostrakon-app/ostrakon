@@ -65,13 +65,17 @@ sse:
   batch_delay: 10ms
 
 cors:
-  # SECURITY: Set specific domains in production
-  origins: "*"
+  # SECURITY: In production, web and API are same-origin (Caddy proxy).
+  # CORS headers are only needed for cross-origin requests. Same-origin
+  # requests don't use CORS. Set specific origins if you need cross-origin access.
+  origins: ""
 
 # Cookie configuration for HttpOnly refresh tokens
+# Note: Not using __Host- prefix because we need Path=/api/v1/auth (not /)
+# The restricted path limits cookie exposure to auth endpoints only.
 cookie:
-  name: "__Host-bc_refresh"
-  secure: true  # Prod uses HTTPS
+  name: "bc_refresh"
+  secure: true  # Prod uses HTTPS via Caddy
   same_site: "lax"
   path: "/api/v1/auth"
 
