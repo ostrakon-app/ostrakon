@@ -68,5 +68,12 @@ cors:
   # SECURITY: Set specific domains in production
   origins: "*"
 
+# Cookie configuration for HttpOnly refresh tokens
+cookie:
+  name: "__Host-bc_refresh"
+  secure: true  # Prod uses HTTPS
+  same_site: "lax"
+  path: "/api/v1/auth"
+
 log:
   level: "info"
