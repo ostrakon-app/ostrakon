@@ -6,16 +6,22 @@ server:
   shutdown_timeout: 30s
   # Swagger UI base URL - set to your production domain
   swagger_host: ""
+  # Trusted proxy CIDRs for X-Forwarded-For header parsing.
+  # Docker default bridge + user-defined networks use 172.16.0.0/12.
+  # Override via BECOUNTED_SERVER_TRUSTED_PROXIES if Caddy uses a different network.
+  trusted_proxies:
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
 
 database:
   host: "postgres"
   port: 5432
   user: "becounted"
   # SECURITY: Password MUST be set via BECOUNTED_DATABASE_PASSWORD env var
-  password: "becounted"
+  password: "${BECOUNTED_DATABASE_PASSWORD}"
   database: "becounted"
   # SECURITY: Use "require" or "verify-full" in production with SSL
-  ssl_mode: "disable"
+  ssl_mode: "${BECOUNTED_DATABASE_SSL_MODE:-disable}"
   max_open_conns: 50
   max_idle_conns: 10
   conn_max_lifetime: 5m
@@ -29,7 +35,7 @@ redis:
 auth:
   # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
   # Must be at least 32 characters
-  jwt_secret: "qsdojkazopidjkazopdkazoeiegjfoiazjoiazjf"
+  jwt_secret: "${BECOUNTED_AUTH_JWT_SECRET}"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
   osp_length: 16
