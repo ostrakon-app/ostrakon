@@ -1,0 +1,65 @@
+name: Deploy a specific version (rollback)
+
+# Re-point :prod at an already-released vX.Y.Z and redeploy — for rollback or
+# re-deploy without cutting a new version. No new tag, no changelog. No PAT.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Existing version tag to deploy (e.g. v1.2.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: becounted-release
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: registry.example.com/becounted-api
+  WEB_IMAGE: registry.example.com/becounted-web
+
+jobs:
+  deploy:
+    name: Re-promote ${{ inputs.version }} to :prod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to private registry
+        uses: docker/login-action@v3
+        with:
+          registry: registry.example.com
+          username: ci
+          password: ${{ secrets.REGISTRY_CI_PASSWORD }}
+
+      - name: Verify the version images exist
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect ${{ env.API_IMAGE }}:${{ inputs.version }} >/dev/null \
+            || { echo "::error::${{ env.API_IMAGE }}:${{ inputs.version }} not found"; exit 1; }
+          docker buildx imagetools inspect ${{ env.WEB_IMAGE }}:${{ inputs.version }} >/dev/null \
+            || { echo "::error::${{ env.WEB_IMAGE }}:${{ inputs.version }} not found"; exit 1; }
+
+      - name: Re-point :prod at ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create -t ${{ env.API_IMAGE }}:prod ${{ env.API_IMAGE }}:${{ inputs.version }}
+          docker buildx imagetools create -t ${{ env.WEB_IMAGE }}:prod ${{ env.WEB_IMAGE }}:${{ inputs.version }}
+
+      - name: Trigger Komodo redeploy
+        env:
+          KOMODO_WEBHOOK_URL: https://webhook.example.com/komodo/listener/github/stack/becounted/deploy
+          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
+          PAYLOAD: '{"ref":"refs/heads/main","repository":{"full_name":"${{ github.repository }}"},"after":"${{ github.sha }}","tag":"${{ inputs.version }}"}'
+        run: |
+          set -euo pipefail
+          SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" -hex | awk '{print $2}')"
+          curl -sSf -X POST "$KOMODO_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Hub-Signature-256: $SIG" \
+            -d "$PAYLOAD"

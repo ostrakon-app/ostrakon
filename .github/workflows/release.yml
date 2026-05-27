@@ -1,0 +1,146 @@
+name: Release & Deploy
+
+# Single, manually-gated release (becounted Option A — no PAT).
+# One run does everything, so nothing has to trigger another workflow:
+#   bump version -> verify component images -> promote :<sha> to :vX.Y.Z + :prod
+#   -> git-cliff CHANGELOG -> commit + tag -> GitHub release -> Komodo webhook.
+#
+# Run this ONLY once the api/web component CIs are green for the commits the
+# umbrella's submodules currently point to (we promote those exact images).
+# Rollback to a previous version: use deploy.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: 'Semver bump'
+        required: true
+        type: choice
+        options: [patch, minor, major]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: becounted-release
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: registry.example.com/becounted-api
+  WEB_IMAGE: registry.example.com/becounted-web
+
+jobs:
+  release:
+    name: Release & Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (umbrella)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next version
+        id: ver
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          latest="$(git tag -l 'v*' --sort=-v:refname | head -n1)"
+          latest="${latest:-v0.0.0}"
+          IFS='.' read -r major minor patch <<EOF
+          ${latest#v}
+          EOF
+          case "${{ inputs.bump_type }}" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          new="v${major}.${minor}.${patch}"
+          echo "Bumping ${latest} -> ${new} (${{ inputs.bump_type }})"
+          echo "new=${new}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve pinned submodule commits
+        id: pins
+        run: |
+          set -euo pipefail
+          api_sha="$(git ls-tree HEAD api | awk '{print $3}')"
+          web_sha="$(git ls-tree HEAD web | awk '{print $3}')"
+          [ -n "$api_sha" ] && [ -n "$web_sha" ] || { echo "missing submodule gitlink"; exit 1; }
+          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
+          echo "web_sha=$web_sha" >> "$GITHUB_OUTPUT"
+          echo "Pinned api=$api_sha web=$web_sha"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to private registry
+        uses: docker/login-action@v3
+        with:
+          registry: registry.example.com
+          username: ci
+          password: ${{ secrets.REGISTRY_CI_PASSWORD }}
+
+      - name: Verify component images exist (fail before tagging)
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect ${{ env.API_IMAGE }}:${{ steps.pins.outputs.api_sha }} >/dev/null \
+            || { echo "::error::api image not built for ${{ steps.pins.outputs.api_sha }} — run becounted-api CI first"; exit 1; }
+          docker buildx imagetools inspect ${{ env.WEB_IMAGE }}:${{ steps.pins.outputs.web_sha }} >/dev/null \
+            || { echo "::error::web image not built for ${{ steps.pins.outputs.web_sha }} — run becounted-web CI first"; exit 1; }
+
+      - name: Promote images (retag, no rebuild)
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }} \
+            -t ${{ env.API_IMAGE }}:prod \
+            ${{ env.API_IMAGE }}:${{ steps.pins.outputs.api_sha }}
+          docker buildx imagetools create \
+            -t ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }} \
+            -t ${{ env.WEB_IMAGE }}:prod \
+            ${{ env.WEB_IMAGE }}:${{ steps.pins.outputs.web_sha }}
+
+      - name: Generate changelog
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --tag ${{ steps.ver.outputs.new }} --output CHANGELOG.md
+
+      - name: Commit changelog & tag
+        run: |
+          set -euo pipefail
+          new="${{ steps.ver.outputs.new }}"
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add CHANGELOG.md
+          git diff --cached --quiet || git commit -m "chore(release): ${new}"
+          git tag -a "${new}" -m "release: ${new}"
+          # GITHUB_TOKEN can push commit + tag; it just won't trigger other
+          # workflows — which is fine, this run already does the release.
+          git push origin HEAD:${{ github.ref_name }}
+          git push origin "refs/tags/${new}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.new }}
+          name: becounted ${{ steps.ver.outputs.new }}
+          generate_release_notes: true
+          body: |
+            Deployed images:
+            - `${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}` (api @ ${{ steps.pins.outputs.api_sha }})
+            - `${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}` (web @ ${{ steps.pins.outputs.web_sha }})
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trigger Komodo redeploy
+        env:
+          KOMODO_WEBHOOK_URL: https://webhook.example.com/komodo/listener/github/stack/becounted/deploy
+          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
+          PAYLOAD: '{"ref":"refs/heads/main","repository":{"full_name":"${{ github.repository }}"},"after":"${{ github.sha }}","tag":"${{ steps.ver.outputs.new }}"}'
+        run: |
+          set -euo pipefail
+          SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" -hex | awk '{print $2}')"
+          curl -sSf -X POST "$KOMODO_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Hub-Signature-256: $SIG" \
+            -d "$PAYLOAD"
