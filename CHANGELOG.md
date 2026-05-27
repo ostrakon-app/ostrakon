@@ -3,6 +3,11 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.0.2] - 2026-05-27
+
+### Bug Fixes
+- Bump api to 37bd8c1 (migration 022 CONCURRENTLY fix) (b80b44a)
+
 ## [0.0.1] - 2026-05-27
 
 ### CI/CD
