@@ -3,7 +3,12 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## [0.0.2] - 2026-05-27
+## [0.1.1] - 2026-05-28
+
+### Chores
+- Bump to c83afd4 — Umami analytics tracking (3859614)
+
+## [0.1.0] - 2026-05-27
 
 ### Bug Fixes
 - Bump api to 37bd8c1 (migration 022 CONCURRENTLY fix) (b80b44a)
