@@ -11,15 +11,22 @@ BeCounted est un service de tracking d'événements avec authentification OSP (O
 
 ### 1. Créer un compte
 
-Inscrivez-vous pour obtenir vos credentials OSP :
+L'inscription ne nécessite aucun paramètre. Vous obtenez directement votre premier OSP :
 
 ```bash
-curl -X POST https://api.becounted.io/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email": "vous@example.com"}'
+curl -X POST https://api.becounted.io/api/v1/auth/register
 ```
 
-Vous recevrez votre premier OSP par email.
+Réponse :
+
+```json
+{
+  "osp": "a1b2c3d4e5f6...",
+  "accountId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+> **Important** : Sauvegardez l'`osp` ! C'est votre unique moyen de vous connecter.
 
 ### 2. Se connecter
 
@@ -28,24 +35,20 @@ Utilisez votre OSP pour obtenir un token d'accès :
 ```bash
 curl -X POST https://api.becounted.io/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{
-    "email": "vous@example.com",
-    "osp": "votre-osp-recu-par-email"
-  }'
+  -d '{"osp": "votre-osp"}'
 ```
 
 Réponse :
 
 ```json
 {
-  "accessToken": "eyJ...",
-  "refreshToken": "eyJ...",
-  "expiresIn": 900,
-  "newOsp": "nouveau-osp-pour-prochaine-connexion"
+  "access_token": "eyJ...",
+  "refresh_token": "eyJ...",
+  "expires_in": 900
 }
 ```
 
-> **Important** : Sauvegardez le `newOsp` ! C'est votre mot de passe pour la prochaine connexion.
+Le refresh token est aussi stocké dans un cookie HttpOnly pour plus de sécurité.
 
 ### 3. Créer une clé API
 
@@ -57,7 +60,7 @@ curl -X POST https://api.becounted.io/api/v1/keys \
   -H "Content-Type: application/json" \
   -d '{
     "name": "ma-premiere-cle",
-    "scopes": ["triggers:read", "triggers:write", "events:write"]
+    "scopes": ["trigger:read:*", "trigger:write:*", "events:write:*"]
   }'
 ```
 

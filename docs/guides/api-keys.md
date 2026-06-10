@@ -26,7 +26,7 @@ curl -X POST https://api.becounted.io/api/v1/keys \
   -H "Content-Type: application/json" \
   -d '{
     "name": "production-server",
-    "scopes": ["triggers:read", "triggers:write", "events:write"]
+    "scopes": ["trigger:read:*", "trigger:write:*", "events:write:*"]
   }'
 ```
 
@@ -57,14 +57,14 @@ curl https://api.becounted.io/api/v1/triggers \
 
 | Scope | Description |
 |-------|-------------|
-| `triggers:read` | Lire les triggers |
-| `triggers:write` | Créer, modifier, supprimer des triggers |
-| `events:read` | Lire les événements et statistiques |
-| `events:write` | Créer des événements |
-| `keys:read` | Lister les clés API |
-| `keys:write` | Créer, supprimer des clés API |
-| `tenants:read` | Lire les tenants |
-| `tenants:write` | Gérer les tenants |
+| `trigger:read:*` | Lire les triggers |
+| `trigger:write:*` | Créer, modifier, supprimer des triggers |
+| `events:read:*` | Lire les événements et statistiques |
+| `events:write:*` | Créer des événements |
+| `keys:read:*` | Lister les clés API |
+| `keys:write:*` | Créer, supprimer des clés API |
+| `tenants:read:*` | Lire les tenants |
+| `tenants:write:*` | Gérer les tenants |
 
 ## Bonnes pratiques
 
@@ -85,7 +85,7 @@ Ne donnez que les scopes nécessaires :
 ```json
 {
   "name": "event-collector",
-  "scopes": ["events:write"]  // Pas besoin de read
+  "scopes": ["events:write:*"]  // Pas besoin de read
 }
 ```
 

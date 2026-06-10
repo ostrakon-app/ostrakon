@@ -8,32 +8,28 @@ Contrairement aux mots de passe traditionnels, l'OSP est régénéré après cha
 
 ### Flux d'authentification
 
-1. L'utilisateur s'inscrit avec son email
-2. Le système génère un OSP initial et l'envoie par email
-3. L'utilisateur se connecte avec l'OSP
-4. Le système génère un **nouvel OSP** pour la prochaine connexion
-5. L'ancien OSP est invalidé
+1. L'utilisateur s'inscrit (sans email) — le système retourne un OSP initial directement
+2. L'utilisateur sauvegarde cet OSP et se connecte avec
+3. Le système génère de nouveaux tokens JWT et un refresh token (cookie HttpOnly)
+4. Pour obtenir un nouvel OSP, utiliser `/auth/rotate`
 
 ```
-┌─────────┐         ┌─────────┐         ┌─────────┐
-│  User   │         │   API   │         │  Email  │
-└────┬────┘         └────┬────┘         └────┬────┘
-     │                   │                   │
-     │ POST /register    │                   │
-     │──────────────────>│                   │
-     │                   │   Send OSP        │
-     │                   │──────────────────>│
-     │                   │                   │
-     │                   │<──────────────────│
-     │   "Check email"   │                   │
-     │<──────────────────│                   │
-     │                   │                   │
-     │ POST /login       │                   │
-     │──────────────────>│                   │
-     │                   │                   │
-     │ {tokens, newOsp}  │                   │
-     │<──────────────────│                   │
-     │                   │                   │
+┌─────────┐              ┌─────────┐
+│  User   │              │   API   │
+└────┬────┘              └────┬────┘
+     │                        │
+     │ POST /register         │
+     │───────────────────────>│
+     │                        │
+     │ {osp, accountId}       │
+     │<───────────────────────│
+     │                        │
+     │ POST /login {osp}      │
+     │───────────────────────>│
+     │                        │
+     │ {access_token, ...}    │
+     │<───────────────────────│
+     │                        │
 ```
 
 ## Tokens JWT
@@ -62,7 +58,7 @@ Quand l'access token expire, utilisez le refresh token :
 curl -X POST https://api.becounted.io/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{
-    "refreshToken": "eyJhbGciOiJIUzI1NiIs..."
+    "refresh_token": "eyJhbGciOiJIUzI1NiIs..."
   }'
 ```
 
@@ -70,9 +66,9 @@ Réponse :
 
 ```json
 {
-  "accessToken": "nouveau-access-token",
-  "refreshToken": "nouveau-refresh-token",
-  "expiresIn": 900
+  "access_token": "nouveau-access-token",
+  "refresh_token": "nouveau-refresh-token",
+  "expires_in": 900
 }
 ```
 
