@@ -77,7 +77,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
           )}
           <p className="text-3xl font-bold text-text-primary leading-none tracking-tight">
             {(variant === 'dashboard'
-              ? trigger.count ?? 0
+              ? (trigger.count && trigger.count > 0 ? trigger.count : (trigger.totalEvents ?? 0))
               : trigger.totalEvents ?? 0
             ).toLocaleString()}
           </p>

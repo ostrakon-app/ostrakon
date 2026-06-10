@@ -233,6 +233,40 @@
       "dangerZone": "Zone de danger"
     }
   },
+  "permissions": {
+    "read": {
+      "label": "Lire",
+      "description": "Voir les triggers et leur configuration"
+    },
+    "stats": {
+      "label": "Stats",
+      "description": "Voir les statistiques et analyses"
+    },
+    "hit": {
+      "label": "Émettre",
+      "description": "Enregistrer des événements sur les triggers"
+    },
+    "write": {
+      "label": "Écrire",
+      "description": "Modifier les paramètres des triggers"
+    },
+    "delete": {
+      "label": "Supprimer",
+      "description": "Supprimer définitivement des triggers"
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Créer et gérer des liens d'invitation"
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Transférer la propriété du trigger"
+    },
+    "manage": {
+      "label": "Gérer",
+      "description": "Accès complet - inclut toutes les permissions"
+    }
+  },
   "sharing": {
     "title": "Partage",
     "createButton": "Créer un lien d'invitation",
