@@ -175,6 +175,8 @@ definitions:
         - both
         example: both
         type: string
+      group_id:
+        type: string
       max_batch_size:
         example: 50
         type: integer
@@ -288,6 +290,10 @@ definitions:
           type: string
         type: array
       token:
+        description: Only returned at creation time
+        type: string
+      token_preview:
+        description: First 8 chars for listing
         type: string
       trigger_id:
         type: string
@@ -499,6 +505,9 @@ definitions:
       token:
         example: abc123...
         type: string
+      token_preview:
+        example: abc123...
+        type: string
       used_at:
         example: "2024-01-16T10:30:00Z"
         type: string
@@ -631,6 +640,8 @@ definitions:
       event_mode:
         example: both
         type: string
+      group_id:
+        type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
@@ -688,6 +699,8 @@ definitions:
         - batch
         - both
         example: click
+        type: string
+      group_id:
         type: string
       max_batch_size:
         example: 50

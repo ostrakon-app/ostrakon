@@ -11,7 +11,9 @@
 - [Authentication](./guides/authentication.md) — OSP, JWT, refresh tokens
 - [API Keys](./guides/api-keys.md) — create, manage, scope permissions
 - [Triggers & Events](./guides/triggers.md) — create triggers, send events
+- [Trigger Groups](./guides/groups.md) — organize triggers by project, team, environment
 - [Real-time Events](./guides/events.md) — SSE streaming
+- [Troubleshooting](./guides/troubleshooting.md) — common errors and solutions
 
 ## API
 

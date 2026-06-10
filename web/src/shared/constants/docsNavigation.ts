@@ -1,7 +1,7 @@
 import {
   Rocket, Lock, KeyRound, Zap, Waves,
   LogIn, Building2, Users, Mail, Share2, Globe, Settings,
-  Activity,
+  Activity, Layers, HelpCircle,
 } from 'lucide-react';
 import React from 'react';
 
@@ -23,6 +23,8 @@ export const GUIDES: GuideItem[] = [
   { slug: 'api-keys', title: 'API Keys', icon: React.createElement(KeyRound, { className: 'w-5 h-5' }) },
   { slug: 'triggers', title: 'Triggers & Events', icon: React.createElement(Zap, { className: 'w-5 h-5' }) },
   { slug: 'events', title: 'Real-time Events', icon: React.createElement(Waves, { className: 'w-5 h-5' }) },
+  { slug: 'groups', title: 'Groups', icon: React.createElement(Layers, { className: 'w-5 h-5' }) },
+  { slug: 'troubleshooting', title: 'Troubleshooting', icon: React.createElement(HelpCircle, { className: 'w-5 h-5' }) },
 ];
 
 export const API_SECTIONS: ApiSection[] = [

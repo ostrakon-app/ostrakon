@@ -3871,6 +3871,9 @@ const docTemplate = `{
                     ],
                     "example": "both"
                 },
+                "group_id": {
+                    "type": "string"
+                },
                 "max_batch_size": {
                     "type": "integer",
                     "example": 50
@@ -4034,6 +4037,11 @@ const docTemplate = `{
                     }
                 },
                 "token": {
+                    "description": "Only returned at creation time",
+                    "type": "string"
+                },
+                "token_preview": {
+                    "description": "First 8 chars for listing",
                     "type": "string"
                 },
                 "trigger_id": {
@@ -4334,6 +4342,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "abc123..."
                 },
+                "token_preview": {
+                    "type": "string",
+                    "example": "abc123..."
+                },
                 "used_at": {
                     "type": "string",
                     "example": "2024-01-16T10:30:00Z"
@@ -4518,6 +4530,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "both"
                 },
+                "group_id": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
@@ -4598,6 +4613,9 @@ const docTemplate = `{
                         "both"
                     ],
                     "example": "click"
+                },
+                "group_id": {
+                    "type": "string"
                 },
                 "max_batch_size": {
                     "type": "integer",
