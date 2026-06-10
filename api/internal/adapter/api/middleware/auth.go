@@ -1,0 +1,349 @@
+package middleware
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/storage/redis"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/core/service"
+)
+
+const (
+	AuthContextKey = "auth"
+)
+
+// AuthMiddleware handles JWT and API Key authentication
+type AuthMiddleware struct {
+	jwtService  *service.JWTService
+	apiKeyRepo  port.APIKeyRepository
+	accountRepo port.AccountRepository
+	cache       *redis.Cache
+}
+
+// NewAuthMiddleware creates a new auth middleware
+func NewAuthMiddleware(
+	jwtService *service.JWTService,
+	apiKeyRepo port.APIKeyRepository,
+	accountRepo port.AccountRepository,
+) *AuthMiddleware {
+	return &AuthMiddleware{
+		jwtService:  jwtService,
+		apiKeyRepo:  apiKeyRepo,
+		accountRepo: accountRepo,
+		cache:       nil,
+	}
+}
+
+// WithCache adds cache support to the middleware
+func (m *AuthMiddleware) WithCache(cache *redis.Cache) *AuthMiddleware {
+	m.cache = cache
+	return m
+}
+
+// Required returns a middleware that requires authentication
+func (m *AuthMiddleware) Required() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		authCtx, err := m.authenticate(c)
+		if err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error:   "unauthorized",
+				Message: err.Error(),
+			})
+		}
+
+		c.Locals(AuthContextKey, authCtx)
+		return c.Next()
+	}
+}
+
+// Optional returns a middleware that optionally authenticates
+func (m *AuthMiddleware) Optional() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		authCtx, _ := m.authenticate(c)
+		if authCtx != nil {
+			c.Locals(AuthContextKey, authCtx)
+		}
+		return c.Next()
+	}
+}
+
+// RequireJWTOnly returns a middleware that requires JWT authentication specifically.
+// API Keys are rejected even if valid. Use this for sensitive operations like
+// API key management to prevent privilege escalation attacks.
+func (m *AuthMiddleware) RequireJWTOnly() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		authCtx, err := m.authenticate(c)
+		if err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error:   "unauthorized",
+				Message: err.Error(),
+			})
+		}
+
+		// Reject API Key authentication for JWT-only endpoints
+		if authCtx.AuthType != domain.AuthTypeJWT {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "this endpoint requires JWT authentication, API keys are not allowed",
+			})
+		}
+
+		c.Locals(AuthContextKey, authCtx)
+		return c.Next()
+	}
+}
+
+func (m *AuthMiddleware) authenticate(c *fiber.Ctx) (*domain.AuthContext, error) {
+	// Try JWT first (Authorization: Bearer <token>)
+	authHeader := c.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		return m.authenticateJWT(c, strings.TrimPrefix(authHeader, "Bearer "))
+	}
+
+	// Try API Key (X-API-Key: sk_...)
+	apiKey := c.Get("X-API-Key")
+	if apiKey != "" {
+		return m.authenticateAPIKey(c, apiKey)
+	}
+
+	// Fallback to query param for EventSource API (cannot set headers)
+	// SECURITY: Only accept ?token= on SSE stream endpoints to prevent
+	// credential leakage through logs, browser history, and referrer headers.
+	token := c.Query("token")
+	if token != "" && strings.HasPrefix(c.Path(), "/api/v1/events/stream") {
+		return m.authenticateJWT(c, token)
+	}
+
+	return nil, fiber.NewError(fiber.StatusUnauthorized, "no authentication provided")
+}
+
+func (m *AuthMiddleware) authenticateJWT(c *fiber.Ctx, token string) (*domain.AuthContext, error) {
+	claims, err := m.jwtService.Validate(token)
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "invalid token")
+	}
+
+	return &domain.AuthContext{
+		AccountID: claims.AccountID,
+		Plan:      claims.Plan,
+		AuthType:  domain.AuthTypeJWT,
+		Scopes:    nil, // JWT has full access
+	}, nil
+}
+
+func (m *AuthMiddleware) authenticateAPIKey(c *fiber.Ctx, key string) (*domain.AuthContext, error) {
+	// Hash the key to find it
+	hash := service.HashSHA256(key)
+
+	// Try cache first
+	if m.cache != nil {
+		cached, err := m.cache.GetAPIKey(c.Context(), hash)
+		if err == nil && cached != nil {
+			// Cache hit
+			return &domain.AuthContext{
+				AccountID: cached.AccountID,
+				Plan:      cached.Plan,
+				AuthType:  domain.AuthTypeAPIKey,
+				Scopes:    cached.Scopes,
+			}, nil
+		}
+	}
+
+	// Cache miss or no cache - lookup in DB
+	apiKey, err := m.apiKeyRepo.GetByHash(c.Context(), hash)
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError, "authentication error")
+	}
+	if apiKey == nil {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "invalid API key")
+	}
+
+	// Get account for plan info
+	account, err := m.accountRepo.GetByID(c.Context(), apiKey.AccountID)
+	if err != nil || account == nil {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "account not found")
+	}
+
+	// Cache the result
+	if m.cache != nil {
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					slog.Error("panic in API key cache goroutine", "error", r, "key_id", apiKey.ID)
+				}
+			}()
+			if err := m.cache.SetAPIKey(context.Background(), hash, &redis.CachedAPIKey{
+				ID:        apiKey.ID,
+				AccountID: apiKey.AccountID,
+				Plan:      account.Plan,
+				Scopes:    apiKey.Scopes,
+			}); err != nil {
+				slog.Warn("failed to cache API key", "error", err, "key_id", apiKey.ID)
+			}
+		}()
+	}
+
+	// Update last used (fire and forget)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("panic in UpdateLastUsed goroutine", "error", r, "key_id", apiKey.ID)
+			}
+		}()
+		if err := m.apiKeyRepo.UpdateLastUsed(context.Background(), apiKey.ID); err != nil {
+			slog.Warn("failed to update API key last_used", "error", err, "key_id", apiKey.ID)
+		}
+	}()
+
+	return &domain.AuthContext{
+		AccountID: apiKey.AccountID,
+		Plan:      account.Plan,
+		AuthType:  domain.AuthTypeAPIKey,
+		Scopes:    apiKey.Scopes,
+	}, nil
+}
+
+// GetAuthContext retrieves the auth context from the request
+func GetAuthContext(c *fiber.Ctx) *domain.AuthContext {
+	auth, ok := c.Locals(AuthContextKey).(*domain.AuthContext)
+	if !ok {
+		return nil
+	}
+	return auth
+}
+
+// RequireScope returns a middleware that checks for a specific scope
+func RequireScope(scope string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		auth := GetAuthContext(c)
+		if auth == nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error: "unauthorized",
+			})
+		}
+
+		if !auth.HasScope(scope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "insufficient permissions",
+			})
+		}
+
+		return c.Next()
+	}
+}
+
+// RequireScopeForTrigger checks scope with dynamic trigger ID from params
+func RequireScopeForTrigger(action string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		auth := GetAuthContext(c)
+		if auth == nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error: "unauthorized",
+			})
+		}
+
+		triggerID := c.Params("id")
+		if triggerID == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "trigger_id required",
+			})
+		}
+
+		// Validate UUID format
+		if _, err := uuid.Parse(triggerID); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "invalid trigger_id format",
+			})
+		}
+
+		scope := domain.BuildScope("trigger", action, triggerID)
+		if !auth.HasScope(scope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "insufficient permissions for this trigger",
+			})
+		}
+
+		return c.Next()
+	}
+}
+
+// RequireScopeForEvents checks scope with dynamic event target from query
+func RequireScopeForTriggersEvent(action string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		auth := GetAuthContext(c)
+		if auth == nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error: "unauthorized",
+			})
+		}
+
+		triggerID := c.Query("id")
+		if triggerID == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "trigger_id required",
+			})
+		}
+
+		// Validate UUID format
+		if _, err := uuid.Parse(triggerID); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "invalid trigger_id format",
+			})
+		}
+
+		scope := domain.BuildScope("trigger", action, triggerID)
+		if !auth.HasScope(scope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "insufficient permissions for this trigger",
+			})
+		}
+
+		return c.Next()
+	}
+}
+
+// RequireScopeForTenant checks scope with dynamic tenant ID from params
+func RequireScopeForTenant(action string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		auth := GetAuthContext(c)
+		if auth == nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error: "unauthorized",
+			})
+		}
+
+		tenantID := c.Params("id")
+		if tenantID == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "tenant_id required",
+			})
+		}
+
+		// Validate UUID format
+		if _, err := uuid.Parse(tenantID); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error: "invalid tenant_id format",
+			})
+		}
+
+		scope := domain.BuildScope("tenant", action, tenantID)
+		if !auth.HasScope(scope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "insufficient permissions for this tenant",
+			})
+		}
+
+		return c.Next()
+	}
+}

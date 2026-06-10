@@ -1,0 +1,107 @@
+// Trigger entity (replaces Action) - aligned with OpenAPI spec
+
+export type EventMode = 'click' | 'batch' | 'both';
+
+export interface PublicQuotaResponse {
+  hourly_limit?: number;
+  daily_limit?: number;
+  current_hourly?: number;
+  current_daily?: number;
+}
+
+export interface Trigger {
+  id: string;
+  name: string;
+  slug: string | null;
+  color: string | null;
+  description?: string;
+  tags: string[];
+  accountId: string;
+  createdAt: string;
+  allowPublicEvents: boolean;
+  eventMode: EventMode;
+  maxBatchSize: number | null;
+  totalEvents: number;
+  groupId: string | null;
+  publicQuota?: PublicQuotaResponse;
+}
+
+export interface TriggerWithStats extends Trigger {
+  count: number;
+  trend: number[];
+  buckets: { time: string; count: number }[];
+  totalTriggers: string;
+  colorClass: string;
+  bgClass: string;
+  strokeColor: string;
+  icon: string;
+}
+
+export interface CreateTriggerRequest {
+  name: string;
+  color: string;
+  description?: string;
+  tags?: string[];
+  allow_public_events?: boolean;
+  public_quota?: PublicQuotaRequest;
+  event_mode?: EventMode;
+  max_batch_size?: number | null;
+  group_id?: string;
+}
+
+export interface PublicQuotaRequest {
+  hourly_limit?: number;
+  daily_limit?: number;
+}
+
+export interface UpdateTriggerRequest {
+  name?: string;
+  color?: string;
+  description?: string;
+  tags?: string[];
+  allow_public_events?: boolean;
+  public_quota?: PublicQuotaRequest;
+  event_mode?: EventMode;
+  max_batch_size?: number | null;
+  group_id?: string | null;
+}
+
+export interface CreateEventRequest {
+  metadata?: Record<string, unknown>;
+}
+
+// Public Trigger types (for /public/triggers endpoints)
+export interface PublicTrigger {
+  id: string;
+  name: string;
+  color: string | null;
+  description?: string;
+  allowPublicEvents: boolean;
+  eventMode: EventMode;
+  maxBatchSize: number | null;
+  totalEvents: number;
+}
+
+export interface PublicTriggerListResponse {
+  triggers: PublicTrigger[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface PublicTriggerListParams {
+  limit?: number;
+  offset?: number;
+  tags?: string;
+  allowPublicEvents?: boolean;
+  search?: string;
+}
+
+export interface PublicTriggerWithStats extends PublicTrigger {
+  count: number;
+  trend: number[];
+  buckets: { time: string; count: number }[];
+  colorClass: string;
+  bgClass: string;
+  strokeColor: string;
+}

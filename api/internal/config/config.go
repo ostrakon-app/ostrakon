@@ -1,0 +1,354 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/knadh/koanf/parsers/yaml"
+	"github.com/knadh/koanf/providers/env"
+	"github.com/knadh/koanf/providers/file"
+	"github.com/knadh/koanf/v2"
+)
+
+type Config struct {
+	Server   ServerConfig   `koanf:"server"`
+	Database DatabaseConfig `koanf:"database"`
+	Redis    RedisConfig    `koanf:"redis"`
+	Auth     AuthConfig     `koanf:"auth"`
+	Buffer   BufferConfig   `koanf:"buffer"`
+	GeoIP    GeoIPConfig    `koanf:"geoip"`
+	SSE      SSEConfig      `koanf:"sse"`
+	CORS     CORSConfig     `koanf:"cors"`
+	Cookie   CookieConfig   `koanf:"cookie"`
+	Log      LogConfig      `koanf:"log"`
+}
+
+type ServerConfig struct {
+	Host            string        `koanf:"host"`
+	Port            int           `koanf:"port"`
+	ReadTimeout     time.Duration `koanf:"read_timeout"`
+	WriteTimeout    time.Duration `koanf:"write_timeout"`
+	ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
+	SwaggerHost     string        `koanf:"swagger_host"`
+	MetricsSecret   string        `koanf:"metrics_secret"`  // Bearer token for /metrics endpoint. Empty = no auth (warning logged).
+	TrustedProxies  []string      `koanf:"trusted_proxies"` // CIDR ranges or IPs trusted for X-Forwarded-For. Env: BECOUNTED_SERVER_TRUSTED_PROXIES (comma-separated)
+}
+
+type DatabaseConfig struct {
+	Host            string        `koanf:"host"`
+	Port            int           `koanf:"port"`
+	User            string        `koanf:"user"`
+	Password        string        `koanf:"password"`
+	Database        string        `koanf:"database"`
+	SSLMode         string        `koanf:"ssl_mode"`
+	MaxOpenConns    int           `koanf:"max_open_conns"`
+	MaxIdleConns    int           `koanf:"max_idle_conns"`
+	ConnMaxLifetime time.Duration `koanf:"conn_max_lifetime"`
+}
+
+func (d DatabaseConfig) DSN() string {
+	return fmt.Sprintf(
+		"postgres://%s:%s@%s:%d/%s?sslmode=%s",
+		d.User, d.Password, d.Host, d.Port, d.Database, d.SSLMode,
+	)
+}
+
+type RedisConfig struct {
+	Host     string `koanf:"host"`
+	Port     int    `koanf:"port"`
+	Password string `koanf:"password"`
+	DB       int    `koanf:"db"`
+}
+
+func (r RedisConfig) Addr() string {
+	return fmt.Sprintf("%s:%d", r.Host, r.Port)
+}
+
+type AuthConfig struct {
+	JWTSecret        string        `koanf:"jwt_secret"`
+	JWTExpiry        time.Duration `koanf:"jwt_expiry"`
+	RefreshExpiry    time.Duration `koanf:"refresh_expiry"`
+	OSPLength        int           `koanf:"osp_length"`
+	ArgonMemory      uint32        `koanf:"argon_memory"`
+	ArgonIterations  uint32        `koanf:"argon_iterations"`
+	ArgonParallelism uint8         `koanf:"argon_parallelism"`
+	ArgonSaltLength  uint32        `koanf:"argon_salt_length"`
+	ArgonKeyLength   uint32        `koanf:"argon_key_length"`
+}
+
+type BufferConfig struct {
+	Size          int           `koanf:"size"`
+	BatchSize     int           `koanf:"batch_size"`
+	FlushInterval time.Duration `koanf:"flush_interval"`
+	Workers       int           `koanf:"workers"`
+}
+
+type GeoIPConfig struct {
+	Enabled  bool   `koanf:"enabled"`
+	Database string `koanf:"database"`
+}
+
+type SSEConfig struct {
+	Enabled           bool          `koanf:"enabled"`
+	MaxClients        int           `koanf:"max_clients"`
+	MaxClientsPerUser int           `koanf:"max_clients_per_user"`
+	HeartbeatInterval time.Duration `koanf:"heartbeat_interval"`
+	ClientBufferSize  int           `koanf:"client_buffer_size"`
+	BatchSize         int           `koanf:"batch_size"`
+	BatchDelay        time.Duration `koanf:"batch_delay"`
+}
+
+type CORSConfig struct {
+	Origins string `koanf:"origins"`
+}
+
+type CookieConfig struct {
+	Name     string `koanf:"name"`      // Cookie name. Default: "bc_refresh". Prod with HTTPS: "__Host-bc_refresh"
+	Domain   string `koanf:"domain"`    // Cookie domain. Empty = same-origin only
+	Secure   bool   `koanf:"secure"`    // true in prod (HTTPS), false in dev (HTTP)
+	SameSite string `koanf:"same_site"` // "lax" (default), "strict", or "none"
+	Path     string `koanf:"path"`      // Cookie path. Default: "/api/v1/auth"
+}
+
+type LogConfig struct {
+	Level string `koanf:"level"` // debug, info, warn, error
+}
+
+func defaultConfig() *Config {
+	return &Config{
+		Server: ServerConfig{
+			Host:            "0.0.0.0",
+			Port:            3000,
+			ReadTimeout:     5 * time.Second,
+			WriteTimeout:    10 * time.Second,
+			ShutdownTimeout: 30 * time.Second,
+			SwaggerHost:     "localhost:3000",
+			TrustedProxies:  []string{"127.0.0.1", "::1"},
+		},
+		Database: DatabaseConfig{
+			Host:            "localhost",
+			Port:            5432,
+			User:            "becounted",
+			Password:        "",
+			Database:        "becounted",
+			SSLMode:         "disable", // SECURITY: Override to "require" in production via env
+			MaxOpenConns:    50,        // Increased for production workloads
+			MaxIdleConns:    10,
+			ConnMaxLifetime: 5 * time.Minute,
+		},
+		Redis: RedisConfig{
+			Host:     "localhost",
+			Port:     6379,
+			Password: "",
+			DB:       0,
+		},
+		Auth: AuthConfig{
+			JWTSecret:        "",
+			JWTExpiry:        15 * time.Minute,
+			RefreshExpiry:    7 * 24 * time.Hour,
+			OSPLength:        16,
+			ArgonMemory:      64 * 1024,
+			ArgonIterations:  3,
+			ArgonParallelism: 2,
+			ArgonSaltLength:  16,
+			ArgonKeyLength:   32,
+		},
+		Buffer: BufferConfig{
+			Size:          10000,
+			BatchSize:     500,
+			FlushInterval: 1 * time.Second,
+			Workers:       4,
+		},
+		GeoIP: GeoIPConfig{
+			Enabled:  false,
+			Database: "",
+		},
+		SSE: SSEConfig{
+			Enabled:           true,
+			MaxClients:        50000,
+			MaxClientsPerUser: 10,
+			HeartbeatInterval: 30 * time.Second,
+			ClientBufferSize:  1000,
+			BatchSize:         100,
+			BatchDelay:        10 * time.Millisecond,
+		},
+		CORS: CORSConfig{
+			Origins: "http://localhost:3000,http://127.0.0.1:3000",
+		},
+		Cookie: CookieConfig{
+			Name:     "bc_refresh",
+			Secure:   false,
+			SameSite: "lax",
+			Path:     "/api/v1/auth",
+		},
+		Log: LogConfig{
+			Level: "info",
+		},
+	}
+}
+
+func Load(configPaths ...string) (*Config, error) {
+	k := koanf.New(".")
+
+	// 1. Load defaults
+	cfg := defaultConfig()
+
+	// 2. Load from YAML file(s)
+	paths := configPaths
+	if len(paths) == 0 {
+		paths = []string{"config.yaml", "config.yml"}
+	}
+
+	for _, path := range paths {
+		if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
+			// File is optional, continue if not found
+			continue
+		}
+	}
+
+	// 3. Load from environment variables
+	// Format: BECOUNTED_SERVER_PORT -> server.port
+	err := k.Load(env.Provider("BECOUNTED_", ".", func(s string) string {
+		return strings.Replace(
+			strings.ToLower(strings.TrimPrefix(s, "BECOUNTED_")),
+			"_", ".", -1,
+		)
+	}), nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load env vars: %w", err)
+	}
+
+	// 4. Unmarshal into config struct
+	if err := k.Unmarshal("", cfg); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+
+	// 5. Handle env vars with underscores in field names (Koanf converts _ to .)
+	// BECOUNTED_SERVER_TRUSTED_PROXIES -> server.trusted_proxies (not server.trusted.proxies)
+	if v := os.Getenv("BECOUNTED_SERVER_TRUSTED_PROXIES"); v != "" {
+		cfg.Server.TrustedProxies = strings.Split(v, ",")
+	}
+	// Cookie env vars with underscored field names
+	if v := os.Getenv("BECOUNTED_COOKIE_SECURE"); v != "" {
+		cfg.Cookie.Secure = strings.ToLower(v) == "true"
+	}
+	if v := os.Getenv("BECOUNTED_COOKIE_DOMAIN"); v != "" {
+		cfg.Cookie.Domain = v
+	}
+
+	// 6. Validate
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
+	return cfg, nil
+}
+
+func (c *Config) Validate() error {
+	var errs []error
+
+	// Server validation
+	if c.Server.Port < 1 || c.Server.Port > 65535 {
+		errs = append(errs, errors.New("server.port must be between 1 and 65535"))
+	}
+
+	// Database validation
+	if c.Database.Host == "" {
+		errs = append(errs, errors.New("database.host is required"))
+	}
+	if c.Database.User == "" {
+		errs = append(errs, errors.New("database.user is required"))
+	}
+	if c.Database.Database == "" {
+		errs = append(errs, errors.New("database.database is required"))
+	}
+
+	// Auth validation
+	if c.Auth.JWTSecret == "" {
+		errs = append(errs, errors.New("auth.jwt_secret is required"))
+	}
+	if len(c.Auth.JWTSecret) < 32 {
+		errs = append(errs, errors.New("auth.jwt_secret must be at least 32 characters"))
+	}
+	if c.Auth.OSPLength < 8 {
+		errs = append(errs, errors.New("auth.osp_length must be at least 8"))
+	}
+
+	// Buffer validation
+	if c.Buffer.Size < 100 {
+		errs = append(errs, errors.New("buffer.size must be at least 100"))
+	}
+	if c.Buffer.BatchSize < 1 {
+		errs = append(errs, errors.New("buffer.batch_size must be at least 1"))
+	}
+	if c.Buffer.Workers < 1 {
+		errs = append(errs, errors.New("buffer.workers must be at least 1"))
+	}
+
+	// Database pool validation
+	if c.Database.MaxOpenConns < 1 {
+		errs = append(errs, errors.New("database.max_open_conns must be at least 1"))
+	}
+	if c.Database.MaxIdleConns < 0 {
+		errs = append(errs, errors.New("database.max_idle_conns cannot be negative"))
+	}
+	if c.Database.MaxIdleConns > c.Database.MaxOpenConns {
+		errs = append(errs, errors.New("database.max_idle_conns cannot exceed max_open_conns"))
+	}
+
+	// SSE validation (when enabled)
+	if c.SSE.Enabled {
+		if c.SSE.MaxClients < 1 {
+			errs = append(errs, errors.New("sse.max_clients must be at least 1"))
+		}
+		if c.SSE.MaxClientsPerUser < 1 {
+			errs = append(errs, errors.New("sse.max_clients_per_user must be at least 1"))
+		}
+		if c.SSE.ClientBufferSize < 1 {
+			errs = append(errs, errors.New("sse.client_buffer_size must be at least 1"))
+		}
+		if c.SSE.BatchSize < 1 {
+			errs = append(errs, errors.New("sse.batch_size must be at least 1"))
+		}
+		if c.SSE.HeartbeatInterval < time.Second {
+			errs = append(errs, errors.New("sse.heartbeat_interval must be at least 1 second"))
+		}
+	}
+
+	// Cookie validation
+	if c.Cookie.Name == "" {
+		errs = append(errs, errors.New("cookie.name is required"))
+	}
+	if c.Cookie.Path == "" {
+		errs = append(errs, errors.New("cookie.path is required"))
+	}
+	validSameSite := map[string]bool{"lax": true, "strict": true, "none": true}
+	if !validSameSite[c.Cookie.SameSite] {
+		errs = append(errs, errors.New("cookie.same_site must be one of: lax, strict, none"))
+	}
+	// SameSite=none requires Secure=true (enforced by all modern browsers)
+	if c.Cookie.SameSite == "none" && !c.Cookie.Secure {
+		errs = append(errs, errors.New("cookie.secure must be true when same_site is none"))
+	}
+	// __Host- prefix requires Secure=true, Path=/, and no Domain (RFC 6265bis)
+	if strings.HasPrefix(c.Cookie.Name, "__Host-") {
+		if !c.Cookie.Secure {
+			errs = append(errs, errors.New("cookie.secure must be true when using __Host- prefix"))
+		}
+		if c.Cookie.Path != "/" {
+			errs = append(errs, errors.New("cookie.path must be / when using __Host- prefix (RFC 6265bis)"))
+		}
+		if c.Cookie.Domain != "" {
+			errs = append(errs, errors.New("cookie.domain must be empty when using __Host- prefix (RFC 6265bis)"))
+		}
+	}
+
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
+
+	return nil
+}

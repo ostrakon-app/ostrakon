@@ -8,7 +8,7 @@ becounted/
 ├── web/          # React/TypeScript frontend (Vite, React Query, Zustand)
 ├── docker/       # Configs and DB init scripts
 ├── docs/         # ← you are here
-└── Makefile      # Orchestration for dev/prod/submodules
+└── Makefile      # Orchestration for dev/prod
 ```
 
 ## Stack

@@ -1,6 +1,0 @@
-[submodule "api"]
-	path = api
-	url = git@github.com:ostrakon-app/becounted-api.git
-[submodule "web"]
-	path = web
-	url = git@github.com:ostrakon-app/becounted-web.git

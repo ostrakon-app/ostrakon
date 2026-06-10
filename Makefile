@@ -3,7 +3,6 @@
         api-build api-test api-swagger web-build web-lint \
         docker-build-api docker-build-web docker-build-all \
         push-api push-web push pull-api pull-web pull release \
-        submodule-init submodule-update submodule-pull submodule-push submodule-status \
         clean status shell-api shell-web shell-db
 
 # ==============================================================================
@@ -44,7 +43,7 @@ help: ## Show this help
 	@echo "  $(GREEN)prod-down$(RESET)        Stop production environment"
 	@echo "  $(GREEN)prod-logs$(RESET)        Follow production logs"
 	@echo ""
-	@echo "$(YELLOW)Submodule Builds:$(RESET)"
+	@echo "$(YELLOW)Builds:$(RESET)"
 	@echo "  $(GREEN)api-build$(RESET)        Build API binary and Docker image"
 	@echo "  $(GREEN)api-test$(RESET)         Run API tests"
 	@echo "  $(GREEN)web-build$(RESET)        Build web assets"
@@ -54,11 +53,6 @@ help: ## Show this help
 	@echo "  $(GREEN)push$(RESET)             Push all images to registry"
 	@echo "  $(GREEN)pull$(RESET)             Pull all images from registry"
 	@echo "  $(GREEN)release$(RESET)          Build and push all images"
-	@echo ""
-	@echo "$(YELLOW)Git Submodules:$(RESET)"
-	@echo "  $(GREEN)submodule-init$(RESET)   Initialize and clone submodules"
-	@echo "  $(GREEN)submodule-update$(RESET) Update submodules to latest"
-	@echo "  $(GREEN)submodule-status$(RESET) Show submodule status"
 	@echo ""
 	@echo "$(YELLOW)Utilities:$(RESET)"
 	@echo "  $(GREEN)shell-api$(RESET)        Open shell in API container"
@@ -110,7 +104,7 @@ prod-restart: ## Restart production services
 	$(COMPOSE_PROD) restart
 
 # ==============================================================================
-# Build Commands (delegate to submodules)
+# Build Commands
 # ==============================================================================
 
 api-build: ## Build API binary and Docker image
@@ -169,36 +163,6 @@ pull: pull-api pull-web ## Pull all images from registry
 
 release: docker-build-all push ## Build and push all images (release)
 	@echo "$(GREEN)Release complete: $(TAG)$(RESET)"
-
-# ==============================================================================
-# Git Submodule Management
-# ==============================================================================
-
-submodule-init: ## Initialize and clone submodules
-	git submodule init
-	git submodule update --init --recursive
-
-submodule-update: ## Update submodules to latest remote
-	git submodule update --remote --merge
-
-submodule-pull: ## Pull in each submodule
-	git submodule foreach 'git pull origin $$(git rev-parse --abbrev-ref HEAD)'
-
-submodule-push: ## Push changes in all submodules
-	git submodule foreach 'git push origin $$(git rev-parse --abbrev-ref HEAD)'
-
-submodule-status: ## Show submodule status
-	@echo "$(CYAN)=== Submodule Status ===$(RESET)"
-	@git submodule status
-	@echo ""
-	@git submodule foreach 'echo "$(YELLOW)$$name$(RESET)" && git status -s'
-
-submodule-checkout-main: ## Checkout main in all submodules
-	git submodule foreach 'git checkout main 2>/dev/null || git checkout master'
-
-commit-submodules: ## Commit submodule reference updates
-	git add api web
-	git commit -m "chore: update submodules"
 
 # ==============================================================================
 # Utilities

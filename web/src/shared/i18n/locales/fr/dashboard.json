@@ -1,0 +1,24 @@
+{
+  "title": "Dashboard",
+  "create": "Créer...",
+  "filters": {
+    "all": "Tout",
+    "groups": "Groupes",
+    "triggers": "Triggers"
+  },
+  "sort": {
+    "recent": "Récent",
+    "active": "Plus actif",
+    "name": "Nom"
+  },
+  "stats": {
+    "totalEventsRecent": "Events (Récent)",
+    "mostActiveTrigger": "Trigger le plus actif",
+    "totalEventsAllTime": "Events totaux"
+  },
+  "triggers": {
+    "title": "Triggers",
+    "loading": "Chargement des triggers...",
+    "createNew": "Créer un nouveau Trigger"
+  }
+}

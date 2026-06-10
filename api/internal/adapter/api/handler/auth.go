@@ -1,0 +1,396 @@
+package handler
+
+import (
+	"errors"
+	"log/slog"
+
+	"github.com/gofiber/fiber/v2"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/service"
+)
+
+// AuthHandler handles authentication endpoints
+type AuthHandler struct {
+	authService   *service.AuthService
+	rateLimiter   *middleware.RateLimiter
+	cookieCfg     config.CookieConfig
+	refreshMaxAge int // Cookie max-age in seconds (from Auth.RefreshExpiry)
+}
+
+// NewAuthHandler creates a new auth handler
+func NewAuthHandler(authService *service.AuthService) *AuthHandler {
+	return &AuthHandler{authService: authService}
+}
+
+// WithRateLimiter adds rate limiter for usage tracking
+func (h *AuthHandler) WithRateLimiter(rl *middleware.RateLimiter) *AuthHandler {
+	h.rateLimiter = rl
+	return h
+}
+
+// WithCookieConfig adds cookie configuration and refresh token max-age
+func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge int) *AuthHandler {
+	h.cookieCfg = cfg
+	h.refreshMaxAge = refreshMaxAge
+	return h
+}
+
+// Register handles POST /api/v1/auth/register
+// @Summary      Créer un nouveau compte
+// @Description  Crée un compte et retourne un OSP (One-Shot Password) pour le login
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Success      201  {object}  dto.RegisterResponse  "Compte créé avec succès"
+// @Failure      500  {object}  dto.ErrorResponse     "Erreur interne"
+// @Router       /auth/register [post]
+func (h *AuthHandler) Register(c *fiber.Ctx) error {
+	result, err := h.authService.Register(c.Context())
+	if err != nil {
+		slog.Error("registration failed", "error", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "registration_failed",
+			Message: "failed to create account",
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(dto.RegisterResponse{
+		OSP:       result.OSP,
+		AccountID: result.AccountID,
+	})
+}
+
+// Login handles POST /api/v1/auth/login
+// @Summary      Connexion avec OSP
+// @Description  Authentifie avec un One-Shot Password et retourne des tokens JWT
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      dto.LoginRequest   true  "Credentials"
+// @Success      200      {object}  dto.LoginResponse  "Connexion réussie"
+// @Failure      400      {object}  dto.ErrorResponse  "Requête invalide"
+// @Failure      401      {object}  dto.ErrorResponse  "Credentials invalides"
+// @Failure      500      {object}  dto.ErrorResponse  "Erreur interne"
+// @Router       /auth/login [post]
+func (h *AuthHandler) Login(c *fiber.Ctx) error {
+	var req dto.LoginRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	if req.OSP == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "osp is required",
+		})
+	}
+
+	result, err := h.authService.Login(c.Context(), req.OSP)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidOSP) {
+			slog.Debug("login failed: invalid OSP")
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error:   "invalid_credentials",
+				Message: "invalid OSP",
+			})
+		}
+		slog.Error("login failed", "error", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "login_failed",
+			Message: "failed to authenticate",
+		})
+	}
+
+	// Set HttpOnly cookie (Phase 1: also returned in JSON for backward compat)
+	SetRefreshCookie(c, result.RefreshToken, h.refreshMaxAge, h.cookieCfg)
+
+	return c.JSON(dto.LoginResponse{
+		AccessToken:  result.AccessToken,
+		RefreshToken: result.RefreshToken,
+		ExpiresIn:    result.ExpiresIn,
+	})
+}
+
+// Refresh handles POST /api/v1/auth/refresh
+// @Summary      Rafraîchir le token d'accès
+// @Description  Échange un refresh token contre de nouveaux tokens
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      dto.RefreshRequest  true  "Refresh token"
+// @Success      200      {object}  dto.LoginResponse   "Tokens rafraîchis"
+// @Failure      400      {object}  dto.ErrorResponse   "Requête invalide"
+// @Failure      401      {object}  dto.ErrorResponse   "Refresh token invalide ou expiré"
+// @Failure      500      {object}  dto.ErrorResponse   "Erreur interne"
+// @Router       /auth/refresh [post]
+func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
+	// Try cookie first, fallback to JSON body (backward compat)
+	refreshToken := c.Cookies(h.cookieCfg.Name)
+	if refreshToken == "" {
+		var req dto.RefreshRequest
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid request body",
+			})
+		}
+		refreshToken = req.RefreshToken
+	}
+
+	if refreshToken == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "refresh_token is required",
+		})
+	}
+
+	result, err := h.authService.Refresh(c.Context(), refreshToken)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidRefreshToken) {
+			slog.Debug("refresh failed: invalid token")
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error:   "invalid_token",
+				Message: "invalid or expired refresh token",
+			})
+		}
+		slog.Error("refresh failed", "error", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "refresh_failed",
+			Message: "failed to refresh token",
+		})
+	}
+
+	// Set new HttpOnly cookie with rotated refresh token
+	SetRefreshCookie(c, result.RefreshToken, h.refreshMaxAge, h.cookieCfg)
+
+	return c.JSON(dto.LoginResponse{
+		AccessToken:  result.AccessToken,
+		RefreshToken: result.RefreshToken,
+		ExpiresIn:    result.ExpiresIn,
+	})
+}
+
+// Logout handles POST /api/v1/auth/logout
+// @Summary      Déconnexion
+// @Description  Invalide le refresh token fourni
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      dto.LogoutRequest     true  "Refresh token à invalider"
+// @Success      200      {object}  dto.SuccessResponse   "Déconnexion réussie"
+// @Failure      400      {object}  dto.ErrorResponse     "Requête invalide"
+// @Failure      401      {object}  dto.ErrorResponse     "Non autorisé"
+// @Failure      500      {object}  dto.ErrorResponse     "Erreur interne"
+// @Router       /auth/logout [post]
+func (h *AuthHandler) Logout(c *fiber.Ctx) error {
+	// Try cookie first, fallback to JSON body (backward compat)
+	refreshToken := c.Cookies(h.cookieCfg.Name)
+	if refreshToken == "" {
+		var req dto.LogoutRequest
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid request body",
+			})
+		}
+		refreshToken = req.RefreshToken
+	}
+
+	if refreshToken == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "refresh_token is required",
+		})
+	}
+
+	if err := h.authService.Logout(c.Context(), refreshToken); err != nil {
+		slog.Error("logout failed", "error", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "logout_failed",
+			Message: "failed to logout",
+		})
+	}
+
+	// Clear the refresh token cookie
+	ClearRefreshCookie(c, h.cookieCfg)
+
+	return c.JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "logged out successfully",
+	})
+}
+
+// LogoutAll handles POST /api/v1/auth/logout-all
+// @Summary      Logout all sessions
+// @Description  Invalidates all refresh tokens for the authenticated account
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  dto.SuccessResponse  "All sessions logged out"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      500  {object}  dto.ErrorResponse    "Internal error"
+// @Router       /auth/logout-all [post]
+func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	if err := h.authService.LogoutAll(c.Context(), auth.AccountID); err != nil {
+		slog.Error("logout all failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "logout_failed",
+			Message: "failed to logout all sessions",
+		})
+	}
+
+	// Clear the refresh token cookie
+	ClearRefreshCookie(c, h.cookieCfg)
+
+	return c.JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "all sessions logged out successfully",
+	})
+}
+
+// Me handles GET /api/v1/auth/me
+// @Summary      Informations du compte
+// @Description  Retourne le profil et les limites du plan de l'utilisateur authentifié
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  dto.AccountResponse  "Informations du compte"
+// @Failure      401  {object}  dto.ErrorResponse    "Non autorisé"
+// @Failure      500  {object}  dto.ErrorResponse    "Erreur interne"
+// @Router       /auth/me [get]
+func (h *AuthHandler) Me(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	account, err := h.authService.GetAccount(c.Context(), auth.AccountID)
+	if err != nil {
+		slog.Error("get account failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "fetch_failed",
+			Message: "failed to get account info",
+		})
+	}
+
+	return c.JSON(dto.NewAccountResponse(account))
+}
+
+// Rotate handles POST /api/v1/auth/rotate
+// @Summary      Rotation de l'OSP
+// @Description  Génère un nouvel OSP et invalide toutes les sessions existantes
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  dto.RotateResponse  "Nouvel OSP généré"
+// @Failure      401  {object}  dto.ErrorResponse   "Non autorisé"
+// @Failure      500  {object}  dto.ErrorResponse   "Erreur interne"
+// @Router       /auth/rotate [post]
+func (h *AuthHandler) Rotate(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	osp, err := h.authService.RotateOSP(c.Context(), auth.AccountID)
+	if err != nil {
+		slog.Error("rotate OSP failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "rotate_failed",
+			Message: "failed to rotate OSP",
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"osp":     osp,
+		"message": "OSP rotated successfully. All existing sessions have been invalidated.",
+	})
+}
+
+// Usage handles GET /api/v1/account/usage
+// @Summary      Account usage statistics
+// @Description  Returns current usage statistics including triggers, events, and API requests
+// @Tags         Account
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  dto.UsageResponse  "Usage statistics"
+// @Failure      401  {object}  dto.ErrorResponse  "Unauthorized"
+// @Failure      500  {object}  dto.ErrorResponse  "Internal error"
+// @Router       /account/usage [get]
+func (h *AuthHandler) Usage(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Get usage stats from service
+	usage, err := h.authService.GetUsage(c.Context(), auth.AccountID)
+	if err != nil {
+		slog.Error("get usage failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "fetch_failed",
+			Message: "failed to get usage info",
+		})
+	}
+
+	// Get current RPM from rate limiter
+	currentRPM := 0
+	if h.rateLimiter != nil {
+		read, write, stats, ingest, err := h.rateLimiter.GetCurrentUsage(c.Context(), auth.AccountID)
+		if err == nil {
+			// Use max of all current RPM values
+			currentRPM = maxInt(read, maxInt(write, maxInt(stats, ingest)))
+		}
+	}
+
+	// Build response
+	response := dto.UsageResponse{
+		Period: usage.Period,
+		Triggers: dto.UsageMetric{
+			Current: usage.TriggerCount,
+			Max:     usage.TriggerMax,
+		},
+		Events: dto.UsageMetric{
+			Current: int(usage.EventCount),
+			Max:     int(usage.EventMax),
+		},
+		APIRequests: dto.APIRequestsMetric{
+			CurrentRPM: currentRPM,
+			MaxRPM:     usage.MaxRPM,
+		},
+	}
+
+	return c.JSON(response)
+}
+
+// maxInt returns the maximum of two integers
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}

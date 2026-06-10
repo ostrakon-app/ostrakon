@@ -1,0 +1,150 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/hoka/becounted/internal/core/domain"
+)
+
+type RefreshTokenRepository struct {
+	db *DB
+}
+
+func NewRefreshTokenRepository(db *DB) *RefreshTokenRepository {
+	return &RefreshTokenRepository{db: db}
+}
+
+func (r *RefreshTokenRepository) Create(ctx context.Context, token *domain.RefreshToken) error {
+	query := `
+		INSERT INTO refresh_tokens (id, account_id, token_hash, family_id, generation, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`
+
+	_, err := r.db.Pool.Exec(ctx, query,
+		token.ID,
+		token.AccountID,
+		token.TokenHash,
+		token.FamilyID,
+		token.Generation,
+		token.ExpiresAt,
+		token.CreatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create refresh token: %w", err)
+	}
+
+	return nil
+}
+
+func (r *RefreshTokenRepository) GetByHash(ctx context.Context, hash string) (*domain.RefreshToken, error) {
+	query := `
+		SELECT id, account_id, token_hash, family_id, generation,
+		       expires_at, created_at, revoked_at, rotated_at
+		FROM refresh_tokens
+		WHERE token_hash = $1
+	`
+
+	var token domain.RefreshToken
+	err := r.db.Pool.QueryRow(ctx, query, hash).Scan(
+		&token.ID,
+		&token.AccountID,
+		&token.TokenHash,
+		&token.FamilyID,
+		&token.Generation,
+		&token.ExpiresAt,
+		&token.CreatedAt,
+		&token.RevokedAt,
+		&token.RotatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get refresh token: %w", err)
+	}
+
+	return &token, nil
+}
+
+func (r *RefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
+	query := `DELETE FROM refresh_tokens WHERE id = $1`
+
+	_, err := r.db.Pool.Exec(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete refresh token: %w", err)
+	}
+
+	return nil
+}
+
+func (r *RefreshTokenRepository) DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error {
+	query := `DELETE FROM refresh_tokens WHERE account_id = $1`
+
+	_, err := r.db.Pool.Exec(ctx, query, accountID)
+	if err != nil {
+		return fmt.Errorf("failed to delete refresh tokens: %w", err)
+	}
+
+	return nil
+}
+
+func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context) (int64, error) {
+	query := `DELETE FROM refresh_tokens WHERE expires_at < NOW()`
+
+	result, err := r.db.Pool.Exec(ctx, query)
+	if err != nil {
+		return 0, fmt.Errorf("failed to delete expired tokens: %w", err)
+	}
+
+	return result.RowsAffected(), nil
+}
+
+// MarkRotated marks a token as rotated (used for rotation tracking)
+func (r *RefreshTokenRepository) MarkRotated(ctx context.Context, id uuid.UUID) error {
+	query := `UPDATE refresh_tokens SET rotated_at = NOW() WHERE id = $1`
+
+	_, err := r.db.Pool.Exec(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to mark token as rotated: %w", err)
+	}
+
+	return nil
+}
+
+// RevokeFamily revokes all tokens in a family (for reuse detection security)
+func (r *RefreshTokenRepository) RevokeFamily(ctx context.Context, familyID uuid.UUID) error {
+	query := `
+		UPDATE refresh_tokens
+		SET revoked_at = NOW()
+		WHERE family_id = $1 AND revoked_at IS NULL
+	`
+
+	_, err := r.db.Pool.Exec(ctx, query, familyID)
+	if err != nil {
+		return fmt.Errorf("failed to revoke token family: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteOldRotated deletes rotated tokens older than 24 hours
+// These are kept temporarily for reuse detection
+func (r *RefreshTokenRepository) DeleteOldRotated(ctx context.Context) (int64, error) {
+	query := `
+		DELETE FROM refresh_tokens
+		WHERE rotated_at IS NOT NULL
+		AND rotated_at < NOW() - INTERVAL '24 hours'
+	`
+
+	result, err := r.db.Pool.Exec(ctx, query)
+	if err != nil {
+		return 0, fmt.Errorf("failed to delete old rotated tokens: %w", err)
+	}
+
+	return result.RowsAffected(), nil
+}

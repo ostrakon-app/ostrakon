@@ -1,0 +1,24 @@
+import { TriggerEventsResponse, TriggerEventsParams, MetadataSchemaResponse } from '../../domain/entities/Event';
+import { StatsResponse } from '../../domain/entities/Stats';
+import { EventRepository, StatsParams } from '../../domain/repositories/EventRepository';
+import { eventApi } from '../api/eventApi';
+
+export class EventRepositoryImpl implements EventRepository {
+  async create(triggerId: string, metadata?: Record<string, unknown>): Promise<void> {
+    await eventApi.create(triggerId, metadata);
+  }
+
+  async getStats(triggerId: string, params?: StatsParams): Promise<StatsResponse> {
+    return eventApi.getStats(triggerId, params);
+  }
+
+  async getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {
+    return eventApi.getEvents(triggerId, params);
+  }
+
+  async getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse> {
+    return eventApi.getMetadataSchema(triggerId);
+  }
+}
+
+export const eventRepository = new EventRepositoryImpl();

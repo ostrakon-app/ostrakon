@@ -1,0 +1,1189 @@
+package handler
+
+import (
+	"encoding/json"
+	"fmt"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/core/service"
+)
+
+// EventHandler handles event endpoints
+type EventHandler struct {
+	eventService *service.EventService
+}
+
+// MaxMetadataSize is the maximum allowed size for event metadata (4KB)
+const MaxMetadataSize = 4 * 1024
+
+// NewEventHandler creates a new event handler
+func NewEventHandler(eventService *service.EventService) *EventHandler {
+	return &EventHandler{eventService: eventService}
+}
+
+// Create handles POST /api/v1/triggers/:id/events
+// @Summary      Créer un événement
+// @Description  Ingère un nouvel événement pour le trigger spécifié. Nécessite trigger:hit:{id} ou trigger:hit:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id       path      string                  true  "ID du trigger (UUID)"
+// @Param        request  body      dto.CreateEventRequest  false "Métadonnées de l'événement"
+// @Success      202      {object}  dto.SuccessResponse     "Événement accepté pour traitement"
+// @Failure      400      {object}  dto.ErrorResponse       "Requête invalide"
+// @Failure      401      {object}  dto.ErrorResponse       "Non autorisé"
+// @Failure      403      {object}  dto.ErrorResponse       "Permissions insuffisantes"
+// @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein"
+// @Failure      500      {object}  dto.ErrorResponse       "Erreur interne"
+// @Router       /triggers/{id}/events [post]
+func (h *EventHandler) Create(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse request body
+	var req dto.CreateEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Default empty metadata if not provided
+	if req.Metadata == nil {
+		req.Metadata = json.RawMessage("{}")
+	} else if len(req.Metadata) > MaxMetadataSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "metadata exceeds maximum size of 4KB",
+		})
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		// GeoIP would be populated by middleware if enabled
+	}
+
+	// Ingest event with auth type for SSE broadcast
+	err = h.eventService.Ingest(c.Context(), auth.AccountID, triggerID, req.Metadata, auth.AuthType, opts)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("event ingest failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest event",
+		})
+	}
+
+	// Return 202 Accepted (event queued, not yet persisted)
+	return c.Status(fiber.StatusAccepted).JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "event accepted",
+	})
+}
+
+// MaxBatchSize is the maximum number of events allowed in a single batch request
+const MaxBatchSize = 100
+
+// CreateBatch handles POST /api/v1/triggers/:id/events/batch
+// @Summary      Create batch events
+// @Description  Ingest multiple events for the specified trigger in a single request. Requires trigger:hit:{id} or trigger:hit:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id       path      string                       true  "Trigger ID (UUID)"
+// @Param        request  body      dto.CreateBatchEventRequest  true  "Batch of events"
+// @Success      202      {object}  dto.BatchEventResponse       "Events accepted for processing"
+// @Failure      400      {object}  dto.ErrorResponse            "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse            "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse            "Insufficient permissions"
+// @Failure      404      {object}  dto.ErrorResponse            "Trigger not found"
+// @Failure      503      {object}  dto.ErrorResponse            "Buffer full"
+// @Failure      500      {object}  dto.ErrorResponse            "Internal error"
+// @Router       /triggers/{id}/events/batch [post]
+func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse request body
+	var req dto.CreateBatchEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Validate batch size
+	if len(req.Events) == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "events array is empty",
+		})
+	}
+	if len(req.Events) > MaxBatchSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "batch size exceeds maximum of 100 events",
+		})
+	}
+
+	// Convert events to raw messages
+	events := make([]json.RawMessage, len(req.Events))
+	for i, e := range req.Events {
+		if e.Metadata == nil {
+			events[i] = json.RawMessage("{}")
+		} else if len(e.Metadata) > MaxMetadataSize {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: fmt.Sprintf("event %d: metadata exceeds maximum size of 4KB", i+1),
+			})
+		} else {
+			events[i] = e.Metadata
+		}
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+
+	// Ingest batch with auth type for SSE broadcast
+	accepted, err := h.eventService.IngestBatch(c.Context(), auth.AccountID, triggerID, events, auth.AuthType, opts)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		if errors.Is(err, service.ErrBatchNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "batch_not_allowed",
+				Message: "batch events are not allowed for this trigger (event_mode: click)",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("batch event ingest failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest events",
+		})
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(dto.BatchEventResponse{
+		Accepted: accepted,
+		Total:    len(req.Events),
+	})
+}
+
+// GetStats handles GET /api/v1/triggers/:id/stats
+// @Summary      Obtenir les statistiques
+// @Description  Retourne les statistiques agrégées des événements. Nécessite trigger:read:{id} ou trigger:read:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id        path      string             true   "ID du trigger (UUID)"
+// @Param        from      query     string             false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
+// @Param        to        query     string             false  "Fin (défaut: now). Supporte temps relatif"
+// @Param        interval  query     string             false  "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d"
+// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées"
+// @Success      200       {object}  dto.StatsResponse  "Statistiques des événements"
+// @Failure      400       {object}  dto.ErrorResponse  "Requête ou format de filtre invalide"
+// @Failure      401       {object}  dto.ErrorResponse  "Non autorisé"
+// @Failure      403       {object}  dto.ErrorResponse  "Permissions insuffisantes"
+// @Failure      404       {object}  dto.ErrorResponse  "Trigger non trouvé"
+// @Failure      500       {object}  dto.ErrorResponse  "Erreur interne"
+// @Router       /triggers/{id}/stats [get]
+func (h *EventHandler) GetStats(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.StatsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	// Set defaults
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Interval == "" {
+		req.Interval = "1m"
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	// Get stats
+	result, err := h.eventService.GetStats(c.Context(), auth.AccountID, triggerID, req.From, req.To, req.Interval, filter)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		slog.Error("get stats failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "stats_failed",
+			Message: "failed to get stats",
+		})
+	}
+
+	// Map to response
+	buckets := make([]dto.BucketResponse, len(result.Buckets))
+	for i, b := range result.Buckets {
+		buckets[i] = dto.BucketResponse{
+			Time:  b.Time,
+			Count: b.Count,
+		}
+	}
+
+	return c.JSON(dto.StatsResponse{
+		TriggerID: result.TriggerID,
+		From:      result.From,
+		To:        result.To,
+		Total:     result.Total,
+		Buckets:   buckets,
+	})
+}
+
+// CreatePublic handles POST /api/v1/public/triggers/:id/events
+// @Summary      Créer un événement public
+// @Description  Ingère un événement sur un trigger public (sans authentification)
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id       path      string                  true  "ID du trigger (UUID)"
+// @Param        request  body      dto.CreateEventRequest  false "Métadonnées de l'événement"
+// @Success      202      {object}  dto.SuccessResponse     "Événement accepté"
+// @Failure      400      {object}  dto.ErrorResponse       "Requête invalide"
+// @Failure      403      {object}  dto.ErrorResponse       "Events publics désactivés"
+// @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
+// @Failure      429      {object}  dto.ErrorResponse       "Quota dépassé"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein"
+// @Router       /public/triggers/{id}/events [post]
+func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse request body
+	var req dto.CreateEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Default empty metadata if not provided
+	if req.Metadata == nil {
+		req.Metadata = json.RawMessage("{}")
+	} else if len(req.Metadata) > MaxMetadataSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "metadata exceeds maximum size of 4KB",
+		})
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+
+	// Ingest event using public method
+	err = h.eventService.IngestPublic(c.Context(), triggerID, req.Metadata, opts)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrPublicEventsNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "public events are not enabled for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("public event ingest failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest event",
+		})
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "event accepted",
+	})
+}
+
+// CreatePublicBatch handles POST /api/v1/public/triggers/:id/events/batch
+// @Summary      Create batch public events
+// @Description  Ingest multiple events on a public trigger (without authentication)
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id       path      string                       true  "Trigger ID (UUID)"
+// @Param        request  body      dto.CreateBatchEventRequest  true  "Batch of events"
+// @Success      202      {object}  dto.BatchEventResponse       "Events accepted"
+// @Failure      400      {object}  dto.ErrorResponse            "Invalid request"
+// @Failure      403      {object}  dto.ErrorResponse            "Public events disabled"
+// @Failure      404      {object}  dto.ErrorResponse            "Trigger not found"
+// @Failure      429      {object}  dto.ErrorResponse            "Quota exceeded"
+// @Failure      503      {object}  dto.ErrorResponse            "Buffer full"
+// @Router       /public/triggers/{id}/events/batch [post]
+func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse request body
+	var req dto.CreateBatchEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Validate batch size
+	if len(req.Events) == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "events array is empty",
+		})
+	}
+	if len(req.Events) > MaxBatchSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "batch size exceeds maximum of 100 events",
+		})
+	}
+
+	// Convert events to raw messages
+	events := make([]json.RawMessage, len(req.Events))
+	for i, e := range req.Events {
+		if e.Metadata == nil {
+			events[i] = json.RawMessage("{}")
+		} else if len(e.Metadata) > MaxMetadataSize {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: fmt.Sprintf("event %d: metadata exceeds maximum size of 4KB", i+1),
+			})
+		} else {
+			events[i] = e.Metadata
+		}
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+
+	// Ingest batch using public method
+	accepted, err := h.eventService.IngestPublicBatch(c.Context(), triggerID, events, opts)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrBatchNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "batch_not_allowed",
+				Message: "batch events are not allowed for this trigger (event_mode: click)",
+			})
+		}
+		if errors.Is(err, service.ErrPublicEventsNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "public events are not enabled for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("public batch event ingest failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest events",
+		})
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(dto.BatchEventResponse{
+		Accepted: accepted,
+		Total:    len(req.Events),
+	})
+}
+
+// GetStatsPublic handles GET /api/v1/public/triggers/:id/stats
+// @Summary      Obtenir les statistiques publiques
+// @Description  Retourne les statistiques d'un trigger public (sans authentification)
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id        path      string             true   "ID du trigger (UUID)"
+// @Param        from      query     string             false  "Début (défaut: now-1h)"
+// @Param        to        query     string             false  "Fin (défaut: now)"
+// @Param        interval  query     string             false  "Intervalle (défaut: 1m)"
+// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées"
+// @Success      200       {object}  dto.StatsResponse  "Statistiques des événements"
+// @Failure      400       {object}  dto.ErrorResponse  "Requête invalide"
+// @Failure      404       {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
+// @Router       /public/triggers/{id}/stats [get]
+func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.StatsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	// Set defaults
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Interval == "" {
+		req.Interval = "1m"
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	// Get stats using public method
+	result, err := h.eventService.GetStatsPublic(c.Context(), triggerID, req.From, req.To, req.Interval, filter)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		slog.Error("get public stats failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "stats_failed",
+			Message: "failed to get stats",
+		})
+	}
+
+	// Map to response
+	buckets := make([]dto.BucketResponse, len(result.Buckets))
+	for i, b := range result.Buckets {
+		buckets[i] = dto.BucketResponse{
+			Time:  b.Time,
+			Count: b.Count,
+		}
+	}
+
+	return c.JSON(dto.StatsResponse{
+		TriggerID: result.TriggerID,
+		From:      result.From,
+		To:        result.To,
+		Total:     result.Total,
+		Buckets:   buckets,
+	})
+}
+
+// CreatePublicBySlug handles POST /api/v1/public/trigger/:slug
+// @Summary Create event by public trigger slug
+// @Description Create a single event on a public trigger using its slug
+// @Tags Public
+// @Accept json
+// @Produce json
+// @Param slug path string true "Trigger slug"
+// @Param event body dto.CreateEventRequest true "Event data"
+// @Success 202 {object} dto.SuccessResponse "Event accepted"
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 429 {object} dto.ErrorResponse
+// @Router /public/trigger/{slug} [post]
+func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+	if slug == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "slug is required",
+		})
+	}
+
+	var req dto.CreateEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Default empty metadata if not provided
+	if req.Metadata == nil {
+		req.Metadata = json.RawMessage("{}")
+	} else if len(req.Metadata) > MaxMetadataSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "metadata exceeds maximum size of 4KB",
+		})
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+
+	if err := h.eventService.IngestPublicBySlug(c.Context(), slug, req.Metadata, opts); err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		if errors.Is(err, service.ErrPublicEventsNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "public events not allowed on this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("create public event by slug failed", "error", err, "slug", slug)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest event",
+		})
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "event accepted",
+	})
+}
+
+// CreatePublicBatchBySlug handles POST /api/v1/public/trigger/:slug/batch
+// @Summary Create batch events by public trigger slug
+// @Description Create multiple events on a public trigger using its slug
+// @Tags Public
+// @Accept json
+// @Produce json
+// @Param slug path string true "Trigger slug"
+// @Param events body dto.CreateBatchEventRequest true "Batch events data"
+// @Success 202 {object} dto.BatchEventResponse "Events accepted"
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 429 {object} dto.ErrorResponse
+// @Router /public/trigger/{slug}/batch [post]
+func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+	if slug == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "slug is required",
+		})
+	}
+
+	var req dto.CreateBatchEventRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	// Validate batch size
+	if len(req.Events) == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "events array is empty",
+		})
+	}
+	if len(req.Events) > MaxBatchSize {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "batch size exceeds maximum of 100 events",
+		})
+	}
+
+	// Convert events to raw messages
+	events := make([]json.RawMessage, len(req.Events))
+	for i, e := range req.Events {
+		if e.Metadata == nil {
+			events[i] = json.RawMessage("{}")
+		} else if len(e.Metadata) > MaxMetadataSize {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: fmt.Sprintf("event %d: metadata exceeds maximum size of 4KB", i+1),
+			})
+		} else {
+			events[i] = e.Metadata
+		}
+	}
+
+	// Extract client info for default metadata
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+
+	accepted, err := h.eventService.IngestPublicBatchBySlug(c.Context(), slug, events, opts)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		if errors.Is(err, service.ErrPublicEventsNotAllowed) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "public events not allowed on this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrBatchNotAllowed) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "batch_not_allowed",
+				Message: "batch events not allowed on this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
+			})
+		}
+		if errors.Is(err, service.ErrBufferFull) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "buffer_full",
+				Message: "event buffer is full, try again later",
+			})
+		}
+		slog.Error("create public batch events by slug failed", "error", err, "slug", slug)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "ingest_failed",
+			Message: "failed to ingest events",
+		})
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(dto.BatchEventResponse{
+		Accepted: accepted,
+		Total:    len(req.Events),
+	})
+}
+
+// GetEvents handles GET /api/v1/triggers/:id/events
+// @Summary      Lister les événements
+// @Description  Retourne une liste paginée d'événements pour un trigger. Nécessite trigger:read:{id} ou trigger:read:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id      path      string                    true   "ID du trigger (UUID)"
+// @Param        from    query     string                    false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
+// @Param        to      query     string                    false  "Fin (défaut: now). Supporte temps relatif"
+// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées"
+// @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
+// @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
+// @Param        cursor  query     string                    false  "Curseur pour pagination (timestamp RFC3339)"
+// @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
+// @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
+// @Failure      401     {object}  dto.ErrorResponse         "Non autorisé"
+// @Failure      403     {object}  dto.ErrorResponse         "Permissions insuffisantes"
+// @Failure      404     {object}  dto.ErrorResponse         "Trigger non trouvé"
+// @Failure      500     {object}  dto.ErrorResponse         "Erreur interne"
+// @Router       /triggers/{id}/events [get]
+func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.EventsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	// Set defaults
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Sort == "" {
+		req.Sort = "desc"
+	}
+	if req.Limit <= 0 {
+		req.Limit = 100
+	}
+	if req.Limit > 1000 {
+		req.Limit = 1000
+	}
+
+	// Validate sort order
+	if req.Sort != "asc" && req.Sort != "desc" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "sort must be 'asc' or 'desc'",
+		})
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	// Parse cursor if provided
+	var cursor *time.Time
+	if req.Cursor != "" {
+		t, err := time.Parse(time.RFC3339Nano, req.Cursor)
+		if err != nil {
+			// Try RFC3339 without nanoseconds
+			t, err = time.Parse(time.RFC3339, req.Cursor)
+			if err != nil {
+				return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+					Error:   "invalid_request",
+					Message: "invalid cursor format (use RFC3339)",
+				})
+			}
+		}
+		cursor = &t
+	}
+
+	// Get events
+	result, err := h.eventService.GetEvents(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		slog.Error("get events failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "events_failed",
+			Message: "failed to get events",
+		})
+	}
+
+	return c.JSON(dto.NewEventsListResponse(result))
+}
+
+// GetEventsPublic handles GET /api/v1/public/triggers/:id/events
+// @Summary      Lister les événements publics
+// @Description  Retourne une liste paginée d'événements pour un trigger public (sans authentification)
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id      path      string                    true   "ID du trigger (UUID)"
+// @Param        from    query     string                    false  "Début (défaut: now-1h)"
+// @Param        to      query     string                    false  "Fin (défaut: now)"
+// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées"
+// @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
+// @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
+// @Param        cursor  query     string                    false  "Curseur pour pagination (timestamp RFC3339)"
+// @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
+// @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
+// @Failure      404     {object}  dto.ErrorResponse         "Trigger non trouvé ou non public"
+// @Router       /public/triggers/{id}/events [get]
+func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.EventsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	// Set defaults
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Sort == "" {
+		req.Sort = "desc"
+	}
+	if req.Limit <= 0 {
+		req.Limit = 100
+	}
+	if req.Limit > 1000 {
+		req.Limit = 1000
+	}
+
+	// Validate sort order
+	if req.Sort != "asc" && req.Sort != "desc" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "sort must be 'asc' or 'desc'",
+		})
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	// Parse cursor if provided
+	var cursor *time.Time
+	if req.Cursor != "" {
+		t, err := time.Parse(time.RFC3339Nano, req.Cursor)
+		if err != nil {
+			// Try RFC3339 without nanoseconds
+			t, err = time.Parse(time.RFC3339, req.Cursor)
+			if err != nil {
+				return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+					Error:   "invalid_request",
+					Message: "invalid cursor format (use RFC3339)",
+				})
+			}
+		}
+		cursor = &t
+	}
+
+	// Get events using public method
+	result, err := h.eventService.GetEventsPublic(c.Context(), triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		slog.Error("get public events failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "events_failed",
+			Message: "failed to get events",
+		})
+	}
+
+	return c.JSON(dto.NewEventsListResponse(result))
+}
+
+// GetMetadataSchema handles GET /api/v1/triggers/:id/metadata
+// @Summary      Get event metadata schema
+// @Description  Returns discovered metadata fields and their inferred types from events of a trigger
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id   path      string                      true  "Trigger ID (UUID)"
+// @Success      200  {object}  dto.MetadataSchemaResponse  "Metadata schema with field types"
+// @Failure      400  {object}  dto.ErrorResponse           "Invalid request"
+// @Failure      401  {object}  dto.ErrorResponse           "Unauthorized"
+// @Failure      403  {object}  dto.ErrorResponse           "Insufficient permissions"
+// @Failure      404  {object}  dto.ErrorResponse           "Trigger not found"
+// @Failure      500  {object}  dto.ErrorResponse           "Internal error"
+// @Router       /triggers/{id}/metadata [get]
+func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Get metadata schema
+	fields, total, err := h.eventService.GetMetadataSchema(c.Context(), auth.AccountID, triggerID)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		slog.Error("get metadata schema failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "metadata_schema_failed",
+			Message: "failed to get metadata schema",
+		})
+	}
+
+	return c.JSON(dto.NewMetadataSchemaResponse(triggerID, fields, total))
+}
+
+// GetMetadataSchemaPublic handles GET /api/v1/public/triggers/:id/metadata
+// @Summary      Get public event metadata schema
+// @Description  Returns discovered metadata fields and their inferred types from events of a public trigger
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id   path      string                      true  "Trigger ID (UUID)"
+// @Success      200  {object}  dto.MetadataSchemaResponse  "Metadata schema with field types"
+// @Failure      400  {object}  dto.ErrorResponse           "Invalid request"
+// @Failure      404  {object}  dto.ErrorResponse           "Trigger not found or not public"
+// @Failure      500  {object}  dto.ErrorResponse           "Internal error"
+// @Router       /public/triggers/{id}/metadata [get]
+func (h *EventHandler) GetMetadataSchemaPublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Get metadata schema using public method
+	fields, total, err := h.eventService.GetMetadataSchemaPublic(c.Context(), triggerID)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		slog.Error("get public metadata schema failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "metadata_schema_failed",
+			Message: "failed to get metadata schema",
+		})
+	}
+
+	return c.JSON(dto.NewMetadataSchemaResponse(triggerID, fields, total))
+}

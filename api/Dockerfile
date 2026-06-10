@@ -1,0 +1,61 @@
+# Build stage
+FROM golang:1.25-alpine AS builder
+
+WORKDIR /app
+
+# Install git for go mod download
+RUN apk add --no-cache git
+
+# Download dependencies first (better caching)
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Install swag CLI tool
+RUN go install github.com/swaggo/swag/cmd/swag@latest
+
+# Copy source code
+COPY . .
+
+# Generate swagger documentation
+RUN swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
+
+# Build the binary (compile entire package, not just main.go)
+ARG TARGETARCH=amd64
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -ldflags="-w -s" -o /app/bin/api ./cmd/api
+
+# Runtime stage
+FROM alpine:3.19
+
+# Install ca-certificates for HTTPS and tzdata for timezones
+RUN apk --no-cache add ca-certificates tzdata
+
+# Create non-root user
+RUN addgroup -g 1000 app && adduser -u 1000 -G app -s /bin/sh -D app
+
+WORKDIR /app
+
+# Copy binary from builder
+COPY --from=builder /app/bin/api .
+
+# Copy entrypoint script
+COPY entrypoint.sh ./entrypoint.sh
+RUN chmod +x entrypoint.sh
+
+# Create data directory for GeoIP
+RUN mkdir -p /data
+
+# Change ownership
+RUN chown -R app:app /app /data
+
+# Switch to non-root user
+USER app
+
+# Expose API port
+EXPOSE 3000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -q --spider http://localhost:3000/health || exit 1
+
+# Run entrypoint (migrations + app)
+ENTRYPOINT ["./entrypoint.sh"]

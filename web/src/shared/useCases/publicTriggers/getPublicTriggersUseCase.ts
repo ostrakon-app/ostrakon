@@ -1,0 +1,71 @@
+import {
+  PublicTriggerListParams,
+  PublicTriggerWithStats,
+} from '@/domain/entities/Trigger';
+import { enrichPublicTriggerWithStats } from '@/domain/models/publicTriggerModel';
+import { PublicTriggerRepository } from '@/domain/repositories/PublicTriggerRepository';
+import { TimeRange, TIME_RANGE_TO_FROM, TIME_RANGE_TO_INTERVAL } from '@/shared/constants/config';
+
+export interface PublicTriggersWithPagination {
+  triggers: PublicTriggerWithStats[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface GetPublicTriggersOptions {
+  params?: PublicTriggerListParams;
+  timeRange?: TimeRange;
+}
+
+export const getPublicTriggersUseCase = (
+  publicTriggerRepository: PublicTriggerRepository
+) => {
+  return async (
+    options?: GetPublicTriggersOptions | PublicTriggerListParams,
+    statsInterval?: string
+  ): Promise<PublicTriggersWithPagination> => {
+    // Support both old signature (params, statsInterval) and new signature (options)
+    let params: PublicTriggerListParams | undefined;
+    let timeRange: TimeRange | undefined;
+
+    if (options && 'params' in options) {
+      // New signature with options object
+      params = options.params;
+      timeRange = options.timeRange;
+    } else {
+      // Legacy signature
+      params = options as PublicTriggerListParams | undefined;
+    }
+
+    const response = await publicTriggerRepository.getAll(params);
+
+    // Calculate stats params based on timeRange
+    const interval = timeRange && timeRange !== 'custom' ? TIME_RANGE_TO_INTERVAL[timeRange] : (statsInterval || '1h');
+    const from = timeRange && timeRange !== 'custom' ? TIME_RANGE_TO_FROM[timeRange] : undefined;
+
+    const triggersWithStats = await Promise.all(
+      response.triggers.map(async (trigger) => {
+        try {
+          const stats = await publicTriggerRepository.getStats(trigger.id, {
+            interval,
+            from,
+          });
+          return enrichPublicTriggerWithStats(trigger, stats.buckets);
+        } catch {
+          console.warn(`Failed to fetch stats for public trigger ${trigger.id}`);
+          return enrichPublicTriggerWithStats(trigger, []);
+        }
+      })
+    );
+
+    return {
+      triggers: triggersWithStats,
+      total: response.total,
+      limit: response.limit,
+      offset: response.offset,
+      hasMore: response.offset + response.triggers.length < response.total,
+    };
+  };
+};

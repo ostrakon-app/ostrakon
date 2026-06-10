@@ -1,0 +1,221 @@
+package telemetry
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/gofiber/adaptor/v2"
+	"github.com/gofiber/fiber/v2"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+var (
+	// HTTP metrics
+	httpRequestsTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "becounted_http_requests_total",
+			Help: "Total number of HTTP requests",
+		},
+		[]string{"method", "path", "status"},
+	)
+
+	httpRequestDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "becounted_http_request_duration_seconds",
+			Help:    "HTTP request duration in seconds",
+			Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10},
+		},
+		[]string{"method", "path"},
+	)
+
+	// Buffer metrics
+	bufferSize = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "becounted_event_buffer_size",
+			Help: "Current number of events in the buffer",
+		},
+	)
+
+	bufferCapacity = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "becounted_event_buffer_capacity",
+			Help: "Maximum capacity of the event buffer",
+		},
+	)
+
+	eventsIngested = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_events_ingested_total",
+			Help: "Total number of events ingested",
+		},
+	)
+
+	eventsFlushed = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_events_flushed_total",
+			Help: "Total number of events flushed to database",
+		},
+	)
+
+	eventsDropped = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_events_dropped_total",
+			Help: "Total number of events dropped due to buffer full",
+		},
+	)
+
+	// Auth metrics
+	authAttempts = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "becounted_auth_attempts_total",
+			Help: "Total number of authentication attempts",
+		},
+		[]string{"type", "result"},
+	)
+
+	// Rate limit metrics
+	rateLimitHits = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_rate_limit_hits_total",
+			Help: "Total number of rate limit hits",
+		},
+	)
+
+	// Database metrics
+	dbQueryDuration = promauto.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "becounted_db_query_duration_seconds",
+			Help:    "Database query duration in seconds",
+			Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1},
+		},
+		[]string{"operation"},
+	)
+
+	// SSE metrics
+	sseActiveConnections = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "becounted_sse_active_connections",
+			Help: "Current number of active SSE connections",
+		},
+	)
+
+	sseMessagesSent = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_sse_messages_sent_total",
+			Help: "Total number of SSE messages sent",
+		},
+	)
+
+	sseMessagesDropped = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_sse_messages_dropped_total",
+			Help: "Total number of SSE messages dropped due to slow consumers",
+		},
+	)
+
+	sseSubscriptionsByTrigger = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "becounted_sse_subscriptions_by_trigger",
+			Help: "Number of SSE subscriptions per trigger",
+		},
+		[]string{"trigger_id"},
+	)
+)
+
+// Metrics holds metric recording functions
+type Metrics struct{}
+
+// NewMetrics creates a new metrics instance
+func NewMetrics() *Metrics {
+	return &Metrics{}
+}
+
+// Middleware returns a Fiber middleware for HTTP metrics
+func (m *Metrics) Middleware() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		start := time.Now()
+		method := c.Method()
+		path := c.Route().Path
+
+		err := c.Next()
+
+		duration := time.Since(start).Seconds()
+		status := strconv.Itoa(c.Response().StatusCode())
+
+		httpRequestsTotal.WithLabelValues(method, path, status).Inc()
+		httpRequestDuration.WithLabelValues(method, path).Observe(duration)
+
+		return err
+	}
+}
+
+// MetricsHandler returns a handler for the /metrics endpoint
+func (m *Metrics) Handler() fiber.Handler {
+	return adaptor.HTTPHandler(promhttp.Handler())
+}
+
+// RecordBufferSize records the current buffer size
+func RecordBufferSize(size int) {
+	bufferSize.Set(float64(size))
+}
+
+// SetBufferCapacity sets the buffer capacity metric
+func SetBufferCapacity(capacity int) {
+	bufferCapacity.Set(float64(capacity))
+}
+
+// RecordEventIngested increments the events ingested counter
+func RecordEventIngested() {
+	eventsIngested.Inc()
+}
+
+// RecordEventsFlushed increments the events flushed counter
+func RecordEventsFlushed(count int) {
+	eventsFlushed.Add(float64(count))
+}
+
+// RecordEventDropped increments the events dropped counter
+func RecordEventDropped() {
+	eventsDropped.Inc()
+}
+
+// RecordAuthAttempt records an authentication attempt
+func RecordAuthAttempt(authType string, success bool) {
+	result := "success"
+	if !success {
+		result = "failure"
+	}
+	authAttempts.WithLabelValues(authType, result).Inc()
+}
+
+// RecordRateLimitHit records a rate limit hit
+func RecordRateLimitHit() {
+	rateLimitHits.Inc()
+}
+
+// RecordDBQuery records a database query duration
+func RecordDBQuery(operation string, duration time.Duration) {
+	dbQueryDuration.WithLabelValues(operation).Observe(duration.Seconds())
+}
+
+// RecordSSEConnection increments/decrements the active SSE connections gauge
+func RecordSSEConnection(delta int) {
+	sseActiveConnections.Add(float64(delta))
+}
+
+// RecordSSEMessageSent increments the SSE messages sent counter
+func RecordSSEMessageSent() {
+	sseMessagesSent.Inc()
+}
+
+// RecordSSEMessageDropped increments the SSE messages dropped counter
+func RecordSSEMessageDropped() {
+	sseMessagesDropped.Inc()
+}
+
+// RecordSSESubscription updates the subscription count for a trigger
+func RecordSSESubscription(triggerID string, count int) {
+	sseSubscriptionsByTrigger.WithLabelValues(triggerID).Set(float64(count))
+}

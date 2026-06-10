@@ -1,0 +1,33 @@
+{
+  "placeholder": "Type a command or search...",
+  "noResults": "No results found.",
+  "current": "Current",
+  "navigate": "Navigate",
+  "select": "Select",
+  "toggle": "Toggle",
+  "esc": "esc",
+  "ctrl": "Ctrl",
+  "keyK": "K",
+  "groups": {
+    "navigation": "Navigation",
+    "actions": "Quick Actions",
+    "themes": "Themes",
+    "language": "Language",
+    "settingsQuick": "Settings",
+    "docsGuides": "Guides",
+    "docsApi": "API Reference"
+  },
+  "commands": {
+    "dashboard": "Dashboard",
+    "explore": "Explore",
+    "settings": "Settings",
+    "docs": "Documentation",
+    "createTrigger": "Create Trigger",
+    "createApiKey": "Create API Key",
+    "settingsAccount": "Account",
+    "settingsAppearance": "Appearance",
+    "settingsSecurity": "Security",
+    "settingsApiKeys": "API Keys",
+    "settingsDateFormat": "Date Format"
+  }
+}

@@ -1,0 +1,238 @@
+package worker
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
+)
+
+// IngestWorker handles async event ingestion with batching
+type IngestWorker struct {
+	eventChan   chan *domain.Event
+	repo        port.EventRepository
+	broadcaster port.Broadcaster
+	batchSize   int
+	bufferSize  int
+	flushInt    time.Duration
+	workers     int
+	wg          sync.WaitGroup
+	ctx         context.Context
+	cancel      context.CancelFunc
+}
+
+// NewIngestWorker creates a new ingest worker
+func NewIngestWorker(repo port.EventRepository, cfg config.BufferConfig) *IngestWorker {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &IngestWorker{
+		eventChan:  make(chan *domain.Event, cfg.Size),
+		repo:       repo,
+		batchSize:  cfg.BatchSize,
+		bufferSize: cfg.Size,
+		flushInt:   cfg.FlushInterval,
+		workers:    cfg.Workers,
+		ctx:        ctx,
+		cancel:     cancel,
+	}
+}
+
+// WithBroadcaster sets the broadcaster for real-time event distribution
+func (w *IngestWorker) WithBroadcaster(b port.Broadcaster) *IngestWorker {
+	w.broadcaster = b
+	return w
+}
+
+// Start starts the worker pool
+func (w *IngestWorker) Start() {
+	telemetry.SetBufferCapacity(w.bufferSize)
+	for i := 0; i < w.workers; i++ {
+		w.wg.Add(1)
+		go w.worker(i)
+	}
+	slog.Info("ingest workers started", "count", w.workers)
+}
+
+// Push adds an event to the buffer (non-blocking if buffer has space)
+func (w *IngestWorker) Push(event *domain.Event) bool {
+	select {
+	case w.eventChan <- event:
+		return true
+	default:
+		// Buffer full, drop event
+		slog.Warn("event buffer full, dropping event")
+		telemetry.RecordEventDropped()
+		return false
+	}
+}
+
+// Shutdown gracefully stops the workers and flushes remaining events
+func (w *IngestWorker) Shutdown(timeout time.Duration) {
+	slog.Info("shutting down ingest workers...")
+
+	// Signal workers to stop accepting new events
+	w.cancel()
+
+	// Close channel to signal workers to drain and exit
+	close(w.eventChan)
+
+	// Wait for workers to finish with timeout
+	done := make(chan struct{})
+	go func() {
+		w.wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		slog.Info("ingest workers shut down gracefully")
+	case <-time.After(timeout):
+		slog.Warn("ingest workers shutdown timed out")
+	}
+}
+
+// BufferLen returns the current buffer length
+func (w *IngestWorker) BufferLen() int {
+	return len(w.eventChan)
+}
+
+// workerWithBackoff wraps worker with panic recovery and exponential backoff
+func (w *IngestWorker) workerWithBackoff(id int, restartCount int) {
+	const maxRestarts = 5
+	const baseBackoff = 100 * time.Millisecond
+
+	defer w.wg.Done()
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("ingest worker panicked", "worker", id, "panic", r, "restart_count", restartCount)
+
+
+			// Do not restart during shutdown — prevents infinite panic loop on closed channel
+			if w.ctx.Err() != nil {
+				slog.Info("not restarting panicked worker, context cancelled", "worker", id)
+				return
+			}
+			if restartCount >= maxRestarts {
+				slog.Error("ingest worker exceeded max restarts, not restarting",
+					"worker", id, "max_restarts", maxRestarts)
+				return
+			}
+
+			// Exponential backoff before restart
+			backoff := baseBackoff * time.Duration(1<<restartCount) // 100ms, 200ms, 400ms, 800ms, 1.6s
+			slog.Info("restarting ingest worker after backoff",
+				"worker", id, "backoff", backoff, "restart_count", restartCount+1)
+			time.Sleep(backoff)
+
+			w.wg.Add(1)
+			go w.workerWithBackoff(id, restartCount+1)
+		}
+	}()
+
+	w.workerLoop(id)
+}
+
+func (w *IngestWorker) worker(id int) {
+	w.workerWithBackoff(id, 0)
+}
+
+func (w *IngestWorker) workerLoop(id int) {
+
+	batch := make([]*domain.Event, 0, w.batchSize)
+	ticker := time.NewTicker(w.flushInt)
+	defer ticker.Stop()
+
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+
+		count := len(batch)
+		const maxRetries = 3
+		var lastErr error
+
+		// Retry with exponential backoff
+		for attempt := 0; attempt < maxRetries; attempt++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			err := w.repo.BulkInsert(ctx, batch)
+			cancel()
+
+			if err == nil {
+				slog.Debug("flushed events", "worker", id, "count", count)
+				telemetry.RecordEventsFlushed(count)
+
+				// Broadcast events to SSE clients after successful insert
+				// Use PublishBatchAggregated to send ONE message per trigger instead of N messages
+				if w.broadcaster != nil {
+					// Create a copy of batch for async broadcast
+					eventsCopy := make([]*domain.Event, len(batch))
+					copy(eventsCopy, batch)
+					go func() {
+						// SECURITY: Add timeout to prevent goroutine leaks if broadcast hangs
+						ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer cancel()
+						if err := w.broadcaster.PublishBatchAggregated(ctx, eventsCopy); err != nil {
+							slog.Error("failed to broadcast events", "worker", id, "count", len(eventsCopy), "error", err)
+						}
+					}()
+				}
+				batch = batch[:0]
+				telemetry.RecordBufferSize(len(w.eventChan))
+				return
+			}
+
+			lastErr = err
+			backoff := time.Duration(1<<attempt) * 100 * time.Millisecond // 100ms, 200ms, 400ms
+			slog.Warn("flush failed, retrying", "worker", id, "attempt", attempt+1, "backoff", backoff, "error", err)
+			time.Sleep(backoff)
+		}
+
+		// All retries failed - log and record dropped events
+		slog.Error("flush failed after all retries, dropping events",
+			"worker", id, "count", count, "error", lastErr)
+		for range batch {
+			telemetry.RecordEventDropped()
+		}
+		batch = batch[:0]
+		telemetry.RecordBufferSize(len(w.eventChan))
+	}
+
+	for {
+		select {
+		case event, ok := <-w.eventChan:
+			if !ok {
+				// Channel closed, flush remaining and exit
+				flush()
+				return
+			}
+
+			batch = append(batch, event)
+			if len(batch) >= w.batchSize {
+				flush()
+			}
+
+		case <-ticker.C:
+			flush()
+
+		case <-w.ctx.Done():
+			// Context cancelled, drain remaining events from channel
+			for event := range w.eventChan {
+				batch = append(batch, event)
+				if len(batch) >= w.batchSize {
+					flush()
+				}
+			}
+			flush()
+			return
+		}
+	}
+}
+
+func (w *IngestWorker) startWorker(id int) {
+	w.wg.Add(1)
+	go w.worker(id)
+}

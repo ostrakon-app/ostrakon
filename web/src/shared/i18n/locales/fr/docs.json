@@ -1,0 +1,111 @@
+{
+  "overview": {
+    "title": "Documentation BeCounted",
+    "subtitle": "Service de tracking d'événements avec authentification OSP (One Single Password)",
+    "quickStart": {
+      "title": "Démarrage rapide",
+      "description": "Commencez à tracker vos événements en quelques minutes.",
+      "button": "Commencer"
+    },
+    "guides": "Guides",
+    "apiReference": "Référence API",
+    "infoCards": {
+      "authentication": {
+        "title": "Authentification",
+        "description": "OSP (One Single Password) ou clés API pour l'authentification"
+      },
+      "realtime": {
+        "title": "Temps réel",
+        "description": "Server-Sent Events (SSE) pour les mises à jour en temps réel"
+      },
+      "multiTenant": {
+        "title": "Multi-tenant",
+        "description": "Organisations et équipes avec contrôle d'accès par rôles"
+      }
+    },
+    "baseUrl": {
+      "title": "URL de base",
+      "url": "/api/v1"
+    },
+    "guideDescriptions": {
+      "getting-started": "Créez votre premier trigger et commencez à tracker",
+      "authentication": "Comprendre le système OSP et les tokens JWT",
+      "api-keys": "Gérer les clés API pour l'accès programmatique",
+      "triggers": "Créer et gérer vos triggers d'événements",
+      "events": "Streaming en temps réel avec SSE"
+    }
+  },
+  "sidebar": {
+    "overview": "Vue d'ensemble",
+    "guides": "Guides",
+    "apiReference": "Référence API",
+    "schemas": "Schemas"
+  },
+  "guide": {
+    "notFound": {
+      "title": "Guide introuvable",
+      "description": "Le guide \"{{slug}}\" n'a pas pu être chargé.",
+      "backLink": "Retour à la documentation"
+    },
+    "breadcrumb": {
+      "docs": "Docs",
+      "guides": "Guides"
+    }
+  },
+  "api": {
+    "errorLoading": "Erreur lors du chargement de la spécification API",
+    "selectSection": "Sélectionnez une section API",
+    "noEndpoints": {
+      "title": "Aucun endpoint trouvé",
+      "description": "Aucun endpoint trouvé pour le tag \"{{tag}}\"",
+      "backLink": "Retour à la vue d'ensemble"
+    },
+    "endpointCount": "{{count}} endpoint",
+    "endpointCount_plural": "{{count}} endpoints",
+    "tagDescriptions": {
+      "Auth": "Authentification avec One-Shot Password (OSP) et gestion des sessions JWT",
+      "API Keys": "Créer et gérer les clés API pour l'accès programmatique",
+      "Triggers": "Créer, modifier et supprimer des triggers d'événements",
+      "Events": "Envoyer des événements et récupérer des statistiques",
+      "Tenants": "Gestion des organisations et espaces de travail",
+      "Tenant Members": "Gérer les membres d'une organisation",
+      "Tenant Invitations": "Inviter des membres à rejoindre une organisation",
+      "Sharing": "Partager l'accès aux triggers avec d'autres utilisateurs",
+      "Public": "Endpoints publics accessibles sans authentification",
+      "SSE": "Server-Sent Events pour le streaming en temps réel",
+      "System": "Endpoints système (health check, etc.)"
+    },
+    "endpointsFor": "Endpoints pour {{tag}}"
+  },
+  "endpoint": {
+    "description": "Description",
+    "parameters": "Paramètres",
+    "requestBody": "Corps de la requête",
+    "response": "Réponse",
+    "example": "Exemple",
+    "responseCodes": "Codes de réponse",
+    "required": "requis",
+    "bearer": "Bearer",
+    "apiKey": "Clé API"
+  },
+  "schema": {
+    "errorLoading": "Erreur lors du chargement des schemas",
+    "title": "Schemas",
+    "subtitle": "Data Transfer Objects (DTOs) utilisés par l'API",
+    "searchPlaceholder": "Rechercher des schemas...",
+    "totalSchemas": "{{count}} schemas au total",
+    "matching": "{{count}} correspondants",
+    "properties": "{{count}} propriétés",
+    "noMatch": "Aucun schema ne correspond à \"{{query}}\"",
+    "maxDepthReached": "(profondeur max atteinte)",
+    "noProperties": "Aucune propriété",
+    "categories": {
+      "authentication": "Authentification",
+      "triggers": "Triggers",
+      "events": "Événements",
+      "tenants": "Tenants",
+      "apiKeys": "Clés API",
+      "other": "Autres"
+    }
+  }
+}

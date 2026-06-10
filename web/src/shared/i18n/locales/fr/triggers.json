@@ -1,0 +1,284 @@
+{
+  "groups": {
+    "title": "Groupes",
+    "create": {
+      "title": "Nouveau groupe",
+      "name": "Nom du groupe",
+      "namePlaceholder": "ex. Télémétrie Claude Code",
+      "color": "Couleur",
+      "icon": "Icône",
+      "iconPlaceholder": "ex. folder, bot, zap",
+      "submit": "Créer le groupe",
+      "cancel": "Annuler",
+      "createNew": "Créer un nouveau groupe...",
+      "success": "Groupe créé",
+      "error": "Échec de la création du groupe"
+    },
+    "card": {
+      "triggers": "{{count}} trigger(s)",
+      "totalEvents": "Total événements"
+    },
+    "details": {
+      "title": "Détails du groupe",
+      "triggers": "Triggers",
+      "stats": "Statistiques",
+      "noTriggers": "Aucun trigger dans ce groupe.",
+      "settings": "Paramètres"
+    },
+    "settings": {
+      "title": "Paramètres du groupe",
+      "general": {
+        "title": "Général",
+        "subtitle": "Modifiez les informations de base du groupe."
+      },
+      "members": {
+        "title": "Triggers",
+        "subtitle": "Gérez les triggers de ce groupe."
+      },
+      "danger": {
+        "title": "Zone de danger",
+        "delete": "Supprimer le groupe",
+        "deleteDescription": "Les triggers seront dégroupés, pas supprimés.",
+        "deleteConfirm": "Voulez-vous vraiment supprimer ce groupe ?"
+      },
+      "save": "Enregistrer",
+      "cancel": "Annuler"
+    }
+  },
+  "card": {
+    "fireEvent": "Déclencher",
+    "viewDetails": "Voir les détails",
+    "totalEvents": "Total Events",
+    "totalEventsAllTime": "Events totaux",
+    "mode": "Mode",
+    "eventsCount": "{{count}} événements"
+  },
+  "create": {
+    "title": "Nouveau Trigger",
+    "name": "Nom du Trigger",
+    "namePlaceholder": "ex: Lire un livre",
+    "description": "Description (optionnel)",
+    "descriptionPlaceholder": "ex: Suivre quand je lis un chapitre",
+    "color": "Couleur",
+    "tags": "Tags (optionnel)",
+    "tagsPlaceholder": "Ajouter un tag et appuyer sur Entrée",
+    "visibility": {
+      "title": "Visibilité",
+      "makePublic": "Rendre ce trigger public",
+      "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
+      "allowPublicEvents": "Autoriser les événements publics",
+      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger"
+    },
+    "rateLimits": {
+      "title": "Limites de débit (optionnel)",
+      "hourly": "Limite horaire",
+      "daily": "Limite journalière"
+    },
+    "eventMode": {
+      "title": "Mode d'événements",
+      "click": "Click uniquement",
+      "batch": "Batch uniquement",
+      "both": "Click et Batch",
+      "maxBatchSize": "Taille max du batch ({{min}}-{{max}})",
+      "maxBatchSizePlaceholder": "Valeur globale par défaut",
+      "maxBatchSizeError": "La valeur doit être entre {{min}} et {{max}}"
+    },
+    "preview": {
+      "title": "Aperçu en direct",
+      "public": "Public",
+      "open": "Ouvert",
+      "events": "événements"
+    },
+    "submit": "Créer le Trigger",
+    "cancel": "Annuler",
+    "error": "Échec de la création du trigger"
+  },
+  "details": {
+    "notFound": "Trigger introuvable",
+    "loading": "Chargement...",
+    "settings": "Paramètres",
+    "sections": {
+      "quickActions": "Actions rapides",
+      "statistics": "Statistiques",
+      "events": "Événements récents",
+      "integration": "Intégration"
+    },
+    "events": "Events ({{range}})",
+    "quickActions": {
+      "subtitle": "Déclencher des événements instantanément",
+      "fireEvent": "Déclencher",
+      "fire5": "Déclencher 5",
+      "fire10": "Déclencher 10"
+    },
+    "clickOnly": "Click uniquement",
+    "batchOnly": "Batch uniquement",
+    "customBatchLimit": "Limite batch personnalisée: {{maxBatchSize}} événements max",
+    "allTimeEvents": "Events totaux",
+    "integration": {
+      "title": "Guide d'implémentation"
+    },
+    "timeRanges": {
+      "groups": {
+        "short": "Court",
+        "medium": "Moyen",
+        "long": "Long"
+      },
+      "custom": "Personnalisé"
+    },
+    "customRange": {
+      "from": "Du",
+      "to": "Au",
+      "apply": "Appliquer",
+      "back": "Retour"
+    },
+    "filters": {
+      "button": "Filtrer",
+      "clearAll": "Effacer",
+      "selectField": "Sélectionner un champ",
+      "back": "Retour",
+      "enterValue": "Entrer une valeur...",
+      "enterNumber": "Entrer un nombre...",
+      "addFilter": "Ajouter le filtre",
+      "updateFilter": "Modifier le filtre"
+    },
+    "card": {
+      "triggerId": "Identifiant",
+      "copyId": "Copier l'identifiant complet"
+    },
+    "notFoundDesc": "Ce trigger n'existe pas ou vous n'y avez pas accès.",
+    "breadcrumb": {
+      "dashboard": "Tableau de bord"
+    },
+    "live": "En direct",
+    "emptyState": {
+      "title": "Aucun événement",
+      "description": "Déclenchez votre premier événement pour le voir apparaître ici en temps réel."
+    }
+  },
+  "batch": {
+    "partialSuccess": "{{accepted}}/{{total}} événements acceptés",
+    "sendFailed": "Échec de l'envoi des événements"
+  },
+  "deleteConfirm": {
+    "title": "Supprimer le trigger",
+    "message": "Êtes-vous sûr de vouloir supprimer ce trigger ? Cette action est irréversible.",
+    "confirmText": "Supprimer",
+    "cancelText": "Annuler",
+    "error": "Échec de la suppression du trigger"
+  },
+  "settings": {
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "updateSuccess": "Trigger mis à jour avec succès",
+    "updateError": "Échec de la mise à jour du trigger",
+    "general": {
+      "title": "Informations générales",
+      "subtitle": "Modifiez les informations de base de votre trigger."
+    },
+    "name": "Nom du Trigger",
+    "namePlaceholder": "ex: Lire un livre",
+    "color": "Couleur",
+    "description": "Description (optionnel)",
+    "descriptionPlaceholder": "ex: Suivre quand je lis un chapitre",
+    "tags": "Tags (optionnel)",
+    "tagsPlaceholder": "Ajouter un tag et appuyer sur Entrée",
+    "visibility": {
+      "title": "Visibilité",
+      "subtitle": "Contrôlez qui peut voir et déclencher ce trigger.",
+      "makePublic": "Rendre ce trigger public",
+      "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
+      "allowPublicEvents": "Autoriser les événements publics",
+      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger"
+    },
+    "rateLimits": {
+      "title": "Limites de débit (optionnel)",
+      "hourly": "Limite horaire",
+      "daily": "Limite journalière"
+    },
+    "eventMode": {
+      "title": "Mode d'événements",
+      "subtitle": "Configurez comment les événements peuvent être déclenchés.",
+      "maxBatchSize": "Taille max du batch ({{min}}-{{max}})",
+      "maxBatchSizePlaceholder": "Valeur globale par défaut",
+      "maxBatchSizeError": "La valeur doit être entre {{min}} et {{max}}"
+    },
+    "dangerZone": {
+      "title": "Zone de danger",
+      "subtitle": "La suppression d'un trigger est irréversible.",
+      "deleteButton": "Supprimer le trigger",
+      "deleteConfirmTitle": "Supprimer le trigger",
+      "deleteConfirmMessage": "Cela supprimera définitivement le trigger et son historique.",
+      "deleteConfirmButton": "Supprimer",
+      "deleteCancelButton": "Annuler",
+      "deleteError": "Échec de la suppression du trigger"
+    },
+    "sharing": {
+      "title": "Partage",
+      "subtitle": "Contrôlez qui peut accéder à ce trigger."
+    },
+    "integration": {
+      "title": "Intégration",
+      "subtitle": "Connectez ce trigger à votre application."
+    },
+    "sidebar": {
+      "title": "Paramètres"
+    },
+    "backToTrigger": "Retour au trigger",
+    "nav": {
+      "general": "Général",
+      "visibility": "Visibilité",
+      "eventMode": "Mode d'événements",
+      "sharing": "Partage",
+      "integration": "Intégration",
+      "dangerZone": "Zone de danger"
+    }
+  },
+  "sharing": {
+    "title": "Partage",
+    "createButton": "Créer un lien d'invitation",
+    "activeInvitations": "Invitations actives",
+    "expires": "Expire",
+    "membersWithAccess": "Membres avec accès",
+    "added": "Ajouté",
+    "loadingAccess": "Chargement de la liste d'accès...",
+    "loadingInvitations": "Chargement des invitations...",
+    "noAccess": "Personne d'autre n'a accès à ce trigger pour l'instant",
+    "usedInvitations": "{{count}} invitation utilisée",
+    "usedInvitations_plural": "{{count}} invitations utilisées",
+    "usedBy": "Utilisé par",
+    "modal": {
+      "title": "Créer une invitation",
+      "permissions": "Permissions",
+      "elevated": "(élevé)",
+      "expiresIn": "Expire dans",
+      "cancel": "Annuler",
+      "createAndCopy": "Créer et copier le lien",
+      "warning": "Attention:",
+      "warningMessage": "Vous accordez des permissions élevées. L'utilisateur invité pourra supprimer ce trigger ou effectuer des actions administratives."
+    },
+    "expiration": {
+      "1hour": "1 heure",
+      "24hours": "24 heures",
+      "3days": "3 jours",
+      "7days": "7 jours"
+    },
+    "toast": {
+      "selectPermission": "Sélectionnez au moins une permission",
+      "invitationCreated": "Invitation créée et lien copié !",
+      "invitationFailed": "Échec de la création de l'invitation",
+      "invitationRevoked": "Invitation révoquée",
+      "revokeFailed": "Échec de la révocation de l'invitation",
+      "accessRevoked": "Accès révoqué",
+      "accessRevokeFailed": "Échec de la révocation de l'accès",
+      "linkCopied": "Lien copié !"
+    }
+  },
+  "eventsLog": {
+    "searchPlaceholder": "Rechercher des événements...",
+    "exportCSV": "Exporter CSV",
+    "filter": "Filtrer",
+    "lastMinute": "DERNIÈRE MINUTE",
+    "noEvents": "Aucun événement",
+    "earlier": "Plus tôt"
+  }
+}

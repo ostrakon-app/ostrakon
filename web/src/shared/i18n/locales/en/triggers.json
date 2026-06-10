@@ -1,0 +1,284 @@
+{
+  "groups": {
+    "title": "Groups",
+    "create": {
+      "title": "New Group",
+      "name": "Group Name",
+      "namePlaceholder": "e.g. Claude Code Telemetry",
+      "color": "Color",
+      "icon": "Icon",
+      "iconPlaceholder": "e.g. folder, bot, zap",
+      "submit": "Create Group",
+      "cancel": "Cancel",
+      "createNew": "Create new group...",
+      "success": "Group created",
+      "error": "Failed to create group"
+    },
+    "card": {
+      "triggers": "{{count}} trigger(s)",
+      "totalEvents": "Total Events"
+    },
+    "details": {
+      "title": "Group Details",
+      "triggers": "Triggers",
+      "stats": "Statistics",
+      "noTriggers": "No triggers in this group yet.",
+      "settings": "Settings"
+    },
+    "settings": {
+      "title": "Group Settings",
+      "general": {
+        "title": "General",
+        "subtitle": "Update your group's basic information."
+      },
+      "members": {
+        "title": "Triggers",
+        "subtitle": "Manage which triggers belong to this group."
+      },
+      "danger": {
+        "title": "Danger Zone",
+        "delete": "Delete Group",
+        "deleteDescription": "Triggers will be ungrouped, not deleted.",
+        "deleteConfirm": "Are you sure you want to delete this group?"
+      },
+      "save": "Save changes",
+      "cancel": "Cancel"
+    }
+  },
+  "card": {
+    "fireEvent": "Fire Event",
+    "viewDetails": "View Details",
+    "totalEvents": "Total Events",
+    "totalEventsAllTime": "All-Time Events",
+    "mode": "Mode",
+    "eventsCount": "{{count}} events"
+  },
+  "create": {
+    "title": "New Trigger",
+    "name": "Trigger Name",
+    "namePlaceholder": "e.g. Read a book",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "e.g. Track when I read a book chapter",
+    "color": "Color Identifier",
+    "tags": "Tags (optional)",
+    "tagsPlaceholder": "Add tag and press Enter",
+    "visibility": {
+      "title": "Visibility",
+      "makePublic": "Make this trigger public",
+      "makePublicDesc": "Anyone can view this trigger in Explore",
+      "allowPublicEvents": "Allow public events",
+      "allowPublicEventsDesc": "Anyone can submit events to this trigger"
+    },
+    "rateLimits": {
+      "title": "Rate Limits (optional)",
+      "hourly": "Hourly limit",
+      "daily": "Daily limit"
+    },
+    "eventMode": {
+      "title": "Event Mode",
+      "click": "Click only",
+      "batch": "Batch only",
+      "both": "Click and Batch",
+      "maxBatchSize": "Max batch size ({{min}}-{{max}})",
+      "maxBatchSizePlaceholder": "Global default value",
+      "maxBatchSizeError": "Value must be between {{min}} and {{max}}"
+    },
+    "preview": {
+      "title": "Live Preview",
+      "public": "Public",
+      "open": "Open",
+      "events": "events"
+    },
+    "submit": "Create Trigger",
+    "cancel": "Cancel",
+    "error": "Failed to create trigger"
+  },
+  "details": {
+    "notFound": "Trigger not found",
+    "loading": "Loading...",
+    "settings": "Settings",
+    "sections": {
+      "quickActions": "Quick Actions",
+      "statistics": "Statistics",
+      "events": "Recent Events",
+      "integration": "Integration"
+    },
+    "events": "Events ({{range}})",
+    "quickActions": {
+      "subtitle": "Trigger events instantly",
+      "fireEvent": "Fire Event",
+      "fire5": "Fire 5",
+      "fire10": "Fire 10"
+    },
+    "clickOnly": "Click only",
+    "batchOnly": "Batch only",
+    "customBatchLimit": "Custom batch limit: {{maxBatchSize}} events max",
+    "allTimeEvents": "All-Time Events",
+    "integration": {
+      "title": "Implementation Guide"
+    },
+    "timeRanges": {
+      "groups": {
+        "short": "Short",
+        "medium": "Medium",
+        "long": "Long"
+      },
+      "custom": "Custom"
+    },
+    "customRange": {
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "back": "Back"
+    },
+    "filters": {
+      "button": "Filter",
+      "clearAll": "Clear",
+      "selectField": "Select field",
+      "back": "Back",
+      "enterValue": "Enter a value...",
+      "enterNumber": "Enter a number...",
+      "addFilter": "Add Filter",
+      "updateFilter": "Update Filter"
+    },
+    "card": {
+      "triggerId": "Trigger ID",
+      "copyId": "Copy full ID"
+    },
+    "notFoundDesc": "This trigger does not exist or you do not have access.",
+    "breadcrumb": {
+      "dashboard": "Dashboard"
+    },
+    "live": "Live",
+    "emptyState": {
+      "title": "No events yet",
+      "description": "Fire your first event to see it appear here in real time."
+    }
+  },
+  "batch": {
+    "partialSuccess": "{{accepted}}/{{total}} events accepted",
+    "sendFailed": "Failed to send events"
+  },
+  "deleteConfirm": {
+    "title": "Delete trigger",
+    "message": "Are you sure you want to delete this trigger? This action is irreversible.",
+    "confirmText": "Delete",
+    "cancelText": "Cancel",
+    "error": "Failed to delete trigger"
+  },
+  "settings": {
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "updateSuccess": "Trigger updated successfully",
+    "updateError": "Failed to update trigger",
+    "general": {
+      "title": "General information",
+      "subtitle": "Update the basics of your trigger."
+    },
+    "name": "Trigger Name",
+    "namePlaceholder": "e.g. Read a book",
+    "color": "Color",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "e.g. Track when I read a book chapter",
+    "tags": "Tags (optional)",
+    "tagsPlaceholder": "Add tag and press Enter",
+    "visibility": {
+      "title": "Visibility",
+      "subtitle": "Control who can see and hit this trigger.",
+      "makePublic": "Make this trigger public",
+      "makePublicDesc": "Anyone can view this trigger in Explore",
+      "allowPublicEvents": "Allow public events",
+      "allowPublicEventsDesc": "Anyone can submit events to this trigger"
+    },
+    "rateLimits": {
+      "title": "Rate Limits (optional)",
+      "hourly": "Hourly limit",
+      "daily": "Daily limit"
+    },
+    "eventMode": {
+      "title": "Event Mode",
+      "subtitle": "Configure how events can be triggered.",
+      "maxBatchSize": "Max batch size ({{min}}-{{max}})",
+      "maxBatchSizePlaceholder": "Global default value",
+      "maxBatchSizeError": "Value must be between {{min}} and {{max}}"
+    },
+    "dangerZone": {
+      "title": "Danger zone",
+      "subtitle": "Deleting a trigger cannot be undone.",
+      "deleteButton": "Delete trigger",
+      "deleteConfirmTitle": "Delete trigger",
+      "deleteConfirmMessage": "This will permanently delete the trigger and its history.",
+      "deleteConfirmButton": "Delete",
+      "deleteCancelButton": "Cancel",
+      "deleteError": "Failed to delete trigger"
+    },
+    "sharing": {
+      "title": "Sharing",
+      "subtitle": "Control who can access this trigger."
+    },
+    "integration": {
+      "title": "Integration",
+      "subtitle": "Connect this trigger to your application."
+    },
+    "sidebar": {
+      "title": "Settings"
+    },
+    "backToTrigger": "Back to trigger",
+    "nav": {
+      "general": "General",
+      "visibility": "Visibility",
+      "eventMode": "Event Mode",
+      "sharing": "Sharing",
+      "integration": "Integration",
+      "dangerZone": "Danger Zone"
+    }
+  },
+  "sharing": {
+    "title": "Sharing",
+    "createButton": "Create Invitation Link",
+    "activeInvitations": "Active Invitations",
+    "expires": "Expires",
+    "membersWithAccess": "Members with Access",
+    "added": "Added",
+    "loadingAccess": "Loading access list...",
+    "loadingInvitations": "Loading invitations...",
+    "noAccess": "No one else has access to this trigger yet",
+    "usedInvitations": "{{count}} used invitation",
+    "usedInvitations_plural": "{{count}} used invitations",
+    "usedBy": "Used by",
+    "modal": {
+      "title": "Create Invitation",
+      "permissions": "Permissions",
+      "elevated": "(elevated)",
+      "expiresIn": "Expires in",
+      "cancel": "Cancel",
+      "createAndCopy": "Create & Copy Link",
+      "warning": "Warning:",
+      "warningMessage": "You're granting elevated permissions. The invited user will be able to delete this trigger or perform administrative actions."
+    },
+    "expiration": {
+      "1hour": "1 hour",
+      "24hours": "24 hours",
+      "3days": "3 days",
+      "7days": "7 days"
+    },
+    "toast": {
+      "selectPermission": "Select at least one permission",
+      "invitationCreated": "Invitation created and link copied!",
+      "invitationFailed": "Failed to create invitation",
+      "invitationRevoked": "Invitation revoked",
+      "revokeFailed": "Failed to revoke invitation",
+      "accessRevoked": "Access revoked",
+      "accessRevokeFailed": "Failed to revoke access",
+      "linkCopied": "Link copied!"
+    }
+  },
+  "eventsLog": {
+    "searchPlaceholder": "Search events...",
+    "exportCSV": "Export CSV",
+    "filter": "Filter",
+    "lastMinute": "LAST MINUTE",
+    "noEvents": "No events yet",
+    "earlier": "Earlier"
+  }
+}

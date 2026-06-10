@@ -1,0 +1,171 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/hoka/becounted/internal/core/domain"
+)
+
+type AccountRepository struct {
+	db *DB
+}
+
+func NewAccountRepository(db *DB) *AccountRepository {
+	return &AccountRepository{db: db}
+}
+
+func (r *AccountRepository) Create(ctx context.Context, account *domain.Account) error {
+	query := `
+		INSERT INTO accounts (id, passphrase_hash, passphrase_blind_index, plan, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+	`
+
+	_, err := r.db.Pool.Exec(ctx, query,
+		account.ID,
+		account.PassphraseHash,
+		account.PassphraseBlindIndex,
+		account.Plan,
+		account.CreatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create account: %w", err)
+	}
+
+	return nil
+}
+
+func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
+	query := `
+		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at
+		FROM accounts
+		WHERE id = $1
+	`
+
+	var account domain.Account
+	err := r.db.Pool.QueryRow(ctx, query, id).Scan(
+		&account.ID,
+		&account.PassphraseHash,
+		&account.PassphraseBlindIndex,
+		&account.Plan,
+		&account.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+
+	return &account, nil
+}
+
+func (r *AccountRepository) GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error) {
+	query := `
+		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at
+		FROM accounts
+		WHERE passphrase_blind_index = $1
+	`
+
+	var account domain.Account
+	err := r.db.Pool.QueryRow(ctx, query, blindIndex).Scan(
+		&account.ID,
+		&account.PassphraseHash,
+		&account.PassphraseBlindIndex,
+		&account.Plan,
+		&account.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get account by blind index: %w", err)
+	}
+
+	return &account, nil
+}
+
+func (r *AccountRepository) GetAll(ctx context.Context) ([]*domain.Account, error) {
+	query := `
+		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at
+		FROM accounts
+		ORDER BY created_at DESC
+	`
+
+	rows, err := r.db.Pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query accounts: %w", err)
+	}
+	defer rows.Close()
+
+	var accounts []*domain.Account
+	for rows.Next() {
+		var account domain.Account
+		err := rows.Scan(
+			&account.ID,
+			&account.PassphraseHash,
+			&account.PassphraseBlindIndex,
+			&account.Plan,
+			&account.CreatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan account: %w", err)
+		}
+		accounts = append(accounts, &account)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating accounts: %w", err)
+	}
+
+	return accounts, nil
+}
+
+func (r *AccountRepository) UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error {
+	query := `UPDATE accounts SET plan = $1 WHERE id = $2`
+
+	result, err := r.db.Pool.Exec(ctx, query, plan, id)
+	if err != nil {
+		return fmt.Errorf("failed to update plan: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("account not found")
+	}
+
+	return nil
+}
+
+func (r *AccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error {
+	query := `UPDATE accounts SET passphrase_hash = $1, passphrase_blind_index = $2 WHERE id = $3`
+
+	result, err := r.db.Pool.Exec(ctx, query, hash, blindIndex, id)
+	if err != nil {
+		return fmt.Errorf("failed to update passphrase: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("account not found")
+	}
+
+	return nil
+}
+
+func (r *AccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	query := `DELETE FROM accounts WHERE id = $1`
+
+	result, err := r.db.Pool.Exec(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete account: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("account not found")
+	}
+
+	return nil
+}

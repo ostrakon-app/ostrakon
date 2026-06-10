@@ -1,0 +1,285 @@
+{
+  "navigation": {
+    "account": {
+      "title": "Compte",
+      "profile": "Profil",
+      "plan": "Plan & Usage",
+      "security": "Sécurité",
+      "notifications": "Notifications"
+    },
+    "developer": {
+      "title": "Développeur",
+      "apiKeys": "Clés API",
+      "playground": "Playground"
+    },
+    "preferences": {
+      "title": "Préférences",
+      "appearance": "Apparence",
+      "dateFormat": "Format des dates"
+    },
+    "danger": {
+      "title": "Zone de danger",
+      "deleteAccount": "Supprimer le compte"
+    }
+  },
+  "sidebar": {
+    "title": "Paramètres",
+    "subtitle": "Gérer votre compte"
+  },
+  "appearance": {
+    "title": "Apparence",
+    "description": "Personnalisez l'apparence de l'application",
+    "darkThemes": "Thèmes sombres",
+    "lightThemes": "Thèmes clairs",
+    "language": {
+      "title": "Langue",
+      "interfaceLanguage": "Langue de l'interface",
+      "description": "Choisissez la langue d'affichage de l'application.",
+      "current": "Langue actuelle"
+    }
+  },
+  "account": {
+    "title": "Profil",
+    "description": "Gérez les informations de votre compte",
+    "identity": {
+      "title": "Identité du compte",
+      "subtitle": "Informations du compte",
+      "description": "Votre identifiant unique et les détails de votre plan.",
+      "notAvailable": "Non disponible",
+      "viewPlanDetails": "Voir les détails",
+      "idLabel": "ID :",
+      "planLabel": "Plan : {{plan}}"
+    },
+    "logout": "Déconnexion",
+    "personalInfo": {
+      "title": "Informations personnelles",
+      "subtitle": "Données du profil",
+      "description": "Ces informations sont utilisées pour personnaliser votre expérience.",
+      "comingSoon": "La gestion du profil sera disponible dans une prochaine mise à jour."
+    }
+  },
+  "security": {
+    "title": "Sécurité",
+    "description": "Gérez la sécurité de votre compte",
+    "auth": {
+      "title": "Authentification",
+      "ospTitle": "Mot de passe unique (OSP)",
+      "ospDescription": "BeCounted utilise un système de mot de passe unique qui change à chaque régénération. Gardez votre mot de passe en sécurité.",
+      "newPasswordGenerated": "Nouveau mot de passe généré !",
+      "savePasswordWarning": "Sauvegardez ce mot de passe maintenant. Vous ne pourrez plus le voir.",
+      "regeneratePassword": "Régénérer le mot de passe"
+    },
+    "sessions": {
+      "title": "Sessions actives",
+      "subtitle": "Appareils connectés",
+      "description": "Consultez et gérez les appareils connectés à votre compte.",
+      "comingSoon": "La gestion des sessions sera disponible dans une prochaine mise à jour."
+    },
+    "loginHistory": {
+      "title": "Historique de connexion",
+      "subtitle": "Activité récente",
+      "description": "Consultez l'historique des connexions à votre compte.",
+      "comingSoon": "L'historique de connexion sera disponible dans une prochaine mise à jour."
+    },
+    "confirmRegenerate": {
+      "title": "Régénérer le mot de passe",
+      "message": "Votre ancien mot de passe sera immédiatement invalidé. Assurez-vous de sauvegarder le nouveau mot de passe.",
+      "confirm": "Régénérer"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "description": "Gérez vos préférences de notifications",
+    "email": {
+      "title": "Notifications par email",
+      "subtitle": "Alertes et rapports",
+      "description": "Choisissez quelles notifications vous souhaitez recevoir par email.",
+      "triggerAlerts": "Alertes de triggers",
+      "triggerAlertsDesc": "Recevez une notification quand un trigger atteint un seuil",
+      "weeklyDigest": "Résumé hebdomadaire",
+      "weeklyDigestDesc": "Recevez un rapport hebdomadaire de votre activité",
+      "securityAlerts": "Alertes de sécurité",
+      "securityAlertsDesc": "Notifications importantes concernant la sécurité de votre compte",
+      "productUpdates": "Mises à jour produit",
+      "productUpdatesDesc": "Nouvelles fonctionnalités et améliorations de BeCounted",
+      "comingSoon": "La gestion des notifications sera disponible dans une prochaine mise à jour."
+    },
+    "inApp": {
+      "title": "Notifications in-app",
+      "subtitle": "Centre de notifications",
+      "description": "Gérez les notifications affichées dans l'application.",
+      "comingSoon": "Le centre de notifications sera disponible dans une prochaine mise à jour."
+    }
+  },
+  "plan": {
+    "title": "Plan & Usage",
+    "description": "Gérez votre plan et suivez votre utilisation",
+    "currentPlan": "Plan actuel",
+    "planNames": {
+      "free": "Free",
+      "premium": "Premium",
+      "enterprise": "Enterprise"
+    },
+    "usage": {
+      "title": "Utilisation ce mois",
+      "triggers": "Triggers",
+      "apiRequests": "Requêtes API",
+      "dataRetention": "Rétention des données",
+      "unlimited": "Illimité",
+      "triggersCount": "{{count}} triggers",
+      "rpm": "{{value}} rpm"
+    },
+    "comparison": "Comparer les plans",
+    "changePlan": {
+      "title": "Changer de plan",
+      "upgradeToPro": "Passer à Pro",
+      "upgradeToPremium": "Passer à Premium",
+      "downgradeToFree": "Rétrograder vers Free",
+      "downgradeToPro": "Rétrograder vers Pro",
+      "contactEnterprise": "Contacter pour Enterprise",
+      "contactSupport": "Contacter le support",
+      "billingComingSoon": "L'intégration de facturation arrive bientôt. Contactez le support pour changer de plan."
+    },
+    "table": {
+      "feature": "Fonctionnalité",
+      "current": "Actuel",
+      "triggers": "Triggers",
+      "eventsMonth": "Events/mois",
+      "dataRetention": "Rétention données",
+      "apiRateLimit": "Rate Limit API",
+      "teamMembers": "Membres équipe",
+      "readGet": "Lecture (GET)",
+      "writePost": "Écriture (POST/PUT)",
+      "stats": "Statistiques",
+      "eventIngestion": "Ingestion events",
+      "technicalDetails": "Détails techniques des limites API",
+      "technicalDetailsDesc": "Répartition détaillée des limites de requêtes par type d'opération",
+      "requestType": "Type de requête",
+      "days": "jours"
+    },
+    "current": "Actuel"
+  },
+  "apiKeys": {
+    "title": "Clés API",
+    "description": "Gérez vos clés API pour interagir avec l'API BeCounted",
+    "management": {
+      "title": "Gestion des clés",
+      "subtitle": "Vos clés API",
+      "description": "Créez et gérez vos clés API pour accéder à l'API BeCounted depuis vos applications."
+    },
+    "loading": "Chargement des clés API...",
+    "empty": "Aucune clé API pour le moment",
+    "lastUsed": "Dernière utilisation:",
+    "createNew": "Créer une nouvelle clé API",
+    "confirmDelete": {
+      "title": "Supprimer la clé API",
+      "message": "Êtes-vous sûr de vouloir supprimer cette clé API ? Les applications utilisant cette clé perdront leur accès."
+    },
+    "create": {
+      "title": "Nouvelle clé API",
+      "keyName": "Nom de la clé",
+      "keyNamePlaceholder": "ex. Clé de production",
+      "scope": "Scope",
+      "global": "Global",
+      "perTrigger": "Par Trigger",
+      "globalDesc": "Accéder à tous les triggers de votre compte",
+      "perTriggerDesc": "Accéder uniquement aux triggers sélectionnés",
+      "selectTriggers": "Sélectionner des triggers",
+      "loadingTriggers": "Chargement des triggers...",
+      "noTriggers": "Aucun trigger trouvé. Créez un trigger d'abord.",
+      "selectOneTrigger": "Sélectionnez au moins un trigger",
+      "permissions": "Permissions",
+      "elevated": "(élevé)",
+      "selectOnePermission": "Sélectionnez au moins une permission",
+      "elevatedWarning": "Attention : Vous accordez des permissions élevées. Cette clé pourra supprimer des triggers ou effectuer des actions administratives.",
+      "generatedScopes": "Scopes générés",
+      "more": "+{{count}} de plus",
+      "createButton": "Créer la clé",
+      "created": {
+        "title": "Clé API créée",
+        "copyWarning": "Copiez votre clé API maintenant. Vous ne pourrez plus la voir !",
+        "warningTitle": "Attention :",
+        "warningMessage": "Cette clé ne sera affichée qu'une seule fois. Assurez-vous de la copier maintenant et de la stocker en toute sécurité."
+      }
+    }
+  },
+  "dangerZone": {
+    "title": "Zone de danger",
+    "description": "Actions irréversibles sur votre compte",
+    "deleteAccount": {
+      "title": "Supprimer le compte",
+      "description": "Une fois votre compte supprimé, toutes vos données seront définitivement effacées. Cette action est irréversible.",
+      "whatHappens": "Que se passe-t-il si vous supprimez votre compte ?",
+      "triggersDeleted": "Tous vos triggers seront supprimés",
+      "apiKeysRevoked": "Toutes vos clés API seront révoquées",
+      "eventsDeleted": "Vos données d'événements seront effacées",
+      "sharedAccessLost": "Vous perdrez l'accès aux triggers partagés avec vous",
+      "deleteButton": "Supprimer mon compte",
+      "comingSoon": "La suppression de compte sera disponible dans une prochaine mise à jour."
+    }
+  },
+  "dateFormat": {
+    "title": "Format des dates",
+    "description": "Configurez l'affichage des dates dans l'application",
+    "display": {
+      "title": "Affichage des dates",
+      "description": "Choisissez comment les dates sont affichées dans l'application."
+    },
+    "options": {
+      "relative": "Relatif",
+      "relativeExample": "il y a 2 heures",
+      "absolute": "Absolu",
+      "absoluteExample": "5 janvier 2026, 14:30",
+      "iso": "ISO 8601"
+    }
+  },
+  "playground": {
+    "title": "API Playground",
+    "description": "Exemples d'implémentation pour intégrer l'API BeCounted",
+    "guide": {
+      "title": "Guide d'implémentation",
+      "subtitle": "Exemples de code",
+      "description": "Copiez ces exemples pour commencer à utiliser l'API BeCounted dans votre application."
+    },
+    "docs": {
+      "title": "Documentation",
+      "subtitle": "Ressources supplémentaires",
+      "description": "Consultez notre documentation complète pour plus d'informations.",
+      "viewFull": "Voir la documentation complète →"
+    }
+  },
+  "permissions": {
+    "read": {
+      "label": "Lecture",
+      "description": "Voir les données et événements du trigger"
+    },
+    "stats": {
+      "label": "Statistiques",
+      "description": "Accéder aux analytics et statistiques du trigger"
+    },
+    "hit": {
+      "label": "Déclencher",
+      "description": "Soumettre des événements à ce trigger"
+    },
+    "write": {
+      "label": "Écriture",
+      "description": "Modifier les paramètres et la configuration du trigger"
+    },
+    "delete": {
+      "label": "Supprimer",
+      "description": "Supprimer ce trigger définitivement"
+    },
+    "share": {
+      "label": "Partager",
+      "description": "Partager ce trigger avec d'autres utilisateurs"
+    },
+    "transfer": {
+      "label": "Transférer",
+      "description": "Transférer la propriété de ce trigger"
+    },
+    "manage": {
+      "label": "Gérer",
+      "description": "Accès complet à toutes les opérations du trigger"
+    }
+  }
+}

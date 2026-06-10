@@ -1,0 +1,384 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+var (
+	ErrInvalidOSP          = errors.New("invalid OSP")
+	ErrInvalidRefreshToken = errors.New("invalid refresh token")
+	ErrRefreshTokenReuse   = errors.New("refresh token reuse detected")
+	ErrAccountNotFound     = errors.New("account not found")
+)
+
+// dummyArgon2Hash is a valid Argon2id hash used to prevent timing attacks.
+// This ensures consistent timing whether an account exists or not.
+// The hash is for password "dummy" with valid base64-encoded salt and hash.
+// Salt: 16 bytes of zeros (base64: AAAAAAAAAAAAAAAAAAAAAA)
+// Hash: 32 bytes of zeros (base64: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)
+const dummyArgon2Hash = "$argon2id$v=19$m=65536,t=3,p=2$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+// AuthService handles authentication operations
+type AuthService struct {
+	accountRepo      port.AccountRepository
+	refreshTokenRepo port.RefreshTokenRepository
+	jwtService       *JWTService
+	cfg              config.AuthConfig
+	// Optional dependencies for usage tracking
+	triggerRepo port.TriggerRepository
+	eventRepo   port.EventRepository
+}
+
+// NewAuthService creates a new auth service
+func NewAuthService(
+	accountRepo port.AccountRepository,
+	refreshTokenRepo port.RefreshTokenRepository,
+	jwtService *JWTService,
+	cfg config.AuthConfig,
+) *AuthService {
+	return &AuthService{
+		accountRepo:      accountRepo,
+		refreshTokenRepo: refreshTokenRepo,
+		jwtService:       jwtService,
+		cfg:              cfg,
+	}
+}
+
+// RegisterResult contains the result of a registration
+type RegisterResult struct {
+	OSP       string    `json:"osp"`
+	AccountID uuid.UUID `json:"account_id"`
+}
+
+// Register creates a new account and returns the OSP
+func (s *AuthService) Register(ctx context.Context) (*RegisterResult, error) {
+	// Generate OSP
+	osp, err := GenerateOSP(s.cfg.OSPLength)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate OSP: %w", err)
+	}
+
+	// Hash OSP with Argon2 (slow, secure - for verification)
+	hash, err := HashArgon2(osp, s.cfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to hash OSP: %w", err)
+	}
+
+	// Create blind index with SHA256 (fast - for O(1) lookup)
+	blindIndex := HashSHA256(osp)
+
+	// Create account
+	account := domain.NewAccount(hash, &blindIndex)
+	if err := s.accountRepo.Create(ctx, account); err != nil {
+		return nil, fmt.Errorf("failed to create account: %w", err)
+	}
+
+	return &RegisterResult{
+		OSP:       osp,
+		AccountID: account.ID,
+	}, nil
+}
+
+// LoginResult contains the result of a login
+type LoginResult struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int64  `json:"expires_in"` // seconds
+}
+
+// Login authenticates an account with OSP and returns tokens
+func (s *AuthService) Login(ctx context.Context, osp string) (*LoginResult, error) {
+	// Compute blind index for O(1) lookup
+	blindIndex := HashSHA256(osp)
+
+	// Lookup account by blind index
+	account, err := s.accountRepo.GetByBlindIndex(ctx, blindIndex)
+	if err != nil {
+		return nil, fmt.Errorf("failed to lookup account: %w", err)
+	}
+
+	// Timing-constant authentication: every path performs exactly one Argon2
+	// verification. If the blind index hit, verify against the real hash.
+	// If the blind index missed, verify against the dummy hash. This ensures
+	// the total Argon2 cost is identical regardless of whether the account exists.
+	var hashToVerify string
+	if account != nil {
+		hashToVerify = account.PassphraseHash
+	} else {
+		hashToVerify = dummyArgon2Hash
+	}
+
+	valid, _ := VerifyArgon2(osp, hashToVerify, s.cfg)
+
+	if account == nil || !valid {
+		return nil, ErrInvalidOSP
+	}
+
+	// Account authenticated successfully
+	matchedAccount := account
+
+	// Generate JWT
+	accessToken, err := s.jwtService.Generate(matchedAccount.ID, matchedAccount.Plan)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	// Generate refresh token
+	refreshToken, refreshHash, err := GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
+	}
+
+	// Store refresh token
+	rt := domain.NewRefreshToken(
+		matchedAccount.ID,
+		refreshHash,
+		time.Now().Add(s.cfg.RefreshExpiry),
+	)
+	if err := s.refreshTokenRepo.Create(ctx, rt); err != nil {
+		return nil, fmt.Errorf("failed to store refresh token: %w", err)
+	}
+
+	return &LoginResult{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		ExpiresIn:    int64(s.jwtService.GetExpiry().Seconds()),
+	}, nil
+}
+
+// Refresh generates a new access token and rotates the refresh token
+func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginResult, error) {
+	// Hash the provided token
+	hash := HashSHA256(refreshToken)
+
+	// Find the refresh token
+	rt, err := s.refreshTokenRepo.GetByHash(ctx, hash)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get refresh token: %w", err)
+	}
+	if rt == nil {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	// Check if token is valid (not expired, not revoked, not already rotated)
+	if !rt.IsValid() {
+		// SECURITY: Token was already rotated - potential theft!
+		// Revoke entire family to invalidate attacker's stolen token
+		if rt.IsRotated() {
+			slog.Warn("refresh token reuse detected, revoking family",
+				"token_id", rt.ID,
+				"family_id", rt.FamilyID,
+				"generation", rt.Generation,
+			)
+			// SECURITY: Critical operation - revoke entire token family
+			// Log error but still return reuse error to prevent attacker access
+			if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
+				slog.Error("CRITICAL: failed to revoke token family after reuse detection",
+					"family_id", rt.FamilyID,
+					"error", err,
+				)
+			}
+			return nil, ErrRefreshTokenReuse
+		}
+
+		// Token was revoked (family revocation happened)
+		if rt.IsRevoked() {
+			return nil, ErrInvalidRefreshToken
+		}
+
+		// Token is expired - cleanup
+		_ = s.refreshTokenRepo.DeleteByID(ctx, rt.ID)
+		return nil, ErrInvalidRefreshToken
+	}
+
+	// Get account
+	account, err := s.accountRepo.GetByID(ctx, rt.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return nil, ErrAccountNotFound
+	}
+
+	// Generate new JWT
+	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	// ROTATION: Generate new refresh token
+	newToken, newHash, err := GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
+	}
+
+	// Create rotated token (inherits family, increments generation)
+	newRT := domain.NewRotatedRefreshToken(
+		rt,
+		newHash,
+		time.Now().Add(s.cfg.RefreshExpiry),
+	)
+
+	// Store new token
+	if err := s.refreshTokenRepo.Create(ctx, newRT); err != nil {
+		return nil, fmt.Errorf("failed to store refresh token: %w", err)
+	}
+
+	// Mark old token as rotated (not deleted - kept for reuse detection)
+	if err := s.refreshTokenRepo.MarkRotated(ctx, rt.ID); err != nil {
+		// Log but don't fail - new token is still valid
+		slog.Error("failed to mark token as rotated", "token_id", rt.ID, "error", err)
+	}
+
+	return &LoginResult{
+		AccessToken:  accessToken,
+		RefreshToken: newToken, // Return NEW token
+		ExpiresIn:    int64(s.jwtService.GetExpiry().Seconds()),
+	}, nil
+}
+
+// Logout invalidates a refresh token
+func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
+	hash := HashSHA256(refreshToken)
+
+	rt, err := s.refreshTokenRepo.GetByHash(ctx, hash)
+	if err != nil {
+		return fmt.Errorf("failed to get refresh token: %w", err)
+	}
+	if rt == nil {
+		return nil // Token doesn't exist, nothing to do
+	}
+
+	return s.refreshTokenRepo.DeleteByID(ctx, rt.ID)
+}
+
+// LogoutAll invalidates all refresh tokens for an account
+func (s *AuthService) LogoutAll(ctx context.Context, accountID uuid.UUID) error {
+	return s.refreshTokenRepo.DeleteByAccountID(ctx, accountID)
+}
+
+// GetAccount returns account information
+func (s *AuthService) GetAccount(ctx context.Context, accountID uuid.UUID) (*domain.Account, error) {
+	account, err := s.accountRepo.GetByID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return nil, ErrAccountNotFound
+	}
+	return account, nil
+}
+
+// RotateOSP generates a new OSP for an account
+func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID) (string, error) {
+	// Verify account exists
+	account, err := s.accountRepo.GetByID(ctx, accountID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return "", ErrAccountNotFound
+	}
+
+	// Generate new OSP
+	osp, err := GenerateOSP(s.cfg.OSPLength)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate OSP: %w", err)
+	}
+
+	// Hash OSP with Argon2 (for verification)
+	hash, err := HashArgon2(osp, s.cfg)
+	if err != nil {
+		return "", fmt.Errorf("failed to hash OSP: %w", err)
+	}
+
+	// Create blind index with SHA256 (for O(1) lookup)
+	blindIndex := HashSHA256(osp)
+
+	// Update passphrase and blind index
+	if err := s.accountRepo.UpdatePassphraseHash(ctx, accountID, hash, &blindIndex); err != nil {
+		return "", fmt.Errorf("failed to update passphrase: %w", err)
+	}
+
+	// Invalidate all refresh tokens
+	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+		return "", fmt.Errorf("failed to delete refresh tokens: %w", err)
+	}
+
+	return osp, nil
+}
+
+// WithUsageRepos adds repositories needed for usage tracking
+func (s *AuthService) WithUsageRepos(triggerRepo port.TriggerRepository, eventRepo port.EventRepository) *AuthService {
+	s.triggerRepo = triggerRepo
+	s.eventRepo = eventRepo
+	return s
+}
+
+// UsageStats represents account usage statistics
+type UsageStats struct {
+	Period       string
+	TriggerCount int
+	TriggerMax   int
+	EventCount   int64
+	EventMax     int64
+	MaxRPM       int
+}
+
+// GetUsage returns usage statistics for an account
+func (s *AuthService) GetUsage(ctx context.Context, accountID uuid.UUID) (*UsageStats, error) {
+	// Check if usage repos are configured
+	if s.triggerRepo == nil || s.eventRepo == nil {
+		return nil, errors.New("usage tracking not configured")
+	}
+
+	// Get account
+	account, err := s.accountRepo.GetByID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return nil, ErrAccountNotFound
+	}
+
+	limits := account.GetLimits()
+
+	// Count triggers
+	triggerCount, err := s.triggerRepo.CountByAccountID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count triggers: %w", err)
+	}
+
+	// Calculate current period (beginning of month to now)
+	now := time.Now()
+	period := now.Format("2006-01")
+	startOfMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+
+	// Count events in period
+	eventCount, err := s.eventRepo.CountByAccountIDInPeriod(ctx, accountID, startOfMonth, now)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count events: %w", err)
+	}
+
+	// Calculate event max based on plan
+	eventMax := domain.GetEventMaxForPlan(account.Plan)
+
+	return &UsageStats{
+		Period:       period,
+		TriggerCount: triggerCount,
+		TriggerMax:   limits.MaxTriggers,
+		EventCount:   eventCount,
+		EventMax:     eventMax,
+		MaxRPM:       limits.GetUnifiedRPM(),
+	}, nil
+}

@@ -1,0 +1,111 @@
+import { Hash, Sun, Moon } from 'lucide-react';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { events, track } from '../../../lib/umami';
+import { useThemeStore } from '../../stores/themeStore';
+
+interface MarketingShellProps {
+  children: React.ReactNode;
+}
+
+const NAV_LINKS = [
+  { labelKey: 'landing.marketing.features', href: '/#features' },
+  { labelKey: 'landing.marketing.pricing', href: '/#pricing' },
+  { labelKey: 'nav.docs', path: '/docs' },
+] as const;
+
+export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { t } = useTranslation('common');
+  const themeId = useThemeStore((state) => state.themeId);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const toggleTheme = () => setTheme(themeId === 'dark' ? 'light' : 'dark');
+
+  const handleNavClick = (link: { labelKey: string; href?: string; path?: string }) => {
+    if (link.path) {
+      navigate(link.path);
+    } else if (link.href) {
+      const hash = link.href.split('#')[1];
+      if (hash && location.pathname === '/') {
+        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        navigate(link.href);
+      }
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <header className="fixed top-0 left-0 right-0 z-50 h-16 flex items-center px-6 border-b border-border/50 bg-background/80 backdrop-blur-md">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/')}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
+          className="flex items-center gap-2 cursor-pointer mr-8 outline-none"
+        >
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center shrink-0">
+            <Hash className="w-4 h-4 text-text-primary" />
+          </div>
+          <span className="font-bold text-text-primary text-lg">{t('brand')}</span>
+        </div>
+
+        <nav className="hidden md:flex items-center gap-1 flex-1">
+          {NAV_LINKS.map((link) => (
+            <button
+              key={link.labelKey}
+              onClick={() => handleNavClick(link)}
+              className="px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary transition-colors"
+            >
+              {t(link.labelKey)}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-3 ml-auto">
+          <button
+            onClick={toggleTheme}
+            aria-label={t("a11y.toggleTheme")}
+            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
+          >
+            {themeId === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            onClick={() => { track(events.ctaSignIn); navigate('/auth/login'); }}
+            className="text-sm text-text-secondary hover:text-text-primary transition-colors"
+          >
+            {t('landing.marketing.signIn')}
+          </button>
+          <button
+            onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-text-primary text-sm font-medium transition-colors"
+          >
+            {t('landing.marketing.getStarted')}
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 pt-16">{children}</main>
+
+      <footer className="border-t border-border px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <span className="text-text-muted text-sm">{t('landing.footer.copyright', { year: new Date().getFullYear() })}</span>
+        <div className="flex items-center gap-6">
+          <button
+            onClick={() => navigate('/docs')}
+            className="text-text-muted text-sm hover:text-text-primary transition-colors"
+          >
+            {t('landing.footer.docs')}
+          </button>
+          <button
+            onClick={() => navigate('/explore')}
+            className="text-text-muted text-sm hover:text-text-primary transition-colors"
+          >
+            {t('landing.footer.explore')}
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};

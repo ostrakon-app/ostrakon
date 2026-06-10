@@ -1,0 +1,297 @@
+package handler
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/valyala/fasthttp"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/adapter/sse"
+	"github.com/hoka/becounted/internal/core/service"
+)
+
+// SSEHandler handles Server-Sent Events endpoints
+type SSEHandler struct {
+	manager        *sse.Manager
+	triggerService *service.TriggerService
+}
+
+// NewSSEHandler creates a new SSE handler
+func NewSSEHandler(manager *sse.Manager, triggerService *service.TriggerService) *SSEHandler {
+	return &SSEHandler{
+		manager:        manager,
+		triggerService: triggerService,
+	}
+}
+
+// StreamAll handles GET /api/v1/events/stream
+// @Summary      Stream tous les événements
+// @Description  Établit une connexion SSE pour recevoir tous les événements des triggers accessibles
+// @Tags         SSE
+// @Produce      text/event-stream
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        token  query     string  false  "JWT token (fallback pour EventSource)"
+// @Success      200    {string}  string  "SSE stream"
+// @Failure      401    {object}  dto.ErrorResponse  "Non autorisé"
+// @Failure      503    {object}  dto.ErrorResponse  "Trop de connexions"
+// @Router       /events/stream [get]
+func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
+	// Get auth context (set by middleware)
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Get all accessible triggers for this account
+	triggers, err := h.triggerService.List(c.Context(), auth.AccountID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "internal_error",
+			Message: "failed to get triggers",
+		})
+	}
+
+	// Extract trigger IDs
+	triggerIDs := make([]uuid.UUID, len(triggers))
+	for i, t := range triggers {
+		triggerIDs[i] = t.ID
+	}
+
+	return h.streamEvents(c, &auth.AccountID, triggerIDs)
+}
+
+// StreamTrigger handles GET /api/v1/events/stream/:id
+// @Summary      Stream événements d'un trigger
+// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger spécifique
+// @Tags         SSE
+// @Produce      text/event-stream
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id     path      string  true   "ID du trigger (UUID)"
+// @Param        token  query     string  false  "JWT token (fallback pour EventSource)"
+// @Success      200    {string}  string  "SSE stream"
+// @Failure      400    {object}  dto.ErrorResponse  "ID invalide"
+// @Failure      401    {object}  dto.ErrorResponse  "Non autorisé"
+// @Failure      403    {object}  dto.ErrorResponse  "Accès refusé"
+// @Failure      404    {object}  dto.ErrorResponse  "Trigger non trouvé"
+// @Failure      503    {object}  dto.ErrorResponse  "Trop de connexions"
+// @Router       /events/stream/{id} [get]
+func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
+	// Get auth context (set by middleware)
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Verify access to trigger
+	_, err = h.triggerService.GetByIDForAccount(c.Context(), triggerID, auth.AccountID)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "access denied to this trigger",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "internal_error",
+			Message: "failed to verify access",
+		})
+	}
+
+	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID})
+}
+
+// StreamPublic handles GET /api/v1/public/events/stream/:id
+// @Summary      Stream événements publics
+// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger public
+// @Tags         Public
+// @Produce      text/event-stream
+// @Param        id  path      string  true  "ID du trigger (UUID)"
+// @Success      200 {string}  string  "SSE stream"
+// @Failure      400 {object}  dto.ErrorResponse  "ID invalide"
+// @Failure      404 {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
+// @Failure      503 {object}  dto.ErrorResponse  "Trop de connexions"
+// @Router       /public/events/stream/{id} [get]
+func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Verify trigger exists and is public
+	_, err = h.triggerService.GetPublicByID(c.Context(), triggerID)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "internal_error",
+			Message: "failed to verify trigger",
+		})
+	}
+
+	// Public stream - no account ID
+	return h.streamEvents(c, nil, []uuid.UUID{triggerID})
+}
+
+// StreamPublicBySlug handles GET /api/v1/public/events/stream/trigger/:slug
+// @Summary      Stream événements publics par slug
+// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger public via son slug
+// @Tags         Public
+// @Produce      text/event-stream
+// @Param        slug  path      string  true  "Slug du trigger"
+// @Success      200   {string}  string  "SSE stream"
+// @Failure      400   {object}  dto.ErrorResponse  "Slug invalide"
+// @Failure      404   {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
+// @Failure      503   {object}  dto.ErrorResponse  "Trop de connexions"
+// @Router       /public/events/stream/trigger/{slug} [get]
+func (h *SSEHandler) StreamPublicBySlug(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+	if slug == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "slug is required",
+		})
+	}
+
+	// Get trigger by slug
+	trigger, err := h.triggerService.GetPublicBySlug(c.Context(), slug)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "internal_error",
+			Message: "failed to get trigger",
+		})
+	}
+
+	slog.Debug("SSE StreamPublicBySlug resolved slug to trigger",
+		"slug", slug,
+		"trigger_id", trigger.ID,
+		"trigger_name", trigger.Name,
+	)
+
+	// Public stream - no account ID
+	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID})
+}
+
+// streamEvents establishes an SSE connection and streams events
+func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID) error {
+	// Create SSE client
+	client := sse.NewClient(accountID, triggers, h.manager.Config().ClientBufferSize)
+
+	// Register client
+	if err := h.manager.RegisterClient(client); err != nil {
+		if errors.Is(err, sse.ErrTooManyClients) || errors.Is(err, sse.ErrTooManyClientsSameUser) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "too_many_connections",
+				Message: err.Error(),
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "connection_failed",
+			Message: "failed to establish SSE connection",
+		})
+	}
+
+	// Set SSE headers
+	c.Set("Content-Type", "text/event-stream")
+	c.Set("Cache-Control", "no-cache")
+	c.Set("Connection", "keep-alive")
+	c.Set("X-Accel-Buffering", "no")
+
+	// Stream context
+	ctx := c.Context()
+
+	c.Context().SetBodyStreamWriter(fasthttp.StreamWriter(func(w *bufio.Writer) {
+		defer h.manager.UnregisterClient(client.ID())
+
+		// Send connected event
+		connectedEvent := dto.NewSSEConnectedEvent(client.ID(), triggers)
+		if data, err := json.Marshal(connectedEvent); err == nil {
+			fmt.Fprintf(w, "event: connected\ndata: %s\n\n", data)
+			w.Flush()
+		}
+
+		heartbeat := time.NewTicker(h.manager.Config().HeartbeatInterval)
+		defer heartbeat.Stop()
+
+		for {
+			select {
+			case msg, ok := <-client.Messages():
+				if !ok {
+					// Channel closed, client disconnected
+					return
+				}
+				// Write SSE event
+				fmt.Fprintf(w, "event: event\ndata: %s\n\n", msg)
+				if err := w.Flush(); err != nil {
+					// Client disconnected
+					return
+				}
+
+			case <-heartbeat.C:
+				// Send heartbeat
+				heartbeatEvent := dto.NewSSEHeartbeatEvent()
+				if data, err := json.Marshal(heartbeatEvent); err == nil {
+					fmt.Fprintf(w, "event: heartbeat\ndata: %s\n\n", data)
+					if err := w.Flush(); err != nil {
+						// Client disconnected
+						return
+					}
+				}
+
+			case <-client.Done():
+				// Client closed
+				return
+
+			case <-ctx.Done():
+				// Request context cancelled
+				return
+			}
+		}
+	}))
+
+	return nil
+}

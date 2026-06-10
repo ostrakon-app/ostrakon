@@ -5,8 +5,8 @@ name: Release & Deploy
 #   bump version -> verify component images -> promote :<sha> to :vX.Y.Z + :prod
 #   -> git-cliff CHANGELOG -> commit + tag -> GitHub release -> Komodo webhook.
 #
-# Run this ONLY once the api/web component CIs are green for the commits the
-# umbrella's submodules currently point to (we promote those exact images).
+# Run this ONLY once the api/web component CIs are green for the parent commit
+# (we promote the exact images tagged with the parent commit SHA).
 # Rollback to a previous version: use deploy.yml.
 
 on:
@@ -58,13 +58,14 @@ jobs:
           echo "Bumping ${latest} -> ${new} (${{ inputs.bump_type }})"
           echo "new=${new}" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve pinned submodule commits
+      - name: Resolve pinned component SHAs
         id: pins
         run: |
           set -euo pipefail
-          api_sha="$(git ls-tree HEAD api | awk '{print $3}')"
-          web_sha="$(git ls-tree HEAD web | awk '{print $3}')"
-          [ -n "$api_sha" ] && [ -n "$web_sha" ] || { echo "missing submodule gitlink"; exit 1; }
+          # Monorepo: api/ and web/ are tracked as regular directories.
+          # Images are tagged with the parent commit SHA by their CI pipelines.
+          api_sha="${{ github.sha }}"
+          web_sha="${{ github.sha }}"
           echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
           echo "web_sha=$web_sha" >> "$GITHUB_OUTPUT"
           echo "Pinned api=$api_sha web=$web_sha"

@@ -1,0 +1,109 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { events, track } from '../../lib/umami';
+import { authRepository } from '../../infrastructure/repositories';
+import {
+  loginUseCase,
+  registerUseCase,
+  logoutUseCase,
+  rotateOspUseCase,
+  getMeUseCase,
+} from '../../shared/useCases/auth';
+import { useAuthStore } from '../stores/authStore';
+
+export function useLogin() {
+  const navigate = useNavigate();
+  const setTokens = useAuthStore((state) => state.setTokens);
+  const setAccount = useAuthStore((state) => state.setAccount);
+  const login = loginUseCase(authRepository);
+
+  return useMutation({
+    mutationFn: (osp: string) => login(osp),
+    onSuccess: async (result) => {
+      if (result.success && result.accessToken && result.expiresIn) {
+        setTokens(result.accessToken, result.expiresIn);
+
+        // Fetch account info
+        try {
+          const getMe = getMeUseCase(authRepository);
+          const account = await getMe();
+          setAccount(account);
+        } catch {
+          // Non-critical
+        }
+        track(events.login);
+        navigate('/dashboard');
+      }
+    },
+  });
+}
+
+export function useRegister() {
+  const register = registerUseCase(authRepository);
+
+  return useMutation({
+    mutationFn: () => register(),
+    onSuccess: () => {
+      track(events.signup);
+    },
+  });
+}
+
+export function useLogout() {
+  const navigate = useNavigate();
+  const logoutFn = logoutUseCase(authRepository);
+
+  return async () => {
+    await logoutFn();
+    track(events.logout);
+    navigate('/auth/login');
+  };
+}
+
+export function useRotateOsp() {
+  const rotate = rotateOspUseCase(authRepository);
+
+  return useMutation({
+    mutationFn: () => rotate(),
+    onSuccess: () => {
+      track(events.ospRotate);
+    },
+  });
+}
+
+export function useMe() {
+  const getMe = getMeUseCase(authRepository);
+  const setAccount = useAuthStore((state) => state.setAccount);
+
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      const account = await getMe();
+      setAccount(account);
+      return account;
+    },
+    retry: false,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}
+
+// Auth listener for automatic logout on 401
+export function useAuthListener() {
+  const logoutStore = useAuthStore((state) => state.logout);
+  const navigate = useNavigate();
+  const { t } = useTranslation('common');
+
+  useEffect(() => {
+    const handleLogout = () => {
+      toast.error(t('session.expired'));
+      logoutStore();
+      navigate('/auth/login');
+    };
+
+    window.addEventListener('auth:logout', handleLogout);
+    return () => window.removeEventListener('auth:logout', handleLogout);
+  }, [logoutStore, navigate]);
+}

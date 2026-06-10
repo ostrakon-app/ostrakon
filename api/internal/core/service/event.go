@@ -1,0 +1,693 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
+)
+
+var (
+	ErrBufferFull       = errors.New("event buffer is full")
+	ErrQuotaExceeded    = errors.New("public event quota exceeded")
+	ErrBatchNotAllowed  = errors.New("batch events not allowed for this trigger")
+	ErrMetadataTooLarge = errors.New("event metadata exceeds maximum allowed size")
+)
+
+// MaxBatchSize is the global maximum batch size
+const MaxBatchSize = 100
+
+// MaxMetadataSize is the service-level defense-in-depth limit for merged metadata (8 KB).
+// The handler already enforces 4 KB on user input; this limit accounts for the
+// additional server-injected default fields (_source_ip, _user_agent, _timestamp, etc.).
+const MaxMetadataSize = 8 * 1024
+
+// IngestBuffer is the interface for the event buffer
+type IngestBuffer interface {
+	Push(event *domain.Event) bool
+	BufferLen() int
+}
+
+// EventService handles event operations
+type EventService struct {
+	buffer            IngestBuffer
+	triggerRepo       port.TriggerRepository
+	accountRepo       port.AccountRepository
+	tenantRepo        port.TenantRepository
+	eventRepo         port.EventRepository
+	quotaRepo         port.PublicEventQuotaRepository
+	triggerAccessRepo port.TriggerAccessRepository
+	authzService      *AuthorizationService
+}
+
+// NewEventService creates a new event service
+func NewEventService(
+	buffer IngestBuffer,
+	triggerRepo port.TriggerRepository,
+	accountRepo port.AccountRepository,
+	eventRepo port.EventRepository,
+	quotaRepo port.PublicEventQuotaRepository,
+) *EventService {
+	return &EventService{
+		buffer:      buffer,
+		triggerRepo: triggerRepo,
+		accountRepo: accountRepo,
+		eventRepo:   eventRepo,
+		quotaRepo:   quotaRepo,
+	}
+}
+
+// WithTenantRepo sets the tenant repository for tenant-owned trigger support
+func (s *EventService) WithTenantRepo(repo port.TenantRepository) *EventService {
+	s.tenantRepo = repo
+	return s
+}
+
+// resolveOwnerPlan returns the plan tier for a trigger's owner.
+// For account-owned triggers: looks up the account's plan.
+// For tenant-owned triggers: looks up the tenant's plan.
+// Falls back to PlanFree on error.
+func (s *EventService) resolveOwnerPlan(ctx context.Context, trigger *domain.Trigger) (domain.PlanTier, error) {
+	switch trigger.OwnerType {
+	case domain.OwnerTypeAccount:
+		account, err := s.accountRepo.GetByID(ctx, trigger.OwnerID)
+		if err != nil {
+			return "", fmt.Errorf("failed to get owner account: %w", err)
+		}
+		if account == nil {
+			return "", ErrAccountNotFound
+		}
+		return account.Plan, nil
+	case domain.OwnerTypeTenant:
+		if s.tenantRepo == nil {
+			// No tenant repo configured, fall back to account lookup via legacy AccountID
+			if trigger.AccountID != uuid.Nil {
+				account, err := s.accountRepo.GetByID(ctx, trigger.AccountID)
+				if err != nil {
+					return domain.PlanFree, nil
+				}
+				if account != nil {
+					return account.Plan, nil
+				}
+			}
+			return domain.PlanFree, nil
+		}
+		tenant, err := s.tenantRepo.GetByID(ctx, trigger.OwnerID)
+		if err != nil {
+			return "", fmt.Errorf("failed to get owner tenant: %w", err)
+		}
+		if tenant == nil {
+			return domain.PlanFree, nil
+		}
+		return tenant.Plan, nil
+	default:
+		return domain.PlanFree, nil
+	}
+}
+
+// WithTriggerAccessRepo sets the trigger access repository for collaboration features
+func (s *EventService) WithTriggerAccessRepo(repo port.TriggerAccessRepository) *EventService {
+	s.triggerAccessRepo = repo
+	return s
+}
+
+// WithAuthorizationService sets the authorization service for centralized permission checks
+func (s *EventService) WithAuthorizationService(authz *AuthorizationService) *EventService {
+	s.authzService = authz
+	return s
+}
+
+// IngestOptions contains options for event ingestion
+type IngestOptions struct {
+	SourceIP  string
+	UserAgent string
+	// GeoIP fields would be populated by middleware if enabled
+	GeoCountry string
+	GeoCity    string
+}
+
+// Ingest adds an event to the buffer
+func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, metadata json.RawMessage, authType domain.AuthType, opts IngestOptions) error {
+	// Get trigger to verify it exists and get account info
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "hit" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionHit) {
+		return ErrTriggerForbidden
+	}
+
+	// Resolve owner plan (for expiry calculation)
+	ownerPlan, err := s.resolveOwnerPlan(ctx, trigger)
+	if err != nil {
+		return fmt.Errorf("failed to resolve owner plan: %w", err)
+	}
+
+	// Merge default metadata with user metadata
+	defaults := domain.DefaultMetadata{
+		SourceIP:   opts.SourceIP,
+		UserAgent:  opts.UserAgent,
+		GeoCountry: opts.GeoCountry,
+		GeoCity:    opts.GeoCity,
+		Timestamp:  time.Now(),
+	}
+
+	mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
+	if err != nil {
+		return fmt.Errorf("failed to merge metadata: %w", err)
+	}
+
+	// Defense-in-depth: reject metadata that exceeds service-level size limit
+	if len(mergedMetadata) > MaxMetadataSize {
+		return ErrMetadataTooLarge
+	}
+
+	// Create event with source account ID and auth type for SSE broadcast
+	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+
+	// Push to buffer
+	if !s.buffer.Push(event) {
+		return ErrBufferFull
+	}
+
+	telemetry.RecordEventIngested()
+	return nil
+}
+
+// GetStats returns aggregated statistics for a trigger
+func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to, interval string, filter map[string]interface{}) (*port.StatsResult, error) {
+	// Verify trigger exists
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "stats" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, ErrTriggerForbidden
+	}
+
+	// Build query
+	query := port.StatsQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Interval:  interval,
+		Filter:    filter,
+	}
+
+	// Get stats
+	result, err := s.eventRepo.GetStats(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get stats: %w", err)
+	}
+
+	return result, nil
+}
+
+// GetBufferLen returns the current buffer length
+func (s *EventService) GetBufferLen() int {
+	return s.buffer.BufferLen()
+}
+
+// IngestPublic adds an event to the buffer for a public trigger (anonymous access)
+func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, metadata json.RawMessage, opts IngestOptions) error {
+	// Get trigger to verify it exists and is public with events enabled
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return ErrTriggerNotFound
+	}
+
+	// Verify trigger allows public events
+	if !trigger.CanAcceptPublicEvents() {
+		return ErrPublicEventsNotAllowed
+	}
+
+	// Check quota (if quotaRepo is configured)
+	if s.quotaRepo != nil {
+		allowed, err := s.quotaRepo.IncrementAndCheck(ctx, triggerID)
+		if err != nil {
+			return fmt.Errorf("failed to check quota: %w", err)
+		}
+		if !allowed {
+			return ErrQuotaExceeded
+		}
+	}
+
+	// Resolve owner plan (for expiry calculation)
+	ownerPlan, err := s.resolveOwnerPlan(ctx, trigger)
+	if err != nil {
+		return fmt.Errorf("failed to resolve owner plan: %w", err)
+	}
+
+	// Merge default metadata with user metadata
+	defaults := domain.DefaultMetadata{
+		SourceIP:   opts.SourceIP,
+		UserAgent:  opts.UserAgent,
+		GeoCountry: opts.GeoCountry,
+		GeoCity:    opts.GeoCity,
+		Timestamp:  time.Now(),
+	}
+
+	mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
+	if err != nil {
+		return fmt.Errorf("failed to merge metadata: %w", err)
+	}
+
+	// Defense-in-depth: reject metadata that exceeds service-level size limit
+	if len(mergedMetadata) > MaxMetadataSize {
+		return ErrMetadataTooLarge
+	}
+
+	// Create event (no source account ID or auth type for public events)
+	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
+
+	// Push to buffer
+	if !s.buffer.Push(event) {
+		return ErrBufferFull
+	}
+
+	telemetry.RecordEventIngested()
+	return nil
+}
+
+// GetStatsPublic returns aggregated statistics for a public trigger
+func (s *EventService) GetStatsPublic(ctx context.Context, triggerID uuid.UUID, from, to, interval string, filter map[string]interface{}) (*port.StatsResult, error) {
+	// Verify trigger exists and is public
+	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Build query
+	query := port.StatsQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Interval:  interval,
+		Filter:    filter,
+	}
+
+	// Get stats
+	result, err := s.eventRepo.GetStats(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get stats: %w", err)
+	}
+
+	return result, nil
+}
+
+// GetEvents returns a paginated list of events for a trigger (authenticated)
+func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *time.Time) (*port.EventsResult, error) {
+	// Verify trigger exists
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "stats" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, ErrTriggerForbidden
+	}
+
+	// Build query
+	query := port.EventsQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Filter:    filter,
+		SortOrder: sortOrder,
+		Limit:     limit,
+		Cursor:    cursor,
+	}
+
+	// Get events
+	result, err := s.eventRepo.GetEvents(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get events: %w", err)
+	}
+
+	return result, nil
+}
+
+// GetEventsPublic returns a paginated list of events for a public trigger
+func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *time.Time) (*port.EventsResult, error) {
+	// Verify trigger exists and is public
+	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Build query
+	query := port.EventsQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Filter:    filter,
+		SortOrder: sortOrder,
+		Limit:     limit,
+		Cursor:    cursor,
+	}
+
+	// Get events
+	result, err := s.eventRepo.GetEvents(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get events: %w", err)
+	}
+
+	return result, nil
+}
+
+// IngestBatch adds multiple events to the buffer for an authenticated request
+// Returns the number of events that were successfully pushed to the buffer
+func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, events []json.RawMessage, authType domain.AuthType, opts IngestOptions) (int, error) {
+	if len(events) == 0 {
+		return 0, nil
+	}
+
+	// Get trigger to verify it exists and get account info
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return 0, ErrTriggerNotFound
+	}
+
+	// Check if trigger allows batch events
+	if !trigger.AllowsBatchEvents() {
+		return 0, ErrBatchNotAllowed
+	}
+
+	// Verify caller owns this trigger or has "hit" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionHit) {
+		return 0, ErrTriggerForbidden
+	}
+
+	// Resolve owner plan (for expiry calculation)
+	ownerPlan, err := s.resolveOwnerPlan(ctx, trigger)
+	if err != nil {
+		return 0, fmt.Errorf("failed to resolve owner plan: %w", err)
+	}
+
+	// Apply trigger-specific batch size limit
+	effectiveLimit := trigger.GetEffectiveMaxBatchSize(MaxBatchSize)
+	if len(events) > effectiveLimit {
+		events = events[:effectiveLimit]
+	}
+
+	// Process events
+	accepted := 0
+	for _, metadata := range events {
+		// Merge default metadata with user metadata
+		defaults := domain.DefaultMetadata{
+			SourceIP:   opts.SourceIP,
+			UserAgent:  opts.UserAgent,
+			GeoCountry: opts.GeoCountry,
+			GeoCity:    opts.GeoCity,
+			Timestamp:  time.Now(),
+		}
+
+		mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
+		if err != nil {
+			// Skip invalid metadata, continue with others
+			continue
+		}
+
+		// Skip metadata that exceeds service-level size limit
+		if len(mergedMetadata) > MaxMetadataSize {
+			continue
+		}
+
+		// Create event with source account ID and auth type for SSE broadcast
+		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+
+		// Push to buffer
+		if !s.buffer.Push(event) {
+			// Buffer full, stop processing
+			break
+		}
+
+		accepted++
+		telemetry.RecordEventIngested()
+	}
+
+	if accepted == 0 && len(events) > 0 {
+		return 0, ErrBufferFull
+	}
+
+	return accepted, nil
+}
+
+// IngestPublicBatch adds multiple events to the buffer for a public trigger
+// Returns the number of events that were successfully pushed to the buffer
+func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUID, events []json.RawMessage, opts IngestOptions) (int, error) {
+	if len(events) == 0 {
+		return 0, nil
+	}
+
+	// Get trigger to verify it exists and is public with events enabled
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return 0, ErrTriggerNotFound
+	}
+
+	// Check if trigger allows batch events
+	if !trigger.AllowsBatchEvents() {
+		return 0, ErrBatchNotAllowed
+	}
+
+	// Verify trigger allows public events
+	if !trigger.CanAcceptPublicEvents() {
+		return 0, ErrPublicEventsNotAllowed
+	}
+
+	// Apply trigger-specific batch size limit
+	effectiveLimit := trigger.GetEffectiveMaxBatchSize(MaxBatchSize)
+	if len(events) > effectiveLimit {
+		events = events[:effectiveLimit]
+	}
+
+	// Check quota and reserve slots (if quotaRepo is configured)
+	allowedByQuota := len(events)
+	if s.quotaRepo != nil {
+		allowed, err := s.quotaRepo.IncrementByNAndCheck(ctx, triggerID, len(events))
+		if err != nil {
+			return 0, fmt.Errorf("failed to check quota: %w", err)
+		}
+		if allowed == 0 {
+			return 0, ErrQuotaExceeded
+		}
+		allowedByQuota = allowed
+	}
+
+	// Resolve owner plan (for expiry calculation)
+	ownerPlan, err := s.resolveOwnerPlan(ctx, trigger)
+	if err != nil {
+		return 0, fmt.Errorf("failed to resolve owner plan: %w", err)
+	}
+
+	// Process events (up to allowedByQuota)
+	accepted := 0
+	for i, metadata := range events {
+		if i >= allowedByQuota {
+			break
+		}
+
+		// Merge default metadata with user metadata
+		defaults := domain.DefaultMetadata{
+			SourceIP:   opts.SourceIP,
+			UserAgent:  opts.UserAgent,
+			GeoCountry: opts.GeoCountry,
+			GeoCity:    opts.GeoCity,
+			Timestamp:  time.Now(),
+		}
+
+		mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
+		if err != nil {
+			// Skip invalid metadata, continue with others
+			continue
+		}
+
+		// Skip metadata that exceeds service-level size limit
+		if len(mergedMetadata) > MaxMetadataSize {
+			continue
+		}
+
+		// Create event (no source account ID or auth type for public events)
+		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
+
+		// Push to buffer
+		if !s.buffer.Push(event) {
+			// Buffer full, stop processing
+			break
+		}
+
+		accepted++
+		telemetry.RecordEventIngested()
+	}
+
+	if accepted == 0 && len(events) > 0 {
+		return 0, ErrBufferFull
+	}
+
+	return accepted, nil
+}
+
+// IngestPublicBySlug adds a public event to a trigger identified by its slug
+// This is a convenience method that looks up the trigger by slug first
+func (s *EventService) IngestPublicBySlug(ctx context.Context, slug string, metadata json.RawMessage, opts IngestOptions) error {
+	// Get trigger by slug
+	trigger, err := s.triggerRepo.GetPublicBySlug(ctx, slug)
+	if err != nil {
+		return fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return ErrTriggerNotFound
+	}
+
+	slog.Debug("IngestPublicBySlug resolved slug to trigger",
+		"slug", slug,
+		"trigger_id", trigger.ID,
+		"trigger_name", trigger.Name,
+	)
+
+	// Delegate to IngestPublic with the found trigger ID
+	return s.IngestPublic(ctx, trigger.ID, metadata, opts)
+}
+
+// IngestPublicBatchBySlug adds multiple public events to a trigger identified by its slug
+// This is a convenience method that looks up the trigger by slug first
+func (s *EventService) IngestPublicBatchBySlug(ctx context.Context, slug string, events []json.RawMessage, opts IngestOptions) (int, error) {
+	// Get trigger by slug
+	trigger, err := s.triggerRepo.GetPublicBySlug(ctx, slug)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return 0, ErrTriggerNotFound
+	}
+
+	// Delegate to IngestPublicBatch with the found trigger ID
+	return s.IngestPublicBatch(ctx, trigger.ID, events, opts)
+}
+
+// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events (authenticated)
+func (s *EventService) GetMetadataSchema(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	// Verify trigger exists
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, 0, ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "stats" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, 0, ErrTriggerForbidden
+	}
+
+	// Get metadata schema from repository
+	fields, total, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
+	}
+
+	return fields, total, nil
+}
+
+// GetMetadataSchemaPublic returns discovered metadata fields and their types for a public trigger's events
+func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	// Verify trigger exists and is public
+	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, 0, ErrTriggerNotFound
+	}
+
+	// Get metadata schema from repository
+	fields, total, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
+	}
+
+	return fields, total, nil
+}
+
+// canAccessTrigger checks if an account can perform an action on a trigger.
+// Uses AuthorizationService when available (handles tenant membership, access grants, etc.).
+// Falls back to IsDirectOwner + manual triggerAccessRepo check for backward compatibility.
+func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, action domain.Action) bool {
+	if s.authzService != nil {
+		subject := &AuthSubject{
+			Type:      "account",
+			AccountID: accountID,
+		}
+		canAccess, err := s.authzService.CanAccessTrigger(ctx, subject, triggerID, action)
+		if err != nil {
+			return false
+		}
+		return canAccess
+	}
+
+	// Fallback: direct ownership check + manual triggerAccessRepo check
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil || trigger == nil {
+		return false
+	}
+
+	if trigger.IsDirectOwner(accountID) {
+		return true
+	}
+
+	if s.triggerAccessRepo != nil {
+		var permission string
+		switch action {
+		case domain.ActionHit:
+			permission = domain.PermissionHit
+		default:
+			// Stats, Read, etc. all use read-level check for fallback
+			permission = domain.PermissionStats
+		}
+		hasAccess, err := s.triggerAccessRepo.CheckPermission(ctx, triggerID, domain.SubjectTypeAccount, accountID, permission)
+		if err == nil && hasAccess {
+			return true
+		}
+	}
+
+	return false
+}

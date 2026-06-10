@@ -1,0 +1,207 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+var (
+	ErrGroupNotFound      = errors.New("group not found")
+	ErrGroupNameExists    = errors.New("group name already exists")
+	ErrGroupForbidden     = errors.New("group does not belong to account")
+	ErrGroupInvalidColor  = errors.New("invalid hex color format")
+	ErrGroupInvalidIcon   = errors.New("icon is required")
+	ErrGroupOwnerMismatch = errors.New("trigger and group must have the same owner")
+)
+
+var hexColorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+type GroupService struct {
+	groupRepo   port.GroupRepository
+	triggerRepo port.TriggerRepository
+	eventRepo   port.EventRepository
+}
+
+func NewGroupService(groupRepo port.GroupRepository, triggerRepo port.TriggerRepository, eventRepo port.EventRepository) *GroupService {
+	return &GroupService{groupRepo: groupRepo, triggerRepo: triggerRepo, eventRepo: eventRepo}
+}
+
+// Create creates a new group owned by an account
+func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, name, color, icon string) (*domain.Group, error) {
+	if !hexColorRegex.MatchString(color) {
+		return nil, ErrGroupInvalidColor
+	}
+	if icon == "" {
+		return nil, ErrGroupInvalidIcon
+	}
+
+	existing, err := s.groupRepo.GetByOwnerAndName(ctx, string(domain.OwnerTypeAccount), accountID, name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check existing group: %w", err)
+	}
+	if existing != nil {
+		return nil, ErrGroupNameExists
+	}
+
+	group := domain.NewGroup(accountID, name, color, icon)
+
+	if err := s.groupRepo.Create(ctx, group); err != nil {
+		return nil, fmt.Errorf("failed to create group: %w", err)
+	}
+
+	return group, nil
+}
+
+// GetByID returns a group by ID
+func (s *GroupService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Group, error) {
+	group, err := s.groupRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get group: %w", err)
+	}
+	if group == nil {
+		return nil, ErrGroupNotFound
+	}
+	return group, nil
+}
+
+// GetByIDForAccount returns a group by ID, verifying ownership.
+// Returns ErrGroupNotFound for both missing and unauthorized groups (404-on-403).
+func (s *GroupService) GetByIDForAccount(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Group, error) {
+	group, err := s.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if group.OwnerType != domain.OwnerTypeAccount || group.OwnerID != accountID {
+		return nil, ErrGroupNotFound
+	}
+
+	return group, nil
+}
+
+// List returns all groups owned by an account
+func (s *GroupService) List(ctx context.Context, accountID uuid.UUID) ([]*domain.Group, error) {
+	groups, err := s.groupRepo.GetByOwner(ctx, string(domain.OwnerTypeAccount), accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list groups: %w", err)
+	}
+	if groups == nil {
+		return []*domain.Group{}, nil
+	}
+	return groups, nil
+}
+
+// Update partially updates a group's name, color, and/or icon
+func (s *GroupService) Update(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID, name *string, color *string, icon *string) (*domain.Group, error) {
+	group, err := s.GetByIDForAccount(ctx, groupID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if name != nil && *name != "" && group.Name != *name {
+		existing, err := s.groupRepo.GetByOwnerAndName(ctx, string(group.OwnerType), group.OwnerID, *name)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check existing group name: %w", err)
+		}
+		if existing != nil && existing.ID != group.ID {
+			return nil, ErrGroupNameExists
+		}
+		group.Name = *name
+	}
+
+	if color != nil {
+		if !hexColorRegex.MatchString(*color) {
+			return nil, ErrGroupInvalidColor
+		}
+		group.Color = *color
+	}
+
+	if icon != nil {
+		if *icon == "" {
+			return nil, ErrGroupInvalidIcon
+		}
+		group.Icon = *icon
+	}
+
+	group.UpdatedAt = time.Now()
+
+	if err := s.groupRepo.Update(ctx, group); err != nil {
+		return nil, fmt.Errorf("failed to update group: %w", err)
+	}
+
+	return group, nil
+}
+
+// Delete deletes a group after verifying ownership
+func (s *GroupService) Delete(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID) error {
+	_, err := s.GetByIDForAccount(ctx, groupID, accountID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.groupRepo.Delete(ctx, groupID); err != nil {
+		return fmt.Errorf("failed to delete group: %w", err)
+	}
+
+	return nil
+}
+
+// GetTriggers returns all triggers that belong to the group
+func (s *GroupService) GetTriggers(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error) {
+	if _, err := s.GetByIDForAccount(ctx, groupID, accountID); err != nil {
+		return nil, err
+	}
+
+	triggers, err := s.triggerRepo.GetByOwnerAndGroup(ctx, string(domain.OwnerTypeAccount), accountID, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get triggers for group: %w", err)
+	}
+
+	if triggers == nil {
+		return []*domain.Trigger{}, nil
+	}
+
+	return triggers, nil
+}
+
+// GetStats returns aggregated event stats across all triggers in a group
+func (s *GroupService) GetStats(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID, from, to, interval string, filter map[string]interface{}) (*port.GroupStatsResult, error) {
+	triggers, err := s.GetTriggers(ctx, accountID, groupID)
+	if err != nil {
+		return nil, err
+	}
+
+	triggerIDs := make([]uuid.UUID, 0, len(triggers))
+	for _, t := range triggers {
+		triggerIDs = append(triggerIDs, t.ID)
+	}
+
+	result, err := s.eventRepo.GetStatsByTriggerIDs(ctx, port.GroupStatsQuery{
+		TriggerIDs: triggerIDs,
+		From:       from,
+		To:         to,
+		Interval:   interval,
+		Filter:     filter,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get group stats: %w", err)
+	}
+
+	return result, nil
+}
+
+// ValidateGroupAssignment checks that a trigger and group share the same owner
+func (s *GroupService) ValidateGroupAssignment(trigger *domain.Trigger, group *domain.Group) error {
+	if trigger.OwnerType != group.OwnerType || trigger.OwnerID != group.OwnerID {
+		return ErrGroupOwnerMismatch
+	}
+	return nil
+}

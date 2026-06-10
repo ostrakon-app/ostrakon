@@ -1,0 +1,315 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/hoka/becounted/internal/adapter/api"
+	"github.com/hoka/becounted/internal/adapter/api/handler"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/adapter/sse"
+	"github.com/hoka/becounted/internal/adapter/storage/postgres"
+	redisAdapter "github.com/hoka/becounted/internal/adapter/storage/redis"
+	"github.com/hoka/becounted/internal/adapter/worker"
+	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hoka/becounted/internal/telemetry"
+)
+
+var serveCmd = &cobra.Command{
+	Use:   "serve",
+	Short: "Start the API server",
+	Long:  `Start the Becounted API server with all configured services.`,
+	RunE:  runServe,
+}
+
+func init() {
+	rootCmd.AddCommand(serveCmd)
+}
+
+func runServe(cmd *cobra.Command, args []string) error {
+	// Load configuration
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load configuration: %w", err)
+	}
+
+	// Configure log level
+	var logLevel slog.Level
+	switch strings.ToLower(cfg.Log.Level) {
+	case "debug":
+		logLevel = slog.LevelDebug
+	case "warn":
+		logLevel = slog.LevelWarn
+	case "error":
+		logLevel = slog.LevelError
+	default:
+		logLevel = slog.LevelInfo
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: logLevel,
+	})))
+
+	slog.Info("configuration loaded",
+		"server.host", cfg.Server.Host,
+		"server.port", cfg.Server.Port,
+	)
+
+	ctx := context.Background()
+
+	// Initialize database connection
+	db, err := postgres.New(ctx, cfg.Database)
+	if err != nil {
+		return fmt.Errorf("failed to connect to database: %w", err)
+	}
+	defer db.Close()
+	slog.Info("database connected")
+
+	// Initialize Redis connection
+	redisClient, err := redisAdapter.New(ctx, cfg.Redis)
+	if err != nil {
+		slog.Warn("failed to connect to redis, running in degraded mode", "error", err)
+		// Continue without Redis - will use in-memory rate limiting
+	} else {
+		defer redisClient.Close()
+		slog.Info("redis connected")
+	}
+
+	// Initialize repositories
+	accountRepo := postgres.NewAccountRepository(db)
+	refreshTokenRepo := postgres.NewRefreshTokenRepository(db)
+	apiKeyRepo := postgres.NewAPIKeyRepository(db)
+	triggerRepo := postgres.NewTriggerRepository(db)
+	eventRepo := postgres.NewEventRepository(db)
+	quotaRepo := postgres.NewPublicEventQuotaRepository(db)
+	triggerAccessRepo := postgres.NewTriggerAccessRepository(db)
+	triggerInvitationRepo := postgres.NewTriggerInvitationRepository(db)
+
+	groupRepo := postgres.NewGroupRepository(db)
+
+	// Initialize tenant repositories
+	tenantRepo := postgres.NewTenantRepository(db)
+	tenantMemberRepo := postgres.NewTenantMemberRepository(db)
+	tenantInvitationRepo := postgres.NewTenantInvitationRepository(db)
+
+	// Initialize ingest worker (start is deferred until SSE broadcaster is configured)
+	ingestWorker := worker.NewIngestWorker(eventRepo, cfg.Buffer)
+
+	// Initialize services
+	jwtService := service.NewJWTService(cfg.Auth)
+	authService := service.NewAuthService(accountRepo, refreshTokenRepo, jwtService, cfg.Auth)
+	authService.WithUsageRepos(triggerRepo, eventRepo) // Enable usage tracking
+	apiKeyService := service.NewAPIKeyService(apiKeyRepo, triggerRepo)
+	triggerService := service.NewTriggerService(triggerRepo, accountRepo)
+	triggerService.WithTriggerAccessRepo(triggerAccessRepo)
+	triggerService.WithQuotaRepo(quotaRepo)
+	triggerService.WithGroupRepo(groupRepo)
+	eventService := service.NewEventService(ingestWorker, triggerRepo, accountRepo, eventRepo, quotaRepo)
+	eventService.WithTriggerAccessRepo(triggerAccessRepo)
+	eventService.WithTenantRepo(tenantRepo)
+	permissionService := service.NewPermissionService(triggerRepo, triggerAccessRepo, triggerInvitationRepo)
+
+	// Initialize tenant service
+	tenantService := service.NewTenantService(tenantRepo, tenantMemberRepo, tenantInvitationRepo, accountRepo)
+	tenantService.WithTriggerRepo(triggerRepo)
+
+	groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo)
+
+	// Initialize authorization service
+	authorizationService := service.NewAuthorizationService(triggerRepo, triggerAccessRepo)
+	authorizationService.WithTenantMemberRepo(tenantMemberRepo)
+
+	// Wire authorization service to trigger service for enhanced permission checks
+	triggerService.WithAuthorizationService(authorizationService)
+
+	// Wire authorization service to event, permission, and API key services
+	eventService.WithAuthorizationService(authorizationService)
+	permissionService.WithAuthorizationService(authorizationService)
+	apiKeyService.WithAuthorizationService(authorizationService)
+
+	// Initialize cache if Redis is available
+	var cache *redisAdapter.Cache
+	if redisClient != nil {
+		cache = redisAdapter.NewCache(redisClient.Client())
+		// Wire cache to apiKeyService
+		apiKeyService.WithCache(cache)
+	}
+
+	// Initialize middleware
+	authMiddleware := middleware.NewAuthMiddleware(jwtService, apiKeyRepo, accountRepo)
+	if cache != nil {
+		authMiddleware.WithCache(cache)
+	}
+
+	var rateLimiter *middleware.RateLimiter
+	var publicRateLimiter *middleware.PublicRateLimiter
+	if redisClient != nil {
+		rateLimiter = middleware.NewRateLimiter(redisClient.Client())
+		publicRateLimiter = middleware.NewPublicRateLimiter(redisClient.Client(), 30, 120) // 30 req/min general, 120 req/min stats
+	} else {
+		rateLimiter = middleware.NewRateLimiter(nil)
+		rateLimiter.SetDegraded(true)
+		publicRateLimiter = middleware.NewPublicRateLimiter(nil, 30, 120)
+	}
+
+	// Initialize metrics
+	metrics := telemetry.NewMetrics()
+
+	// Initialize SSE components if enabled and Redis is available
+	var sseManager *sse.Manager
+	var ssePublisher *sse.Publisher
+	var sseSubscriber *sse.Subscriber
+	var sseHandler *handler.SSEHandler
+
+	if cfg.SSE.Enabled {
+		sseManager = sse.NewManager(cfg.SSE)
+
+		if redisClient != nil {
+			// Initialize SSE publisher and subscriber for multi-instance support
+			ssePublisher = sse.NewPublisher(redisClient.Client(), cfg.SSE)
+			ssePublisher.StartHealthCheck(10 * time.Second)
+			sseSubscriber = sse.NewSubscriber(redisClient.Client(), sseManager)
+
+			// Start subscriber to listen for events from other instances
+			if err := sseSubscriber.Start(); err != nil {
+				slog.Error("failed to start SSE subscriber", "error", err)
+			} else {
+				slog.Info("SSE subscriber started")
+			}
+
+			// Wire broadcaster to ingest worker
+			ingestWorker.WithBroadcaster(ssePublisher)
+			slog.Info("SSE enabled with Redis pub/sub for multi-instance support")
+		} else {
+			// Use local publisher when Redis is unavailable
+			localPublisher := sse.NewLocalPublisher(sseManager)
+			ingestWorker.WithBroadcaster(localPublisher)
+			slog.Warn("SSE enabled but Redis unavailable - using local broadcast only (single instance)")
+		}
+
+		sseHandler = handler.NewSSEHandler(sseManager, triggerService)
+	}
+
+	// Start ingest worker after SSE broadcaster is configured to avoid race condition
+	ingestWorker.Start()
+
+	// Initialize retention worker
+	retentionWorker := worker.NewRetentionWorker(eventRepo, refreshTokenRepo, 1*time.Hour)
+	retentionWorker.WithTenantInvitationRepo(tenantInvitationRepo)
+	retentionWorker.WithTriggerInvitationRepo(triggerInvitationRepo)
+	retentionWorker.Start()
+
+	// Initialize handlers
+	authHandler := handler.NewAuthHandler(authService)
+	authHandler.WithRateLimiter(rateLimiter)                                        // Enable usage RPM tracking
+	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
+	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
+	triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+	eventHandler := handler.NewEventHandler(eventService)
+	sharingHandler := handler.NewSharingHandler(permissionService)
+	tenantHandler := handler.NewTenantHandler(tenantService)
+	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
+
+	// Initialize router
+	router := api.NewRouter(api.RouterConfig{
+		AuthMiddleware:    authMiddleware,
+		RateLimiter:       rateLimiter,
+		PublicRateLimiter: publicRateLimiter,
+		Metrics:           metrics,
+		MetricsSecret:     cfg.Server.MetricsSecret,
+		AuthHandler:       authHandler,
+		APIKeyHandler:     apiKeyHandler,
+		TriggerHandler:    triggerHandler,
+		EventHandler:      eventHandler,
+		SharingHandler:    sharingHandler,
+		TenantHandler:     tenantHandler,
+		SSEHandler:        sseHandler,
+		GroupHandler:      groupHandler,
+		CORSOrigins:       cfg.CORS.Origins,
+		SwaggerHost:       cfg.Server.SwaggerHost,
+		TrustedProxies:    cfg.Server.TrustedProxies,
+		CookieConfig:      cfg.Cookie,
+	})
+
+	// Security warnings
+	if cfg.Server.MetricsSecret == "" {
+		slog.Warn("SECURITY: /metrics endpoint is unauthenticated. Set server.metrics_secret or BECOUNTED_SERVER_METRICS_SECRET")
+	}
+	if cfg.Database.SSLMode == "disable" {
+		slog.Warn("SECURITY: database SSL is disabled. Set database.ssl_mode to 'require' in production")
+	}
+
+	if !cfg.Cookie.Secure {
+		slog.Warn("SECURITY: cookie.secure is false. Set cookie.secure to true in production (HTTPS required)")
+	}
+	// Start server in goroutine
+	serverAddr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	serverErr := make(chan error, 1)
+	go func() {
+		slog.Info("starting server", "address", serverAddr)
+		if err := router.App().Listen(serverAddr); err != nil {
+			slog.Error("server error", "error", err)
+			serverErr <- err
+		}
+	}()
+
+	// Wait for shutdown signal or server error
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	var sig os.Signal
+	select {
+	case sig = <-quit:
+	case err := <-serverErr:
+		slog.Error("server failed to start, exiting", "error", err)
+		return fmt.Errorf("server listen failed: %w", err)
+	}
+
+	slog.Info("received shutdown signal", "signal", sig)
+
+	// Graceful shutdown
+	slog.Info("shutting down server...")
+
+	// Create shutdown context with timeout
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
+	defer shutdownCancel()
+
+	// Shutdown Fiber server
+	if err := router.App().ShutdownWithContext(shutdownCtx); err != nil {
+		slog.Error("error shutting down server", "error", err)
+	}
+
+	// Stop rate limiter goroutines (health checks + in-memory cleanup)
+	router.Stop()
+
+	// Stop SSE components
+	if sseSubscriber != nil {
+		if err := sseSubscriber.Stop(); err != nil {
+			slog.Error("error stopping SSE subscriber", "error", err)
+		}
+	}
+	if ssePublisher != nil {
+		ssePublisher.Shutdown()
+	}
+	if sseManager != nil {
+		if err := sseManager.Shutdown(shutdownCtx); err != nil {
+			slog.Error("error shutting down SSE manager", "error", err)
+		}
+	}
+
+	// Stop retention worker
+	retentionWorker.Stop()
+
+	// Flush ingest buffer
+	ingestWorker.Shutdown(10 * time.Second)
+
+	slog.Info("server stopped gracefully")
+	return nil
+}

@@ -1,0 +1,159 @@
+package dto
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+)
+
+// --- Request DTOs ---
+
+// CreateTenantRequest represents the create tenant request body
+type CreateTenantRequest struct {
+	Name        string  `json:"name" example:"My Organization"`
+	Slug        string  `json:"slug,omitempty" example:"my-org"`
+	Description *string `json:"description,omitempty" example:"My organization description"`
+}
+
+// UpdateTenantRequest represents the update tenant request body
+type UpdateTenantRequest struct {
+	Name        *string  `json:"name,omitempty" example:"Updated Name"`
+	Description **string `json:"description,omitempty" example:"Updated description"`
+}
+
+// DeleteTenantRequest represents the delete tenant request body
+type DeleteTenantRequest struct {
+	TransferTriggers bool `json:"transfer_triggers" example:"true"`
+}
+
+// UpdateMemberRoleRequest represents the update member role request body
+type UpdateMemberRoleRequest struct {
+	Role string `json:"role" example:"admin"`
+}
+
+// CreateTenantInvitationRequest represents the create tenant invitation request body
+type CreateTenantInvitationRequest struct {
+	Role      string `json:"role" example:"member"`
+	ExpiresIn int    `json:"expires_in,omitempty" example:"168"` // hours, default 168 (7 days)
+}
+
+// TransferTriggerRequest represents the transfer trigger request body
+type TransferTriggerRequest struct {
+	TargetType string    `json:"target_type" example:"tenant"` // "account" or "tenant"
+	TargetID   uuid.UUID `json:"target_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+}
+
+// --- Response DTOs ---
+
+// TenantResponse represents a tenant response
+type TenantResponse struct {
+	ID          uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Name        string    `json:"name" example:"My Organization"`
+	Slug        string    `json:"slug" example:"my-org"`
+	Description *string   `json:"description,omitempty" example:"My organization description"`
+	OwnerID     uuid.UUID `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Plan        string    `json:"plan" example:"free"`
+	CreatedAt   time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	UpdatedAt   time.Time `json:"updated_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// NewTenantResponse creates a tenant response from domain
+func NewTenantResponse(tenant *domain.Tenant) *TenantResponse {
+	return &TenantResponse{
+		ID:          tenant.ID,
+		Name:        tenant.Name,
+		Slug:        tenant.Slug,
+		Description: tenant.Description,
+		OwnerID:     tenant.OwnerID,
+		Plan:        string(tenant.Plan),
+		CreatedAt:   tenant.CreatedAt,
+		UpdatedAt:   tenant.UpdatedAt,
+	}
+}
+
+// TenantWithRoleResponse represents a tenant with the user's role
+type TenantWithRoleResponse struct {
+	TenantResponse
+	Role string `json:"role" example:"admin"`
+}
+
+// NewTenantWithRoleResponse creates a tenant with role response
+func NewTenantWithRoleResponse(tenant *domain.Tenant, member *domain.TenantMember) *TenantWithRoleResponse {
+	return &TenantWithRoleResponse{
+		TenantResponse: *NewTenantResponse(tenant),
+		Role:           string(member.Role),
+	}
+}
+
+// TenantMemberResponse represents a tenant member response
+type TenantMemberResponse struct {
+	ID        uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TenantID  uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	AccountID uuid.UUID  `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Role      string     `json:"role" example:"member"`
+	InvitedBy *uuid.UUID `json:"invited_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
+	JoinedAt  time.Time  `json:"joined_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// NewTenantMemberResponse creates a tenant member response from domain
+func NewTenantMemberResponse(member *domain.TenantMember) *TenantMemberResponse {
+	return &TenantMemberResponse{
+		ID:        member.ID,
+		TenantID:  member.TenantID,
+		AccountID: member.AccountID,
+		Role:      string(member.Role),
+		InvitedBy: member.InvitedBy,
+		JoinedAt:  member.JoinedAt,
+	}
+}
+
+// TenantInvitationResponse represents a tenant invitation response
+type TenantInvitationResponse struct {
+	ID           uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TenantID     uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Token        string     `json:"token,omitempty" example:"abc123..."`
+	TokenPreview string     `json:"token_preview,omitempty" example:"abc123..."`
+	Role         string     `json:"role" example:"member"`
+	CreatedBy    uuid.UUID  `json:"created_by" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ExpiresAt    time.Time  `json:"expires_at" example:"2024-01-22T10:30:00Z"`
+	UsedBy       *uuid.UUID `json:"used_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
+	UsedAt       *time.Time `json:"used_at,omitempty" example:"2024-01-16T10:30:00Z"`
+	CreatedAt    time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// NewTenantInvitationResponse creates a tenant invitation response from domain
+func NewTenantInvitationResponse(invitation *domain.TenantInvitation) *TenantInvitationResponse {
+	return &TenantInvitationResponse{
+		ID:        invitation.ID,
+		TenantID:  invitation.TenantID,
+		Token:     invitation.Token,
+		Role:      string(invitation.Role),
+		CreatedBy: invitation.CreatedBy,
+		ExpiresAt: invitation.ExpiresAt,
+		UsedBy:    invitation.UsedBy,
+		UsedAt:    invitation.UsedAt,
+		CreatedAt: invitation.CreatedAt,
+	}
+}
+
+// InvitationPreviewResponse represents invitation info for accept preview
+type InvitationPreviewResponse struct {
+	TenantID   uuid.UUID `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TenantName string    `json:"tenant_name" example:"My Organization"`
+	TenantSlug string    `json:"tenant_slug" example:"my-org"`
+	Role       string    `json:"role" example:"member"`
+	ExpiresAt  time.Time `json:"expires_at" example:"2024-01-22T10:30:00Z"`
+}
+
+// NewInvitationPreviewResponse creates an invitation preview response
+func NewInvitationPreviewResponse(invitation *domain.TenantInvitation, tenant *domain.Tenant) *InvitationPreviewResponse {
+	return &InvitationPreviewResponse{
+		TenantID:   tenant.ID,
+		TenantName: tenant.Name,
+		TenantSlug: tenant.Slug,
+		Role:       string(invitation.Role),
+		ExpiresAt:  invitation.ExpiresAt,
+	}
+}

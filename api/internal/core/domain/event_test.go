@@ -1,0 +1,183 @@
+package domain
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+)
+
+func TestMergeMetadata(t *testing.T) {
+	ts := time.Now()
+
+	tests := []struct {
+		name         string
+		defaults     DefaultMetadata
+		userMetadata string
+		wantKeys     []string // keys that must be present in result
+		wantAbsent   []string // keys that must NOT be present in result
+		wantValues   map[string]interface{}
+	}{
+		{
+			name: "user cannot overwrite _source_ip",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				UserAgent: "test-agent",
+				Timestamp: ts,
+			},
+			userMetadata: `{"_source_ip":"spoofed-ip","custom":"value"}`,
+			wantKeys:     []string{"_source_ip", "_user_agent", "_timestamp", "custom"},
+			wantAbsent:   []string{},
+			wantValues: map[string]interface{}{
+				"_source_ip": "1.2.3.4",
+				"custom":     "value",
+			},
+		},
+		{
+			name: "user cannot overwrite _user_agent",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				UserAgent: "real-agent",
+				Timestamp: ts,
+			},
+			userMetadata: `{"_user_agent":"fake-agent"}`,
+			wantValues: map[string]interface{}{
+				"_user_agent": "real-agent",
+			},
+		},
+		{
+			name: "user cannot overwrite _timestamp",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				Timestamp: ts,
+			},
+			userMetadata: `{"_timestamp":"2020-01-01T00:00:00Z"}`,
+			wantValues: map[string]interface{}{
+				"_timestamp": ts,
+			},
+		},
+		{
+			name: "user cannot overwrite _geo_country",
+			defaults: DefaultMetadata{
+				SourceIP:   "1.2.3.4",
+				GeoCountry: "FR",
+				Timestamp:  ts,
+			},
+			userMetadata: `{"_geo_country":"US"}`,
+			wantValues: map[string]interface{}{
+				"_geo_country": "FR",
+			},
+		},
+		{
+			name: "user cannot overwrite _geo_city",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				GeoCity:   "Rennes",
+				Timestamp: ts,
+			},
+			userMetadata: `{"_geo_city":"Paris"}`,
+			wantValues: map[string]interface{}{
+				"_geo_city": "Rennes",
+			},
+		},
+		{
+			name: "user can set non-reserved keys",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				Timestamp: ts,
+			},
+			userMetadata: `{"page":"/home","referrer":"google.com"}`,
+			wantKeys:     []string{"page", "referrer"},
+			wantValues: map[string]interface{}{
+				"page":     "/home",
+				"referrer": "google.com",
+			},
+		},
+		{
+			name: "empty user metadata",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				Timestamp: ts,
+			},
+			userMetadata: `{}`,
+			wantKeys:     []string{"_source_ip", "_timestamp"},
+		},
+		{
+			name: "nil user metadata",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				Timestamp: ts,
+			},
+			userMetadata: "",
+			wantKeys:     []string{"_source_ip", "_timestamp"},
+		},
+		{
+			name: "arbitrary underscore-prefixed key is stripped",
+			defaults: DefaultMetadata{
+				SourceIP:  "1.2.3.4",
+				Timestamp: ts,
+			},
+			userMetadata: `{"_custom_internal":"should be removed","normal":"kept"}`,
+			wantAbsent:   []string{"_custom_internal"},
+			wantValues: map[string]interface{}{
+				"normal": "kept",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var userRaw json.RawMessage
+			if tt.userMetadata != "" {
+				userRaw = json.RawMessage(tt.userMetadata)
+			}
+
+			result, err := MergeMetadata(tt.defaults, userRaw)
+			if err != nil {
+				t.Fatalf("MergeMetadata() error = %v", err)
+			}
+
+			var resultMap map[string]interface{}
+			if err := json.Unmarshal(result, &resultMap); err != nil {
+				t.Fatalf("failed to unmarshal result: %v", err)
+			}
+
+			// Check required keys are present
+			for _, key := range tt.wantKeys {
+				if _, ok := resultMap[key]; !ok {
+					t.Errorf("missing expected key %q in result", key)
+				}
+			}
+
+			// Check absent keys are not present
+			for _, key := range tt.wantAbsent {
+				if _, ok := resultMap[key]; ok {
+					t.Errorf("unexpected key %q found in result", key)
+				}
+			}
+
+			// Check specific values
+			for key, wantVal := range tt.wantValues {
+				gotVal, ok := resultMap[key]
+				if !ok {
+					t.Errorf("missing key %q", key)
+					continue
+				}
+
+				// Handle time.Time comparison specially
+				if wantTime, ok := wantVal.(time.Time); ok {
+					// JSON unmarshal produces a string, compare the original time
+					resultBytes, _ := json.Marshal(gotVal)
+					wantBytes, _ := json.Marshal(wantTime.Format(time.RFC3339Nano))
+					if string(resultBytes) != string(wantBytes) {
+						t.Errorf("key %q: got %v, want %v", key, gotVal, wantTime)
+					}
+					continue
+				}
+
+				if gotVal != wantVal {
+					t.Errorf("key %q: got %v, want %v", key, gotVal, wantVal)
+				}
+			}
+		})
+	}
+}

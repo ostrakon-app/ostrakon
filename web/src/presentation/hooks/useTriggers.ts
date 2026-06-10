@@ -1,0 +1,169 @@
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { TransferTriggerRequest } from '../../domain/entities/Tenant';
+import { TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
+import { events, track } from '../../lib/umami';
+import { triggerApi } from '../../infrastructure/api/triggerApi';
+import { triggerRepository, eventRepository } from '../../infrastructure/repositories';
+import { TimeRange, TIME_RANGE_TO_FROM, TIME_RANGE_TO_INTERVAL } from '../../shared/constants/config';
+import { CustomDateRange, calculateCustomInterval, formatDateForApi } from '../../shared/types/dateRange';
+import { createEventUseCase } from '../../shared/useCases/events';
+import {
+  getTriggersUseCase,
+  getTriggerDetailsUseCase,
+  createTriggerUseCase,
+  updateTriggerUseCase,
+  deleteTriggerUseCase,
+} from '../../shared/useCases/triggers';
+import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
+
+export const TRIGGERS_QUERY_KEY = ['triggers'];
+
+export function useTriggers(tags?: string) {
+  const getTriggers = getTriggersUseCase(triggerRepository, eventRepository);
+
+  return useQuery({
+    queryKey: [...TRIGGERS_QUERY_KEY, { tags }],
+    queryFn: () => getTriggers('1h', tags),
+  });
+}
+
+export function useTrigger(
+  triggerId: string,
+  timeRange: TimeRange = '24h',
+  customRange?: CustomDateRange | null
+) {
+  const getTriggerDetails = getTriggerDetailsUseCase(triggerRepository, eventRepository);
+
+  return useQuery({
+    queryKey: [
+      'trigger',
+      triggerId,
+      timeRange,
+      customRange?.from?.toISOString(),
+      customRange?.to?.toISOString(),
+    ],
+    queryFn: () => {
+      let from: string;
+      let interval: string;
+
+      if (timeRange === 'custom' && customRange) {
+        from = formatDateForApi(customRange.from);
+        interval = calculateCustomInterval(customRange.from, customRange.to);
+      } else {
+        from = TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
+        interval = TIME_RANGE_TO_INTERVAL[timeRange as Exclude<TimeRange, 'custom'>];
+      }
+
+      return getTriggerDetails(triggerId, { from, interval });
+    },
+    enabled: !!triggerId && (timeRange !== 'custom' || !!customRange),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateTrigger() {
+  const queryClient = useQueryClient();
+  const createTrigger = createTriggerUseCase(triggerRepository);
+
+  return useMutation({
+    mutationFn: (data: CreateTriggerRequest) => createTrigger(data),
+    onSuccess: (_, data) => {
+      track(events.triggerCreate, { mode: data.event_mode ?? 'default', public: String(data.allow_public_events ?? false) });
+      queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+    },
+  });
+}
+
+export function useUpdateTrigger() {
+  const queryClient = useQueryClient();
+  const updateTrigger = updateTriggerUseCase(triggerRepository);
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdateTriggerRequest }) =>
+      updateTrigger(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+    },
+  });
+}
+
+export function useDeleteTrigger() {
+  const queryClient = useQueryClient();
+  const deleteTrigger = deleteTriggerUseCase(triggerRepository);
+
+  return useMutation({
+    mutationFn: (triggerId: string) => deleteTrigger(triggerId),
+    onSuccess: () => {
+      track(events.triggerDelete);
+      queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+    },
+  });
+}
+
+export function useTriggerEvent() {
+  const queryClient = useQueryClient();
+  const createEvent = createEventUseCase(eventRepository);
+
+  return useMutation({
+    mutationFn: ({ triggerId, metadata }: { triggerId: string; metadata?: Record<string, unknown> }) =>
+      createEvent(triggerId, metadata),
+
+    onMutate: async ({ triggerId }) => {
+      // Cancel any outgoing refetches to prevent overwriting optimistic update
+      await queryClient.cancelQueries({ queryKey: TRIGGERS_QUERY_KEY });
+      await queryClient.cancelQueries({ queryKey: ['trigger', triggerId] });
+
+      // Snapshot previous values for rollback
+      const previousTriggers = queryClient.getQueryData<TriggerWithStats[]>(TRIGGERS_QUERY_KEY);
+      const previousTrigger = queryClient.getQueriesData<TriggerWithStats>({
+        queryKey: ['trigger', triggerId],
+      });
+
+      // Optimistic update: increment count in triggers list
+      queryClient.setQueriesData<TriggerWithStats[]>(
+        { queryKey: TRIGGERS_QUERY_KEY },
+        (old) =>
+          old?.map((t) => (t.id === triggerId ? { ...t, count: t.count + 1, totalEvents: t.totalEvents + 1 } : t))
+      );
+
+      // Optimistic update: increment count in single trigger view
+      queryClient.setQueriesData<TriggerWithStats>(
+        { queryKey: ['trigger', triggerId] },
+        (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
+      );
+
+      return { previousTriggers, previousTrigger };
+    },
+
+    onError: (_err, { triggerId: _triggerId }, context) => {
+      // Rollback optimistic updates on error
+      if (context?.previousTriggers) {
+        queryClient.setQueryData(TRIGGERS_QUERY_KEY, context.previousTriggers);
+      }
+      if (context?.previousTrigger) {
+        context.previousTrigger.forEach(([key, data]) => {
+          queryClient.setQueryData(key, data);
+        });
+      }
+    },
+
+    onSuccess: (_data, { triggerId }) => {
+      track(events.triggerFire);
+      queryClient.invalidateQueries({ queryKey: [...TRIGGER_EVENTS_QUERY_KEY, triggerId] });
+      // Invalidate trigger details so the chart/histogram refreshes with the new event bucket.
+      queryClient.invalidateQueries({ queryKey: ['trigger', triggerId] });
+    },
+  });
+}
+
+export function useTransferTrigger() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ triggerId, data }: { triggerId: string; data: TransferTriggerRequest }) =>
+      triggerApi.transfer(triggerId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+    },
+  });
+}

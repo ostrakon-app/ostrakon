@@ -1,0 +1,244 @@
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React from 'react';
+import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent, TRIGGERS_QUERY_KEY } from '../useTriggers';
+import { triggerRepository, eventRepository } from '@/infrastructure/repositories';
+import { Trigger, TriggerWithStats } from '@/domain/entities/Trigger';
+
+vi.mock('@/infrastructure/repositories', () => ({
+  triggerRepository: {
+    getAll: vi.fn(),
+    getById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  eventRepository: {
+    getStats: vi.fn(),
+    create: vi.fn(),
+  },
+  apiKeyRepository: {},
+  authRepository: {},
+  publicTriggerRepository: {},
+}));
+
+vi.mock('@/domain/models/triggerModel', () => ({
+  enrichTriggerWithStats: (trigger: Trigger, buckets: unknown[]) => ({
+    ...trigger,
+    count: 0,
+    trend: [],
+    buckets,
+    totalTriggers: '0',
+    colorClass: '',
+    bgClass: '',
+    strokeColor: '',
+    icon: '',
+  }),
+}));
+
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+};
+
+const mockTrigger: Trigger = {
+  id: 'trigger-1',
+  name: 'Test Trigger',
+  slug: 'test-trigger',
+  color: '#000',
+  tags: ['test'],
+  accountId: 'user-1',
+  createdAt: '2024-01-01T00:00:00Z',
+  allowPublicEvents: false,
+  eventMode: 'both',
+  maxBatchSize: null,
+  totalEvents: 5,
+  groupId: null,
+};
+
+const mockTriggerWithStats: TriggerWithStats = {
+  ...mockTrigger,
+  count: 0,
+  trend: [],
+  buckets: [],
+  totalTriggers: '0',
+  colorClass: '',
+  bgClass: '',
+  strokeColor: '',
+  icon: '',
+};
+
+describe('useTriggers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('fetches triggers with stats', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
+    vi.mocked(eventRepository.getStats).mockResolvedValue({ triggerId: 'trigger-1', total: 5, from: '', to: '', buckets: [{ time: '2024-01-01', count: 5 }] });
+
+    const { result } = renderHook(() => useTriggers(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(1);
+    expect(result.current.data![0].id).toBe('trigger-1');
+  });
+
+  it('handles empty triggers list', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+
+    const { result } = renderHook(() => useTriggers(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual([]);
+  });
+
+  it('passes tags parameter to query', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+
+    const { result } = renderHook(() => useTriggers('production'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.getAll).toHaveBeenCalledWith('production');
+  });
+});
+
+describe('useTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('fetches single trigger details', async () => {
+    vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+    vi.mocked(eventRepository.getStats).mockResolvedValue({ triggerId: 'trigger-1', total: 0, from: '', to: '', buckets: [] });
+
+    const { result } = renderHook(() => useTrigger('trigger-1'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.id).toBe('trigger-1');
+    expect(triggerRepository.getById).toHaveBeenCalledWith('trigger-1');
+  });
+
+  it('does not fetch when triggerId is empty', () => {
+    vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+
+    const { result } = renderHook(() => useTrigger(''), {
+      wrapper: createWrapper(),
+    });
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(triggerRepository.getById).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCreateTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('creates a trigger successfully', async () => {
+    const newTrigger = { ...mockTrigger, id: 'trigger-new', name: 'New' };
+    vi.mocked(triggerRepository.create).mockResolvedValue(newTrigger);
+
+    const { result } = renderHook(() => useCreateTrigger(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      name: 'New',
+      color: '#000',
+      tags: [],
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.create).toHaveBeenCalledWith({
+      name: 'New',
+      color: '#000',
+      tags: [],
+    });
+  });
+});
+
+describe('useUpdateTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('updates a trigger successfully', async () => {
+    const updated = { ...mockTrigger, name: 'Updated' };
+    vi.mocked(triggerRepository.update).mockResolvedValue(updated);
+
+    const { result } = renderHook(() => useUpdateTrigger(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ id: 'trigger-1', data: { name: 'Updated' } });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.update).toHaveBeenCalledWith('trigger-1', { name: 'Updated' });
+  });
+});
+
+describe('useDeleteTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('deletes a trigger successfully', async () => {
+    vi.mocked(triggerRepository.delete).mockResolvedValue(undefined);
+
+    const { result } = renderHook(() => useDeleteTrigger(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate('trigger-1');
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.delete).toHaveBeenCalledWith('trigger-1');
+  });
+});
+
+describe('useTriggerEvent', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('fires an event successfully', async () => {
+    vi.mocked(eventRepository.create).mockResolvedValue({} as never);
+
+    const { result } = renderHook(() => useTriggerEvent(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ triggerId: 'trigger-1' });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(eventRepository.create).toHaveBeenCalledWith('trigger-1', undefined);
+  });
+
+  it('passes metadata to event creation', async () => {
+    vi.mocked(eventRepository.create).mockResolvedValue({} as never);
+    const metadata = { source: 'test' };
+
+    const { result } = renderHook(() => useTriggerEvent(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ triggerId: 'trigger-1', metadata });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(eventRepository.create).toHaveBeenCalledWith('trigger-1', metadata);
+  });
+});

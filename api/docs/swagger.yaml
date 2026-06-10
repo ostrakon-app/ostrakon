@@ -1,0 +1,3100 @@
+basePath: /api/v1
+definitions:
+  dto.APIKeyCreatedResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      id:
+        example: sk_abc123
+        type: string
+      key:
+        description: Full key, only shown once
+        example: sk_live_abc123xyz789def456...
+        type: string
+      name:
+        example: Production Key
+        type: string
+      scopes:
+        example:
+        - trigger:write:*
+        - trigger:read:*
+        items:
+          type: string
+        type: array
+    type: object
+  dto.APIKeyResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      id:
+        example: sk_abc123
+        type: string
+      last_used_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      name:
+        example: Production Key
+        type: string
+      scopes:
+        example:
+        - trigger:write:*
+        - trigger:read:*
+        items:
+          type: string
+        type: array
+    type: object
+  dto.APIRequestsMetric:
+    properties:
+      current_rpm:
+        example: 45
+        type: integer
+      max_rpm:
+        example: 600
+        type: integer
+    type: object
+  dto.AccessListResponse:
+    properties:
+      accesses:
+        items:
+          $ref: '#/definitions/dto.TriggerAccessResponse'
+        type: array
+    type: object
+  dto.AccountResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      limits:
+        $ref: '#/definitions/dto.LimitsResponse'
+      plan:
+        example: free
+        type: string
+    type: object
+  dto.BatchEventResponse:
+    properties:
+      accepted:
+        example: 95
+        type: integer
+      total:
+        example: 100
+        type: integer
+    type: object
+  dto.BucketResponse:
+    properties:
+      count:
+        example: 152
+        type: integer
+      time:
+        example: "2024-01-15T10:00:00Z"
+        type: string
+    type: object
+  dto.CreateAPIKeyRequest:
+    properties:
+      name:
+        example: Production Key
+        type: string
+      scopes:
+        example:
+        - trigger:write:*
+        - trigger:read:*
+        items:
+          type: string
+        type: array
+    type: object
+  dto.CreateBatchEventRequest:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/dto.CreateEventRequest'
+        type: array
+    type: object
+  dto.CreateEventRequest:
+    properties:
+      metadata:
+        description: Metadata contains custom event data as a JSON object
+        type: object
+    type: object
+  dto.CreateInvitationRequest:
+    properties:
+      expires_in_hours:
+        description: 1h to 7 days
+        maximum: 168
+        minimum: 1
+        type: integer
+      permissions:
+        description: read=metadata, stats=data, hit=events, manage=all
+        items:
+          type: string
+        minItems: 1
+        type: array
+    required:
+    - permissions
+    type: object
+  dto.CreateTenantInvitationRequest:
+    properties:
+      expires_in:
+        description: hours, default 168 (7 days)
+        example: 168
+        type: integer
+      role:
+        example: member
+        type: string
+    type: object
+  dto.CreateTenantRequest:
+    properties:
+      description:
+        example: My organization description
+        type: string
+      name:
+        example: My Organization
+        type: string
+      slug:
+        example: my-org
+        type: string
+    type: object
+  dto.CreateTriggerRequest:
+    properties:
+      allow_public_events:
+        example: false
+        type: boolean
+      color:
+        example: '#FF5733'
+        type: string
+      description:
+        example: Tracks user signups
+        type: string
+      event_mode:
+        enum:
+        - click
+        - batch
+        - both
+        example: both
+        type: string
+      max_batch_size:
+        example: 50
+        type: integer
+      name:
+        example: user-signups
+        type: string
+      public_quota:
+        $ref: '#/definitions/dto.PublicQuotaRequest'
+      slug:
+        example: user-signups
+        type: string
+      tags:
+        example:
+        - production
+        - critical
+        items:
+          type: string
+        type: array
+    type: object
+  dto.DeleteTenantRequest:
+    properties:
+      transfer_triggers:
+        example: true
+        type: boolean
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        example: invalid_request
+        type: string
+      message:
+        example: Invalid request body
+        type: string
+    type: object
+  dto.EventResponse:
+    properties:
+      metadata:
+        type: object
+      time:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.EventsListResponse:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/dto.EventResponse'
+        type: array
+      has_more:
+        example: true
+        type: boolean
+      next_cursor:
+        example: "2024-01-15T10:29:00Z"
+        type: string
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.GrantAccessRequest:
+    properties:
+      account_id:
+        type: string
+      permissions:
+        description: read=metadata, stats=data, hit=events, manage=all
+        items:
+          type: string
+        minItems: 1
+        type: array
+    required:
+    - account_id
+    - permissions
+    type: object
+  dto.InvitationListResponse:
+    properties:
+      invitations:
+        items:
+          $ref: '#/definitions/dto.InvitationResponse'
+        type: array
+    type: object
+  dto.InvitationPreviewResponse:
+    properties:
+      expires_at:
+        example: "2024-01-22T10:30:00Z"
+        type: string
+      role:
+        example: member
+        type: string
+      tenant_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      tenant_name:
+        example: My Organization
+        type: string
+      tenant_slug:
+        example: my-org
+        type: string
+    type: object
+  dto.InvitationResponse:
+    properties:
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      token:
+        type: string
+      trigger_id:
+        type: string
+      used:
+        type: boolean
+      used_at:
+        type: string
+      used_by:
+        type: string
+    type: object
+  dto.LimitsResponse:
+    properties:
+      is_unlimited:
+        example: false
+        type: boolean
+      max_triggers:
+        example: 5
+        type: integer
+      retention:
+        example: 7 days
+        type: string
+      rpm:
+        example: 600
+        type: integer
+    type: object
+  dto.LoginRequest:
+    properties:
+      osp:
+        example: 7a3b9c4d8e2f1a6b
+        type: string
+    type: object
+  dto.LoginResponse:
+    properties:
+      access_token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      expires_in:
+        example: 900
+        type: integer
+      refresh_token:
+        example: a1b2c3d4e5f6g7h8i9j0...
+        type: string
+    type: object
+  dto.LogoutRequest:
+    properties:
+      refresh_token:
+        example: a1b2c3d4e5f6g7h8i9j0...
+        type: string
+    type: object
+  dto.MetadataSchemaResponse:
+    properties:
+      fields:
+        additionalProperties:
+          type: string
+        example:
+          _source_ip: string
+          count: number
+          userId: string
+        type: object
+      total_events_analyzed:
+        example: 15234
+        type: integer
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.PublicQuotaRequest:
+    properties:
+      daily_limit:
+        example: 1000
+        type: integer
+      hourly_limit:
+        example: 100
+        type: integer
+    type: object
+  dto.PublicQuotaResponse:
+    properties:
+      current_daily:
+        example: 523
+        type: integer
+      current_hourly:
+        example: 42
+        type: integer
+      daily_limit:
+        example: 1000
+        type: integer
+      hourly_limit:
+        example: 100
+        type: integer
+    type: object
+  dto.PublicTriggerListResponse:
+    properties:
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 42
+        type: integer
+      triggers:
+        items:
+          $ref: '#/definitions/dto.PublicTriggerResponse'
+        type: array
+    type: object
+  dto.PublicTriggerResponse:
+    properties:
+      allow_public_events:
+        example: true
+        type: boolean
+      color:
+        example: '#FF5733'
+        type: string
+      description:
+        example: Tracks user signups
+        type: string
+      event_mode:
+        example: both
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      max_batch_size:
+        example: 50
+        type: integer
+      name:
+        example: user-signups
+        type: string
+      slug:
+        example: user-signups
+        type: string
+      total_events:
+        example: 15234
+        type: integer
+    type: object
+  dto.RefreshRequest:
+    properties:
+      refresh_token:
+        example: a1b2c3d4e5f6g7h8i9j0...
+        type: string
+    type: object
+  dto.RegisterResponse:
+    properties:
+      account_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      osp:
+        example: 7a3b9c4d8e2f1a6b
+        type: string
+    type: object
+  dto.RotateResponse:
+    properties:
+      message:
+        example: OSP rotated successfully. All existing sessions invalidated.
+        type: string
+      osp:
+        example: 9x8y7z6w5v4u3t2s
+        type: string
+    type: object
+  dto.StatsResponse:
+    properties:
+      buckets:
+        items:
+          $ref: '#/definitions/dto.BucketResponse'
+        type: array
+      from:
+        example: "2024-01-15T09:30:00Z"
+        type: string
+      to:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      total:
+        example: 1523
+        type: integer
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.SuccessResponse:
+    properties:
+      message:
+        example: Operation completed successfully
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.TenantInvitationResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      created_by:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      expires_at:
+        example: "2024-01-22T10:30:00Z"
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      role:
+        example: member
+        type: string
+      tenant_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      token:
+        example: abc123...
+        type: string
+      used_at:
+        example: "2024-01-16T10:30:00Z"
+        type: string
+      used_by:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.TenantMemberResponse:
+    properties:
+      account_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      invited_by:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      joined_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      role:
+        example: member
+        type: string
+      tenant_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  dto.TenantResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      description:
+        example: My organization description
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      name:
+        example: My Organization
+        type: string
+      owner_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      plan:
+        example: free
+        type: string
+      slug:
+        example: my-org
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+    type: object
+  dto.TenantWithRoleResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      description:
+        example: My organization description
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      name:
+        example: My Organization
+        type: string
+      owner_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      plan:
+        example: free
+        type: string
+      role:
+        example: admin
+        type: string
+      slug:
+        example: my-org
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+    type: object
+  dto.TransferTriggerRequest:
+    properties:
+      target_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      target_type:
+        description: '"account" or "tenant"'
+        example: tenant
+        type: string
+    type: object
+  dto.TriggerAccessResponse:
+    properties:
+      account_id:
+        type: string
+      granted_at:
+        type: string
+      granted_by:
+        type: string
+      id:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      trigger_id:
+        type: string
+    type: object
+  dto.TriggerResponse:
+    properties:
+      account_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      allow_public_events:
+        example: false
+        type: boolean
+      color:
+        example: '#FF5733'
+        type: string
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      description:
+        example: Tracks user signups
+        type: string
+      event_mode:
+        example: both
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      max_batch_size:
+        example: 50
+        type: integer
+      name:
+        example: user-signups
+        type: string
+      public_quota:
+        $ref: '#/definitions/dto.PublicQuotaResponse'
+      slug:
+        example: user-signups
+        type: string
+      tags:
+        example:
+        - production
+        - critical
+        items:
+          type: string
+        type: array
+      total_events:
+        example: 15234
+        type: integer
+    type: object
+  dto.UpdateMemberRoleRequest:
+    properties:
+      role:
+        example: admin
+        type: string
+    type: object
+  dto.UpdateTenantRequest:
+    properties:
+      description:
+        example: Updated description
+        type: string
+      name:
+        example: Updated Name
+        type: string
+    type: object
+  dto.UpdateTriggerRequest:
+    properties:
+      allow_public_events:
+        example: true
+        type: boolean
+      color:
+        example: '#FF5733'
+        type: string
+      description:
+        example: Updated description
+        type: string
+      event_mode:
+        enum:
+        - click
+        - batch
+        - both
+        example: click
+        type: string
+      max_batch_size:
+        example: 50
+        type: integer
+      name:
+        example: user-registrations
+        type: string
+      public_quota:
+        $ref: '#/definitions/dto.PublicQuotaRequest'
+      slug:
+        example: user-regs
+        type: string
+      tags:
+        example:
+        - production
+        - critical
+        items:
+          type: string
+        type: array
+    type: object
+  dto.UsageMetric:
+    properties:
+      current:
+        example: 7
+        type: integer
+      max:
+        example: 10
+        type: integer
+    type: object
+  dto.UsageResponse:
+    properties:
+      api_requests:
+        $ref: '#/definitions/dto.APIRequestsMetric'
+      events:
+        $ref: '#/definitions/dto.UsageMetric'
+      period:
+        example: 2026-01
+        type: string
+      triggers:
+        $ref: '#/definitions/dto.UsageMetric'
+    type: object
+host: localhost:3000
+info:
+  contact:
+    email: support@becounted.io
+    name: Becounted Support
+  description: Service de tracking d'événements avec authentification OSP (One Single
+    Password)
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: https://becounted.io/terms
+  title: Becounted API
+  version: "1.0"
+paths:
+  /account/usage:
+    get:
+      consumes:
+      - application/json
+      description: Returns current usage statistics including triggers, events, and
+        API requests
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Usage statistics
+          schema:
+            $ref: '#/definitions/dto.UsageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Account usage statistics
+      tags:
+      - Account
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Authentifie avec un One-Shot Password et retourne des tokens JWT
+      parameters:
+      - description: Credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Connexion réussie
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Credentials invalides
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Connexion avec OSP
+      tags:
+      - Auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Invalide le refresh token fourni
+      parameters:
+      - description: Refresh token à invalider
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LogoutRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Déconnexion réussie
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Déconnexion
+      tags:
+      - Auth
+  /auth/logout-all:
+    post:
+      consumes:
+      - application/json
+      description: Invalidates all refresh tokens for the authenticated account
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: All sessions logged out
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Logout all sessions
+      tags:
+      - Auth
+  /auth/me:
+    get:
+      consumes:
+      - application/json
+      description: Retourne le profil et les limites du plan de l'utilisateur authentifié
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Informations du compte
+          schema:
+            $ref: '#/definitions/dto.AccountResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Informations du compte
+      tags:
+      - Auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Échange un refresh token contre de nouveaux tokens
+      parameters:
+      - description: Refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tokens rafraîchis
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Refresh token invalide ou expiré
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Rafraîchir le token d'accès
+      tags:
+      - Auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Crée un compte et retourne un OSP (One-Shot Password) pour le login
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Compte créé avec succès
+          schema:
+            $ref: '#/definitions/dto.RegisterResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Créer un nouveau compte
+      tags:
+      - Auth
+  /auth/rotate:
+    post:
+      consumes:
+      - application/json
+      description: Génère un nouvel OSP et invalide toutes les sessions existantes
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Nouvel OSP généré
+          schema:
+            $ref: '#/definitions/dto.RotateResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rotation de l'OSP
+      tags:
+      - Auth
+  /events/stream:
+    get:
+      description: Établit une connexion SSE pour recevoir tous les événements des
+        triggers accessibles
+      parameters:
+      - description: JWT token (fallback pour EventSource)
+        in: query
+        name: token
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Trop de connexions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Stream tous les événements
+      tags:
+      - SSE
+  /events/stream/{id}:
+    get:
+      description: Établit une connexion SSE pour recevoir les événements d'un trigger
+        spécifique
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: JWT token (fallback pour EventSource)
+        in: query
+        name: token
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+        "400":
+          description: ID invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Accès refusé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Trop de connexions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Stream événements d'un trigger
+      tags:
+      - SSE
+  /health:
+    get:
+      description: Retourne le statut de santé du service
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Service opérationnel
+          schema:
+            properties:
+              service:
+                type: string
+              status:
+                type: string
+            type: object
+      summary: Health check
+      tags:
+      - System
+  /invitations/{token}/accept:
+    post:
+      description: Accepts a sharing invitation
+      parameters:
+      - description: Invitation token
+        in: path
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TriggerAccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "410":
+          description: Invitation expired or already used
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Accept invitation
+      tags:
+      - Sharing
+  /keys:
+    get:
+      consumes:
+      - application/json
+      description: Retourne toutes les clés API du compte authentifié
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Liste des clés API
+          schema:
+            items:
+              $ref: '#/definitions/dto.APIKeyResponse'
+            type: array
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Lister les clés API
+      tags:
+      - API Keys
+    post:
+      consumes:
+      - application/json
+      description: Crée une nouvelle clé API avec les scopes spécifiés. La clé complète
+        n'est affichée qu'une seule fois.
+      parameters:
+      - description: Détails de la clé
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateAPIKeyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Clé créée (contient la clé complète)
+          schema:
+            $ref: '#/definitions/dto.APIKeyCreatedResponse'
+        "400":
+          description: Requête ou scopes invalides
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Créer une clé API
+      tags:
+      - API Keys
+  /keys/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Révoque définitivement une clé API
+      parameters:
+      - description: ID de la clé API
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Clé révoquée
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Clé non trouvée
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Révoquer une clé API
+      tags:
+      - API Keys
+  /public/events/stream/{id}:
+    get:
+      description: Établit une connexion SSE pour recevoir les événements d'un trigger
+        public
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+        "400":
+          description: ID invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Trop de connexions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Stream événements publics
+      tags:
+      - Public
+  /public/events/stream/trigger/{slug}:
+    get:
+      description: Établit une connexion SSE pour recevoir les événements d'un trigger
+        public via son slug
+      parameters:
+      - description: Slug du trigger
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+        "400":
+          description: Slug invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Trop de connexions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Stream événements publics par slug
+      tags:
+      - Public
+  /public/trigger/{slug}:
+    get:
+      consumes:
+      - application/json
+      description: Returns details of a public trigger by its slug
+      parameters:
+      - description: Trigger slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trigger details
+          schema:
+            $ref: '#/definitions/dto.PublicTriggerResponse'
+        "400":
+          description: Invalid slug
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Get public trigger by slug
+      tags:
+      - Public
+    post:
+      consumes:
+      - application/json
+      description: Create a single event on a public trigger using its slug
+      parameters:
+      - description: Trigger slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: Event data
+        in: body
+        name: event
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Event accepted
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Create event by public trigger slug
+      tags:
+      - Public
+  /public/trigger/{slug}/batch:
+    post:
+      consumes:
+      - application/json
+      description: Create multiple events on a public trigger using its slug
+      parameters:
+      - description: Trigger slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: Batch events data
+        in: body
+        name: events
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateBatchEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Events accepted
+          schema:
+            $ref: '#/definitions/dto.BatchEventResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Create batch events by public trigger slug
+      tags:
+      - Public
+  /public/triggers:
+    get:
+      consumes:
+      - application/json
+      description: Retourne tous les triggers publics avec pagination et filtrage
+      parameters:
+      - description: 'Nombre de résultats par page (défaut: 20)'
+        in: query
+        name: limit
+        type: integer
+      - description: 'Offset pour la pagination (défaut: 0)'
+        in: query
+        name: offset
+        type: integer
+      - description: Filtrer par tags (comma-separated)
+        in: query
+        name: tags
+        type: string
+      - description: Filtrer par ceux acceptant events publics
+        in: query
+        name: allow_public_events
+        type: boolean
+      - description: Recherche par nom
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Liste des triggers publics
+          schema:
+            $ref: '#/definitions/dto.PublicTriggerListResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les triggers publics
+      tags:
+      - Public
+  /public/triggers/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Retourne les détails d'un trigger public
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Détails du trigger public
+          schema:
+            $ref: '#/definitions/dto.PublicTriggerResponse'
+        "400":
+          description: ID invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Obtenir un trigger public
+      tags:
+      - Public
+  /public/triggers/{id}/events:
+    get:
+      consumes:
+      - application/json
+      description: Retourne une liste paginée d'événements pour un trigger public
+        (sans authentification)
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-1h)'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now)'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      - description: 'Ordre de tri: asc ou desc (défaut: desc)'
+        in: query
+        name: sort
+        type: string
+      - description: 'Nombre max d''événements (défaut: 100, max: 1000)'
+        in: query
+        name: limit
+        type: integer
+      - description: Curseur pour pagination (timestamp RFC3339)
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Liste des événements
+          schema:
+            $ref: '#/definitions/dto.EventsListResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Lister les événements publics
+      tags:
+      - Public
+    post:
+      consumes:
+      - application/json
+      description: Ingère un événement sur un trigger public (sans authentification)
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Métadonnées de l'événement
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/dto.CreateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Événement accepté
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Events publics désactivés
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Quota dépassé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Buffer plein
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Créer un événement public
+      tags:
+      - Public
+  /public/triggers/{id}/events/batch:
+    post:
+      consumes:
+      - application/json
+      description: Ingest multiple events on a public trigger (without authentication)
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Batch of events
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateBatchEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Events accepted
+          schema:
+            $ref: '#/definitions/dto.BatchEventResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Public events disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Quota exceeded
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Buffer full
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Create batch public events
+      tags:
+      - Public
+  /public/triggers/{id}/metadata:
+    get:
+      consumes:
+      - application/json
+      description: Returns discovered metadata fields and their inferred types from
+        events of a public trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Metadata schema with field types
+          schema:
+            $ref: '#/definitions/dto.MetadataSchemaResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found or not public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Get public event metadata schema
+      tags:
+      - Public
+  /public/triggers/{id}/stats:
+    get:
+      consumes:
+      - application/json
+      description: Retourne les statistiques d'un trigger public (sans authentification)
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-1h)'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now)'
+        in: query
+        name: to
+        type: string
+      - description: 'Intervalle (défaut: 1m)'
+        in: query
+        name: interval
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Statistiques des événements
+          schema:
+            $ref: '#/definitions/dto.StatsResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Obtenir les statistiques publiques
+      tags:
+      - Public
+  /tenants:
+    get:
+      consumes:
+      - application/json
+      description: Returns all tenants where the authenticated account is a member
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of tenants
+          schema:
+            items:
+              $ref: '#/definitions/dto.TenantResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List tenants
+      tags:
+      - Tenants
+    post:
+      consumes:
+      - application/json
+      description: Creates a new tenant. The authenticated account becomes the owner.
+      parameters:
+      - description: Tenant details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTenantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Tenant created
+          schema:
+            $ref: '#/definitions/dto.TenantResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Tenant limit reached
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Slug already exists
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a tenant
+      tags:
+      - Tenants
+  /tenants/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Deletes a tenant. Owner only. Optionally transfer triggers to owner
+        account.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Delete options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/dto.DeleteTenantRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tenant deleted
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not the owner
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a tenant
+      tags:
+      - Tenants
+    get:
+      consumes:
+      - application/json
+      description: Returns details of a specific tenant (must be a member)
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Tenant details with user's role
+          schema:
+            $ref: '#/definitions/dto.TenantWithRoleResponse'
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not a member
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a tenant
+      tags:
+      - Tenants
+    patch:
+      consumes:
+      - application/json
+      description: Updates tenant details. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTenantRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated tenant
+          schema:
+            $ref: '#/definitions/dto.TenantResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a tenant
+      tags:
+      - Tenants
+  /tenants/{id}/invitations:
+    get:
+      consumes:
+      - application/json
+      description: Returns all invitations for a tenant. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of invitations
+          schema:
+            items:
+              $ref: '#/definitions/dto.TenantInvitationResponse'
+            type: array
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List invitations
+      tags:
+      - Tenant Invitations
+    post:
+      consumes:
+      - application/json
+      description: Creates a new invitation link. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Invitation details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTenantInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Invitation created
+          schema:
+            $ref: '#/definitions/dto.TenantInvitationResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create an invitation
+      tags:
+      - Tenant Invitations
+  /tenants/{id}/invitations/{iid}:
+    delete:
+      consumes:
+      - application/json
+      description: Revokes an invitation. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Invitation ID (UUID)
+        in: path
+        name: iid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Invitation revoked
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Invitation not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Revoke an invitation
+      tags:
+      - Tenant Invitations
+  /tenants/{id}/leave:
+    post:
+      consumes:
+      - application/json
+      description: Allows the authenticated user to leave a tenant (owner cannot leave)
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Left successfully
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Owner cannot leave
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Leave a tenant
+      tags:
+      - Tenant Members
+  /tenants/{id}/members:
+    get:
+      consumes:
+      - application/json
+      description: Returns all members of a tenant
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of members
+          schema:
+            items:
+              $ref: '#/definitions/dto.TenantMemberResponse'
+            type: array
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not a member
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List members
+      tags:
+      - Tenant Members
+  /tenants/{id}/members/{mid}:
+    delete:
+      consumes:
+      - application/json
+      description: Removes a member from the tenant. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Member ID (UUID)
+        in: path
+        name: mid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Member removed
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Invalid ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions or trying to remove owner
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Member not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a member
+      tags:
+      - Tenant Members
+    patch:
+      consumes:
+      - application/json
+      description: Updates a member's role. Requires admin or owner role.
+      parameters:
+      - description: Tenant ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Member ID (UUID)
+        in: path
+        name: mid
+        required: true
+        type: string
+      - description: New role
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateMemberRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated member
+          schema:
+            $ref: '#/definitions/dto.TenantMemberResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Member not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update member role
+      tags:
+      - Tenant Members
+  /tenants/invitations/{token}:
+    get:
+      consumes:
+      - application/json
+      description: Returns invitation details without authentication (for preview
+        before accepting)
+      parameters:
+      - description: Invitation token
+        in: path
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Invitation preview
+          schema:
+            $ref: '#/definitions/dto.InvitationPreviewResponse'
+        "400":
+          description: Invalid token
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Invitation not found or expired
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "410":
+          description: Invitation already used
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Preview an invitation
+      tags:
+      - Tenant Invitations
+  /tenants/invitations/{token}/accept:
+    post:
+      consumes:
+      - application/json
+      description: Accepts an invitation and joins the tenant
+      parameters:
+      - description: Invitation token
+        in: path
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Membership created
+          schema:
+            $ref: '#/definitions/dto.TenantMemberResponse'
+        "400":
+          description: Invalid token
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Invitation not found or expired
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Already a member
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "410":
+          description: Invitation already used
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Accept an invitation
+      tags:
+      - Tenant Invitations
+  /triggers:
+    get:
+      consumes:
+      - application/json
+      description: Retourne tous les triggers du compte authentifié. Optionnellement
+        filtrer par tags.
+      parameters:
+      - description: Filtrer par tags (comma-separated)
+        in: query
+        name: tags
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Liste des triggers
+          schema:
+            items:
+              $ref: '#/definitions/dto.TriggerResponse'
+            type: array
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Lister les triggers
+      tags:
+      - Triggers
+    post:
+      consumes:
+      - application/json
+      description: Crée un nouveau trigger. Nécessite le scope trigger:manage:* pour
+        les clés API.
+      parameters:
+      - description: Détails du trigger
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTriggerRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Trigger créé
+          schema:
+            $ref: '#/definitions/dto.TriggerResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Limite atteinte ou permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Nom de trigger déjà existant
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Créer un trigger
+      tags:
+      - Triggers
+  /triggers/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Supprime définitivement un trigger et tous ses événements. Nécessite
+        trigger:manage:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trigger supprimé
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: ID invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Supprimer un trigger
+      tags:
+      - Triggers
+    get:
+      consumes:
+      - application/json
+      description: Retourne les détails d'un trigger spécifique
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Détails du trigger
+          schema:
+            $ref: '#/definitions/dto.TriggerResponse'
+        "400":
+          description: ID invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Obtenir un trigger
+      tags:
+      - Triggers
+    patch:
+      consumes:
+      - application/json
+      description: Met à jour le nom d'un trigger. Nécessite le scope trigger:manage:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Nouvelles données
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTriggerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trigger mis à jour
+          schema:
+            $ref: '#/definitions/dto.TriggerResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Nom déjà existant
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Modifier un trigger
+      tags:
+      - Triggers
+  /triggers/{id}/access:
+    get:
+      description: Lists all access grants for a trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AccessListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List access grants
+      tags:
+      - Sharing
+    post:
+      consumes:
+      - application/json
+      description: Grants access to a trigger for another account
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Access grant details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GrantAccessRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TriggerAccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Grant access to a trigger
+      tags:
+      - Sharing
+  /triggers/{id}/access/{accessId}:
+    delete:
+      description: Revokes an access grant for a trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Access ID (UUID)
+        in: path
+        name: accessId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Revoke access
+      tags:
+      - Sharing
+  /triggers/{id}/events:
+    get:
+      consumes:
+      - application/json
+      description: Retourne une liste paginée d'événements pour un trigger. Nécessite
+        trigger:read:{id} ou trigger:read:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now). Supporte temps relatif'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      - description: 'Ordre de tri: asc ou desc (défaut: desc)'
+        in: query
+        name: sort
+        type: string
+      - description: 'Nombre max d''événements (défaut: 100, max: 1000)'
+        in: query
+        name: limit
+        type: integer
+      - description: Curseur pour pagination (timestamp RFC3339)
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Liste des événements
+          schema:
+            $ref: '#/definitions/dto.EventsListResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Lister les événements
+      tags:
+      - Events
+    post:
+      consumes:
+      - application/json
+      description: Ingère un nouvel événement pour le trigger spécifié. Nécessite
+        trigger:hit:{id} ou trigger:hit:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Métadonnées de l'événement
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/dto.CreateEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Événement accepté pour traitement
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Buffer plein
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Créer un événement
+      tags:
+      - Events
+  /triggers/{id}/events/batch:
+    post:
+      consumes:
+      - application/json
+      description: Ingest multiple events for the specified trigger in a single request.
+        Requires trigger:hit:{id} or trigger:hit:*
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Batch of events
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateBatchEventRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Events accepted for processing
+          schema:
+            $ref: '#/definitions/dto.BatchEventResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Buffer full
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Create batch events
+      tags:
+      - Events
+  /triggers/{id}/invitations:
+    get:
+      description: Lists all invitations for a trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.InvitationListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List invitations
+      tags:
+      - Sharing
+    post:
+      consumes:
+      - application/json
+      description: Creates a sharing invitation for a trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Invitation details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.InvitationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create invitation
+      tags:
+      - Sharing
+  /triggers/{id}/invitations/{invitationId}:
+    delete:
+      description: Deletes a sharing invitation
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Invitation ID (UUID)
+        in: path
+        name: invitationId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete invitation
+      tags:
+      - Sharing
+  /triggers/{id}/metadata:
+    get:
+      consumes:
+      - application/json
+      description: Returns discovered metadata fields and their inferred types from
+        events of a trigger
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Metadata schema with field types
+          schema:
+            $ref: '#/definitions/dto.MetadataSchemaResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get event metadata schema
+      tags:
+      - Events
+  /triggers/{id}/stats:
+    get:
+      consumes:
+      - application/json
+      description: Retourne les statistiques agrégées des événements. Nécessite trigger:read:{id}
+        ou trigger:read:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now). Supporte temps relatif'
+        in: query
+        name: to
+        type: string
+      - description: 'Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d'
+        in: query
+        name: interval
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Statistiques des événements
+          schema:
+            $ref: '#/definitions/dto.StatsResponse'
+        "400":
+          description: Requête ou format de filtre invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Obtenir les statistiques
+      tags:
+      - Events
+  /triggers/{id}/transfer:
+    post:
+      consumes:
+      - application/json
+      description: Transfers a trigger between account and tenant
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Transfer details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TransferTriggerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Transfer successful
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Transfer a trigger
+      tags:
+      - Triggers
+securityDefinitions:
+  ApiKeyAuth:
+    description: 'API Key authentication. Format: "sk_..."'
+    in: header
+    name: X-API-Key
+    type: apiKey
+  BearerAuth:
+    description: 'JWT Bearer token. Format: "Bearer {token}"'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
+tags:
+- description: Authentification (register, login, refresh, logout)
+  name: Auth
+- description: Gestion des clés API pour accès programmatique
+  name: API Keys
+- description: Gestion des triggers d'événements
+  name: Triggers
+- description: Ingestion d'événements et statistiques
+  name: Events
+- description: Health check et métriques
+  name: System

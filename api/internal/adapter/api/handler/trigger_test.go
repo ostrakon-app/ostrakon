@@ -1,0 +1,352 @@
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/api/handler"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hoka/becounted/internal/testing/testutil"
+)
+
+// setupTriggerHandler creates a trigger handler with mock repositories.
+func setupTriggerHandler(accountRepo *mock.MockAccountRepository, triggerRepo *mock.MockTriggerRepository, eventRepo *mock.MockEventRepository) *handler.TriggerHandler {
+	triggerService := service.NewTriggerService(triggerRepo, accountRepo)
+	return handler.NewTriggerHandler(triggerService, eventRepo)
+}
+
+// createAccountAndTrigger creates an account and a trigger owned by it in the mock repos.
+// Returns (account, trigger).
+func createAccountAndTrigger(t *testing.T, accountRepo *mock.MockAccountRepository, triggerRepo *mock.MockTriggerRepository) (*domain.Account, *domain.Trigger) {
+	t.Helper()
+	account := factory.ValidAccount()
+	require.NoError(t, accountRepo.Create(context.Background(), account))
+
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+	return account, trigger
+}
+
+func TestTriggerHandler_List(t *testing.T) {
+	t.Run("returns triggers for authenticated user", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		// Execute
+		req := testutil.NewGetRequest("/triggers")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		// Assert
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result []*dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result, 1)
+		assert.Equal(t, trigger.ID, result[0].ID)
+		assert.Equal(t, trigger.Name, result[0].Name)
+	})
+
+	t.Run("returns 401 without auth", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.ClearAuthContext()
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+}
+
+func TestTriggerHandler_Get(t *testing.T) {
+	t.Run("returns trigger by ID for owner", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id", triggerHandler.Get)
+
+		// Execute
+		req := testutil.NewGetRequest("/triggers/" + trigger.ID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		// Assert
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Equal(t, trigger.ID, result.ID)
+		assert.Equal(t, trigger.Name, result.Name)
+	})
+
+	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, _ := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id", triggerHandler.Get)
+
+		// Execute with random UUID
+		req := testutil.NewGetRequest("/triggers/" + uuid.New().String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusNotFound, resp)
+		testutil.AssertErrorResponse(t, resp, "not_found")
+	})
+
+	t.Run("returns 400 for invalid UUID", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, _ := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id", triggerHandler.Get)
+
+		req := testutil.NewGetRequest("/triggers/not-a-uuid")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
+}
+
+func TestTriggerHandler_Create(t *testing.T) {
+	t.Run("creates trigger successfully", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		// Execute
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "my-trigger",
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		// Assert
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Equal(t, "my-trigger", result.Name)
+		assert.Equal(t, account.ID, result.AccountID)
+	})
+
+	t.Run("returns 400 when name is missing", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "",
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
+
+	t.Run("returns 409 when name already exists", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		existingTrigger := factory.NewTriggerBuilder().
+			WithAccountID(account.ID).
+			WithName("existing-name").
+			Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), existingTrigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "existing-name",
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusConflict, resp)
+		testutil.AssertErrorResponse(t, resp, "name_exists")
+	})
+}
+
+func TestTriggerHandler_Update(t *testing.T) {
+	t.Run("updates trigger name successfully", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+
+		newName := "updated-name"
+		req := testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), dto.UpdateTriggerRequest{
+			Name: &newName,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Equal(t, "updated-name", result.Name)
+	})
+
+	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, _ := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+
+		newName := "updated-name"
+		req := testutil.NewPatchRequest(t, "/triggers/"+uuid.New().String(), dto.UpdateTriggerRequest{
+			Name: &newName,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusNotFound, resp)
+	})
+}
+
+func TestTriggerHandler_Delete(t *testing.T) {
+	t.Run("deletes trigger successfully", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodDelete, "/triggers/:id", triggerHandler.Delete)
+
+		req := testutil.NewDeleteRequest("/triggers/" + trigger.ID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		testutil.AssertSuccessResponse(t, resp)
+	})
+
+	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, _ := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodDelete, "/triggers/:id", triggerHandler.Delete)
+
+		req := testutil.NewDeleteRequest("/triggers/" + uuid.New().String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusNotFound, resp)
+		testutil.AssertErrorResponse(t, resp, "not_found")
+	})
+
+	t.Run("returns 400 for invalid UUID", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account, _ := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodDelete, "/triggers/:id", triggerHandler.Delete)
+
+		req := testutil.NewDeleteRequest("/triggers/invalid-uuid")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
+}

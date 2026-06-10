@@ -1,0 +1,285 @@
+{
+  "navigation": {
+    "account": {
+      "title": "Account",
+      "profile": "Profile",
+      "plan": "Plan & Usage",
+      "security": "Security",
+      "notifications": "Notifications"
+    },
+    "developer": {
+      "title": "Developer",
+      "apiKeys": "API Keys",
+      "playground": "Playground"
+    },
+    "preferences": {
+      "title": "Preferences",
+      "appearance": "Appearance",
+      "dateFormat": "Date Format"
+    },
+    "danger": {
+      "title": "Danger Zone",
+      "deleteAccount": "Delete Account"
+    }
+  },
+  "sidebar": {
+    "title": "Settings",
+    "subtitle": "Manage your account"
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Customize the look of the application",
+    "darkThemes": "Dark Themes",
+    "lightThemes": "Light Themes",
+    "language": {
+      "title": "Language",
+      "interfaceLanguage": "Interface Language",
+      "description": "Choose the display language for the application.",
+      "current": "Current language"
+    }
+  },
+  "account": {
+    "title": "Profile",
+    "description": "Manage your account information",
+    "identity": {
+      "title": "Account Identity",
+      "subtitle": "Account Information",
+      "description": "Your unique identifier and plan details.",
+      "notAvailable": "Not available",
+      "viewPlanDetails": "View details",
+      "idLabel": "ID:",
+      "planLabel": "Plan: {{plan}}"
+    },
+    "logout": "Logout",
+    "personalInfo": {
+      "title": "Personal Information",
+      "subtitle": "Profile Data",
+      "description": "This information is used to personalize your experience.",
+      "comingSoon": "Profile management will be available in a future update."
+    }
+  },
+  "security": {
+    "title": "Security",
+    "description": "Manage your account security",
+    "auth": {
+      "title": "Authentication",
+      "ospTitle": "One-Shot Password (OSP)",
+      "ospDescription": "BeCounted uses a unique password system that changes with each regeneration. Keep your password secure.",
+      "newPasswordGenerated": "New password generated!",
+      "savePasswordWarning": "Save this password now. You won't be able to see it again.",
+      "regeneratePassword": "Regenerate password"
+    },
+    "sessions": {
+      "title": "Active Sessions",
+      "subtitle": "Connected Devices",
+      "description": "View and manage devices connected to your account.",
+      "comingSoon": "Session management will be available in a future update."
+    },
+    "loginHistory": {
+      "title": "Login History",
+      "subtitle": "Recent Activity",
+      "description": "View the login history for your account.",
+      "comingSoon": "Login history will be available in a future update."
+    },
+    "confirmRegenerate": {
+      "title": "Regenerate password",
+      "message": "Your old password will be immediately invalidated. Make sure to save the new password.",
+      "confirm": "Regenerate"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "description": "Manage your notification preferences",
+    "email": {
+      "title": "Email Notifications",
+      "subtitle": "Alerts and Reports",
+      "description": "Choose which notifications you want to receive by email.",
+      "triggerAlerts": "Trigger Alerts",
+      "triggerAlertsDesc": "Receive a notification when a trigger reaches a threshold",
+      "weeklyDigest": "Weekly Digest",
+      "weeklyDigestDesc": "Receive a weekly report of your activity",
+      "securityAlerts": "Security Alerts",
+      "securityAlertsDesc": "Important notifications about your account security",
+      "productUpdates": "Product Updates",
+      "productUpdatesDesc": "New features and improvements to BeCounted",
+      "comingSoon": "Notification management will be available in a future update."
+    },
+    "inApp": {
+      "title": "In-App Notifications",
+      "subtitle": "Notification Center",
+      "description": "Manage notifications displayed in the application.",
+      "comingSoon": "Notification center will be available in a future update."
+    }
+  },
+  "plan": {
+    "title": "Plan & Usage",
+    "description": "Manage your plan and track your usage",
+    "currentPlan": "Current Plan",
+    "planNames": {
+      "free": "Free",
+      "premium": "Premium",
+      "enterprise": "Enterprise"
+    },
+    "usage": {
+      "title": "Usage This Month",
+      "triggers": "Triggers",
+      "apiRequests": "API Requests",
+      "dataRetention": "Data Retention",
+      "unlimited": "Unlimited",
+      "triggersCount": "{{count}} triggers",
+      "rpm": "{{value}} rpm"
+    },
+    "comparison": "Compare Plans",
+    "changePlan": {
+      "title": "Change Plan",
+      "upgradeToPro": "Upgrade to Pro",
+      "upgradeToPremium": "Upgrade to Premium",
+      "downgradeToFree": "Downgrade to Free",
+      "downgradeToPro": "Downgrade to Pro",
+      "contactEnterprise": "Contact for Enterprise",
+      "contactSupport": "Contact Support",
+      "billingComingSoon": "Billing integration coming soon. Contact support to change your plan."
+    },
+    "table": {
+      "feature": "Feature",
+      "current": "Current",
+      "triggers": "Triggers",
+      "eventsMonth": "Events/month",
+      "dataRetention": "Data Retention",
+      "apiRateLimit": "API Rate Limit",
+      "teamMembers": "Team Members",
+      "readGet": "Read (GET)",
+      "writePost": "Write (POST/PUT)",
+      "stats": "Statistics",
+      "eventIngestion": "Event Ingestion",
+      "technicalDetails": "API Rate Limit Technical Details",
+      "technicalDetailsDesc": "Detailed breakdown of request limits by operation type",
+      "requestType": "Request Type",
+      "days": "days"
+    },
+    "current": "Current"
+  },
+  "apiKeys": {
+    "title": "API Keys",
+    "description": "Manage your API keys to interact with the BeCounted API",
+    "management": {
+      "title": "Key Management",
+      "subtitle": "Your API Keys",
+      "description": "Create and manage your API keys to access the BeCounted API from your applications."
+    },
+    "loading": "Loading API keys...",
+    "empty": "No API keys yet",
+    "lastUsed": "Last used:",
+    "createNew": "Create a new API key",
+    "confirmDelete": {
+      "title": "Delete API Key",
+      "message": "Are you sure you want to delete this API key? Applications using this key will lose access."
+    },
+    "create": {
+      "title": "New API Key",
+      "keyName": "Key Name",
+      "keyNamePlaceholder": "e.g. Production Key",
+      "scope": "Scope",
+      "global": "Global",
+      "perTrigger": "Per Trigger",
+      "globalDesc": "Access all triggers in your account",
+      "perTriggerDesc": "Access only selected triggers",
+      "selectTriggers": "Select Triggers",
+      "loadingTriggers": "Loading triggers...",
+      "noTriggers": "No triggers found. Create a trigger first.",
+      "selectOneTrigger": "Select at least one trigger",
+      "permissions": "Permissions",
+      "elevated": "(elevated)",
+      "selectOnePermission": "Select at least one permission",
+      "elevatedWarning": "Warning: You're granting elevated permissions. This key will be able to delete triggers or perform administrative actions.",
+      "generatedScopes": "Generated Scopes",
+      "more": "+{{count}} more",
+      "createButton": "Create Key",
+      "created": {
+        "title": "API Key Created",
+        "copyWarning": "Copy your API key now. You won't be able to see it again!",
+        "warningTitle": "Warning:",
+        "warningMessage": "This key will only be shown once. Make sure to copy it now and store it securely."
+      }
+    }
+  },
+  "dangerZone": {
+    "title": "Danger Zone",
+    "description": "Irreversible actions on your account",
+    "deleteAccount": {
+      "title": "Delete Account",
+      "description": "Once your account is deleted, all your data will be permanently erased. This action is irreversible.",
+      "whatHappens": "What happens if you delete your account?",
+      "triggersDeleted": "All your triggers will be deleted",
+      "apiKeysRevoked": "All your API keys will be revoked",
+      "eventsDeleted": "Your event data will be erased",
+      "sharedAccessLost": "You will lose access to triggers shared with you",
+      "deleteButton": "Delete my account",
+      "comingSoon": "Account deletion will be available in a future update."
+    }
+  },
+  "dateFormat": {
+    "title": "Date Format",
+    "description": "Configure how dates are displayed in the application",
+    "display": {
+      "title": "Date Display",
+      "description": "Choose how dates are displayed in the application."
+    },
+    "options": {
+      "relative": "Relative",
+      "relativeExample": "2 hours ago",
+      "absolute": "Absolute",
+      "absoluteExample": "January 5, 2026, 2:30 PM",
+      "iso": "ISO 8601"
+    }
+  },
+  "playground": {
+    "title": "API Playground",
+    "description": "Implementation examples to integrate the BeCounted API",
+    "guide": {
+      "title": "Implementation Guide",
+      "subtitle": "Code Examples",
+      "description": "Copy these examples to start using the BeCounted API in your application."
+    },
+    "docs": {
+      "title": "Documentation",
+      "subtitle": "Additional Resources",
+      "description": "Check our complete documentation for more information.",
+      "viewFull": "View full documentation →"
+    }
+  },
+  "permissions": {
+    "read": {
+      "label": "Read",
+      "description": "View trigger data and events"
+    },
+    "stats": {
+      "label": "Statistics",
+      "description": "Access trigger analytics and stats"
+    },
+    "hit": {
+      "label": "Fire Events",
+      "description": "Submit events to this trigger"
+    },
+    "write": {
+      "label": "Write",
+      "description": "Modify trigger settings and configuration"
+    },
+    "delete": {
+      "label": "Delete",
+      "description": "Delete this trigger permanently"
+    },
+    "share": {
+      "label": "Share",
+      "description": "Share this trigger with other users"
+    },
+    "transfer": {
+      "label": "Transfer",
+      "description": "Transfer ownership of this trigger"
+    },
+    "manage": {
+      "label": "Manage",
+      "description": "Full access to all trigger operations"
+    }
+  }
+}

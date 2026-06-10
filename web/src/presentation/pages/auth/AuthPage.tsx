@@ -1,0 +1,207 @@
+import { Eye, EyeOff, Copy, AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useLoginViewModel } from '../../viewModels/useLoginViewModel';
+import { useRegisterViewModel } from '../../viewModels/useRegisterViewModel';
+
+export interface AuthPageProps {
+  mode?: 'login' | 'register';
+}
+
+export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' }) => {
+  const { t } = useTranslation('common');
+  const [activeMode, setActiveMode] = useState<'login' | 'register'>(initialMode);
+
+  const {
+    osp: loginOsp,
+    setOsp: setLoginOsp,
+    error: loginError,
+    handleLogin,
+    goToLanding,
+    isLoading: isLoginLoading,
+    canSubmit,
+  } = useLoginViewModel();
+
+  const {
+    osp: generatedOsp,
+    handleGenerate,
+    copyOsp,
+    isLoading: isRegisterLoading,
+    hasOsp,
+  } = useRegisterViewModel();
+
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4 bg-background">
+      {/* Radial glow */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.08),transparent_70%)] pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-sm flex flex-col gap-6">
+        {/* Logo */}
+        <div className="text-center">
+          <h1
+            className="font-display text-3xl font-bold text-text-primary cursor-pointer hover:text-primary transition-colors"
+            onClick={goToLanding}
+          >
+            {t('auth.brand')}
+          </h1>
+          <p className="text-text-muted text-sm font-sans mt-1">
+            {t('auth.subtitle')}
+          </p>
+        </div>
+
+        {/* Card */}
+        <div className="bg-surface border border-border rounded-xl p-8 w-full flex flex-col gap-6">
+          {/* Tab toggle */}
+          <div className="bg-surface-elevated rounded-lg p-1 flex gap-1">
+            <button
+              onClick={() => setActiveMode('login')}
+              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
+                activeMode === 'login'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              {t('auth.signIn')}
+            </button>
+            <button
+              onClick={() => setActiveMode('register')}
+              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
+                activeMode === 'register'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              {t('auth.createAccount')}
+            </button>
+          </div>
+
+          {/* Login mode */}
+          {activeMode === 'login' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleLogin();
+              }}
+              className="flex flex-col gap-4"
+            >
+              <input type="hidden" name="username" autoComplete="username" value="becounted-user" />
+
+              <div className="flex flex-col gap-2">
+                <label
+                  className="text-text-secondary text-sm font-sans"
+                  htmlFor="osp-login"
+                >
+                  {t('auth.ospLabel')}
+                </label>
+                <div className="relative">
+                  <Input
+                    id="osp-login"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder={t('auth.ospPlaceholder')}
+                    value={loginOsp}
+                    onChange={(e) => setLoginOsp(e.target.value)}
+                    className="text-center font-mono pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {loginError && (
+                <p className="text-red-400 text-sm text-center font-sans">{loginError}</p>
+              )}
+
+              <Button
+                type="submit"
+                disabled={!canSubmit || isLoginLoading}
+                className="w-full h-11 font-semibold"
+              >
+                {isLoginLoading ? t('auth.signingIn') : t('auth.signIn')}
+              </Button>
+            </form>
+          )}
+
+          {/* Register mode */}
+          {activeMode === 'register' && (
+            <div className="flex flex-col gap-4">
+              {!hasOsp ? (
+                <div className="flex flex-col gap-4 py-2">
+                  <p className="text-text-secondary text-sm font-sans text-center">
+                    {t('auth.generate.description')}
+                  </p>
+                  <Button
+                    onClick={handleGenerate}
+                    disabled={isRegisterLoading}
+                    className="w-full h-11 font-semibold"
+                  >
+                    {isRegisterLoading ? t('auth.generate.generating') : t('auth.generate.button')}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-2 rounded-lg bg-background p-4 border border-border">
+                    <p className="text-text-muted text-xs uppercase tracking-wide font-sans">
+                      {t('auth.generate.yourOsp')}
+                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-text-primary text-lg font-mono tracking-widest leading-normal flex-grow break-all select-all">
+                        {generatedOsp}
+                      </p>
+                      <button
+                        onClick={copyOsp}
+                        className="text-text-secondary hover:text-text-primary transition-colors p-1 shrink-0"
+                        aria-label={t("a11y.copyOsp")}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-lg bg-amber-500/10 p-4 border border-amber-500/20">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <p className="text-amber-400/80 text-sm font-sans leading-relaxed">
+                      {t('auth.generate.saveWarning')}
+                    </p>
+                  </div>
+
+                  <Button
+                    onClick={() => setActiveMode('login')}
+                    className="w-full h-11 font-semibold"
+                  >
+                    {t('auth.generate.savedButton')}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Back to landing */}
+        <p className="text-center text-text-muted text-sm font-sans">
+          <button
+            onClick={goToLanding}
+            className="hover:text-text-primary transition-colors underline"
+          >
+            {t('auth.backToHome')}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+};

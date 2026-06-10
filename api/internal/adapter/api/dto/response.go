@@ -1,0 +1,303 @@
+package dto
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+// RegisterResponse represents the registration response
+type RegisterResponse struct {
+	OSP       string    `json:"osp" example:"7a3b9c4d8e2f1a6b"`
+	AccountID uuid.UUID `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+}
+
+// LoginResponse represents the login response
+type LoginResponse struct {
+	AccessToken  string `json:"access_token" example:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."`
+	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
+	ExpiresIn    int64  `json:"expires_in" example:"900"`
+}
+
+// AccountResponse represents the account info response
+type AccountResponse struct {
+	ID        uuid.UUID      `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Plan      string         `json:"plan" example:"free"`
+	Limits    LimitsResponse `json:"limits"`
+	CreatedAt time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// LimitsResponse represents plan limits
+type LimitsResponse struct {
+	RPM         int    `json:"rpm" example:"600"`
+	Retention   string `json:"retention" example:"7 days"`
+	MaxTriggers int    `json:"max_triggers" example:"5"`
+	IsUnlimited bool   `json:"is_unlimited" example:"false"`
+}
+
+// NewAccountResponse creates an account response from domain
+func NewAccountResponse(account *domain.Account) *AccountResponse {
+	limits := account.GetLimits()
+	return &AccountResponse{
+		ID:   account.ID,
+		Plan: account.Plan.String(),
+		Limits: LimitsResponse{
+			RPM:         limits.GetUnifiedRPM(),
+			Retention:   limits.FormatRetention(),
+			MaxTriggers: limits.MaxTriggers,
+			IsUnlimited: limits.IsUnlimited,
+		},
+		CreatedAt: account.CreatedAt,
+	}
+}
+
+// PublicQuotaResponse represents public event quota settings for a trigger
+type PublicQuotaResponse struct {
+	HourlyLimit   int `json:"hourly_limit" example:"100"`
+	DailyLimit    int `json:"daily_limit" example:"1000"`
+	CurrentHourly int `json:"current_hourly" example:"42"`
+	CurrentDaily  int `json:"current_daily" example:"523"`
+}
+
+// NewPublicQuotaResponse creates a quota response from domain
+func NewPublicQuotaResponse(quota *domain.PublicEventQuota) *PublicQuotaResponse {
+	if quota == nil {
+		return nil
+	}
+	return &PublicQuotaResponse{
+		HourlyLimit:   quota.HourlyLimit,
+		DailyLimit:    quota.DailyLimit,
+		CurrentHourly: quota.CurrentHourly,
+		CurrentDaily:  quota.CurrentDaily,
+	}
+}
+
+// TriggerResponse represents a trigger response
+type TriggerResponse struct {
+	ID                uuid.UUID            `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Name              string               `json:"name" example:"user-signups"`
+	Slug              *string              `json:"slug,omitempty" example:"user-signups"`
+	Tags              []string             `json:"tags" example:"production,critical"`
+	Color             *string              `json:"color,omitempty" example:"#FF5733"`
+	Description       *string              `json:"description,omitempty" example:"Tracks user signups"`
+	AllowPublicEvents bool                 `json:"allow_public_events" example:"false"`
+	EventMode         string               `json:"event_mode" example:"both"`
+	MaxBatchSize      *int                 `json:"max_batch_size,omitempty" example:"50"`
+	PublicQuota       *PublicQuotaResponse `json:"public_quota,omitempty"`
+	GroupID           *uuid.UUID           `json:"group_id,omitempty"`
+	TotalEvents       *int64               `json:"total_events,omitempty" example:"15234"`
+	CreatedAt         time.Time            `json:"created_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// NewTriggerResponse creates a trigger response from domain
+func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota, totalEvents *int64) *TriggerResponse {
+	tags := trigger.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return &TriggerResponse{
+		ID:                trigger.ID,
+		AccountID:         trigger.AccountID,
+		Name:              trigger.Name,
+		Slug:              trigger.Slug,
+		Tags:              tags,
+		Color:             trigger.Color,
+		Description:       trigger.Description,
+		AllowPublicEvents: trigger.AllowPublicEvents,
+		EventMode:         string(trigger.EventMode),
+		MaxBatchSize:      trigger.MaxBatchSize,
+		GroupID:           trigger.GroupID,
+		PublicQuota:       NewPublicQuotaResponse(quota),
+		TotalEvents:       totalEvents,
+		CreatedAt:         trigger.CreatedAt,
+	}
+}
+
+// PublicTriggerResponse represents a public trigger (without sensitive account info)
+type PublicTriggerResponse struct {
+	ID                uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Slug              *string   `json:"slug,omitempty" example:"user-signups"`
+	Name              string    `json:"name" example:"user-signups"`
+	Description       *string   `json:"description,omitempty" example:"Tracks user signups"`
+	Color             *string   `json:"color,omitempty" example:"#FF5733"`
+	AllowPublicEvents bool      `json:"allow_public_events" example:"true"`
+	EventMode         string    `json:"event_mode" example:"both"`
+	MaxBatchSize      *int      `json:"max_batch_size,omitempty" example:"50"`
+	TotalEvents       *int64    `json:"total_events,omitempty" example:"15234"`
+}
+
+// NewPublicTriggerResponse creates a public trigger response from domain
+func NewPublicTriggerResponse(trigger *domain.Trigger, totalEvents *int64) *PublicTriggerResponse {
+	return &PublicTriggerResponse{
+		ID:                trigger.ID,
+		Slug:              trigger.Slug,
+		Name:              trigger.Name,
+		Description:       trigger.Description,
+		Color:             trigger.Color,
+		AllowPublicEvents: trigger.AllowPublicEvents,
+		EventMode:         string(trigger.EventMode),
+		MaxBatchSize:      trigger.MaxBatchSize,
+		TotalEvents:       totalEvents,
+	}
+}
+
+// PublicTriggerListResponse represents a paginated list of public triggers
+type PublicTriggerListResponse struct {
+	Triggers []*PublicTriggerResponse `json:"triggers"`
+	Total    int                      `json:"total" example:"42"`
+	Limit    int                      `json:"limit" example:"20"`
+	Offset   int                      `json:"offset" example:"0"`
+}
+
+// APIKeyResponse represents an API key response
+type APIKeyResponse struct {
+	ID         string     `json:"id" example:"sk_abc123"`
+	Name       string     `json:"name" example:"Production Key"`
+	Scopes     []string   `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty" example:"2024-01-15T10:30:00Z"`
+	CreatedAt  time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// APIKeyCreatedResponse includes the full key (only returned on creation)
+type APIKeyCreatedResponse struct {
+	ID        string    `json:"id" example:"sk_abc123"`
+	Key       string    `json:"key" example:"sk_live_abc123xyz789def456..."` // Full key, only shown once
+	Name      string    `json:"name" example:"Production Key"`
+	Scopes    []string  `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+	CreatedAt time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
+}
+
+// NewAPIKeyResponse creates an API key response from domain
+func NewAPIKeyResponse(key *domain.APIKey) *APIKeyResponse {
+	return &APIKeyResponse{
+		ID:         key.ID,
+		Name:       key.Name,
+		Scopes:     key.Scopes,
+		LastUsedAt: key.LastUsedAt,
+		CreatedAt:  key.CreatedAt,
+	}
+}
+
+// StatsResponse represents aggregated stats
+type StatsResponse struct {
+	TriggerID uuid.UUID        `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	From      string           `json:"from" example:"2024-01-15T09:30:00Z"`
+	To        string           `json:"to" example:"2024-01-15T10:30:00Z"`
+	Total     int64            `json:"total" example:"1523"`
+	Buckets   []BucketResponse `json:"buckets"`
+}
+
+// BucketResponse represents a time bucket
+type BucketResponse struct {
+	Time  string `json:"time" example:"2024-01-15T10:00:00Z"`
+	Count int64  `json:"count" example:"152"`
+}
+
+// EventResponse represents a single event in the response
+type EventResponse struct {
+	Time      time.Time       `json:"time" example:"2024-01-15T10:30:00Z"`
+	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Metadata  json.RawMessage `json:"metadata" swaggertype:"object"`
+}
+
+// EventsListResponse represents a paginated list of events
+type EventsListResponse struct {
+	TriggerID  uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Events     []EventResponse `json:"events"`
+	NextCursor *string         `json:"next_cursor,omitempty" example:"2024-01-15T10:29:00Z"`
+	HasMore    bool            `json:"has_more" example:"true"`
+}
+
+// NewEventsListResponse creates an events list response from port result
+func NewEventsListResponse(result *port.EventsResult) *EventsListResponse {
+	events := make([]EventResponse, len(result.Events))
+	for i, e := range result.Events {
+		events[i] = EventResponse{
+			Time:      e.Time,
+			TriggerID: e.TriggerID,
+			Metadata:  e.Metadata,
+		}
+	}
+
+	var nextCursor *string
+	if result.NextCursor != nil {
+		cursor := result.NextCursor.Format(time.RFC3339Nano)
+		nextCursor = &cursor
+	}
+
+	return &EventsListResponse{
+		TriggerID:  result.TriggerID,
+		Events:     events,
+		NextCursor: nextCursor,
+		HasMore:    result.HasMore,
+	}
+}
+
+// ErrorResponse represents an error response
+type ErrorResponse struct {
+	Error   string `json:"error" example:"invalid_request"`
+	Message string `json:"message,omitempty" example:"Invalid request body"`
+}
+
+// SuccessResponse represents a generic success response
+type SuccessResponse struct {
+	Success bool   `json:"success" example:"true"`
+	Message string `json:"message,omitempty" example:"Operation completed successfully"`
+}
+
+// RotateResponse represents the OSP rotation response
+type RotateResponse struct {
+	OSP     string `json:"osp" example:"9x8y7z6w5v4u3t2s"`
+	Message string `json:"message" example:"OSP rotated successfully. All existing sessions invalidated."`
+}
+
+// BatchEventResponse represents the response for batch event submission
+type BatchEventResponse struct {
+	Accepted int `json:"accepted" example:"95"`
+	Total    int `json:"total" example:"100"`
+}
+
+// UsageMetric represents a usage metric with current and max values
+type UsageMetric struct {
+	Current int `json:"current" example:"7"`
+	Max     int `json:"max" example:"10"`
+}
+
+// APIRequestsMetric represents API request rate metrics
+type APIRequestsMetric struct {
+	CurrentRPM int `json:"current_rpm" example:"45"`
+	MaxRPM     int `json:"max_rpm" example:"600"`
+}
+
+// UsageResponse represents account usage statistics
+type UsageResponse struct {
+	Period      string            `json:"period" example:"2026-01"`
+	Triggers    UsageMetric       `json:"triggers"`
+	Events      UsageMetric       `json:"events"`
+	APIRequests APIRequestsMetric `json:"api_requests"`
+}
+
+// MetadataSchemaResponse represents discovered metadata fields for a trigger's events
+type MetadataSchemaResponse struct {
+	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"_source_ip:string,userId:string,count:number"`
+	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
+}
+
+// NewMetadataSchemaResponse creates a metadata schema response from repository fields
+func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField, total int64) *MetadataSchemaResponse {
+	fieldMap := make(map[string]string, len(fields))
+	for _, f := range fields {
+		fieldMap[f.Key] = f.Type
+	}
+	return &MetadataSchemaResponse{
+		TriggerID:           triggerID,
+		Fields:              fieldMap,
+		TotalEventsAnalyzed: total,
+	}
+}

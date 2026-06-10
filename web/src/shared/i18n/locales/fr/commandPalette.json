@@ -1,0 +1,33 @@
+{
+  "placeholder": "Tapez une commande ou recherchez...",
+  "noResults": "Aucun résultat trouvé.",
+  "current": "Actuel",
+  "navigate": "Naviguer",
+  "select": "Sélectionner",
+  "toggle": "Basculer",
+  "esc": "esc",
+  "ctrl": "Ctrl",
+  "keyK": "K",
+  "groups": {
+    "navigation": "Navigation",
+    "actions": "Actions rapides",
+    "themes": "Thèmes",
+    "language": "Langue",
+    "settingsQuick": "Paramètres",
+    "docsGuides": "Guides",
+    "docsApi": "Référence API"
+  },
+  "commands": {
+    "dashboard": "Tableau de bord",
+    "explore": "Explorer",
+    "settings": "Paramètres",
+    "docs": "Documentation",
+    "createTrigger": "Créer un Trigger",
+    "createApiKey": "Créer une clé API",
+    "settingsAccount": "Compte",
+    "settingsAppearance": "Apparence",
+    "settingsSecurity": "Sécurité",
+    "settingsApiKeys": "Clés API",
+    "settingsDateFormat": "Format de date"
+  }
+}

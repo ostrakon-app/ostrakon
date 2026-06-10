@@ -1,0 +1,407 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+func setupTriggerService(triggerRepo *mock.MockTriggerRepository, accountRepo *mock.MockAccountRepository) *TriggerService {
+	return NewTriggerService(triggerRepo, accountRepo)
+}
+
+func seedAccount(accountRepo *mock.MockAccountRepository, plan domain.PlanTier) *domain.Account {
+	account := factory.NewAccountBuilder().WithPlan(plan).Build()
+	if err := accountRepo.Create(context.Background(), account); err != nil {
+		panic(fmt.Sprintf("failed to seed account: %v", err))
+	}
+	return account
+}
+
+// --- Create ---
+
+func TestTriggerService_Create(t *testing.T) {
+	t.Run("creates trigger successfully", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "my-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, "my-trigger", trigger.Name)
+		assert.Equal(t, account.ID, trigger.OwnerID)
+		assert.Equal(t, domain.OwnerTypeAccount, trigger.OwnerType)
+		assert.Equal(t, domain.VisibilityPrivate, trigger.Visibility)
+
+		// Verify persisted
+		stored, err := triggerRepo.GetByID(context.Background(), trigger.ID)
+		require.NoError(t, err)
+		assert.NotNil(t, stored)
+	})
+
+	t.Run("returns error when trigger limit reached", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		// Free plan allows 5 triggers. Pre-create 5.
+		for i := 0; i < 5; i++ {
+			tr := factory.ValidTrigger(account.ID)
+			tr.Name = fmt.Sprintf("trigger-%d", i)
+			require.NoError(t, triggerRepo.Create(context.Background(), tr))
+		}
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "one-too-many",
+			nil, nil, nil, nil,
+			false, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTriggerLimitReached)
+	})
+
+	t.Run("returns error for duplicate name", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		// Create first trigger
+		existing := factory.ValidTrigger(account.ID)
+		existing.Name = "unique-name"
+		require.NoError(t, triggerRepo.Create(context.Background(), existing))
+
+		// Try to create with same name
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "unique-name",
+			nil, nil, nil, nil,
+			false, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
+	})
+
+	t.Run("returns error for invalid event mode", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		invalidMode := "invalid-mode"
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "trigger",
+			nil, nil, nil, nil,
+			false, nil, &invalidMode, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrInvalidEventMode)
+	})
+
+	t.Run("returns error when account not found", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		trigger, err := svc.Create(
+			context.Background(), uuid.New(), "trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrAccountNotFound)
+	})
+
+	t.Run("sets public visibility when public tag present", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "public-trigger",
+			nil, []string{"public"}, nil, nil,
+			false, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPublic, trigger.Visibility)
+	})
+
+	t.Run("accepts valid event modes", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		for _, mode := range []string{"click", "batch", "both"} {
+			m := mode
+			trigger, err := svc.Create(
+				context.Background(), account.ID, fmt.Sprintf("trigger-%s", mode),
+				nil, nil, nil, nil,
+				false, nil, &m, nil,
+			)
+
+			require.NoError(t, err)
+			assert.Equal(t, domain.EventMode(mode), trigger.EventMode)
+		}
+	})
+}
+
+// --- List ---
+
+func TestTriggerService_List(t *testing.T) {
+	t.Run("returns owned triggers", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		t1 := factory.ValidTrigger(account.ID)
+		t1.Name = "trigger-1"
+		t2 := factory.ValidTrigger(account.ID)
+		t2.Name = "trigger-2"
+		require.NoError(t, triggerRepo.Create(context.Background(), t1))
+		require.NoError(t, triggerRepo.Create(context.Background(), t2))
+
+		triggers, err := svc.List(context.Background(), account.ID)
+
+		require.NoError(t, err)
+		assert.Len(t, triggers, 2)
+	})
+
+	t.Run("returns empty list for account with no triggers", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		triggers, err := svc.List(context.Background(), uuid.New())
+
+		require.NoError(t, err)
+		assert.Empty(t, triggers)
+	})
+}
+
+// --- GetByID ---
+
+func TestTriggerService_GetByID(t *testing.T) {
+	t.Run("returns trigger when found", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		result, err := svc.GetByID(context.Background(), trigger.ID)
+
+		require.NoError(t, err)
+		assert.Equal(t, trigger.ID, result.ID)
+		assert.Equal(t, trigger.Name, result.Name)
+	})
+
+	t.Run("returns error when trigger not found", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		result, err := svc.GetByID(context.Background(), uuid.New())
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrTriggerNotFound)
+	})
+}
+
+// --- Update ---
+
+func TestTriggerService_Update(t *testing.T) {
+	t.Run("updates trigger name successfully", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(account.ID)
+		trigger.Name = "old-name"
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		newName := "new-name"
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			&newName, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, "new-name", updated.Name)
+	})
+
+	t.Run("returns error on name conflict", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		t1 := factory.ValidTrigger(account.ID)
+		t1.Name = "taken-name"
+		require.NoError(t, triggerRepo.Create(context.Background(), t1))
+
+		t2 := factory.ValidTrigger(account.ID)
+		t2.Name = "other-name"
+		require.NoError(t, triggerRepo.Create(context.Background(), t2))
+
+		conflictName := "taken-name"
+		updated, err := svc.Update(
+			context.Background(), account.ID, t2.ID,
+			&conflictName, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
+	})
+
+	t.Run("returns error when trigger belongs to another account", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		owner := seedAccount(accountRepo, domain.PlanFree)
+		other := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger := factory.ValidTrigger(owner.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		newName := "should-not-work"
+		updated, err := svc.Update(
+			context.Background(), other.ID, trigger.ID,
+			&newName, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("updates tags successfully", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(account.ID)
+		trigger.Tags = []string{"old-tag"}
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		newTags := []string{"new-tag", "another"}
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, &newTags, nil, nil,
+			nil, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"new-tag", "another"}, updated.Tags)
+	})
+
+	t.Run("disables public events when visibility changed to private", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		// Create a trigger that starts private
+		trigger := factory.NewTriggerBuilder().
+			WithAccountID(account.ID).
+			WithName("my-trigger").
+			Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		// Try to enable public events on a private trigger
+		allowPublic := true
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&allowPublic, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, ErrPublicEventsRequiresPublic)
+	})
+}
+
+// --- Delete ---
+
+func TestTriggerService_Delete(t *testing.T) {
+	t.Run("deletes trigger successfully", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		err := svc.Delete(context.Background(), account.ID, trigger.ID)
+
+		require.NoError(t, err)
+
+		// Verify gone
+		stored, err := triggerRepo.GetByID(context.Background(), trigger.ID)
+		require.NoError(t, err)
+		assert.Nil(t, stored)
+	})
+
+	t.Run("returns error when trigger not found", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		err := svc.Delete(context.Background(), uuid.New(), uuid.New())
+
+		assert.ErrorIs(t, err, ErrTriggerNotFound)
+	})
+
+	t.Run("returns error when trigger belongs to another account", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		owner := seedAccount(accountRepo, domain.PlanFree)
+		other := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger := factory.ValidTrigger(owner.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		err := svc.Delete(context.Background(), other.ID, trigger.ID)
+
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+}

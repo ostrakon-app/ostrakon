@@ -1,0 +1,73 @@
+server:
+  host: "0.0.0.0"
+  port: 3000
+  read_timeout: 5s
+  write_timeout: 10s
+  shutdown_timeout: 30s
+  # Trusted proxy CIDRs for X-Forwarded-For header parsing.
+  # Defaults to ["127.0.0.1", "::1"] if empty.
+  # For Docker with Caddy, use: ["172.16.0.0/12", "192.168.0.0/16"]
+  # Env: BECOUNTED_SERVER_TRUSTED_PROXIES (comma-separated)
+  # trusted_proxies:
+  #   - "127.0.0.1"
+  #   - "::1"
+
+database:
+  host: "localhost"
+  port: 5432
+  user: "becounted"
+  password: "your_password_here"
+  database: "becounted"
+  ssl_mode: "disable"
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime: 5m
+
+redis:
+  host: "localhost"
+  port: 6379
+  password: ""
+  db: 0
+
+auth:
+  jwt_secret: "your-super-secret-jwt-key-at-least-32-chars"
+  jwt_expiry: 15m
+  refresh_expiry: 168h  # 7 days
+  osp_length: 16
+  argon_memory: 65536    # 64 * 1024
+  argon_iterations: 3
+  argon_parallelism: 2
+  argon_salt_length: 16
+  argon_key_length: 32
+
+buffer:
+  size: 10000
+  batch_size: 500
+  flush_interval: 1s
+  workers: 4
+
+geoip:
+  enabled: false
+  database: "/data/GeoLite2-City.mmdb"
+
+sse:
+  enabled: true
+  max_clients: 50000
+  max_clients_per_user: 10
+  heartbeat_interval: 30s
+  client_buffer_size: 1000
+  batch_size: 100
+  batch_delay: 10ms
+
+# CORS configuration
+# Origins: comma-separated list of allowed origins
+# Use "*" to allow all origins (not recommended for production)
+# Env: BECOUNTED_CORS_ORIGINS
+cors:
+  origins: "http://localhost:3000,http://127.0.0.1:3000"
+
+# Logging configuration
+# Level: debug, info, warn, error
+# Env: BECOUNTED_LOG_LEVEL
+log:
+  level: "info"

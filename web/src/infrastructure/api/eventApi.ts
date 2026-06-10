@@ -1,0 +1,124 @@
+import {
+  TriggerEventsResponse,
+  TriggerEventsParams,
+  TriggerEvent,
+  EventMetadata,
+  MetadataSchemaResponse,
+  MetadataFieldType,
+} from '../../domain/entities/Event';
+import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
+import { StatsParams } from '../../domain/repositories/EventRepository';
+import { httpClient } from './httpClient';
+
+// API response type (snake_case from backend)
+interface APIStatsResponse {
+  trigger_id: string;
+  total: number;
+  from: string;
+  to: string;
+  buckets: Array<{
+    time: string;
+    count: number;
+  }>;
+}
+
+// Mapper
+const mapStatsResponse = (api: APIStatsResponse): StatsResponse => ({
+  triggerId: api.trigger_id,
+  total: api.total,
+  from: api.from,
+  to: api.to,
+  buckets: api.buckets.map((b): BucketResponse => ({
+    time: b.time,
+    count: b.count,
+  })),
+});
+
+export interface BatchEventResponse {
+  accepted: number;
+  total: number;
+}
+
+// API response types for events list (snake_case from backend)
+interface APITriggerEventResponse {
+  time: string;
+  trigger_id: string;
+  metadata: Record<string, unknown>;
+}
+
+interface APITriggerEventsResponse {
+  trigger_id: string;
+  events: APITriggerEventResponse[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+// Mapper for events response
+const mapEventsResponse = (api: APITriggerEventsResponse): TriggerEventsResponse => ({
+  triggerId: api.trigger_id,
+  events: api.events.map((e): TriggerEvent => ({
+    time: e.time,
+    triggerId: e.trigger_id,
+    metadata: e.metadata as EventMetadata,
+  })),
+  nextCursor: api.next_cursor,
+  hasMore: api.has_more,
+});
+
+// API response type for metadata schema
+interface APIMetadataSchemaResponse {
+  trigger_id: string;
+  fields: Record<string, string>;
+  total_events_analyzed: number;
+}
+
+// Mapper for metadata schema response
+const mapMetadataSchemaResponse = (api: APIMetadataSchemaResponse): MetadataSchemaResponse => ({
+  triggerId: api.trigger_id,
+  fields: api.fields as Record<string, MetadataFieldType>,
+  totalEventsAnalyzed: api.total_events_analyzed,
+});
+
+export const eventApi = {
+  create: async (triggerId: string, metadata?: Record<string, unknown>): Promise<void> => {
+    await httpClient.post(`/triggers/${triggerId}/events`, { metadata });
+  },
+
+  createBatch: async (
+    triggerId: string,
+    events: Array<{ metadata?: Record<string, unknown> }>
+  ): Promise<BatchEventResponse> => {
+    return httpClient.post<BatchEventResponse>(`/triggers/${triggerId}/events/batch`, { events });
+  },
+
+  getStats: async (triggerId: string, params?: StatsParams): Promise<StatsResponse> => {
+    const queryParams = new URLSearchParams();
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
+    if (params?.interval) queryParams.append('interval', params.interval);
+    if (params?.filter) queryParams.append('filter', params.filter);
+
+    const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    const response = await httpClient.get<APIStatsResponse>(`/triggers/${triggerId}/stats${query}`);
+    return mapStatsResponse(response);
+  },
+
+  getEvents: async (triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> => {
+    const queryParams = new URLSearchParams();
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
+    if (params?.filter) queryParams.append('filter', params.filter);
+    if (params?.sort) queryParams.append('sort', params.sort);
+    if (params?.limit) queryParams.append('limit', params.limit.toString());
+    if (params?.cursor) queryParams.append('cursor', params.cursor);
+
+    const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    const response = await httpClient.get<APITriggerEventsResponse>(`/triggers/${triggerId}/events${query}`);
+    return mapEventsResponse(response);
+  },
+
+  getMetadataSchema: async (triggerId: string): Promise<MetadataSchemaResponse> => {
+    const response = await httpClient.get<APIMetadataSchemaResponse>(`/triggers/${triggerId}/metadata`);
+    return mapMetadataSchemaResponse(response);
+  },
+};

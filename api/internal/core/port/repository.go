@@ -1,0 +1,296 @@
+package port
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+)
+
+// AccountRepository defines the interface for account persistence
+type AccountRepository interface {
+	Create(ctx context.Context, account *domain.Account) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error)
+	GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error)
+	GetAll(ctx context.Context) ([]*domain.Account, error)
+	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
+	UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+// RefreshTokenRepository defines the interface for refresh token persistence
+type RefreshTokenRepository interface {
+	Create(ctx context.Context, token *domain.RefreshToken) error
+	GetByHash(ctx context.Context, hash string) (*domain.RefreshToken, error)
+	DeleteByID(ctx context.Context, id uuid.UUID) error
+	DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error
+	DeleteExpired(ctx context.Context) (int64, error)
+
+	// Rotation support methods
+	MarkRotated(ctx context.Context, id uuid.UUID) error
+	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
+	DeleteOldRotated(ctx context.Context) (int64, error)
+}
+
+// PublicTriggerFilters for advanced filtering of public triggers
+type PublicTriggerFilters struct {
+	Tags              []string // Filter by tags (overlap - at least one match)
+	AllowPublicEvents *bool    // Filter by allow_public_events
+	Search            string   // Search by name (ILIKE %search%)
+	Limit             int
+	Offset            int
+}
+
+// TriggerRepository defines the interface for trigger persistence
+type TriggerRepository interface {
+	Create(ctx context.Context, trigger *domain.Trigger) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error)
+	GetByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Trigger, error)
+	GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.Trigger, error)
+	GetByAccountIDWithQuotas(ctx context.Context, accountID uuid.UUID) ([]*domain.Trigger, map[uuid.UUID]*domain.PublicEventQuota, error)
+	GetByAccountIDWithTags(ctx context.Context, accountID uuid.UUID, tags []string) ([]*domain.Trigger, error)
+	GetByAccountIDAndName(ctx context.Context, accountID uuid.UUID, name string) (*domain.Trigger, error)
+	CountByAccountID(ctx context.Context, accountID uuid.UUID) (int, error)
+	Update(ctx context.Context, trigger *domain.Trigger) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	// Owner methods (for account or tenant owned triggers)
+	GetByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) ([]*domain.Trigger, error)
+	GetByOwnerAndGroup(ctx context.Context, ownerType string, ownerID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error)
+	// Public trigger methods
+	GetPublicByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error)
+	ListPublic(ctx context.Context, limit, offset int) ([]*domain.Trigger, error)
+	ListPublicFiltered(ctx context.Context, filters PublicTriggerFilters) ([]*domain.Trigger, error)
+	CountPublic(ctx context.Context) (int, error)
+	CountPublicFiltered(ctx context.Context, filters PublicTriggerFilters) (int, error)
+	// ListPublicWithCount returns triggers and total count in a single query (optimized)
+	ListPublicWithCount(ctx context.Context, limit, offset int) ([]*domain.Trigger, int, error)
+	// ListPublicFilteredWithCount returns filtered triggers and total count in a single query
+	ListPublicFilteredWithCount(ctx context.Context, filters PublicTriggerFilters) ([]*domain.Trigger, int, error)
+	// Slug-based methods for public trigger access
+	// GetPublicBySlug returns a public trigger by its slug (global triggers take precedence)
+	GetPublicBySlug(ctx context.Context, slug string) (*domain.Trigger, error)
+	// SlugExists checks if a slug exists within the given owner scope
+	SlugExists(ctx context.Context, slug string, ownerType string, ownerID uuid.UUID) (bool, error)
+}
+
+// PublicEventQuotaRepository defines the interface for public event quota persistence
+type PublicEventQuotaRepository interface {
+	GetByTriggerID(ctx context.Context, triggerID uuid.UUID) (*domain.PublicEventQuota, error)
+	GetByTriggerIDs(ctx context.Context, triggerIDs []uuid.UUID) (map[uuid.UUID]*domain.PublicEventQuota, error)
+	Upsert(ctx context.Context, quota *domain.PublicEventQuota) error
+	// IncrementAndCheck atomically increments counters and checks if quota allows the event
+	// Returns true if the event can be accepted, false if quota exceeded
+	IncrementAndCheck(ctx context.Context, triggerID uuid.UUID) (bool, error)
+	// IncrementByNAndCheck atomically increments counters by n and returns how many were allowed
+	// Returns the number of events that fit within quota limits (0 to n)
+	IncrementByNAndCheck(ctx context.Context, triggerID uuid.UUID, n int) (int, error)
+	Delete(ctx context.Context, triggerID uuid.UUID) error
+}
+
+// APIKeyRepository defines the interface for API key persistence
+type APIKeyRepository interface {
+	Create(ctx context.Context, key *domain.APIKey) error
+	GetByID(ctx context.Context, id string) (*domain.APIKey, error)
+	GetByHash(ctx context.Context, hash string) (*domain.APIKey, error)
+	GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.APIKey, error)
+	UpdateLastUsed(ctx context.Context, id string) error
+	Delete(ctx context.Context, id string) error
+}
+
+// MetadataField represents a discovered metadata field with its inferred type
+type MetadataField struct {
+	Key  string // Field name
+	Type string // Inferred type: "string", "number", "boolean", "array", "object", "null"
+}
+
+// EventRepository defines the interface for event persistence
+type EventRepository interface {
+	BulkInsert(ctx context.Context, events []*domain.Event) error
+	GetStats(ctx context.Context, query StatsQuery) (*StatsResult, error)
+	// GetEvents returns a paginated list of events for a trigger
+	GetEvents(ctx context.Context, query EventsQuery) (*EventsResult, error)
+	DeleteExpired(ctx context.Context) (int64, error)
+	// CountByAccountIDInPeriod counts events for all triggers owned by an account within a time period
+	CountByAccountIDInPeriod(ctx context.Context, accountID uuid.UUID, from, to time.Time) (int64, error)
+	// CountByTriggerID returns the total event count for a trigger (all-time)
+	CountByTriggerID(ctx context.Context, triggerID uuid.UUID) (int64, error)
+	// CountByTriggerIDs returns total event counts for multiple triggers (all-time)
+	CountByTriggerIDs(ctx context.Context, triggerIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events
+	GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]MetadataField, int64, error)
+	// GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query
+	GetStatsByTriggerIDs(ctx context.Context, query GroupStatsQuery) (*GroupStatsResult, error)
+}
+
+// StatsQuery represents parameters for stats aggregation
+type StatsQuery struct {
+	TriggerID uuid.UUID
+	From      string // ISO date or relative (now-1h)
+	To        string // ISO date or relative (now)
+	Interval  string // 1m, 1h, 1d
+	Filter    map[string]interface{}
+}
+
+// StatsResult represents aggregated stats
+type StatsResult struct {
+	TriggerID uuid.UUID     `json:"trigger_id"`
+	From      string        `json:"from"`
+	To        string        `json:"to"`
+	Total     int64         `json:"total"`
+	Buckets   []StatsBucket `json:"buckets"`
+}
+
+// StatsBucket represents a single time bucket in stats
+type StatsBucket struct {
+	Time  string `json:"time"`
+	Count int64  `json:"count"`
+}
+
+// EventsQuery represents parameters for listing events
+type EventsQuery struct {
+	TriggerID uuid.UUID
+	From      string                 // ISO date or relative (now-1h)
+	To        string                 // ISO date or relative (now)
+	Filter    map[string]interface{} // JSONB filter
+	SortOrder string                 // "asc" or "desc" (default: "desc")
+	Limit     int                    // Max events (default: 100, max: 1000)
+	Cursor    *time.Time             // Cursor-based pagination
+}
+
+// EventsResult represents a paginated list of events
+type EventsResult struct {
+	TriggerID  uuid.UUID       `json:"trigger_id"`
+	Events     []*domain.Event `json:"events"`
+	NextCursor *time.Time      `json:"next_cursor,omitempty"`
+	HasMore    bool            `json:"has_more"`
+}
+
+// APIKeyCache defines the interface for API key caching
+type APIKeyCache interface {
+	InvalidateAPIKey(ctx context.Context, keyHash string) error
+}
+
+// TriggerAccessRepository defines the interface for trigger access persistence
+type TriggerAccessRepository interface {
+	// Grant creates or updates an access grant
+	Grant(ctx context.Context, access *domain.TriggerAccess) error
+	// Revoke removes an access grant
+	Revoke(ctx context.Context, triggerID uuid.UUID, subjectType string, subjectID uuid.UUID) error
+	// RevokeByID removes an access grant by its ID
+	RevokeByID(ctx context.Context, id uuid.UUID) error
+	// GetByID returns an access grant by ID
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.TriggerAccess, error)
+	// GetByTrigger returns all access grants for a trigger
+	GetByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.TriggerAccess, error)
+	// GetBySubject returns all access grants for a subject (account or API key)
+	GetBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) ([]*domain.TriggerAccess, error)
+	// CheckPermission checks if a subject has a specific permission on a trigger
+	CheckPermission(ctx context.Context, triggerID uuid.UUID, subjectType string, subjectID uuid.UUID, permission string) (bool, error)
+	// GetAccess returns the access grant for a specific subject on a trigger (if any)
+	GetAccess(ctx context.Context, triggerID uuid.UUID, subjectType string, subjectID uuid.UUID) (*domain.TriggerAccess, error)
+}
+
+// TriggerInvitationRepository defines the interface for trigger invitation persistence
+type TriggerInvitationRepository interface {
+	// Create creates a new invitation
+	Create(ctx context.Context, invitation *domain.TriggerInvitation) error
+	// GetByToken returns an invitation by its token
+	GetByToken(ctx context.Context, token string) (*domain.TriggerInvitation, error)
+	// GetByTrigger returns all invitations for a trigger
+	GetByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.TriggerInvitation, error)
+	// MarkUsed marks an invitation as used
+	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
+	// Delete deletes an invitation
+	Delete(ctx context.Context, id uuid.UUID) error
+	// DeleteExpired removes all expired unused invitations
+	DeleteExpired(ctx context.Context) (int64, error)
+}
+
+// TenantRepository defines the interface for tenant persistence
+type TenantRepository interface {
+	// Create creates a new tenant
+	Create(ctx context.Context, tenant *domain.Tenant) error
+	// GetByID returns a tenant by ID
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Tenant, error)
+	// GetBySlug returns a tenant by slug
+	GetBySlug(ctx context.Context, slug string) (*domain.Tenant, error)
+	// GetByOwnerID returns all tenants owned by an account
+	GetByOwnerID(ctx context.Context, ownerID uuid.UUID) ([]*domain.Tenant, error)
+	// GetByAccountID returns all tenants where account is a member
+	GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.Tenant, error)
+	// CountByOwnerID returns the number of tenants owned by an account
+	CountByOwnerID(ctx context.Context, ownerID uuid.UUID) (int, error)
+	// Update updates a tenant
+	Update(ctx context.Context, tenant *domain.Tenant) error
+	// Delete deletes a tenant
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+// TenantMemberRepository defines the interface for tenant member persistence
+type TenantMemberRepository interface {
+	// Create creates a new tenant member
+	Create(ctx context.Context, member *domain.TenantMember) error
+	// GetByID returns a member by ID
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.TenantMember, error)
+	// GetByTenantID returns all members of a tenant
+	GetByTenantID(ctx context.Context, tenantID uuid.UUID) ([]*domain.TenantMember, error)
+	// GetByAccountID returns all memberships for an account
+	GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.TenantMember, error)
+	// GetMembership returns the membership for a specific account in a tenant
+	GetMembership(ctx context.Context, tenantID, accountID uuid.UUID) (*domain.TenantMember, error)
+	// IsMember checks if an account is a member of a tenant
+	IsMember(ctx context.Context, tenantID, accountID uuid.UUID) (bool, error)
+	// UpdateRole updates a member's role
+	UpdateRole(ctx context.Context, id uuid.UUID, role domain.TenantRole) error
+	// Delete removes a member from a tenant
+	Delete(ctx context.Context, id uuid.UUID) error
+	// DeleteByTenantAndAccount removes a member by tenant and account IDs
+	DeleteByTenantAndAccount(ctx context.Context, tenantID, accountID uuid.UUID) error
+}
+
+// TenantInvitationRepository defines the interface for tenant invitation persistence
+type TenantInvitationRepository interface {
+	// Create creates a new invitation
+	Create(ctx context.Context, invitation *domain.TenantInvitation) error
+	// GetByID returns an invitation by ID
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.TenantInvitation, error)
+	// GetByToken returns an invitation by its token
+	GetByToken(ctx context.Context, token string) (*domain.TenantInvitation, error)
+	// GetByTenantID returns all invitations for a tenant
+	GetByTenantID(ctx context.Context, tenantID uuid.UUID) ([]*domain.TenantInvitation, error)
+	// MarkUsed marks an invitation as used
+	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
+	// Delete deletes an invitation
+	Delete(ctx context.Context, id uuid.UUID) error
+	// DeleteExpired removes all expired unused invitations
+	DeleteExpired(ctx context.Context) (int64, error)
+}
+
+// GroupRepository defines the interface for group persistence
+type GroupRepository interface {
+	Create(ctx context.Context, group *domain.Group) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Group, error)
+	GetByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) ([]*domain.Group, error)
+	GetByOwnerAndName(ctx context.Context, ownerType string, ownerID uuid.UUID, name string) (*domain.Group, error)
+	Update(ctx context.Context, group *domain.Group) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+// GroupStatsQuery represents parameters for aggregated group stats
+type GroupStatsQuery struct {
+	TriggerIDs []uuid.UUID
+	From       string
+	To         string
+	Interval   string
+	Filter     map[string]interface{}
+}
+
+// GroupStatsResult represents aggregated stats across multiple triggers
+type GroupStatsResult struct {
+	From    string        `json:"from"`
+	To      string        `json:"to"`
+	Total   int64         `json:"total"`
+	Buckets []StatsBucket `json:"buckets"`
+}

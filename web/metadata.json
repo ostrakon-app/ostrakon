@@ -1,0 +1,5 @@
+{
+  "name": "BeCounted",
+  "description": "The headless analytics API for abstract life actions, scripts, and IoT events. Track anything, count everything.",
+  "requestFramePermissions": []
+}

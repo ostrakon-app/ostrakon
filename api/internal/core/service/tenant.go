@@ -1,0 +1,636 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+var (
+	ErrTenantNotFound           = errors.New("tenant not found")
+	ErrTenantSlugExists         = errors.New("tenant slug already exists")
+	ErrTenantLimitReached       = errors.New("tenant limit reached for plan")
+	ErrTenantForbidden          = errors.New("not authorized to access this tenant")
+	ErrMemberNotFound           = errors.New("member not found")
+	ErrAlreadyMember            = errors.New("account is already a member")
+	ErrCannotRemoveOwner        = errors.New("cannot remove owner from tenant")
+	ErrCannotChangeOwnerRole    = errors.New("cannot change owner role")
+	ErrInvalidSlug              = errors.New("invalid slug format")
+	ErrTriggerTransferForbidden = errors.New("not authorized to transfer trigger")
+)
+
+var slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// TenantService handles tenant operations
+type TenantService struct {
+	tenantRepo     port.TenantRepository
+	memberRepo     port.TenantMemberRepository
+	invitationRepo port.TenantInvitationRepository
+	accountRepo    port.AccountRepository
+	triggerRepo    port.TriggerRepository
+}
+
+// NewTenantService creates a new tenant service
+func NewTenantService(
+	tenantRepo port.TenantRepository,
+	memberRepo port.TenantMemberRepository,
+	invitationRepo port.TenantInvitationRepository,
+	accountRepo port.AccountRepository,
+) *TenantService {
+	return &TenantService{
+		tenantRepo:     tenantRepo,
+		memberRepo:     memberRepo,
+		invitationRepo: invitationRepo,
+		accountRepo:    accountRepo,
+	}
+}
+
+// WithTriggerRepo sets the trigger repository for transfer operations
+func (s *TenantService) WithTriggerRepo(repo port.TriggerRepository) *TenantService {
+	s.triggerRepo = repo
+	return s
+}
+
+// validateSlug validates the slug format
+func validateSlug(slug string) error {
+	if len(slug) < 3 || len(slug) > 50 {
+		return ErrInvalidSlug
+	}
+	if !slugRegex.MatchString(slug) {
+		return ErrInvalidSlug
+	}
+	return nil
+}
+
+// generateSlug creates a URL-friendly slug from a name
+func generateSlug(name string) string {
+	slug := strings.ToLower(name)
+	slug = regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(slug, "-")
+	slug = strings.Trim(slug, "-")
+	if slug == "" {
+		slug = "tenant"
+	}
+	return slug
+}
+
+// Create creates a new tenant
+func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name string, slug string, description *string) (*domain.Tenant, error) {
+	// Get account to check plan limits
+	account, err := s.accountRepo.GetByID(ctx, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return nil, ErrAccountNotFound
+	}
+
+	// Check tenant count limit
+	count, err := s.tenantRepo.CountByOwnerID(ctx, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count tenants: %w", err)
+	}
+
+	if !account.CanCreateTenant(count) {
+		return nil, ErrTenantLimitReached
+	}
+
+	// Generate slug if not provided
+	if slug == "" {
+		slug = generateSlug(name)
+	}
+
+	// Validate slug
+	if err := validateSlug(slug); err != nil {
+		return nil, err
+	}
+
+	// Check if slug already exists
+	existing, err := s.tenantRepo.GetBySlug(ctx, slug)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check existing tenant: %w", err)
+	}
+	if existing != nil {
+		return nil, ErrTenantSlugExists
+	}
+
+	// Create tenant
+	tenant := domain.NewTenant(ownerID, name, slug, description)
+	if err := s.tenantRepo.Create(ctx, tenant); err != nil {
+		return nil, fmt.Errorf("failed to create tenant: %w", err)
+	}
+
+	// Add owner as a member with owner role
+	member := domain.NewTenantMember(tenant.ID, ownerID, domain.TenantRoleOwner, nil)
+	if err := s.memberRepo.Create(ctx, member); err != nil {
+		// Rollback tenant creation on failure
+		_ = s.tenantRepo.Delete(ctx, tenant.ID)
+		return nil, fmt.Errorf("failed to create owner membership: %w", err)
+	}
+
+	return tenant, nil
+}
+
+// GetByID returns a tenant by ID
+func (s *TenantService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Tenant, error) {
+	tenant, err := s.tenantRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tenant: %w", err)
+	}
+	if tenant == nil {
+		return nil, ErrTenantNotFound
+	}
+	return tenant, nil
+}
+
+// GetBySlug returns a tenant by slug
+func (s *TenantService) GetBySlug(ctx context.Context, slug string) (*domain.Tenant, error) {
+	tenant, err := s.tenantRepo.GetBySlug(ctx, slug)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get tenant: %w", err)
+	}
+	if tenant == nil {
+		return nil, ErrTenantNotFound
+	}
+	return tenant, nil
+}
+
+// GetByIDForAccount returns a tenant if the account is a member
+func (s *TenantService) GetByIDForAccount(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Tenant, *domain.TenantMember, error) {
+	tenant, err := s.GetByID(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	member, err := s.memberRepo.GetMembership(ctx, id, accountID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to check membership: %w", err)
+	}
+	if member == nil {
+		return nil, nil, ErrTenantForbidden
+	}
+
+	return tenant, member, nil
+}
+
+// List returns all tenants where account is a member
+func (s *TenantService) List(ctx context.Context, accountID uuid.UUID) ([]*domain.Tenant, error) {
+	tenants, err := s.tenantRepo.GetByAccountID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tenants: %w", err)
+	}
+	return tenants, nil
+}
+
+// Update updates a tenant's details
+func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, name *string, description **string) (*domain.Tenant, error) {
+	tenant, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Only admin or owner can update tenant
+	if !member.CanManageTenant() {
+		return nil, ErrTenantForbidden
+	}
+
+	if name != nil && *name != "" {
+		tenant.Name = *name
+	}
+
+	if description != nil {
+		tenant.Description = *description
+	}
+
+	tenant.UpdatedAt = time.Now()
+
+	if err := s.tenantRepo.Update(ctx, tenant); err != nil {
+		return nil, fmt.Errorf("failed to update tenant: %w", err)
+	}
+
+	return tenant, nil
+}
+
+// Delete deletes a tenant (owner only)
+func (s *TenantService) Delete(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, transferTriggers bool) error {
+	tenant, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return err
+	}
+
+	// Only owner can delete tenant
+	if member.Role != domain.TenantRoleOwner {
+		return ErrTenantForbidden
+	}
+
+	// Transfer triggers to owner account if requested
+	if transferTriggers && s.triggerRepo != nil {
+		// This would require a method to transfer all tenant triggers
+		// For now, we'll handle this in a separate method
+		if err := s.transferAllTriggersToOwner(ctx, tenantID, tenant.OwnerID); err != nil {
+			return fmt.Errorf("failed to transfer triggers: %w", err)
+		}
+	}
+
+	// Delete tenant (cascade will handle members, invitations)
+	if err := s.tenantRepo.Delete(ctx, tenantID); err != nil {
+		return fmt.Errorf("failed to delete tenant: %w", err)
+	}
+
+	return nil
+}
+
+// transferAllTriggersToOwner transfers all tenant triggers to the owner's account
+func (s *TenantService) transferAllTriggersToOwner(ctx context.Context, tenantID uuid.UUID, ownerAccountID uuid.UUID) error {
+	triggers, err := s.triggerRepo.GetByOwner(ctx, string(domain.OwnerTypeTenant), tenantID)
+	if err != nil {
+		return fmt.Errorf("failed to list tenant triggers: %w", err)
+	}
+
+	for _, trigger := range triggers {
+		trigger.OwnerType = domain.OwnerTypeAccount
+		trigger.OwnerID = ownerAccountID
+		trigger.AccountID = ownerAccountID // Update legacy field
+		trigger.Visibility = domain.VisibilityPrivate
+		trigger.GroupID = nil // Clear group assignment on transfer
+		trigger.UpdatedAt = time.Now()
+
+		if err := s.triggerRepo.Update(ctx, trigger); err != nil {
+			return fmt.Errorf("failed to transfer trigger %s: %w", trigger.ID, err)
+		}
+	}
+
+	return nil
+}
+
+// --- Member Management ---
+
+// ListMembers returns all members of a tenant
+func (s *TenantService) ListMembers(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID) ([]*domain.TenantMember, error) {
+	_, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Any member can view member list
+	if !member.CanViewMembers() {
+		return nil, ErrTenantForbidden
+	}
+
+	members, err := s.memberRepo.GetByTenantID(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list members: %w", err)
+	}
+
+	return members, nil
+}
+
+// GetMember returns a specific member
+func (s *TenantService) GetMember(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, memberID uuid.UUID) (*domain.TenantMember, error) {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !requestor.CanViewMembers() {
+		return nil, ErrTenantForbidden
+	}
+
+	member, err := s.memberRepo.GetByID(ctx, memberID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get member: %w", err)
+	}
+	if member == nil || member.TenantID != tenantID {
+		return nil, ErrMemberNotFound
+	}
+
+	return member, nil
+}
+
+// UpdateMemberRole updates a member's role
+func (s *TenantService) UpdateMemberRole(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, memberID uuid.UUID, role domain.TenantRole) (*domain.TenantMember, error) {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Only admin or owner can change roles
+	if !requestor.CanManageMembers() {
+		return nil, ErrTenantForbidden
+	}
+
+	member, err := s.memberRepo.GetByID(ctx, memberID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get member: %w", err)
+	}
+	if member == nil || member.TenantID != tenantID {
+		return nil, ErrMemberNotFound
+	}
+
+	// Cannot change owner's role
+	if member.Role == domain.TenantRoleOwner {
+		return nil, ErrCannotChangeOwnerRole
+	}
+
+	// Cannot promote to owner (owner is unique)
+	if role == domain.TenantRoleOwner {
+		return nil, ErrCannotChangeOwnerRole
+	}
+
+	// Verify requestor can manage the target role based on hierarchy
+	if !domain.CanManageRole(requestor.Role, role) {
+		return nil, ErrTenantForbidden
+	}
+
+	if err := s.memberRepo.UpdateRole(ctx, memberID, role); err != nil {
+		return nil, fmt.Errorf("failed to update member role: %w", err)
+	}
+
+	member.Role = role
+	return member, nil
+}
+
+// RemoveMember removes a member from the tenant
+func (s *TenantService) RemoveMember(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, memberID uuid.UUID) error {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return err
+	}
+
+	// Only admin or owner can remove members
+	if !requestor.CanManageMembers() {
+		return ErrTenantForbidden
+	}
+
+	member, err := s.memberRepo.GetByID(ctx, memberID)
+	if err != nil {
+		return fmt.Errorf("failed to get member: %w", err)
+	}
+	if member == nil || member.TenantID != tenantID {
+		return ErrMemberNotFound
+	}
+
+	// Cannot remove owner
+	if member.Role == domain.TenantRoleOwner {
+		return ErrCannotRemoveOwner
+	}
+
+	if err := s.memberRepo.Delete(ctx, memberID); err != nil {
+		return fmt.Errorf("failed to remove member: %w", err)
+	}
+
+	return nil
+}
+
+// LeaveTenant allows a member to leave the tenant
+func (s *TenantService) LeaveTenant(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID) error {
+	_, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return err
+	}
+
+	// Owner cannot leave (must transfer or delete tenant)
+	if member.Role == domain.TenantRoleOwner {
+		return ErrCannotRemoveOwner
+	}
+
+	if err := s.memberRepo.Delete(ctx, member.ID); err != nil {
+		return fmt.Errorf("failed to leave tenant: %w", err)
+	}
+
+	return nil
+}
+
+// --- Invitation Management ---
+
+// CreateInvitation creates a new invitation
+func (s *TenantService) CreateInvitation(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, role domain.TenantRole, expiresIn time.Duration) (*domain.TenantInvitation, error) {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Only admin or owner can invite
+	if !requestor.CanInviteMembers() {
+		return nil, ErrTenantForbidden
+	}
+
+	// Cannot create invitation for owner role
+	if role == domain.TenantRoleOwner {
+		return nil, ErrCannotChangeOwnerRole
+	}
+
+	// Default expiration: 7 days
+	if expiresIn == 0 {
+		expiresIn = 7 * 24 * time.Hour
+	}
+
+	invitation, err := domain.NewTenantInvitation(tenantID, role, accountID, expiresIn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create invitation: %w", err)
+	}
+
+	if err := s.invitationRepo.Create(ctx, invitation); err != nil {
+		return nil, fmt.Errorf("failed to create invitation: %w", err)
+	}
+
+	return invitation, nil
+}
+
+// ListInvitations returns all invitations for a tenant
+func (s *TenantService) ListInvitations(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID) ([]*domain.TenantInvitation, error) {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !requestor.CanInviteMembers() {
+		return nil, ErrTenantForbidden
+	}
+
+	invitations, err := s.invitationRepo.GetByTenantID(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list invitations: %w", err)
+	}
+
+	return invitations, nil
+}
+
+// GetInvitationByToken returns an invitation by token (for accept flow)
+func (s *TenantService) GetInvitationByToken(ctx context.Context, token string) (*domain.TenantInvitation, *domain.Tenant, error) {
+	invitation, err := s.invitationRepo.GetByToken(ctx, token)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get invitation: %w", err)
+	}
+	if invitation == nil {
+		return nil, nil, ErrInvitationNotFound
+	}
+
+	if invitation.IsExpired() {
+		return nil, nil, ErrInvitationExpired
+	}
+
+	if invitation.IsUsed() {
+		return nil, nil, ErrInvitationAlreadyUsed
+	}
+
+	tenant, err := s.tenantRepo.GetByID(ctx, invitation.TenantID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get tenant: %w", err)
+	}
+
+	return invitation, tenant, nil
+}
+
+// AcceptInvitation accepts an invitation and adds the account as a member
+func (s *TenantService) AcceptInvitation(ctx context.Context, accountID uuid.UUID, token string) (*domain.TenantMember, error) {
+	invitation, _, err := s.GetInvitationByToken(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	// Check if already a member
+	existing, err := s.memberRepo.GetMembership(ctx, invitation.TenantID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check membership: %w", err)
+	}
+	if existing != nil {
+		return nil, ErrAlreadyMember
+	}
+
+	// Create membership
+	member := domain.NewTenantMember(invitation.TenantID, accountID, invitation.Role, &invitation.CreatedBy)
+	if err := s.memberRepo.Create(ctx, member); err != nil {
+		return nil, fmt.Errorf("failed to create membership: %w", err)
+	}
+
+	// Mark invitation as used
+	if err := s.invitationRepo.MarkUsed(ctx, invitation.ID, accountID); err != nil {
+		// Membership created, but marking as used failed - log but don't fail
+		// The invitation will eventually expire
+	}
+
+	return member, nil
+}
+
+// RevokeInvitation revokes an invitation
+func (s *TenantService) RevokeInvitation(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, invitationID uuid.UUID) error {
+	_, requestor, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return err
+	}
+
+	if !requestor.CanInviteMembers() {
+		return ErrTenantForbidden
+	}
+
+	if err := s.invitationRepo.Delete(ctx, invitationID); err != nil {
+		return fmt.Errorf("failed to revoke invitation: %w", err)
+	}
+
+	return nil
+}
+
+// CleanupExpiredInvitations removes expired invitations
+func (s *TenantService) CleanupExpiredInvitations(ctx context.Context) (int64, error) {
+	count, err := s.invitationRepo.DeleteExpired(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to cleanup invitations: %w", err)
+	}
+	return count, nil
+}
+
+// --- Trigger Transfer ---
+
+// TransferTriggerToTenant transfers a trigger from an account to a tenant
+func (s *TenantService) TransferTriggerToTenant(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, tenantID uuid.UUID) error {
+	if s.triggerRepo == nil {
+		return errors.New("trigger repository not configured")
+	}
+
+	// Verify account owns the trigger
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return ErrTriggerNotFound
+	}
+
+	// Must be current owner
+	if trigger.OwnerType != domain.OwnerTypeAccount || trigger.OwnerID != accountID {
+		return ErrTriggerTransferForbidden
+	}
+
+	// Verify membership with appropriate role
+	_, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
+	if err != nil {
+		return err
+	}
+
+	// Only admin or owner can receive triggers
+	if !member.CanManageTriggers() {
+		return ErrTenantForbidden
+	}
+
+	// Update trigger ownership
+	trigger.OwnerType = domain.OwnerTypeTenant
+	trigger.OwnerID = tenantID
+	trigger.UpdatedAt = time.Now()
+
+	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
+		return fmt.Errorf("failed to transfer trigger: %w", err)
+	}
+
+	return nil
+}
+
+// TransferTriggerToAccount transfers a trigger from a tenant to an account
+func (s *TenantService) TransferTriggerToAccount(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, targetAccountID uuid.UUID) error {
+	if s.triggerRepo == nil {
+		return errors.New("trigger repository not configured")
+	}
+
+	// Get trigger
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return ErrTriggerNotFound
+	}
+
+	// Must be tenant-owned
+	if trigger.OwnerType != domain.OwnerTypeTenant {
+		return ErrTriggerTransferForbidden
+	}
+
+	// Verify requestor has permission on the tenant
+	_, member, err := s.GetByIDForAccount(ctx, trigger.OwnerID, accountID)
+	if err != nil {
+		return err
+	}
+
+	// Only admin or owner can transfer out
+	if !member.CanManageTriggers() {
+		return ErrTenantForbidden
+	}
+
+	// Update trigger ownership
+	trigger.OwnerType = domain.OwnerTypeAccount
+	trigger.OwnerID = targetAccountID
+	trigger.UpdatedAt = time.Now()
+
+	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
+		return fmt.Errorf("failed to transfer trigger: %w", err)
+	}
+
+	return nil
+}

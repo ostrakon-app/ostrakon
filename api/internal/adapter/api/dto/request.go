@@ -1,0 +1,91 @@
+package dto
+
+import (
+	"encoding/json"
+
+	"github.com/google/uuid"
+)
+
+// LoginRequest represents the login request body
+type LoginRequest struct {
+	OSP string `json:"osp" example:"7a3b9c4d8e2f1a6b"`
+}
+
+// RefreshRequest represents the refresh token request body
+type RefreshRequest struct {
+	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
+}
+
+// LogoutRequest represents the logout request body
+type LogoutRequest struct {
+	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
+}
+
+// CreateTriggerRequest represents the create trigger request body
+type CreateTriggerRequest struct {
+	Name              string              `json:"name" example:"user-signups"`
+	Slug              *string             `json:"slug,omitempty" example:"user-signups"`
+	Tags              []string            `json:"tags,omitempty" example:"production,critical"`
+	Color             *string             `json:"color,omitempty" example:"#FF5733"`
+	Description       *string             `json:"description,omitempty" example:"Tracks user signups"`
+	AllowPublicEvents *bool               `json:"allow_public_events,omitempty" example:"false"`
+	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
+	EventMode         *string             `json:"event_mode,omitempty" example:"both" enums:"click,batch,both"`
+	MaxBatchSize      *int                `json:"max_batch_size,omitempty" example:"50"`
+	GroupID           *uuid.UUID          `json:"group_id,omitempty"`
+}
+
+// UpdateTriggerRequest represents the update trigger request body
+type UpdateTriggerRequest struct {
+	Name              *string             `json:"name,omitempty" example:"user-registrations"`
+	Slug              **string            `json:"slug,omitempty" example:"user-regs"`
+	Tags              *[]string           `json:"tags,omitempty" example:"production,critical"`
+	Color             **string            `json:"color,omitempty" example:"#FF5733"`
+	Description       **string            `json:"description,omitempty" example:"Updated description"`
+	AllowPublicEvents *bool               `json:"allow_public_events,omitempty" example:"true"`
+	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
+	EventMode         *string             `json:"event_mode,omitempty" example:"click" enums:"click,batch,both"`
+	MaxBatchSize      **int               `json:"max_batch_size,omitempty" example:"50"`
+	GroupID           **string            `json:"group_id,omitempty"`
+}
+
+// PublicQuotaRequest represents the public event quota settings
+type PublicQuotaRequest struct {
+	HourlyLimit *int `json:"hourly_limit,omitempty" example:"100"`
+	DailyLimit  *int `json:"daily_limit,omitempty" example:"1000"`
+}
+
+// CreateAPIKeyRequest represents the create API key request body
+type CreateAPIKeyRequest struct {
+	Name   string   `json:"name" example:"Production Key"`
+	Scopes []string `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+}
+
+// CreateEventRequest represents the create event request body
+type CreateEventRequest struct {
+	// Metadata contains custom event data as a JSON object
+	Metadata json.RawMessage `json:"metadata,omitempty" swaggertype:"object"`
+}
+
+// StatsRequest represents the stats query parameters
+type StatsRequest struct {
+	From     string `query:"from" example:"now-1h"`
+	To       string `query:"to" example:"now"`
+	Interval string `query:"interval" example:"5m"`
+	Filter   string `query:"filter" example:"{\"source\":\"web\"}"` // JSON string
+}
+
+// EventsRequest represents the events list query parameters
+type EventsRequest struct {
+	From   string `query:"from" example:"now-1h"`
+	To     string `query:"to" example:"now"`
+	Filter string `query:"filter" example:"{\"_geo_country\":\"FR\"}"` // JSON string
+	Sort   string `query:"sort" example:"desc" enums:"asc,desc"`
+	Limit  int    `query:"limit" example:"100"`
+	Cursor string `query:"cursor" example:"2024-01-15T10:30:00Z"` // RFC3339 timestamp
+}
+
+// CreateBatchEventRequest represents a batch event submission request
+type CreateBatchEventRequest struct {
+	Events []CreateEventRequest `json:"events"`
+}

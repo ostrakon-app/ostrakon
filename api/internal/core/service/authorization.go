@@ -1,0 +1,468 @@
+package service
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+var (
+	ErrUnauthorized      = errors.New("unauthorized")
+	ErrForbidden         = errors.New("forbidden: insufficient permissions")
+	ErrResourceNotFound  = errors.New("resource not found")
+	ErrInvalidPermission = errors.New("invalid permission")
+)
+
+// AuthSubject represents the entity requesting access
+type AuthSubject struct {
+	Type      string    // "account", "api_key", "public"
+	AccountID uuid.UUID // Set if authenticated
+	APIKeyID  *string   // Set if using API key
+	Scopes    []string  // Set if using API key
+	Plan      domain.PlanTier
+}
+
+// NewAuthSubjectFromContext creates an AuthSubject from an AuthContext
+func NewAuthSubjectFromContext(auth *domain.AuthContext) *AuthSubject {
+	subject := &AuthSubject{
+		AccountID: auth.AccountID,
+		Plan:      auth.Plan,
+		Scopes:    auth.Scopes,
+	}
+
+	if auth.AuthType == domain.AuthTypeJWT {
+		subject.Type = "account"
+	} else {
+		subject.Type = "api_key"
+	}
+
+	return subject
+}
+
+// NewPublicSubject creates an AuthSubject for public/anonymous access
+func NewPublicSubject() *AuthSubject {
+	return &AuthSubject{
+		Type: "public",
+	}
+}
+
+// IsAuthenticated returns true if the subject is authenticated
+func (s *AuthSubject) IsAuthenticated() bool {
+	return s.Type != "public"
+}
+
+// HasFullAccess returns true if the subject has unrestricted access (JWT auth)
+func (s *AuthSubject) HasFullAccess() bool {
+	return s.Type == "account"
+}
+
+// AuthorizationService handles all authorization logic
+type AuthorizationService struct {
+	triggerRepo       port.TriggerRepository
+	triggerAccessRepo port.TriggerAccessRepository
+	tenantMemberRepo  port.TenantMemberRepository
+}
+
+// NewAuthorizationService creates a new AuthorizationService
+func NewAuthorizationService(
+	triggerRepo port.TriggerRepository,
+	triggerAccessRepo port.TriggerAccessRepository,
+) *AuthorizationService {
+	return &AuthorizationService{
+		triggerRepo:       triggerRepo,
+		triggerAccessRepo: triggerAccessRepo,
+	}
+}
+
+// WithTenantMemberRepo sets the tenant member repository for tenant-based authorization
+func (s *AuthorizationService) WithTenantMemberRepo(repo port.TenantMemberRepository) *AuthorizationService {
+	s.tenantMemberRepo = repo
+	return s
+}
+
+// CanAccessTrigger checks if the subject can perform the given action on the trigger
+func (s *AuthorizationService) CanAccessTrigger(
+	ctx context.Context,
+	subject *AuthSubject,
+	triggerID uuid.UUID,
+	action domain.Action,
+) (bool, error) {
+	// Get the trigger
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return false, ErrResourceNotFound
+	}
+	if trigger == nil {
+		return false, ErrResourceNotFound
+	}
+
+	return s.canAccessTriggerInternal(ctx, subject, trigger, action)
+}
+
+// canAccessTriggerInternal checks access with an already loaded trigger
+func (s *AuthorizationService) canAccessTriggerInternal(
+	ctx context.Context,
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+) (bool, error) {
+	// 1. Check public access for public triggers
+	if subject.Type == "public" {
+		return s.checkPublicAccess(trigger, action), nil
+	}
+
+	// 2. Check direct ownership for account-owned triggers
+	if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
+		return true, nil
+	}
+
+	// 3. Check tenant membership for tenant-owned triggers
+	if trigger.OwnerType == domain.OwnerTypeTenant {
+		if s.tenantMemberRepo == nil {
+			// SECURITY: Tenant repo not initialized for tenant-owned trigger
+			// This indicates misconfiguration - deny access for safety
+			return false, nil
+		}
+		member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
+		if err == nil && member != nil {
+			permissionNeeded := actionToPermission(action)
+			hasPermission := false
+			switch permissionNeeded {
+			case domain.PermissionRead:
+				hasPermission = member.CanReadTriggers()
+			case domain.PermissionHit:
+				hasPermission = member.CanHitTriggers()
+			case domain.PermissionManage:
+				hasPermission = member.CanManageTriggers()
+			}
+			if hasPermission {
+				return true, nil
+			}
+		}
+	}
+
+	// 4. Check API key scopes
+	if subject.Type == "api_key" {
+		// Build required scope
+		requiredScope := domain.BuildScope(string(domain.ResourceTrigger), string(action), trigger.ID.String())
+		if !domain.MatchScope(subject.Scopes, requiredScope) {
+			return false, nil
+		}
+
+		// Even with scope, must have ownership or access grant
+		if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
+			return true, nil
+		}
+	}
+
+	// 5. Check TriggerAccess grants
+	access, err := s.triggerAccessRepo.GetAccess(ctx, trigger.ID, getSubjectType(subject), subject.AccountID)
+	if err != nil {
+		// No access grant found
+		return false, nil
+	}
+
+	if access != nil {
+		// Map domain.Action to permission string
+		permissionNeeded := actionToPermission(action)
+		if access.HasPermission(permissionNeeded) {
+			return true, nil
+		}
+
+		// Check permission hierarchy (manage implies all)
+		if access.CanManage() {
+			return true, nil
+		}
+	}
+
+	// 6. Check public trigger visibility for authenticated users
+	if trigger.IsPublic() {
+		return s.checkPublicAccess(trigger, action), nil
+	}
+
+	return false, nil
+}
+
+// checkPublicAccess checks if the action is allowed for public triggers
+func (s *AuthorizationService) checkPublicAccess(trigger *domain.Trigger, action domain.Action) bool {
+	if !trigger.IsPublic() {
+		return false
+	}
+
+	switch action {
+	case domain.ActionRead, domain.ActionStats:
+		return true
+	case domain.ActionHit:
+		return trigger.AllowPublicEvents
+	default:
+		return false
+	}
+}
+
+// CheckTriggerOwnership checks if the subject owns the trigger (directly or through tenant)
+func (s *AuthorizationService) CheckTriggerOwnership(
+	ctx context.Context,
+	subject *AuthSubject,
+	triggerID uuid.UUID,
+) (bool, error) {
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return false, ErrResourceNotFound
+	}
+	if trigger == nil {
+		return false, ErrResourceNotFound
+	}
+
+	// Direct ownership check for account-owned triggers
+	if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
+		return true, nil
+	}
+
+	// Check tenant ownership if trigger is tenant-owned
+	if trigger.OwnerType == domain.OwnerTypeTenant && s.tenantMemberRepo != nil {
+		member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
+		if err == nil && member != nil {
+			// Only admin or owner can "own" tenant triggers
+			if member.CanManageTriggers() {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
+}
+
+// MaxAccessibleTriggers is the limit for GetAccessibleTriggerIDs to prevent memory exhaustion
+const MaxAccessibleTriggers = 10000
+
+// GetAccessibleTriggerIDs returns all trigger IDs the subject can access with the given action
+// Limited to MaxAccessibleTriggers to prevent memory exhaustion
+func (s *AuthorizationService) GetAccessibleTriggerIDs(
+	ctx context.Context,
+	subject *AuthSubject,
+	action domain.Action,
+) ([]uuid.UUID, error) {
+	// Pre-allocate with reasonable capacity
+	ids := make([]uuid.UUID, 0, 100)
+
+	// 1. Get triggers owned by the account
+	if subject.IsAuthenticated() {
+		ownedTriggers, err := s.triggerRepo.GetByAccountID(ctx, subject.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range ownedTriggers {
+			ids = append(ids, t.ID)
+			if len(ids) >= MaxAccessibleTriggers {
+				return uniqueUUIDs(ids), nil
+			}
+		}
+	}
+
+	// 2. Get triggers with access grants
+	if subject.IsAuthenticated() {
+		subjectType := getSubjectType(subject)
+		accesses, err := s.triggerAccessRepo.GetBySubject(ctx, subjectType, subject.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		for _, access := range accesses {
+			permissionNeeded := actionToPermission(action)
+			if access.HasPermission(permissionNeeded) || access.CanManage() {
+				ids = append(ids, access.TriggerID)
+				if len(ids) >= MaxAccessibleTriggers {
+					return uniqueUUIDs(ids), nil
+				}
+			}
+		}
+	}
+
+	// 3. Get triggers from tenants the user is a member of
+	if subject.IsAuthenticated() && s.tenantMemberRepo != nil {
+		memberships, err := s.tenantMemberRepo.GetByAccountID(ctx, subject.AccountID)
+		if err == nil {
+			for _, membership := range memberships {
+				// Check if the membership grants the required action
+				permissionNeeded := actionToPermission(action)
+				hasPermission := false
+				switch permissionNeeded {
+				case domain.PermissionRead:
+					hasPermission = membership.CanReadTriggers()
+				case domain.PermissionHit:
+					hasPermission = membership.CanHitTriggers()
+				case domain.PermissionManage:
+					hasPermission = membership.CanManageTriggers()
+				}
+
+				if hasPermission {
+					tenantTriggers, err := s.triggerRepo.GetByOwner(ctx, string(domain.OwnerTypeTenant), membership.TenantID)
+					if err == nil {
+						for _, t := range tenantTriggers {
+							ids = append(ids, t.ID)
+							if len(ids) >= MaxAccessibleTriggers {
+								return uniqueUUIDs(ids), nil
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Remove duplicates
+	return uniqueUUIDs(ids), nil
+}
+
+// GetEffectivePermissions returns all effective permissions the subject has on a trigger
+func (s *AuthorizationService) GetEffectivePermissions(
+	ctx context.Context,
+	subject *AuthSubject,
+	triggerID uuid.UUID,
+) ([]domain.Action, error) {
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, ErrResourceNotFound
+	}
+
+	var actions []domain.Action
+
+	// Owner has all permissions
+	if trigger.IsDirectOwner(subject.AccountID) {
+		return []domain.Action{
+			domain.ActionRead,
+			domain.ActionWrite,
+			domain.ActionDelete,
+			domain.ActionHit,
+			domain.ActionStats,
+			domain.ActionShare,
+			domain.ActionManage,
+			domain.ActionTransfer,
+		}, nil
+	}
+
+	// Tenant members with manage role get all permissions on tenant-owned triggers
+	if trigger.OwnerType == domain.OwnerTypeTenant && s.tenantMemberRepo != nil && subject.IsAuthenticated() {
+		member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
+		if err == nil && member != nil && member.CanManageTriggers() {
+			return []domain.Action{
+				domain.ActionRead,
+				domain.ActionWrite,
+				domain.ActionDelete,
+				domain.ActionHit,
+				domain.ActionStats,
+				domain.ActionShare,
+				domain.ActionManage,
+				domain.ActionTransfer,
+			}, nil
+		}
+	}
+
+	// Check access grants
+	if subject.IsAuthenticated() {
+		access, err := s.triggerAccessRepo.GetAccess(ctx, trigger.ID, getSubjectType(subject), subject.AccountID)
+		if err == nil && access != nil {
+			if access.CanRead() || access.CanManage() {
+				actions = append(actions, domain.ActionRead, domain.ActionStats)
+			}
+			if access.CanHit() || access.CanManage() {
+				actions = append(actions, domain.ActionHit)
+			}
+			if access.CanManage() {
+				actions = append(actions, domain.ActionWrite, domain.ActionDelete, domain.ActionShare)
+			}
+		}
+	}
+
+	// Public trigger permissions
+	if trigger.IsPublic() {
+		if !containsAction(actions, domain.ActionRead) {
+			actions = append(actions, domain.ActionRead, domain.ActionStats)
+		}
+		if trigger.AllowPublicEvents && !containsAction(actions, domain.ActionHit) {
+			actions = append(actions, domain.ActionHit)
+		}
+	}
+
+	return actions, nil
+}
+
+// RequirePermission returns an error if the subject doesn't have the required permission
+func (s *AuthorizationService) RequirePermission(
+	ctx context.Context,
+	subject *AuthSubject,
+	triggerID uuid.UUID,
+	action domain.Action,
+) error {
+	can, err := s.CanAccessTrigger(ctx, subject, triggerID, action)
+	if err != nil {
+		return err
+	}
+	if !can {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// RequireOwnership returns an error if the subject doesn't own the trigger
+func (s *AuthorizationService) RequireOwnership(
+	ctx context.Context,
+	subject *AuthSubject,
+	triggerID uuid.UUID,
+) error {
+	owns, err := s.CheckTriggerOwnership(ctx, subject, triggerID)
+	if err != nil {
+		return err
+	}
+	if !owns {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// Helper functions
+
+func getSubjectType(subject *AuthSubject) string {
+	if subject.Type == "api_key" {
+		return domain.SubjectTypeAPIKey
+	}
+	return domain.SubjectTypeAccount
+}
+
+func actionToPermission(action domain.Action) string {
+	switch action {
+	case domain.ActionRead:
+		return domain.PermissionRead
+	case domain.ActionStats:
+		return domain.PermissionStats
+	case domain.ActionHit:
+		return domain.PermissionHit
+	case domain.ActionWrite, domain.ActionDelete, domain.ActionShare, domain.ActionManage, domain.ActionTransfer:
+		return domain.PermissionManage
+	default:
+		return domain.PermissionRead
+	}
+}
+
+func uniqueUUIDs(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool)
+	result := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			result = append(result, id)
+		}
+	}
+	return result
+}
+
+func containsAction(actions []domain.Action, target domain.Action) bool {
+	for _, a := range actions {
+		if a == target {
+			return true
+		}
+	}
+	return false
+}

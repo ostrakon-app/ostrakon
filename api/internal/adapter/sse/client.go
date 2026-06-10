@@ -1,0 +1,147 @@
+package sse
+
+import (
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Client represents a connected SSE client
+type Client struct {
+	id         string
+	accountID  *uuid.UUID
+	triggers   map[uuid.UUID]struct{}
+	triggersMu sync.RWMutex
+	messages   chan []byte
+	done       chan struct{}
+	closeOnce  sync.Once
+
+	// Metrics
+	dropped     atomic.Int64
+	lastDropped atomic.Value // time.Time
+	sent        atomic.Int64
+}
+
+// NewClient creates a new SSE client
+func NewClient(accountID *uuid.UUID, triggers []uuid.UUID, bufferSize int) *Client {
+	c := &Client{
+		id:        uuid.New().String(),
+		accountID: accountID,
+		triggers:  make(map[uuid.UUID]struct{}),
+		messages:  make(chan []byte, bufferSize),
+		done:      make(chan struct{}),
+	}
+
+	for _, t := range triggers {
+		c.triggers[t] = struct{}{}
+	}
+
+	return c
+}
+
+// ID returns the unique client identifier
+func (c *Client) ID() string {
+	return c.id
+}
+
+// AccountID returns the account ID (nil for public clients)
+func (c *Client) AccountID() *uuid.UUID {
+	return c.accountID
+}
+
+// Triggers returns the list of trigger IDs this client is subscribed to
+func (c *Client) Triggers() []uuid.UUID {
+	c.triggersMu.RLock()
+	defer c.triggersMu.RUnlock()
+
+	triggers := make([]uuid.UUID, 0, len(c.triggers))
+	for t := range c.triggers {
+		triggers = append(triggers, t)
+	}
+	return triggers
+}
+
+// IsSubscribedTo checks if the client is subscribed to a specific trigger
+func (c *Client) IsSubscribedTo(triggerID uuid.UUID) bool {
+	c.triggersMu.RLock()
+	defer c.triggersMu.RUnlock()
+	_, ok := c.triggers[triggerID]
+	return ok
+}
+
+// IsSubscribedToAll returns true if client is subscribed to all triggers (empty subscription list)
+func (c *Client) IsSubscribedToAll() bool {
+	c.triggersMu.RLock()
+	defer c.triggersMu.RUnlock()
+	return len(c.triggers) == 0
+}
+
+// Send sends a message to the client (non-blocking, returns false if buffer full)
+func (c *Client) Send(data []byte) bool {
+	select {
+	case c.messages <- data:
+		c.sent.Add(1)
+		return true
+	default:
+		dropped := c.dropped.Add(1)
+		c.lastDropped.Store(time.Now())
+		// Log warning for visibility - silent drops can cause data loss
+		// Only log every 100 drops to avoid log spam
+		if dropped%100 == 1 {
+			slog.Warn("SSE client buffer full, dropping messages",
+				"client_id", c.id,
+				"total_dropped", dropped,
+				"buffer_cap", cap(c.messages),
+			)
+		}
+		return false
+	}
+}
+
+// Messages returns the channel for receiving messages
+func (c *Client) Messages() <-chan []byte {
+	return c.messages
+}
+
+// Close closes the client connection
+func (c *Client) Close() {
+	c.closeOnce.Do(func() {
+		close(c.done)
+		close(c.messages)
+	})
+}
+
+// Done returns a channel that's closed when the client disconnects
+func (c *Client) Done() <-chan struct{} {
+	return c.done
+}
+
+// Stats returns client statistics
+func (c *Client) Stats() ClientStats {
+	var lastDropped time.Time
+	if v := c.lastDropped.Load(); v != nil {
+		lastDropped = v.(time.Time)
+	}
+
+	return ClientStats{
+		ID:          c.id,
+		Sent:        c.sent.Load(),
+		Dropped:     c.dropped.Load(),
+		LastDropped: lastDropped,
+		BufferLen:   len(c.messages),
+		BufferCap:   cap(c.messages),
+	}
+}
+
+// ClientStats contains statistics for a client
+type ClientStats struct {
+	ID          string
+	Sent        int64
+	Dropped     int64
+	LastDropped time.Time
+	BufferLen   int
+	BufferCap   int
+}

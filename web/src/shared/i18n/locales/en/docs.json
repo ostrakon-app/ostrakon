@@ -1,0 +1,111 @@
+{
+  "overview": {
+    "title": "BeCounted Documentation",
+    "subtitle": "Event tracking service with OSP (One Single Password) authentication",
+    "quickStart": {
+      "title": "Quick Start",
+      "description": "Start tracking your events in minutes.",
+      "button": "Getting Started"
+    },
+    "guides": "Guides",
+    "apiReference": "API Reference",
+    "infoCards": {
+      "authentication": {
+        "title": "Authentication",
+        "description": "OSP (One Single Password) or API Keys for authentication"
+      },
+      "realtime": {
+        "title": "Real-time",
+        "description": "Server-Sent Events (SSE) for real-time updates"
+      },
+      "multiTenant": {
+        "title": "Multi-tenant",
+        "description": "Organizations and teams with role-based access control"
+      }
+    },
+    "baseUrl": {
+      "title": "Base URL",
+      "url": "/api/v1"
+    },
+    "guideDescriptions": {
+      "getting-started": "Create your first trigger and start tracking",
+      "authentication": "Understand the OSP system and JWT tokens",
+      "api-keys": "Manage API keys for programmatic access",
+      "triggers": "Create and manage your event triggers",
+      "events": "Real-time streaming with SSE"
+    }
+  },
+  "sidebar": {
+    "overview": "Overview",
+    "guides": "Guides",
+    "apiReference": "API Reference",
+    "schemas": "Schemas"
+  },
+  "guide": {
+    "notFound": {
+      "title": "Guide not found",
+      "description": "The guide \"{{slug}}\" could not be loaded.",
+      "backLink": "Back to documentation"
+    },
+    "breadcrumb": {
+      "docs": "Docs",
+      "guides": "Guides"
+    }
+  },
+  "api": {
+    "errorLoading": "Error loading API spec",
+    "selectSection": "Select an API section",
+    "noEndpoints": {
+      "title": "No endpoints found",
+      "description": "No endpoints found for tag \"{{tag}}\"",
+      "backLink": "Back to overview"
+    },
+    "endpointCount": "{{count}} endpoint",
+    "endpointCount_plural": "{{count}} endpoints",
+    "tagDescriptions": {
+      "Auth": "Authentication with One-Shot Password (OSP) and JWT session management",
+      "API Keys": "Create and manage API keys for programmatic access",
+      "Triggers": "Create, modify and delete event triggers",
+      "Events": "Send events and retrieve statistics",
+      "Tenants": "Manage organizations and workspaces",
+      "Tenant Members": "Manage members of an organization",
+      "Tenant Invitations": "Invite members to join an organization",
+      "Sharing": "Share trigger access with other users",
+      "Public": "Public endpoints accessible without authentication",
+      "SSE": "Server-Sent Events for real-time streaming",
+      "System": "System endpoints (health check, etc.)"
+    },
+    "endpointsFor": "Endpoints for {{tag}}"
+  },
+  "endpoint": {
+    "description": "Description",
+    "parameters": "Parameters",
+    "requestBody": "Request Body",
+    "response": "Response",
+    "example": "Example",
+    "responseCodes": "Response Codes",
+    "required": "required",
+    "bearer": "Bearer",
+    "apiKey": "API Key"
+  },
+  "schema": {
+    "errorLoading": "Error loading schemas",
+    "title": "Schemas",
+    "subtitle": "Data Transfer Objects (DTOs) used by the API",
+    "searchPlaceholder": "Search schemas...",
+    "totalSchemas": "{{count}} schemas total",
+    "matching": "{{count}} matching",
+    "properties": "{{count}} properties",
+    "noMatch": "No schemas match \"{{query}}\"",
+    "maxDepthReached": "(max depth reached)",
+    "noProperties": "No properties",
+    "categories": {
+      "authentication": "Authentication",
+      "triggers": "Triggers",
+      "events": "Events",
+      "tenants": "Tenants",
+      "apiKeys": "API Keys",
+      "other": "Other"
+    }
+  }
+}

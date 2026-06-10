@@ -1,0 +1,19 @@
+# Development Dockerfile with hot-reload support
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy package files for dependency installation
+COPY package.json pnpm-lock.yaml ./
+
+# Install dependencies
+RUN pnpm install
+
+# Source code will be mounted as volume for hot-reload
+EXPOSE 5173
+
+# Start Vite dev server with host binding for Docker
+CMD ["pnpm", "dev", "--host", "0.0.0.0"]

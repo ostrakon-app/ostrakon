@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+
+@plugin "tailwindcss-animate";
+
+@theme {
+  /* Typography */
+  --font-sans:    'Geist Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Geist Variable', ui-sans-serif, sans-serif;
+  --font-mono:    'Geist Mono', ui-monospace, monospace;
+
+  /* Border radius */
+  --radius-sm:   0.5rem;
+  --radius-md:   0.75rem;
+  --radius-lg:   1rem;
+  --radius-xl:   1.25rem;
+  --radius-full: 9999px;
+
+  /* ── BeCounted tokens (bc-*) ── */
+  --color-background:       var(--bc-background);
+  --color-surface:          var(--bc-surface);
+  --color-surface-elevated: var(--bc-surface-elevated);
+  --color-surface-hover:    var(--bc-surface-hover);
+  --color-border:           var(--bc-border);
+  --color-border-strong:    var(--bc-border-strong);
+  --color-border-hover:     var(--bc-border-hover);
+  --color-primary:          var(--bc-primary);
+  --color-primary-hover:    var(--bc-primary-hover);
+  --color-primary-fg:       var(--bc-primary-fg);
+  --color-accent-live:      var(--bc-accent-live);
+  --color-text-primary:     var(--bc-text-primary);
+  --color-text-secondary:   var(--bc-text-secondary);
+  --color-text-muted:       var(--bc-text-muted);
+  --color-error:            var(--bc-error);
+  --color-warning:          var(--bc-warning);
+  --color-success:          var(--bc-success);
+  --color-info:             var(--bc-info);
+
+  /* ── shadcn alias tokens (map to bc-* so shadcn components render correctly) ── */
+  --color-foreground:           var(--bc-text-primary);
+  --color-card:                 var(--bc-surface);
+  --color-card-foreground:      var(--bc-text-primary);
+  --color-popover:              var(--bc-surface-elevated);
+  --color-popover-foreground:   var(--bc-text-primary);
+  --color-primary-foreground:   var(--bc-primary-fg);
+  --color-secondary:            var(--bc-surface-elevated);
+  --color-secondary-foreground: var(--bc-text-secondary);
+  --color-muted:                var(--bc-surface-elevated);
+  --color-muted-foreground:     var(--bc-text-muted);
+  --color-accent:               var(--bc-surface-elevated);
+  --color-accent-foreground:    var(--bc-text-primary);
+  --color-destructive:          var(--bc-error);
+  --color-input:                var(--bc-border);
+  --color-ring:                 var(--bc-primary);
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --header-height: 56px;
+}
+
+/* ============================================================
+   DARK THEME (default)
+   ============================================================ */
+:root {
+  --bc-background:       #0f1117;
+  --bc-surface:          #161b27;
+  --bc-surface-elevated: #1c2333;
+  --bc-surface-hover:    #1e2535;
+  --bc-border:           #2a3347;
+  --bc-border-strong:    #3d4f6b;
+  --bc-border-hover:     #4a5f7a;
+  --bc-primary:          #6366f1;
+  --bc-primary-hover:    #818cf8;
+  --bc-primary-fg:       #ffffff;
+  --bc-accent-live:      #4ade80;
+  --bc-text-primary:     #f1f5f9;
+  --bc-text-secondary:   #94a3b8;
+  --bc-text-muted:       #475569;
+  --bc-error:            #f87171;
+  --bc-warning:          #fb923c;
+  --bc-success:          #4ade80;
+  --bc-info:             #60a5fa;
+
+  color-scheme: dark;
+}
+
+/* ============================================================
+   LIGHT THEME
+   ============================================================ */
+[data-theme="light"] {
+  --bc-background:       #ffffff;
+  --bc-surface:          #f8fafc;
+  --bc-surface-elevated: #f1f5f9;
+  --bc-surface-hover:    #e2e8f0;
+  --bc-border:           #e2e8f0;
+  --bc-border-strong:    #cbd5e1;
+  --bc-border-hover:     #94a3b8;
+  --bc-primary:          #4f46e5;
+  --bc-primary-hover:    #4338ca;
+  --bc-primary-fg:       #ffffff;
+  --bc-accent-live:      #16a34a;
+  --bc-text-primary:     #0f172a;
+  --bc-text-secondary:   #475569;
+  --bc-text-muted:       #94a3b8;
+  --bc-error:            #dc2626;
+  --bc-warning:          #d97706;
+  --bc-success:          #16a34a;
+  --bc-info:             #2563eb;
+
+  color-scheme: light;
+}
+
+/* ============================================================
+   BASE STYLES
+   ============================================================ */
+* {
+  border-color: var(--bc-border);
+}
+
+body {
+  background-color: var(--bc-background);
+  color: var(--bc-text-primary);
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bc-border-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--bc-text-muted); }
+
+/* Live pulse animation */
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.6; transform: scale(1.4); }
+}
+.animate-live-pulse {
+  animation: live-pulse 1.5s ease-in-out infinite;
+}
+
+/* Counter tick animation */
+@keyframes counter-tick {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.animate-counter-tick {
+  animation: counter-tick 200ms ease-out;
+}

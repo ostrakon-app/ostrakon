@@ -1,0 +1,364 @@
+package sse
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
+)
+
+const (
+	channelPrefix     = "sse:events:"
+	channelTriggerFmt = channelPrefix + "trigger:"
+)
+
+// Publisher publishes events to Redis Pub/Sub for cross-instance distribution
+type Publisher struct {
+	redis    *redis.Client
+	config   config.SSEConfig
+	degraded bool
+	mu       sync.RWMutex
+
+	// Batching
+	batchMu     sync.Mutex
+	batch       []*batchItem
+	batchTicker *time.Ticker
+	done        chan struct{}
+
+	// Buffer pool for JSON encoding
+	bufferPool sync.Pool
+}
+
+type batchItem struct {
+	event *domain.Event
+}
+
+// NewPublisher creates a new Redis publisher
+func NewPublisher(redisClient *redis.Client, cfg config.SSEConfig) *Publisher {
+	p := &Publisher{
+		redis:  redisClient,
+		config: cfg,
+		batch:  make([]*batchItem, 0, cfg.BatchSize),
+		done:   make(chan struct{}),
+		bufferPool: sync.Pool{
+			New: func() interface{} {
+				return new(bytes.Buffer)
+			},
+		},
+	}
+
+	// Start batch flusher if batching is enabled
+	if cfg.BatchDelay > 0 {
+		p.batchTicker = time.NewTicker(cfg.BatchDelay)
+		go p.batchFlusher()
+	}
+
+	return p
+}
+
+// PublishEvent publishes a single event to Redis
+// The event's SourceAccountID and SourceAuthType are used for the SSE source info
+func (p *Publisher) PublishEvent(ctx context.Context, event *domain.Event) error {
+	p.mu.RLock()
+	degraded := p.degraded
+	p.mu.RUnlock()
+
+	if degraded {
+		slog.Debug("SSE publisher in degraded mode, skipping publish")
+		return nil
+	}
+
+	// If batching is enabled, add to batch
+	if p.config.BatchDelay > 0 {
+		p.addToBatch(event)
+		return nil
+	}
+
+	// Direct publish
+	return p.publishSingle(ctx, event)
+}
+
+// PublishBatch publishes multiple events at once
+func (p *Publisher) PublishBatch(ctx context.Context, events []*domain.Event) error {
+	p.mu.RLock()
+	degraded := p.degraded
+	p.mu.RUnlock()
+
+	if degraded {
+		slog.Debug("SSE publisher in degraded mode, skipping batch publish")
+		return nil
+	}
+
+	if len(events) == 0 {
+		return nil
+	}
+
+	// Events now carry SourceAccountID and SourceAuthType from creation time
+	pipe := p.redis.Pipeline()
+
+	for _, event := range events {
+		msg, err := p.serializeEvent(event)
+		if err != nil {
+			slog.Error("failed to serialize event for broadcast", "error", err)
+			continue
+		}
+
+		// Publish to trigger-specific channel
+		triggerChannel := channelTriggerFmt + event.TriggerID.String()
+		pipe.Publish(ctx, triggerChannel, msg)
+	}
+
+	_, err := pipe.Exec(ctx)
+	if err != nil {
+		slog.Error("failed to publish event batch to Redis", "error", err, "count", len(events))
+		p.SetDegraded(true)
+		return err
+	}
+
+	slog.Debug("published event batch to Redis", "count", len(events))
+	return nil
+}
+
+// PublishBatchAggregated publishes one aggregated message per trigger
+// instead of individual messages for each event (reduces SSE traffic significantly)
+func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain.Event) error {
+	p.mu.RLock()
+	degraded := p.degraded
+	p.mu.RUnlock()
+
+	if degraded {
+		slog.Debug("SSE publisher in degraded mode, skipping batch aggregated publish")
+		return nil
+	}
+
+	if len(events) == 0 {
+		return nil
+	}
+
+	// Group events by triggerID
+	byTrigger := make(map[uuid.UUID][]*domain.Event)
+	for _, e := range events {
+		byTrigger[e.TriggerID] = append(byTrigger[e.TriggerID], e)
+	}
+
+	pipe := p.redis.Pipeline()
+
+	for triggerID, triggerEvents := range byTrigger {
+		// Find the latest timestamp
+		latestTime := triggerEvents[0].Time
+		for _, e := range triggerEvents {
+			if e.Time.After(latestTime) {
+				latestTime = e.Time
+			}
+		}
+
+		// Derive source from the first event's SourceAccountID and SourceAuthType
+		var source *domain.EventSource
+		if triggerEvents[0].SourceAccountID != nil {
+			source = &domain.EventSource{
+				Type:      domain.SourceTypeAuthenticated,
+				AccountID: triggerEvents[0].SourceAccountID,
+				AuthType:  triggerEvents[0].SourceAuthType,
+			}
+		} else {
+			source = &domain.EventSource{
+				Type: domain.SourceTypePublic,
+			}
+		}
+
+		// Create aggregated message
+		msg := domain.NewBatchBroadcastMessage(triggerID, len(triggerEvents), latestTime, source)
+
+		buf := p.bufferPool.Get().(*bytes.Buffer)
+		buf.Reset()
+
+		encoder := json.NewEncoder(buf)
+		if err := encoder.Encode(msg); err != nil {
+			p.bufferPool.Put(buf)
+			slog.Error("failed to serialize batch broadcast message", "error", err)
+			continue
+		}
+
+		msgBytes := make([]byte, buf.Len())
+		copy(msgBytes, buf.Bytes())
+		p.bufferPool.Put(buf)
+
+		// Publish ONE message per trigger (instead of N)
+		triggerChannel := channelTriggerFmt + triggerID.String()
+		pipe.Publish(ctx, triggerChannel, msgBytes)
+	}
+
+	_, err := pipe.Exec(ctx)
+	if err != nil {
+		slog.Error("failed to publish aggregated batch to Redis", "error", err, "triggers", len(byTrigger))
+		p.SetDegraded(true)
+		return err
+	}
+
+	slog.Debug("published aggregated batch to Redis", "events", len(events), "triggers", len(byTrigger))
+	return nil
+}
+
+func (p *Publisher) publishSingle(ctx context.Context, event *domain.Event) error {
+	msg, err := p.serializeEvent(event)
+	if err != nil {
+		return err
+	}
+
+	pipe := p.redis.Pipeline()
+
+	// Publish to trigger-specific channel
+	triggerChannel := channelTriggerFmt + event.TriggerID.String()
+	pipe.Publish(ctx, triggerChannel, msg)
+
+	_, err = pipe.Exec(ctx)
+	return err
+}
+
+func (p *Publisher) addToBatch(event *domain.Event) {
+	p.batchMu.Lock()
+	defer p.batchMu.Unlock()
+
+	p.batch = append(p.batch, &batchItem{
+		event: event,
+	})
+
+	// Flush if batch is full
+	if len(p.batch) >= p.config.BatchSize {
+		p.flushBatchLocked()
+	}
+}
+
+func (p *Publisher) batchFlusher() {
+	for {
+		select {
+		case <-p.batchTicker.C:
+			p.flushBatch()
+		case <-p.done:
+			p.flushBatch() // Final flush
+			return
+		}
+	}
+}
+
+func (p *Publisher) flushBatch() {
+	p.batchMu.Lock()
+	defer p.batchMu.Unlock()
+	p.flushBatchLocked()
+}
+
+func (p *Publisher) flushBatchLocked() {
+	if len(p.batch) == 0 {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	pipe := p.redis.Pipeline()
+
+	for _, item := range p.batch {
+		msg, err := p.serializeEvent(item.event)
+		if err != nil {
+			slog.Error("failed to serialize event", "error", err)
+			continue
+		}
+
+		triggerChannel := channelTriggerFmt + item.event.TriggerID.String()
+		pipe.Publish(ctx, triggerChannel, msg)
+	}
+
+	if _, err := pipe.Exec(ctx); err != nil {
+		slog.Error("failed to flush event batch to Redis", "error", err, "count", len(p.batch))
+		p.SetDegraded(true)
+	} else {
+		slog.Debug("flushed event batch to Redis", "count", len(p.batch))
+	}
+
+	p.batch = p.batch[:0]
+}
+
+func (p *Publisher) serializeEvent(event *domain.Event) ([]byte, error) {
+	buf := p.bufferPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	defer p.bufferPool.Put(buf)
+
+	msg := domain.NewBroadcastMessage(event)
+
+	encoder := json.NewEncoder(buf)
+	if err := encoder.Encode(msg); err != nil {
+		return nil, err
+	}
+
+	// Return a copy since buf will be reused
+	result := make([]byte, buf.Len())
+	copy(result, buf.Bytes())
+	return result, nil
+}
+
+// SetDegraded sets the degraded mode (used when Redis is unavailable)
+func (p *Publisher) SetDegraded(degraded bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.degraded = degraded
+
+	if degraded {
+		slog.Warn("SSE publisher entering degraded mode")
+	} else {
+		slog.Info("SSE publisher exiting degraded mode")
+	}
+}
+
+// IsDegraded returns whether the publisher is in degraded mode
+func (p *Publisher) IsDegraded() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.degraded
+}
+
+// Shutdown stops the publisher
+func (p *Publisher) Shutdown() {
+	close(p.done)
+	if p.batchTicker != nil {
+		p.batchTicker.Stop()
+	}
+}
+
+// StartHealthCheck starts a background goroutine that periodically tests Redis
+// connectivity and recovers from degraded mode when Redis becomes available again.
+func (p *Publisher) StartHealthCheck(interval time.Duration) {
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ticker.C:
+				if !p.IsDegraded() {
+					continue
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				err := p.redis.Ping(ctx).Err()
+				cancel()
+				if err == nil {
+					p.SetDegraded(false)
+				} else {
+					slog.Debug("SSE publisher health check: Redis still unavailable", "error", err)
+				}
+			case <-p.done:
+				return
+			}
+		}
+	}()
+}
