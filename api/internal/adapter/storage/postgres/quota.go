@@ -134,7 +134,7 @@ func (r *PublicEventQuotaRepository) IncrementAndCheck(ctx context.Context, trig
 			),
 			updated AS (
 			INSERT INTO public_event_quotas (trigger_id, hourly_limit, daily_limit, current_hourly, current_daily, last_hourly_reset, last_daily_reset)
-			VALUES ($1, 0, 0, 1, 1, NOW(), NOW())
+			VALUES ($1::uuid, 0, 0, 1, 1, NOW(), NOW())
 			ON CONFLICT (trigger_id) DO UPDATE SET
 				-- Reset hourly counter if an hour has passed
 				current_hourly = CASE
@@ -199,7 +199,7 @@ func (r *PublicEventQuotaRepository) IncrementByNAndCheck(ctx context.Context, t
 			),
 			ensure_row AS (
 				INSERT INTO public_event_quotas (trigger_id, hourly_limit, daily_limit, current_hourly, current_daily, last_hourly_reset, last_daily_reset)
-				VALUES ($1, 0, 0, 0, 0, NOW(), NOW())
+				VALUES ($1::uuid, 0, 0, 0, 0, NOW(), NOW())
 				ON CONFLICT (trigger_id) DO NOTHING
 			),
 			current_state AS (
