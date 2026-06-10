@@ -86,4 +86,4 @@ External App ──POST /events──→ API (Fiber) ──buffer worker──�
 - **PostgreSQL 16 + TimescaleDB** — time-series event storage
 - **Redis 7** — rate limiting, SSE pub/sub, session cache
 - **Caddy** — production reverse proxy (TLS + CloudFlare)
-- **Docker registry** — `192.0.2.10:5000` (local, configurable via `REGISTRY`)
+- **Docker registry** — `registry.example.com` (GitHub CI pushes, Komodo deploys)

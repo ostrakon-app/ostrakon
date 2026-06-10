@@ -1,15 +1,12 @@
 .PHONY: build run test test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
-        swagger swagger-fmt docker-build docker-push lint fmt help
+        swagger swagger-fmt lint fmt help
 
 # ==============================================================================
 # Variables
 # ==============================================================================
 BINARY_NAME := becounted
 BINDIR      := ./bin
-REGISTRY    := 192.0.2.10:5000
-IMAGE_NAME  := $(REGISTRY)/becounted-api
-
 # ==============================================================================
 # Development
 # ==============================================================================
@@ -65,18 +62,6 @@ swagger: ## Generate Swagger documentation
 
 swagger-fmt: ## Format Swagger annotations
 	@go run github.com/swaggo/swag/cmd/swag@latest fmt -g cmd/api/main.go
-
-# ==============================================================================
-# Docker (Image Build Only - Orchestration at Root)
-# ==============================================================================
-
-docker-build: ## Build Docker image
-	@echo "Building Docker image..."
-	docker build -t $(IMAGE_NAME):latest .
-
-docker-push: docker-build ## Build and push Docker image to registry
-	@echo "Pushing to registry..."
-	docker push $(IMAGE_NAME):latest
 
 # ==============================================================================
 # Lint & Format

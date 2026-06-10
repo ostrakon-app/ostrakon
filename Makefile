@@ -1,8 +1,6 @@
 .PHONY: help dev dev-logs dev-down dev-clean \
         prod prod-build prod-down prod-logs prod-restart \
         api-build api-test api-swagger web-build web-lint \
-        docker-build-api docker-build-web docker-build-all \
-        push-api push-web push pull-api pull-web pull release \
         clean status shell-api shell-web shell-db
 
 # ==============================================================================
@@ -10,11 +8,6 @@
 # ==============================================================================
 COMPOSE_DEV  := docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml
 COMPOSE_PROD := docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml
-# Registry configuration
-REGISTRY     ?= 192.0.2.10:5000
-API_IMAGE    := $(REGISTRY)/becounted-api
-WEB_IMAGE    := $(REGISTRY)/becounted-web
-TAG          ?= latest
 
 # Colors
 CYAN   := \033[36m
@@ -39,20 +32,14 @@ help: ## Show this help
 	@echo ""
 	@echo "$(YELLOW)Production:$(RESET)"
 	@echo "  $(GREEN)prod$(RESET)             Start production environment"
-	@echo "  $(GREEN)prod-build$(RESET)       Build all production images"
+	@echo "  $(GREEN)prod-build$(RESET)       Build production images locally"
 	@echo "  $(GREEN)prod-down$(RESET)        Stop production environment"
 	@echo "  $(GREEN)prod-logs$(RESET)        Follow production logs"
 	@echo ""
 	@echo "$(YELLOW)Builds:$(RESET)"
-	@echo "  $(GREEN)api-build$(RESET)        Build API binary and Docker image"
+	@echo "  $(GREEN)api-build$(RESET)        Build API binary"
 	@echo "  $(GREEN)api-test$(RESET)         Run API tests"
 	@echo "  $(GREEN)web-build$(RESET)        Build web assets"
-	@echo ""
-	@echo "$(YELLOW)Registry ($(REGISTRY)):$(RESET)"
-	@echo "  $(GREEN)docker-build-all$(RESET) Build all Docker images"
-	@echo "  $(GREEN)push$(RESET)             Push all images to registry"
-	@echo "  $(GREEN)pull$(RESET)             Pull all images from registry"
-	@echo "  $(GREEN)release$(RESET)          Build and push all images"
 	@echo ""
 	@echo "$(YELLOW)Utilities:$(RESET)"
 	@echo "  $(GREEN)shell-api$(RESET)        Open shell in API container"
@@ -89,9 +76,9 @@ prod: ## Start production environment
 	@echo "$(GREEN)Production environment started$(RESET)"
 	@echo "  Access: https://$${DOMAIN:-localhost}"
 
-prod-build: ## Build all production images
-	@$(MAKE) -C api docker-build
-	@$(MAKE) -C web build
+prod-build: ## Build production images locally
+	docker build -t registry.example.com/becounted-api:latest ./api
+	docker build -t registry.example.com/becounted-web:latest ./web
 	@echo "$(GREEN)All images built$(RESET)"
 
 prod-down: ## Stop production environment
@@ -107,8 +94,8 @@ prod-restart: ## Restart production services
 # Build Commands
 # ==============================================================================
 
-api-build: ## Build API binary and Docker image
-	@$(MAKE) -C api build docker-build
+api-build: ## Build API binary
+	@$(MAKE) -C api build
 
 api-test: ## Run API tests
 	@$(MAKE) -C api test
@@ -121,48 +108,6 @@ web-build: ## Build web assets
 
 web-lint: ## Lint web code
 	@$(MAKE) -C web lint
-
-# ==============================================================================
-# Docker Image Management
-# ==============================================================================
-
-docker-build-api: ## Build API Docker image
-	@echo "$(CYAN)Building API image...$(RESET)"
-	docker build -t $(API_IMAGE):$(TAG) ./api
-	@echo "$(GREEN)API image built: $(API_IMAGE):$(TAG)$(RESET)"
-
-docker-build-web: web-build ## Build Web Docker image (builds assets first)
-	@echo "$(CYAN)Building Web image...$(RESET)"
-	docker build -t $(WEB_IMAGE):$(TAG) ./web
-	@echo "$(GREEN)Web image built: $(WEB_IMAGE):$(TAG)$(RESET)"
-
-docker-build-all: docker-build-api docker-build-web ## Build all Docker images
-	@echo "$(GREEN)All images built$(RESET)"
-
-push-api: ## Push API image to registry
-	@echo "$(CYAN)Pushing API image to $(REGISTRY)...$(RESET)"
-	docker push $(API_IMAGE):$(TAG)
-	@echo "$(GREEN)API image pushed$(RESET)"
-
-push-web: ## Push Web image to registry
-	@echo "$(CYAN)Pushing Web image to $(REGISTRY)...$(RESET)"
-	docker push $(WEB_IMAGE):$(TAG)
-	@echo "$(GREEN)Web image pushed$(RESET)"
-
-push: push-api push-web ## Push all images to registry
-	@echo "$(GREEN)All images pushed to $(REGISTRY)$(RESET)"
-
-pull-api: ## Pull API image from registry
-	docker pull $(API_IMAGE):$(TAG)
-
-pull-web: ## Pull Web image from registry
-	docker pull $(WEB_IMAGE):$(TAG)
-
-pull: pull-api pull-web ## Pull all images from registry
-	@echo "$(GREEN)All images pulled from $(REGISTRY)$(RESET)"
-
-release: docker-build-all push ## Build and push all images (release)
-	@echo "$(GREEN)Release complete: $(TAG)$(RESET)"
 
 # ==============================================================================
 # Utilities

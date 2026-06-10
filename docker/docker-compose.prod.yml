@@ -3,7 +3,7 @@
 
 services:
   api:
-    image: ${REGISTRY:-192.0.2.10:5000}/becounted-api:${TAG:-latest}
+    image: registry.example.com/becounted-api:${TAG:-latest}
     container_name: becounted-api
     volumes:
       - ./api/config.prod.yaml:/app/config.yaml:ro
@@ -36,7 +36,7 @@ services:
     # No port exposure - accessed via Caddy reverse proxy
 
   web:
-    image: ${REGISTRY:-192.0.2.10:5000}/becounted-web:${TAG:-latest}
+    image: registry.example.com/becounted-web:${TAG:-latest}
     container_name: becounted-web
     ports:
       - "80:80"
