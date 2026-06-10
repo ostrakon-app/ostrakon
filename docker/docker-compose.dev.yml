@@ -1,5 +1,5 @@
 # Development override - Hot reload for API and Web
-# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml up -d
 
 services:
   postgres:
@@ -12,12 +12,12 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ../api
       dockerfile: Dockerfile.dev
     container_name: becounted-api-dev
     volumes:
-      - ./api:/app                          # Source code mount for hot reload
-      - ./docker/api/config.yaml:/app/config.yaml:ro  # Dev config from docker/
+      - ../api:/app                          # Source code mount for hot reload
+      - ./api/config.yaml:/app/config.yaml:ro  # Dev config
       - api_go_mod:/go/pkg/mod              # Go modules cache (persistent)
       - api_go_build:/root/.cache/go-build  # Build cache (persistent)
     environment:
@@ -45,11 +45,11 @@ services:
 
   web:
     build:
-      context: ./web
+      context: ../web
       dockerfile: Dockerfile.dev
     container_name: becounted-web-dev
     volumes:
-      - ./web:/app                  # Source code mount for hot reload
+      - ../web:/app                  # Source code mount for hot reload
       - /app/node_modules           # Exclude node_modules from mount (use container's)
     environment:
       - VITE_API_BASE_URL=http://localhost:3000/api/v1

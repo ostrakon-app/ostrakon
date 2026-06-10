@@ -12,7 +12,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Note: init.sql désactivé - les migrations gèrent le schéma
-      # - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-becounted} -d ${POSTGRES_DB:-becounted}"]
       interval: 5s

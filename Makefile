@@ -8,8 +8,8 @@
 # ==============================================================================
 # Variables
 # ==============================================================================
-COMPOSE_DEV  := docker compose -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
+COMPOSE_DEV  := docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml
+COMPOSE_PROD := docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml
 # Registry configuration
 REGISTRY     ?= 192.0.2.10:5000
 API_IMAGE    := $(REGISTRY)/becounted-api

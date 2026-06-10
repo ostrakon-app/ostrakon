@@ -10,7 +10,7 @@ on:
     paths:
       - 'api/**'
       - 'web/**'
-      - 'docker-compose*.yml'
+      - 'docker/*'
       - 'Makefile'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
@@ -36,11 +36,11 @@ jobs:
           filters: |
             api:
               - 'api/**'
-              - 'docker-compose*.yml'
+              - 'docker/*'
               - 'Makefile'
             web:
               - 'web/**'
-              - 'docker-compose*.yml'
+              - 'docker/*'
               - 'Makefile'
 
   # ------------------------------------------------------------------

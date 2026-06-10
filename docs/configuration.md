@@ -53,4 +53,4 @@ DOMAIN=example.com
 
 ## Dev config
 
-Dev config lives at `docker/api/config.yaml`. Docker Compose dev override: `docker-compose.dev.yml`.
+Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.

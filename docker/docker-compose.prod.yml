@@ -1,13 +1,13 @@
 # Production override - Caddy as entry point
-# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
 
 services:
   api:
     image: ${REGISTRY:-192.0.2.10:5000}/becounted-api:${TAG:-latest}
     container_name: becounted-api
     volumes:
-      - ./docker/api/config.prod.yaml:/app/config.yaml:ro
-      - ./docker/api/data/GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
+      - ./api/config.prod.yaml:/app/config.yaml:ro
+      - ./api/data/GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
     environment:
       - BECOUNTED_DATABASE_HOST=postgres
       - BECOUNTED_DATABASE_PORT=5432
