@@ -3,3 +3,5 @@
 dogfood-output
 node_modules/
 .audit/
+bin/
+.claude/worktrees/
