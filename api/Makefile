@@ -1,22 +1,33 @@
-.PHONY: build run test test-coverage clean \
+.PHONY: build build-cli run test test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
-        swagger swagger-fmt lint fmt help
+        swagger help
 
-# ==============================================================================
-# Variables
-# ==============================================================================
 BINARY_NAME := becounted
 BINDIR      := ./bin
-# ==============================================================================
-# Development
-# ==============================================================================
+
+.DEFAULT_GOAL := help
+
+help: ## Show this help
+	@echo "API"
+	@echo ""
+	@echo "  build            Build binary"
+	@echo "  build-cli        Build bctl CLI"
+	@echo "  run              Run server locally"
+	@echo "  test             Run all tests"
+	@echo "  test-coverage    Tests + coverage HTML"
+	@echo "  clean            Remove build artifacts"
+	@echo ""
+	@echo "  migrate-up       Apply pending migrations"
+	@echo "  migrate-down     Rollback last migration"
+	@echo "  migrate-status   Show migration state"
+	@echo "  migrate-create   Create new migration"
+	@echo ""
+	@echo "  swagger          Generate Swagger docs"
 
 build: swagger ## Build the application binary
-	@echo "Building $(BINARY_NAME)..."
 	@go build -o $(BINDIR)/$(BINARY_NAME) ./cmd/api
 
 build-cli: ## Build the bctl CLI binary
-	@echo "Building bctl..."
 	@go build -o $(BINDIR)/bctl -ldflags "-X main.Version=$$(git describe --tags --always --dirty 2>/dev/null || echo dev)" ./cmd/cli
 
 run: swagger ## Run the API server locally
@@ -59,26 +70,3 @@ migrate-create: ## Create a new migration file
 
 swagger: ## Generate Swagger documentation
 	@go run github.com/swaggo/swag/cmd/swag@latest init -g cmd/api/main.go -o docs --parseInternal
-
-swagger-fmt: ## Format Swagger annotations
-	@go run github.com/swaggo/swag/cmd/swag@latest fmt -g cmd/api/main.go
-
-# ==============================================================================
-# Lint & Format
-# ==============================================================================
-
-lint: ## Run linter
-	@golangci-lint run ./... 2>/dev/null || echo "golangci-lint not installed"
-
-fmt: ## Format code
-	@go fmt ./...
-
-# ==============================================================================
-# Help
-# ==============================================================================
-
-help: ## Show this help
-	@echo "API Makefile - Build and development commands"
-	@echo ""
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
