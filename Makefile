@@ -3,7 +3,6 @@
         api-build api-test api-swagger web-build web-lint \
         docker-build-api docker-build-web docker-build-all \
         push-api push-web push pull-api pull-web pull release \
-        ai-up ai-down ai-logs \
         submodule-init submodule-update submodule-pull submodule-push submodule-status \
         clean status shell-api shell-web shell-db
 
@@ -12,8 +11,6 @@
 # ==============================================================================
 COMPOSE_DEV  := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
-COMPOSE_AI   := docker compose -f docker-compose.ai.yml
-
 # Registry configuration
 REGISTRY     ?= 192.0.2.10:5000
 API_IMAGE    := $(REGISTRY)/becounted-api
@@ -172,25 +169,6 @@ pull: pull-api pull-web ## Pull all images from registry
 
 release: docker-build-all push ## Build and push all images (release)
 	@echo "$(GREEN)Release complete: $(TAG)$(RESET)"
-
-# ==============================================================================
-# AI Services
-# ==============================================================================
-
-ai-build: ## Build AI service images
-	@echo "$(CYAN)Building AI service images...$(RESET)"
-	$(COMPOSE_AI) build
-	@echo "$(GREEN)AI service images built$(RESET)"
-
-ai-up: ## Start AI services (Serena)
-	@docker network inspect ai-network >/dev/null 2>&1 || docker network create ai-network
-	$(COMPOSE_AI) up -d --build
-
-ai-down: ## Stop AI services
-	$(COMPOSE_AI) down
-
-ai-logs: ## Follow AI service logs
-	$(COMPOSE_AI) logs -f
 
 # ==============================================================================
 # Git Submodule Management

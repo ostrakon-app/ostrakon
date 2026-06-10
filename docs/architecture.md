@@ -1,0 +1,89 @@
+# Architecture
+
+## Project Structure
+
+```
+becounted/
+├── api/          # Go backend (Fiber, PostgreSQL/TimescaleDB, Redis)
+├── web/          # React/TypeScript frontend (Vite, React Query, Zustand)
+├── docker/       # Configs and DB init scripts
+├── docs/         # ← you are here
+└── Makefile      # Orchestration for dev/prod/submodules
+```
+
+## Stack
+
+| Component | Tech |
+|-----------|------|
+| Backend | Go, Fiber, PostgreSQL 16 + TimescaleDB, Redis 7 |
+| Frontend | React/TypeScript, Vite, React Query (TanStack), Zustand |
+| Proxy (prod) | Caddy (TLS + CloudFlare) |
+| Dev hot-reload | Air (Go), Vite HMR (web) |
+| Docs | Swaggo (OpenAPI 2.0), served at `/swagger/` |
+
+## API — Hexagonal Architecture
+
+```
+cmd/api/          → CLI (Cobra): serve, migrate subcommands
+internal/
+  core/
+    domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)
+    port/         → Repository interfaces
+    service/      → Business logic (auth, trigger, event, permission, tenant…)
+  adapter/
+    api/          → HTTP layer: router.go, handler/, middleware/, dto/
+    sse/          → Server-Sent Events (multi-instance via Redis pub/sub)
+    storage/
+      postgres/   → Repository implementations
+      redis/      → Cache + rate limiting
+    worker/       → Background: ingest.go (event buffering), retention.go (cleanup)
+  config/         → Koanf loader (YAML + BECOUNTED_* env vars)
+  telemetry/      → Prometheus metrics (/metrics endpoint)
+migrations/       → golang-migrate SQL files (up/down pairs)
+```
+
+**Key flow:** `serve.go` wires repos → services → middleware → router → workers → start.
+
+**Auth:** JWT (15m) + refresh tokens (168h). API keys with scope-based permissions (`resource:action:target`, e.g. `trigger:read:*`). OSP (one-shot password) auth also supported.
+
+**Events:** Ingested via buffer worker → persisted in TimescaleDB hypertables. Real-time via SSE with Redis pub/sub for multi-instance fan-out.
+
+**Rate limiting:** Redis-backed with in-memory fallback. Separate limits for general, ingestion, stats, and public (IP-based) endpoints.
+
+## Web — Clean Architecture
+
+```
+web/src/
+  domain/           → Entities + repository interfaces
+  infrastructure/
+    api/            → HTTP clients (Axios) per resource
+    repositories/   → Repository implementations
+    storage/        → LocalStorage adapters
+  presentation/
+    pages/          → Route-level components
+    components/     → UI components
+    hooks/          → Custom hooks (useAuth, useTriggers, useSSE…)
+    stores/         → Zustand stores (theme, language, commandPalette…)
+    providers/      → React Query provider
+  shared/
+    i18n/           → i18next (en/fr)
+    useCases/       → Use case functions per domain
+    themes/         → Theme definitions (catppuccin, dracula, nord…)
+```
+
+Router uses `HashRouter`. Protected routes check auth via `useAuth`. SSE connection managed in `useSSE` hook.
+
+## Data Flow
+
+```
+External App ──POST /events──→ API (Fiber) ──buffer worker──→ TimescaleDB
+                                    │
+                                    └──Redis pub/sub──→ SSE hub ──stream──→ Web UI
+```
+
+## Infrastructure
+
+- **PostgreSQL 16 + TimescaleDB** — time-series event storage
+- **Redis 7** — rate limiting, SSE pub/sub, session cache
+- **Caddy** — production reverse proxy (TLS + CloudFlare)
+- **Docker registry** — `192.0.2.10:5000` (local, configurable via `REGISTRY`)

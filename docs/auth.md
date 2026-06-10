@@ -1,0 +1,536 @@
+# Authentication & Authorization
+
+This document describes the authentication flow, permissions system, and API key management in Becounted.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Account Registration](#account-registration)
+- [Authentication Methods](#authentication-methods)
+  - [JWT Authentication (Interactive Sessions)](#jwt-authentication-interactive-sessions)
+  - [API Key Authentication (Programmatic Access)](#api-key-authentication-programmatic-access)
+- [Scopes and Permissions](#scopes-and-permissions)
+- [Plan Tiers](#plan-tiers)
+- [Rate Limiting](#rate-limiting)
+- [Security Considerations](#security-considerations)
+- [API Reference](#api-reference)
+
+---
+
+## Overview
+
+Becounted uses a **dual authentication system**:
+
+| Method | Use Case | Access Level | Header |
+|--------|----------|--------------|--------|
+| **JWT** | Interactive sessions, full account management | Full access | `Authorization: Bearer <token>` |
+| **API Key** | Programmatic access, integrations | Scope-restricted | `X-API-Key: sk_...` |
+
+**Key Characteristics:**
+- **OSP (One-Shot Password)**: Used for initial login instead of traditional passwords
+- **Short-lived access tokens**: 15-minute expiry for security
+- **Long-lived refresh tokens**: 7-day expiry for convenience
+- **Scoped API keys**: Fine-grained access control for integrations
+
+---
+
+## Account Registration
+
+### OSP (One-Shot Password) Concept
+
+Instead of user-chosen passwords, Becounted generates a secure **One-Shot Password (OSP)** during registration. This approach:
+
+- Eliminates weak password choices
+- Provides 16 characters of cryptographic randomness
+- Can be rotated at any time, invalidating all sessions
+
+### Registration Flow
+
+```
+POST /api/v1/auth/register
+```
+
+**Request:** No body required
+
+**Response:**
+```json
+{
+  "osp": "a1b2c3d4e5f6g7h8",
+  "account_id": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+**Important:** Store the OSP securely. It will only be shown once. If lost, you must rotate to generate a new one.
+
+---
+
+## Authentication Methods
+
+### JWT Authentication (Interactive Sessions)
+
+JWT authentication provides full access to your account and is intended for interactive use.
+
+#### Login
+
+```
+POST /api/v1/auth/login
+```
+
+**Request:**
+```json
+{
+  "osp": "a1b2c3d4e5f6g7h8"
+}
+```
+
+**Response:**
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "x9y8z7w6v5u4t3s2r1q0...",
+  "expires_in": 900
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `access_token` | JWT for API requests (15 min expiry) |
+| `refresh_token` | Token to obtain new access tokens (7 day expiry) |
+| `expires_in` | Access token lifetime in seconds |
+
+#### Using JWT Tokens
+
+Include the access token in the `Authorization` header:
+
+```bash
+curl -X GET https://api.example.com/api/v1/triggers \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
+```
+
+#### Token Refresh
+
+When your access token expires, use the refresh token to obtain a new one:
+
+```
+POST /api/v1/auth/refresh
+```
+
+**Request:**
+```json
+{
+  "refresh_token": "x9y8z7w6v5u4t3s2r1q0..."
+}
+```
+
+**Response:**
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "x9y8z7w6v5u4t3s2r1q0...",
+  "expires_in": 900
+}
+```
+
+#### Logout
+
+Invalidate a specific refresh token:
+
+```
+POST /api/v1/auth/logout
+Authorization: Bearer <access_token>
+```
+
+**Request:**
+```json
+{
+  "refresh_token": "x9y8z7w6v5u4t3s2r1q0..."
+}
+```
+
+#### OSP Rotation
+
+Generate a new OSP and invalidate **all** existing sessions:
+
+```
+POST /api/v1/auth/rotate
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+```json
+{
+  "osp": "h8g7f6e5d4c3b2a1"
+}
+```
+
+**Warning:** This invalidates all refresh tokens. All sessions will be logged out.
+
+#### JWT Token Structure
+
+The JWT contains the following claims:
+
+```json
+{
+  "account_id": "550e8400-e29b-41d4-a716-446655440000",
+  "plan": "free",
+  "exp": 1699999999,
+  "iat": 1699999000
+}
+```
+
+---
+
+### API Key Authentication (Programmatic Access)
+
+API keys provide scope-restricted access for integrations and automated systems.
+
+#### Key Format
+
+API keys follow this format:
+```
+sk_<32 random characters>
+```
+
+Example: `sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6`
+
+The visible ID (stored in database) is: `sk_a1b2c3d4` (first 8 chars)
+
+#### Creating an API Key
+
+```
+POST /api/v1/keys
+Authorization: Bearer <access_token>
+```
+
+**Request:**
+```json
+{
+  "name": "Production Integration",
+  "scopes": ["trigger:write:*", "trigger:read:*"]
+}
+```
+
+**Response:**
+```json
+{
+  "id": "sk_a1b2c3d4",
+  "key": "sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6",
+  "name": "Production Integration",
+  "scopes": ["trigger:write:*", "trigger:read:*"]
+}
+```
+
+**Important:** The full `key` is only shown once at creation. Store it securely.
+
+#### Using API Keys
+
+Include the API key in the `X-API-Key` header:
+
+```bash
+curl -X POST https://api.example.com/api/v1/triggers/abc123/events \
+  -H "X-API-Key: sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6" \
+  -H "Content-Type: application/json" \
+  -d '{"value": 1}'
+```
+
+#### Listing API Keys
+
+```
+GET /api/v1/keys
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+```json
+[
+  {
+    "id": "sk_a1b2c3d4",
+    "name": "Production Integration",
+    "scopes": ["trigger:write:*", "trigger:read:*"],
+    "last_used_at": "2024-01-15T10:30:00Z",
+    "created_at": "2024-01-01T00:00:00Z"
+  }
+]
+```
+
+#### Revoking an API Key
+
+```
+DELETE /api/v1/keys/:id
+Authorization: Bearer <access_token>
+```
+
+Example: `DELETE /api/v1/keys/sk_a1b2c3d4`
+
+---
+
+## Scopes and Permissions
+
+Scopes define what actions an API key can perform. JWT authentication has full access (no scope restrictions).
+
+### Scope Format
+
+Scopes follow the pattern: `<resource>:<action>:<target>`
+
+| Component | Description | Examples |
+|-----------|-------------|----------|
+| `resource` | The type of resource | `trigger`, `key` |
+| `action` | The operation to perform | `read`, `write`, `manage` |
+| `target` | Specific resource ID or `*` for all | `*`, `uuid-123` |
+
+### Available Scopes
+
+#### Trigger Scopes
+
+| Scope | Description |
+|-------|-------------|
+| `trigger:read:*` | Read all triggers and their stats |
+| `trigger:read:<id>` | Read a specific trigger and its stats |
+| `trigger:write:*` | Write events to all triggers |
+| `trigger:write:<id>` | Write events to a specific trigger |
+| `trigger:manage:*` | Create, update, and delete triggers |
+
+#### Key Scopes
+
+| Scope | Description |
+|-------|-------------|
+| `key:manage:*` | Create and revoke API keys |
+
+### Scope Matching
+
+Scopes support wildcard matching:
+
+- `trigger:write:*` matches `trigger:write:abc123` (wildcard matches any ID)
+- `trigger:write:abc123` only matches that specific trigger
+
+### Access Comparison
+
+| Operation | JWT | API Key with `trigger:write:*` | API Key with `trigger:write:abc123` |
+|-----------|-----|-------------------------------|-------------------------------------|
+| Create trigger | Yes | No (needs `trigger:manage:*`) | No |
+| Write to any trigger | Yes | Yes | No |
+| Write to `abc123` | Yes | Yes | Yes |
+| Read trigger stats | Yes | No (needs `trigger:read:*`) | No |
+
+### Minimum Scopes for Common Use Cases
+
+| Use Case | Required Scopes |
+|----------|-----------------|
+| Send events to all triggers | `trigger:write:*` |
+| Send events to one trigger | `trigger:write:<id>` |
+| Read stats for all triggers | `trigger:read:*` |
+| Full trigger management | `trigger:manage:*` |
+| Manage API keys | `key:manage:*` |
+
+---
+
+## Plan Tiers
+
+Accounts are assigned a plan tier that determines rate limits and resource quotas.
+
+### Plan Comparison
+
+| Feature | Free | Premium | Admin |
+|---------|------|---------|-------|
+| **Rate Limit (RPM)** | 60 | 3,000 | Unlimited |
+| **Data Retention** | 7 days | 365 days | 10 years |
+| **Max Triggers** | 5 | 100 | Unlimited |
+
+### Checking Your Plan
+
+```
+GET /api/v1/auth/me
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "plan": "free",
+  "limits": {
+    "rpm": 60,
+    "retention_days": 7,
+    "max_triggers": 5
+  },
+  "created_at": "2024-01-01T00:00:00Z"
+}
+```
+
+---
+
+## Rate Limiting
+
+Rate limits are enforced per account based on the plan tier.
+
+### Rate Limit Headers
+
+Every response includes rate limit information:
+
+| Header | Description |
+|--------|-------------|
+| `X-RateLimit-Limit` | Maximum requests per minute |
+| `X-RateLimit-Remaining` | Requests remaining in current window |
+| `X-RateLimit-Reset` | Unix timestamp when the limit resets |
+
+### Example Response Headers
+
+```
+HTTP/1.1 200 OK
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 45
+X-RateLimit-Reset: 1699999999
+```
+
+### Rate Limit Exceeded
+
+When rate limited, you'll receive:
+
+```
+HTTP/1.1 429 Too Many Requests
+Retry-After: 30
+```
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Rate limit exceeded. Try again in 30 seconds."
+}
+```
+
+---
+
+## Security Considerations
+
+### Password/OSP Security
+
+- OSPs are hashed using **Argon2id** (memory-hard algorithm)
+- Parameters: 64 MB memory, 3 iterations, parallelism of 2
+- Resistant to GPU/ASIC attacks
+
+### Token Storage
+
+| Token Type | Storage Method |
+|------------|----------------|
+| OSP | Argon2id hash |
+| Refresh Token | SHA256 hash |
+| API Key | SHA256 hash |
+
+**Note:** Full tokens are never stored. Only hashes are kept in the database.
+
+### Client-Side Security Best Practices
+
+1. **Never expose OSP**: Store securely, never commit to version control
+2. **Short-lived access tokens**: Use refresh flow instead of long-lived tokens
+3. **Minimal API key scopes**: Only request scopes you need
+4. **Rotate regularly**: Rotate OSP and API keys periodically
+5. **Secure storage**: Use environment variables or secret managers
+
+### API Key Security
+
+```bash
+# Good: Use environment variables
+export BECOUNTED_API_KEY="sk_..."
+curl -H "X-API-Key: $BECOUNTED_API_KEY" ...
+
+# Bad: Hardcode in scripts
+curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
+```
+
+---
+
+## API Reference
+
+### Authentication Endpoints
+
+| Method | Endpoint | Auth Required | Description |
+|--------|----------|---------------|-------------|
+| `POST` | `/api/v1/auth/register` | No | Create new account |
+| `POST` | `/api/v1/auth/login` | No | Login with OSP |
+| `POST` | `/api/v1/auth/refresh` | No | Refresh access token |
+| `POST` | `/api/v1/auth/logout` | Yes (JWT) | Invalidate refresh token |
+| `GET` | `/api/v1/auth/me` | Yes (JWT/API Key) | Get account info |
+| `POST` | `/api/v1/auth/rotate` | Yes (JWT) | Rotate OSP |
+
+### API Key Endpoints
+
+| Method | Endpoint | Auth Required | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/v1/keys` | Yes (JWT) | List API keys |
+| `POST` | `/api/v1/keys` | Yes (JWT) | Create API key |
+| `DELETE` | `/api/v1/keys/:id` | Yes (JWT) | Revoke API key |
+
+### Protected Resource Endpoints
+
+| Method | Endpoint | Required Scope | Description |
+|--------|----------|----------------|-------------|
+| `GET` | `/api/v1/triggers` | Any auth | List triggers |
+| `POST` | `/api/v1/triggers` | `trigger:manage:*` | Create trigger |
+| `GET` | `/api/v1/triggers/:id` | Any auth | Get trigger |
+| `PATCH` | `/api/v1/triggers/:id` | `trigger:manage:*` | Update trigger |
+| `DELETE` | `/api/v1/triggers/:id` | `trigger:manage:*` | Delete trigger |
+| `POST` | `/api/v1/triggers/:id/events` | `trigger:write:{id}` | Create event |
+| `GET` | `/api/v1/triggers/:id/stats` | `trigger:read:{id}` | Get statistics |
+
+### Error Responses
+
+| Status Code | Error | Description |
+|-------------|-------|-------------|
+| `401` | `unauthorized` | No valid authentication provided |
+| `403` | `forbidden` | Insufficient permissions/scopes |
+| `429` | `rate_limit_exceeded` | Too many requests |
+
+---
+
+## Quick Start Examples
+
+### Complete Registration and Login Flow
+
+```bash
+# 1. Register
+RESPONSE=$(curl -s -X POST https://api.example.com/api/v1/auth/register)
+OSP=$(echo $RESPONSE | jq -r '.osp')
+ACCOUNT_ID=$(echo $RESPONSE | jq -r '.account_id')
+echo "Save your OSP: $OSP"
+
+# 2. Login
+TOKENS=$(curl -s -X POST https://api.example.com/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"osp\": \"$OSP\"}")
+ACCESS_TOKEN=$(echo $TOKENS | jq -r '.access_token')
+REFRESH_TOKEN=$(echo $TOKENS | jq -r '.refresh_token')
+
+# 3. Use access token
+curl -s https://api.example.com/api/v1/auth/me \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+### Creating and Using an API Key
+
+```bash
+# 1. Create API key (requires JWT auth)
+KEY_RESPONSE=$(curl -s -X POST https://api.example.com/api/v1/keys \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "My Integration", "scopes": ["trigger:write:*"]}')
+API_KEY=$(echo $KEY_RESPONSE | jq -r '.key')
+
+# 2. Use API key
+curl -s -X POST https://api.example.com/api/v1/triggers/$TRIGGER_ID/events \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"value": 1}'
+```
+
+---
+
+## Related Files
+
+For implementation details, see:
+
+- [internal/adapter/api/handler/auth.go](../internal/adapter/api/handler/auth.go) - Auth handlers
+- [internal/adapter/api/handler/apikey.go](../internal/adapter/api/handler/apikey.go) - API key handlers
+- [internal/adapter/api/middleware/auth.go](../internal/adapter/api/middleware/auth.go) - Auth middleware
+- [internal/core/service/auth.go](../internal/core/service/auth.go) - Auth service
+- [internal/core/domain/scope.go](../internal/core/domain/scope.go) - Scope definitions
+- [internal/core/domain/plan.go](../internal/core/domain/plan.go) - Plan tiers

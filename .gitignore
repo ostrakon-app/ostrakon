@@ -2,3 +2,4 @@
 .codex
 dogfood-output
 node_modules/
+.audit/

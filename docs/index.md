@@ -1,0 +1,41 @@
+# BeCounted — Documentation
+
+## Getting started
+
+- [Getting Started](./guides/getting-started.md) — onboarding & quickstart
+- [Architecture](./architecture.md) — system design, hex archi, data flow
+- [Configuration](./configuration.md) — env vars, config files, deployment
+
+## Guides
+
+- [Authentication](./guides/authentication.md) — OSP, JWT, refresh tokens
+- [API Keys](./guides/api-keys.md) — create, manage, scope permissions
+- [Triggers & Events](./guides/triggers.md) — create triggers, send events
+- [Real-time Events](./guides/events.md) — SSE streaming
+
+## API
+
+Swagger/OpenAPI served at `/swagger/` (running server). See also:
+
+- [Auth reference](./auth.md) — full auth spec: OSP flow, scopes, rate limiting, API keys
+- [API overview](./api.md) — endpoint listing, project structure
+
+## CLI
+
+- [bctl](./cli/bctl.md) — terminal BeCounted client (WIP)
+
+## Features
+
+- [Command Palette](./features/command-palette.md)
+- [Trigger Groups](./features/trigger-groups.md)
+- [Dashboard](./features/dashboard.md)
+- [bctl CLI](./features/bctl.md)
+- [Tracking Plan](./features/tracking-plan.md) — Umami analytics events
+
+## Archive
+
+Historical plans, design docs, and external references.
+
+- [API plans](./archive/api/) — plan v1 → v3, implementation checklist
+- [Web redesign](./archive/web/) — redesign plans A/B/C, external articles
+- [Feature plans](./archive/) — trigger groups, dashboard, bctl initial plans
