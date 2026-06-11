@@ -1,9 +1,8 @@
-import { LayoutDashboard, Compass, BookOpen, Hash, Settings, Plus, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Compass, BookOpen, Hash, Settings, Sun, Moon } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
-import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 
@@ -24,7 +23,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const account = useAuthStore((state) => state.account);
   const themeId = useThemeStore((state) => state.themeId);
   const setTheme = useThemeStore((state) => state.setTheme);
-  const openCreateTrigger = useCreateTriggerModalStore((state) => state.open);
 
   const isActive = (item: { path: string; exact?: boolean }) =>
     item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path);
@@ -91,13 +89,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <header className="h-14 border-b border-border flex items-center px-6 justify-between shrink-0 bg-surface">
           <Breadcrumbs />
           <div className="flex items-center gap-2">
-            <button
-              onClick={openCreateTrigger}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-text-primary text-sm font-medium transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              {t('appShell.newTrigger')}
-            </button>
             <button
               onClick={toggleTheme}
               aria-label={t("a11y.toggleTheme")}

@@ -77,7 +77,7 @@ export const DashboardPage: React.FC = () => {
         <Button
           onClick={openCreateTrigger}
           disabled={isTriggerLimitReached}
-          className="hidden sm:flex items-center gap-2"
+          className="flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
           {t('triggers.createNew', 'New Trigger')}
