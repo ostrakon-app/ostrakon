@@ -107,6 +107,9 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
           }
         }
         // Success: optimistic update already applied, SSE will ignore our events
+        // Invalidate group caches so group detail pages refetch with updated counts
+        queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ['group'] });
       } catch (_error) {
         // Full rollback on error - decrement count by batch size
         queryClient.setQueriesData<TriggerWithStats[]>(
@@ -135,7 +138,6 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
   const trigger = useCallback(
     (triggerId: string, metadata?: Record<string, unknown>, eventMode?: EventMode) => {
       // INSTANT optimistic update - increment counter immediately
-      const updater = (old: TriggerWithStats) => old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old;
       queryClient.setQueriesData<TriggerWithStats[]>(
         { queryKey: TRIGGERS_QUERY_KEY },
         (oldData) =>
@@ -145,15 +147,7 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
       );
       queryClient.setQueriesData<TriggerWithStats>(
         { queryKey: ['trigger', triggerId] },
-        updater
-      );
-      // Also update group-level caches so group detail + group trigger cards reflect the count
-      queryClient.setQueriesData<TriggerWithStats[]>(
-        { queryKey: ['group'], exact: false },
-        (oldData) =>
-          oldData?.map((t) =>
-            t.id === triggerId ? { ...t, count: t.count + 1, totalEvents: t.totalEvents + 1 } : t
-          )
+        (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
       );
 
       // Add event to queue
