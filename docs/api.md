@@ -35,10 +35,14 @@ http://localhost:3000/api/v1
 - `POST /api/v1/triggers/:id/events` — Track single event
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
+- `GET /api/v1/triggers/:id/events` — List events for a trigger
+- `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
 
-### SSE (Server-Sent Events)
-- `GET /api/v1/events/stream` — Stream all events (authenticated)
-- `GET /api/v1/events/stream/:id` — Stream events for specific trigger
+### Trigger Transfer
+- `POST /api/v1/triggers/:id/transfer` — Transfer trigger ownership to another account
+
+### Account
+- `GET /api/v1/account/usage` — Get account usage statistics
 
 ### Trigger Sharing
 - `POST /api/v1/triggers/:id/access` — Grant access to trigger
@@ -58,13 +62,44 @@ http://localhost:3000/api/v1
 - `GET /api/v1/tenants/:id/members` — List members
 - `PATCH /api/v1/tenants/:id/members/:mid` — Update member role
 - `DELETE /api/v1/tenants/:id/members/:mid` — Remove member
+- `POST /api/v1/tenants/:id/leave` — Leave tenant
+- `GET /api/v1/tenants/:id/invitations` — List tenant invitations
+- `POST /api/v1/tenants/:id/invitations` — Create tenant invitation
+- `DELETE /api/v1/tenants/:id/invitations/:iid` — Revoke tenant invitation
+- `GET /api/v1/tenants/invitations/:token` — Preview invitation (no auth)
+- `POST /api/v1/tenants/invitations/:token/accept` — Accept tenant invitation
+
+### Groups
+- `GET /api/v1/groups` — List groups
+- `POST /api/v1/groups` — Create group
+- `GET /api/v1/groups/:id` — Get group
+- `PATCH /api/v1/groups/:id` — Update group
+- `DELETE /api/v1/groups/:id` — Delete group
+- `GET /api/v1/groups/:id/triggers` — List triggers in group
+- `GET /api/v1/groups/:id/stats` — Get group statistics
+
+### SSE (Server-Sent Events, authenticated)
+- `GET /api/v1/events/stream` — Stream all events
+- `GET /api/v1/events/stream/:id` — Stream events for specific trigger
 
 ### Public Endpoints (no auth, IP rate-limited)
 - `GET /api/v1/public/triggers` — List public triggers
 - `GET /api/v1/public/triggers/:id` — Get public trigger
 - `GET /api/v1/public/triggers/:id/stats` — Get public trigger stats
+- `GET /api/v1/public/triggers/:id/events` — List public trigger events
+- `GET /api/v1/public/triggers/:id/metadata` — Get public trigger metadata schema
 - `POST /api/v1/public/triggers/:id/events` — Track event on public trigger
+- `POST /api/v1/public/triggers/:id/events/batch` — Track batch events on public trigger
+- `GET /api/v1/public/trigger/:slug` — Get public trigger by slug
+- `POST /api/v1/public/trigger/:slug` — Track event on public trigger by slug
+- `POST /api/v1/public/trigger/:slug/batch` — Track batch events on public trigger by slug
 - `GET /api/v1/public/events/stream/:id` — Stream public trigger events
+- `GET /api/v1/public/events/stream/trigger/:slug` — Stream public trigger events by slug
+
+### System
+- `GET /health` — Health check
+- `GET /metrics` — Prometheus metrics (optionally auth-protected)
+- `GET /swagger/*` — Swagger UI documentation
 
 ## Auth details
 
