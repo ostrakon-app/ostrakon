@@ -81,8 +81,9 @@ export function useUpdateTrigger() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateTriggerRequest }) =>
       updateTrigger(id, data),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['trigger', variables.id] });
     },
   });
 }
