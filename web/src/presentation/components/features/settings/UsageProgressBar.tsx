@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface UsageProgressBarProps {
   label: string;
@@ -17,6 +18,7 @@ export const UsageProgressBar: React.FC<UsageProgressBarProps> = ({
   isUnlimited,
   suffix = '',
 }) => {
+  const { t } = useTranslation('common');
   const percentage = max && current !== null ? Math.min((current / max) * 100, 100) : 0;
   const isWarning = percentage > 80;
   const isDanger = percentage > 95;
@@ -40,7 +42,7 @@ export const UsageProgressBar: React.FC<UsageProgressBarProps> = ({
         <span className={`font-mono ${getColorClass()}`}>
           {displayValue ||
             (isUnlimited
-              ? 'Illimité'
+              ? t('unlimited', 'Illimité')
               : `${current?.toLocaleString() ?? 0}${suffix} / ${max?.toLocaleString() ?? 0}${suffix}`)}
         </span>
       </div>

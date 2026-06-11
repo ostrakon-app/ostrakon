@@ -88,38 +88,15 @@ describe('useAuthStore', () => {
     });
   });
 
-  describe('hydrate', () => {
-    it('sets authenticated when token present and not expired', () => {
-      const now = Date.now();
-      vi.useFakeTimers({ now });
-
-      useAuthStore.setState({
-        accessToken: 'valid',
-        tokenExpiry: now + 600_000,
-        isAuthenticated: false,
-      });
-
-      useAuthStore.getState().hydrate();
-      expect(useAuthStore.getState().isAuthenticated).toBe(true);
-
-      vi.useRealTimers();
+  describe('isTokenExpired', () => {
+    it('returns true when token expiry is in the past', () => {
+      useAuthStore.setState({ tokenExpiry: Date.now() - 1000 });
+      expect(useAuthStore.getState().isTokenExpired()).toBe(true);
     });
 
-    it('sets unauthenticated when token expired', () => {
-      useAuthStore.setState({
-        accessToken: 'expired',
-        tokenExpiry: Date.now() - 1000,
-        isAuthenticated: true,
-      });
-
-      useAuthStore.getState().hydrate();
-      expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    });
-
-    it('sets unauthenticated when no token', () => {
-      useAuthStore.setState({ accessToken: null, tokenExpiry: null });
-      useAuthStore.getState().hydrate();
-      expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    it('returns false when token expiry is in the future', () => {
+      useAuthStore.setState({ tokenExpiry: Date.now() + 600_000 });
+      expect(useAuthStore.getState().isTokenExpired()).toBe(false);
     });
   });
 

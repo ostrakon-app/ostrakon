@@ -7,8 +7,6 @@ describe('useConfirm', () => {
     useConfirmStore.setState({
       isOpen: false,
       options: null,
-      onConfirm: null,
-      onCancel: null,
     });
   });
 
@@ -17,7 +15,7 @@ describe('useConfirm', () => {
     expect(typeof result.current.confirm).toBe('function');
   });
 
-  it('confirm resolves true when onConfirm is called', async () => {
+  it('confirm resolves true when confirm is called', async () => {
     const { result } = renderHook(() => useConfirm());
 
     const confirmPromise = result.current.confirm({
@@ -25,16 +23,14 @@ describe('useConfirm', () => {
       message: 'Are you sure?',
     });
 
-    // The store sets onConfirm when show is called, trigger it
-    const state = useConfirmStore.getState();
     act(() => {
-      state.onConfirm?.();
+      useConfirmStore.getState().confirm();
     });
 
     await expect(confirmPromise).resolves.toBe(true);
   });
 
-  it('confirm resolves false when onCancel is called', async () => {
+  it('confirm resolves false when cancel is called', async () => {
     const { result } = renderHook(() => useConfirm());
 
     const confirmPromise = result.current.confirm({
@@ -42,9 +38,8 @@ describe('useConfirm', () => {
       message: 'Are you sure?',
     });
 
-    const state = useConfirmStore.getState();
     act(() => {
-      state.onCancel?.();
+      useConfirmStore.getState().cancel();
     });
 
     await expect(confirmPromise).resolves.toBe(false);

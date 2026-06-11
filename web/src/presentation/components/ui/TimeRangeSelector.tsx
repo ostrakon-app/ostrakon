@@ -130,14 +130,14 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 bg-surface border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-64 bg-surface border border-border rounded-xl z-20 overflow-hidden">
           {!showCustomPicker ? (
             <>
-              {renderRangeGroup(TIME_RANGE_GROUPS.short, t('timeRanges.groups.short', 'Short'))}
+              {renderRangeGroup(TIME_RANGE_GROUPS.short, t('details.timeRanges.groups.short', 'Short'))}
               <div className="border-t border-border" />
-              {renderRangeGroup(TIME_RANGE_GROUPS.medium, t('timeRanges.groups.medium', 'Medium'))}
+              {renderRangeGroup(TIME_RANGE_GROUPS.medium, t('details.timeRanges.groups.medium', 'Medium'))}
               <div className="border-t border-border" />
-              {renderRangeGroup(TIME_RANGE_GROUPS.long, t('timeRanges.groups.long', 'Long'))}
+              {renderRangeGroup(TIME_RANGE_GROUPS.long, t('details.timeRanges.groups.long', 'Long'))}
               <div className="border-t border-border" />
               <div className="p-2">
                 <button
@@ -149,7 +149,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                   }`}
                 >
                   <CalendarRange className="w-4 h-4" />
-                  {t('timeRanges.custom', 'Custom')}
+                  {t('details.timeRanges.custom', 'Custom')}
                 </button>
               </div>
             </>
@@ -160,12 +160,12 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                 className="flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                {t('customRange.back', 'Back')}
+                {t('details.customRange.back', 'Back')}
               </button>
               <div className="space-y-2">
                 <div>
                   <label className="block text-xs text-text-muted mb-1">
-                    {t('customRange.from', 'From')}
+                    {t('details.customRange.from', 'From')}
                   </label>
                   <input
                     type="date"
@@ -176,7 +176,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs text-text-muted mb-1">
-                    {t('customRange.to', 'To')}
+                    {t('details.customRange.to', 'To')}
                   </label>
                   <input
                     type="date"
@@ -191,7 +191,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                 disabled={!customFrom || !customTo}
                 className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                {t('customRange.apply', 'Apply')}
+                {t('details.customRange.apply', 'Apply')}
               </button>
             </div>
           )}

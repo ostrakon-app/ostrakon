@@ -13,10 +13,10 @@ interface EndpointCardProps {
 }
 
 const methodColors: Record<string, { bg: string; text: string }> = {
-  get: { bg: 'bg-emerald-500/20', text: 'text-emerald-400' },
-  post: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
-  put: { bg: 'bg-amber-500/20', text: 'text-amber-400' },
-  delete: { bg: 'bg-red-500/20', text: 'text-red-400' },
+  get: { bg: 'bg-success/20', text: 'text-success' },
+  post: { bg: 'bg-info/20', text: 'text-info' },
+  put: { bg: 'bg-warning/20', text: 'text-warning' },
+  delete: { bg: 'bg-error/20', text: 'text-error' },
   patch: { bg: 'bg-purple-500/20', text: 'text-purple-400' },
 };
 
@@ -90,7 +90,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
         {endpoint.security.length > 0 && (
           <div className="flex items-center gap-1">
             {endpoint.security.includes('BearerAuth') && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-400">
+              <span className="text-xs px-1.5 py-0.5 rounded bg-warning/20 text-warning">
                 {t('endpoint.bearer')}
               </span>
             )}
@@ -143,7 +143,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                       {param.type || getTypeString(param.schema)}
                     </span>
                     {param.required && (
-                      <span className="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400">
+                      <span className="text-xs px-1 py-0.5 rounded bg-error/20 text-error">
                         {t('endpoint.required')}
                       </span>
                     )}
@@ -162,7 +162,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
               <h4 className="text-sm font-medium text-text-primary mb-2">
                 {t('endpoint.requestBody')}
                 {endpoint.requestBody?.required && (
-                  <span className="ml-2 text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400">
+                  <span className="ml-2 text-xs px-1 py-0.5 rounded bg-error/20 text-error">
                     {t('endpoint.required')}
                   </span>
                 )}
@@ -178,7 +178,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
             <div>
               <h4 className="text-sm font-medium text-text-primary mb-2">
                 {t('endpoint.response')}
-                <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-success/20 text-success">
                   {successResponse.code}
                 </span>
               </h4>
@@ -203,10 +203,10 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                   <span
                     className={`px-1.5 py-0.5 rounded text-xs font-mono ${
                       response.code.startsWith('2')
-                        ? 'bg-emerald-500/20 text-emerald-400'
+                        ? 'bg-success/20 text-success'
                         : response.code.startsWith('4')
-                        ? 'bg-amber-500/20 text-amber-400'
-                        : 'bg-red-500/20 text-red-400'
+                        ? 'bg-warning/20 text-warning'
+                        : 'bg-error/20 text-error'
                     }`}
                   >
                     {response.code}

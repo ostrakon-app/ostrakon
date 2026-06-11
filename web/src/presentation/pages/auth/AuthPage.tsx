@@ -61,7 +61,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               onClick={() => setActiveMode('login')}
               className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
                 activeMode === 'login'
-                  ? 'bg-primary text-white shadow-sm'
+                  ? 'bg-primary text-white'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -71,7 +71,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               onClick={() => setActiveMode('register')}
               className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
                 activeMode === 'register'
-                  ? 'bg-primary text-white shadow-sm'
+                  ? 'bg-primary text-white'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -124,7 +124,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               </div>
 
               {loginError && (
-                <p className="text-red-400 text-sm text-center font-sans">{loginError}</p>
+                <p className="text-error text-sm text-center font-sans">{loginError}</p>
               )}
 
               <Button
@@ -173,9 +173,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-lg bg-amber-500/10 p-4 border border-amber-500/20">
-                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <p className="text-amber-400/80 text-sm font-sans leading-relaxed">
+                  <div className="flex items-start gap-3 rounded-lg bg-warning/10 p-4 border border-warning/20">
+                    <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                    <p className="text-warning/80 text-sm font-sans leading-relaxed">
                       {t('auth.generate.saveWarning')}
                     </p>
                   </div>

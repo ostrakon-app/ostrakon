@@ -87,7 +87,7 @@ export const GuidePage: React.FC = () => {
 
       {/* Navigation */}
       <div className="mt-12 pt-6 border-t border-border">
-        <GuideNavigation currentSlug={slug!} />
+        {slug && <GuideNavigation currentSlug={slug} />}
       </div>
     </div>
   );

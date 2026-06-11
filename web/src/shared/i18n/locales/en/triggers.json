@@ -104,7 +104,10 @@
       "events": "Recent Events",
       "integration": "Integration"
     },
-    "events": "Events ({{range}})",
+    "events": {
+      "noEvents": "No events found",
+      "loadMore": "Load more"
+    },
     "quickActions": {
       "subtitle": "Trigger events instantly",
       "fireEvent": "Fire Event",

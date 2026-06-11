@@ -4,8 +4,6 @@ beforeEach(() => {
   useConfirmStore.setState({
     isOpen: false,
     options: null,
-    onConfirm: null,
-    onCancel: null,
   });
 });
 
@@ -15,8 +13,6 @@ describe('useConfirmStore', () => {
       const state = useConfirmStore.getState();
       expect(state.isOpen).toBe(false);
       expect(state.options).toBeNull();
-      expect(state.onConfirm).toBeNull();
-      expect(state.onCancel).toBeNull();
     });
   });
 
@@ -33,7 +29,7 @@ describe('useConfirmStore', () => {
       expect(state.options?.message).toBe('This cannot be undone.');
 
       // Resolve the promise so it doesn't leak
-      state.onConfirm!();
+      useConfirmStore.getState().confirm();
       await promise;
     });
 
@@ -51,7 +47,7 @@ describe('useConfirmStore', () => {
       expect(state.options?.cancelText).toBe('No');
       expect(state.options?.variant).toBe('danger');
 
-      state.onConfirm!();
+      useConfirmStore.getState().confirm();
       await promise;
     });
 
@@ -61,7 +57,7 @@ describe('useConfirmStore', () => {
         message: 'Msg',
       });
 
-      useConfirmStore.getState().onConfirm!();
+      useConfirmStore.getState().confirm();
       const result = await promise;
 
       expect(result).toBe(true);
@@ -73,7 +69,7 @@ describe('useConfirmStore', () => {
         message: 'Msg',
       });
 
-      useConfirmStore.getState().onCancel!();
+      useConfirmStore.getState().cancel();
       const result = await promise;
 
       expect(result).toBe(false);
@@ -85,14 +81,12 @@ describe('useConfirmStore', () => {
         message: 'Msg',
       });
 
-      useConfirmStore.getState().onConfirm!();
+      useConfirmStore.getState().confirm();
       await promise;
 
       const state = useConfirmStore.getState();
       expect(state.isOpen).toBe(false);
       expect(state.options).toBeNull();
-      expect(state.onConfirm).toBeNull();
-      expect(state.onCancel).toBeNull();
     });
 
     it('resets state after cancel', async () => {
@@ -101,7 +95,7 @@ describe('useConfirmStore', () => {
         message: 'Msg',
       });
 
-      useConfirmStore.getState().onCancel!();
+      useConfirmStore.getState().cancel();
       await promise;
 
       const state = useConfirmStore.getState();
@@ -111,20 +105,20 @@ describe('useConfirmStore', () => {
   });
 
   describe('close', () => {
-    it('calls onCancel when dialog is open', async () => {
+    it('cancels via resolvePromise when dialog is open', async () => {
       const promise = useConfirmStore.getState().show({
         title: 'Test',
         message: 'Msg',
       });
 
-      useConfirmStore.getState().close();
+      useConfirmStore.getState().cancel();
       const result = await promise;
 
       expect(result).toBe(false);
     });
 
     it('does nothing when no dialog is open', () => {
-      expect(() => useConfirmStore.getState().close()).not.toThrow();
+      expect(() => useConfirmStore.getState().cancel()).not.toThrow();
     });
   });
 });

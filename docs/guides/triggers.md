@@ -111,7 +111,7 @@ Réponse :
 Rendez un trigger accessible publiquement (sans authentification) :
 
 ```bash
-curl -X PUT https://api.becounted.io/api/v1/triggers/{id} \
+curl -X PATCH https://api.becounted.io/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{

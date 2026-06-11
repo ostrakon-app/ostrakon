@@ -37,7 +37,10 @@ export function useGlobalClicker(slug: string = GLOBAL_CLICKER_SLUG): UseGlobalC
     isLoading: isStatsLoading,
   } = useQuery({
     queryKey: ['globalClickerStats', slug],
-    queryFn: () => publicTriggerApi.getStats(triggerId!),
+    queryFn: () => {
+      if (!triggerId) throw new Error('triggerId is required');
+      return publicTriggerApi.getStats(triggerId);
+    },
     enabled: !!triggerId,
     staleTime: 0, // Always fresh - SSE will update this
   });

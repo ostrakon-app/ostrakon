@@ -18,7 +18,7 @@ export const Breadcrumbs: React.FC = () => {
             {index > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
             {item.path && !isLast ? (
               <button
-                onClick={() => navigate(item.path!)}
+                onClick={() => item.path && navigate(item.path)}
                 className="hover:text-text-primary transition-colors whitespace-nowrap"
               >
                 {item.label}

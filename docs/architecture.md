@@ -24,7 +24,7 @@ becounted/
 ## API — Hexagonal Architecture
 
 ```
-cmd/api/          → CLI (Cobra): serve, migrate subcommands
+api/cmd/          → CLI (Cobra): serve, migrate subcommands
 internal/
   core/
     domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)

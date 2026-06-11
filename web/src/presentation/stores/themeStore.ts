@@ -23,8 +23,10 @@ export const useThemeStore = create<ThemeState>()(
 
       initializeTheme: () => {
         const { themeId } = get();
-        const theme = getThemeById(themeId) ?? getThemeById(DEFAULT_THEME_ID)!;
-        applyTheme(theme);
+        const theme = getThemeById(themeId) ?? getThemeById(DEFAULT_THEME_ID);
+        if (theme) {
+          applyTheme(theme);
+        }
       },
     }),
     {
@@ -32,8 +34,10 @@ export const useThemeStore = create<ThemeState>()(
       partialize: (state) => ({ themeId: state.themeId }),
       onRehydrateStorage: () => (state) => {
         if (state) {
-          const theme = getThemeById(state.themeId) ?? getThemeById(DEFAULT_THEME_ID)!;
-          applyTheme(theme);
+          const theme = getThemeById(state.themeId) ?? getThemeById(DEFAULT_THEME_ID);
+          if (theme) {
+            applyTheme(theme);
+          }
         }
       },
     }

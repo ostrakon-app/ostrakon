@@ -74,7 +74,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex flex-col w-full sm:max-w-md mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl overflow-hidden max-h-[95vh]"
+        className="flex flex-col w-full sm:max-w-md mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border overflow-hidden max-h-[95vh]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

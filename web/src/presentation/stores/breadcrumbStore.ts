@@ -11,7 +11,7 @@ interface BreadcrumbState {
   clear: () => void;
 }
 
-export const useBreadcrumbStore = create<BreadcrumbState>((set) => ({
+export const useBreadcrumbStore = create<BreadcrumbState>()((set) => ({
   items: [],
   setItems: (items) => set({ items }),
   clear: () => set({ items: [] }),

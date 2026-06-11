@@ -6,7 +6,7 @@ interface CreateTriggerModalState {
   close: () => void;
 }
 
-export const useCreateTriggerModalStore = create<CreateTriggerModalState>((set) => ({
+export const useCreateTriggerModalStore = create<CreateTriggerModalState>()((set) => ({
   isOpen: false,
   open: () => set({ isOpen: true }),
   close: () => set({ isOpen: false }),

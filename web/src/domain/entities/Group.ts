@@ -24,7 +24,7 @@ export interface UpdateGroupRequest {
 }
 
 export interface GroupStatsResponse {
-  group_id: string;
+  groupId: string;
   from: string;
   to: string;
   total: number;

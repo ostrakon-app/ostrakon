@@ -169,7 +169,7 @@ export const DashboardPage: React.FC = () => {
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className="w-full flex flex-col gap-4 rounded-xl p-4 border-2 border-dashed border-border hover:border-primary hover:bg-surface/50 transition-all items-center justify-center min-h-[200px] group/create cursor-pointer"
+              className="w-full flex flex-col gap-4 rounded-xl p-4 border-2 border-dashed border-border hover:border-primary hover:bg-surface/50 transition-all items-center justify-center min-h-48 group/create cursor-pointer"
             >
               <div className="size-12 rounded-full bg-surface flex items-center justify-center group-hover/create:bg-primary/20 transition-colors">
                 <Plus className="w-5 h-5 text-text-secondary group-hover/create:text-primary" />
@@ -180,7 +180,7 @@ export const DashboardPage: React.FC = () => {
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-surface border border-border rounded-lg shadow-lg z-50 overflow-hidden min-w-[180px]">
+              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-surface border border-border rounded-lg z-50 overflow-hidden min-w-[180px]">
                 <button
                   onClick={() => {
                     if (!isTriggerLimitReached) {

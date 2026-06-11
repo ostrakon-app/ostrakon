@@ -15,7 +15,7 @@ export const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({ value, onChang
         onClick={() => { track(events.chartTypeChange, { type: 'bar' }); onChange('bar'); }}
         className={`p-1 rounded-md transition-all ${
           value === 'bar'
-            ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border'
+            ? 'bg-surface text-text-primary ring-1 ring-border'
             : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
         }`}
         title="Bar chart"
@@ -26,7 +26,7 @@ export const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({ value, onChang
         onClick={() => { track(events.chartTypeChange, { type: 'line' }); onChange('line'); }}
         className={`p-1 rounded-md transition-all ${
           value === 'line'
-            ? 'bg-surface text-text-primary shadow-sm ring-1 ring-border'
+            ? 'bg-surface text-text-primary ring-1 ring-border'
             : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover/50'
         }`}
         title="Line chart"

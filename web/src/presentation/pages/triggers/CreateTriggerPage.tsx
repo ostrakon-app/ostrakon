@@ -93,7 +93,7 @@ export const CreateTriggerModal: React.FC = () => {
       onClick={handleCancel}
     >
       <div
-        className="flex flex-col w-full sm:max-w-2xl mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl overflow-hidden max-h-[95vh]"
+        className="flex flex-col w-full sm:max-w-2xl mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border overflow-hidden max-h-[95vh]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -353,17 +353,17 @@ export const CreateTriggerModal: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <p className="text-text-primary font-semibold">{name || t('create.name')}</p>
                     {isPublic && (
-                      <span className="px-1.5 py-0.5 bg-info/20 text-info text-[10px] rounded-full font-medium">
+                      <span className="px-1.5 py-0.5 bg-info/20 text-info text-xs rounded-full font-medium">
                         {t('create.preview.public')}
                       </span>
                     )}
                     {allowPublicEvents && (
-                      <span className="px-1.5 py-0.5 bg-success/20 text-success text-[10px] rounded-full font-medium">
+                      <span className="px-1.5 py-0.5 bg-success/20 text-success text-xs rounded-full font-medium">
                         {t('create.preview.open')}
                       </span>
                     )}
                     {eventMode !== 'both' && (
-                      <span className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
+                      <span className={`px-1.5 py-0.5 text-xs rounded-full font-medium ${
                         eventMode === 'click'
                           ? 'bg-warning/20 text-warning'
                           : 'bg-primary/20 text-primary'

@@ -17,7 +17,7 @@ export const Button: React.FC<ButtonProps> = ({
   isLoading = false,
   ...props
 }) => {
-  const baseStyles = "flex items-center justify-center gap-2 rounded-lg py-2.5 px-4 text-base font-semibold shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none";
+  const baseStyles = "flex items-center justify-center gap-2 rounded-lg py-2.5 px-4 text-base font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none";
 
   const variants = {
     primary: "bg-primary text-text-primary hover:bg-primary-hover",

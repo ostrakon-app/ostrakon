@@ -229,7 +229,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
       {/* Create Invitation Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl">
+          <div className="w-full max-w-md bg-surface rounded-xl border border-border">
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-border">
               <h3 className="text-text-primary text-lg font-bold">{t('sharing.modal.title')}</h3>

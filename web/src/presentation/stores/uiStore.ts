@@ -6,7 +6,7 @@ interface UIState {
   closeMobileMenu: () => void;
 }
 
-export const useUIStore = create<UIState>((set) => ({
+export const useUIStore = create<UIState>()((set) => ({
   isMobileMenuOpen: false,
 
   toggleMobileMenu: () => {

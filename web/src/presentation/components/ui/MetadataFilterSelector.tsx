@@ -71,12 +71,6 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
     setIsOpen(false);
   };
 
-  const _handleRemoveFilter = (field: string) => {
-    const newFilters = { ...filters };
-    delete newFilters[field];
-    onChange(newFilters);
-  };
-
   const handleClearAll = () => {
     onChange({});
   };
@@ -121,7 +115,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
           <ListFilter className="w-4 h-4" />
           <span>{t('details.filters.button', 'Filter')}</span>
           {filterCount > 0 && (
-            <span className="bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+            <span className="bg-primary text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
               {filterCount}
             </span>
           )}
@@ -140,7 +134,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
       </div>
 
       {isOpen && (
-        <div className="absolute left-0 mt-2 w-72 bg-surface border border-border rounded-xl shadow-lg z-20 overflow-hidden">
+        <div className="absolute left-0 mt-2 w-72 bg-surface border border-border rounded-xl z-20 overflow-hidden">
           {!selectedField ? (
             <div className="p-2">
               <div className="px-2 py-1 text-xs font-medium text-text-muted uppercase tracking-wider">

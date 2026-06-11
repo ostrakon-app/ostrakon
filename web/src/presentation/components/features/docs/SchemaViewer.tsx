@@ -29,9 +29,9 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
 
   const getTypeColor = (type: string): string => {
     if (type.endsWith('[]')) return 'text-purple-400';
-    if (type === 'string') return 'text-emerald-400';
-    if (type === 'number' || type === 'integer') return 'text-amber-400';
-    if (type === 'boolean') return 'text-blue-400';
+    if (type === 'string') return 'text-success';
+    if (type === 'number' || type === 'integer') return 'text-warning';
+    if (type === 'boolean') return 'text-info';
     if (type === 'object') return 'text-pink-400';
     return 'text-cyan-400'; // For referenced types
   };
@@ -65,7 +65,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
 
                   {/* Required badge */}
                   {prop.required && (
-                    <span className="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400">
+                    <span className="text-xs px-1 py-0.5 rounded bg-error/20 text-error">
                       {t('endpoint.required')}
                     </span>
                   )}

@@ -192,7 +192,7 @@ export const TriggerDetailsPage: React.FC = () => {
               <span
                 className={`px-2 py-1 text-xs rounded-full font-medium font-sans ${
                   trigger.eventMode === 'click'
-                    ? 'bg-amber-500/20 text-amber-400'
+                    ? 'bg-warning/20 text-warning'
                     : 'bg-purple-500/20 text-purple-400'
                 }`}
               >

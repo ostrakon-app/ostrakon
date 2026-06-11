@@ -14,7 +14,6 @@ interface AuthState {
   setTokens: (accessToken: string, expiresIn: number) => void;
   setAccount: (account: Account) => void;
   logout: () => void;
-  hydrate: () => void;
   isTokenExpired: () => boolean;
   setHasHydrated: (value: boolean) => void;
   attemptRefresh: () => Promise<boolean>;
@@ -56,12 +55,6 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           isRefreshing: false,
         });
-      },
-
-      hydrate: () => {
-        const state = get();
-        const isExpired = state.tokenExpiry ? Date.now() > state.tokenExpiry : true;
-        set({ isAuthenticated: !!state.accessToken && !isExpired });
       },
 
       isTokenExpired: () => {

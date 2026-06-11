@@ -24,7 +24,7 @@ export const PublicTriggerCard: React.FC<PublicTriggerCardProps> = ({ trigger })
           <div className="flex items-center gap-2">
             <p className="text-text-primary text-base font-semibold leading-normal truncate">{trigger.name}</p>
             {trigger.allowPublicEvents && (
-              <span className="px-1.5 py-0.5 bg-success/20 text-success text-[10px] rounded-full font-medium">
+              <span className="px-1.5 py-0.5 bg-success/20 text-success text-xs rounded-full font-medium">
                 {t('explore.open')}
               </span>
             )}

@@ -46,7 +46,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
 
   const getHeaderClass = (plan: string) => {
     if (plan === currentPlan) {
-      if (plan === 'premium') return 'text-emerald-400 bg-emerald-500/10';
+      if (plan === 'premium') return 'text-success bg-success/10';
       return 'text-primary bg-primary/10';
     }
     return 'text-text-secondary';
@@ -54,7 +54,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
 
   const getCellHighlight = (plan: string) => {
     if (plan === currentPlan) {
-      if (plan === 'premium') return 'bg-emerald-500/5';
+      if (plan === 'premium') return 'bg-success/5';
       return 'bg-primary/5';
     }
     return '';

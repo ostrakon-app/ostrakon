@@ -122,7 +122,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
         {/* Hero */}
         <div className="flex flex-col items-center gap-3 pb-2">
           <div
-            className="flex h-[72px] w-[72px] items-center justify-center rounded-2xl shadow-lg"
+            className="flex h-[72px] w-[72px] items-center justify-center rounded-2xl"
             style={{ background: `linear-gradient(135deg, ${triggerColor}cc 0%, ${triggerColor} 100%)` }}
           >
             <Zap className="w-9 h-9 text-white" />
@@ -138,7 +138,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
         <div className="grid grid-cols-3 gap-3">
           {/* All-time */}
           <div className="rounded-xl bg-surface border border-border p-4 flex flex-col gap-1">
-            <p className="text-text-muted text-[10px] font-semibold uppercase tracking-widest">
+            <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">
               {t('explore.allTime')}
             </p>
             <p className="text-text-primary text-2xl font-bold leading-tight tabular-nums">
@@ -148,7 +148,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
 
           {/* Period */}
           <div className="rounded-xl bg-surface border border-border p-4 flex flex-col gap-1">
-            <p className="text-text-muted text-[10px] font-semibold uppercase tracking-widest">
+            <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">
               {timeRange === 'custom' ? t('explore.custom') : timeRange.toUpperCase()}
             </p>
             <p className="text-text-primary text-2xl font-bold leading-tight tabular-nums">
@@ -165,7 +165,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
                   <span className="relative inline-flex rounded-full size-2 bg-success" />
                 </span>
               )}
-              <p className="text-text-muted text-[10px] font-semibold uppercase tracking-widest">
+              <p className="text-text-muted text-xs font-semibold uppercase tracking-widest">
                 {t('explore.live')}
               </p>
             </div>

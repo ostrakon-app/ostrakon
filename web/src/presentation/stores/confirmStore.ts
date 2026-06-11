@@ -11,38 +11,34 @@ interface ConfirmOptions {
 interface ConfirmState {
   isOpen: boolean;
   options: ConfirmOptions | null;
-  onConfirm: (() => void) | null;
-  onCancel: (() => void) | null;
 
   show: (options: ConfirmOptions) => Promise<boolean>;
-  close: () => void;
+  confirm: () => void;
+  cancel: () => void;
 }
 
-export const useConfirmStore = create<ConfirmState>((set, get) => ({
+let resolvePromise: ((value: boolean) => void) | null = null;
+
+export const useConfirmStore = create<ConfirmState>()((set) => ({
   isOpen: false,
   options: null,
-  onConfirm: null,
-  onCancel: null,
 
   show: (options: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
-      set({
-        isOpen: true,
-        options,
-        onConfirm: () => {
-          set({ isOpen: false, options: null, onConfirm: null, onCancel: null });
-          resolve(true);
-        },
-        onCancel: () => {
-          set({ isOpen: false, options: null, onConfirm: null, onCancel: null });
-          resolve(false);
-        },
-      });
+      resolvePromise = resolve;
+      set({ isOpen: true, options });
     });
   },
 
-  close: () => {
-    const state = get();
-    state.onCancel?.();
+  confirm: () => {
+    set({ isOpen: false, options: null });
+    resolvePromise?.(true);
+    resolvePromise = null;
+  },
+
+  cancel: () => {
+    set({ isOpen: false, options: null });
+    resolvePromise?.(false);
+    resolvePromise = null;
   },
 }));

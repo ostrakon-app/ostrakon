@@ -21,6 +21,23 @@ interface APIGroupResponse {
   updated_at: string;
 }
 
+// API response type for group stats (snake_case from backend)
+interface APIGroupStatsResponse {
+  group_id: string;
+  from: string;
+  to: string;
+  total: number;
+  buckets: { time: string; count: number }[];
+}
+
+const mapApiGroupStatsToDomain = (api: APIGroupStatsResponse): GroupStatsResponse => ({
+  groupId: api.group_id,
+  from: api.from,
+  to: api.to,
+  total: api.total,
+  buckets: api.buckets,
+});
+
 const mapApiGroupToDomain = (api: APIGroupResponse): Group => ({
   id: api.id,
   name: api.name,
@@ -67,6 +84,7 @@ export const groupApi = {
     if (params?.to) query.set('to', params.to);
     if (params?.interval) query.set('interval', params.interval);
     const qs = query.toString() ? `?${query.toString()}` : '';
-    return httpClient.get<GroupStatsResponse>(`/groups/${id}/stats${qs}`);
+    const response = await httpClient.get<APIGroupStatsResponse>(`/groups/${id}/stats${qs}`);
+    return mapApiGroupStatsToDomain(response);
   },
 };

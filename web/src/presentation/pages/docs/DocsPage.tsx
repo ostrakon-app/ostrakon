@@ -15,7 +15,7 @@ export const DocsPage: React.FC = () => {
         {/* Mobile sidebar toggle */}
         <button
           onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          className="md:hidden fixed bottom-4 right-4 z-50 p-3 rounded-full bg-primary text-text-primary shadow-lg"
+          className="md:hidden fixed bottom-4 right-4 z-50 p-3 rounded-full bg-primary text-text-primary"
         >
           {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
         </button>

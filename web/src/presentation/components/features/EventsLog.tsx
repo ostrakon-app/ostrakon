@@ -232,7 +232,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
 
       {/* Zone 1 — Facets bar */}
       {facets.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap min-h-[40px]">
+        <div className="flex items-center gap-2 flex-wrap min-h-10">
           {facets.map(facet => {
             const isActive = facetFilters[facet.filterKey] === facet.filterValue;
             return (

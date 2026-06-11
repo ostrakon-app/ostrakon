@@ -87,7 +87,7 @@ export const CreateKeyPage: React.FC = () => {
   if (showCreatedKey && createdKey) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
-        <div className="flex flex-col w-full sm:max-w-lg mx-auto bg-surface rounded-t-xl sm:rounded-xl border border-border shadow-2xl overflow-hidden max-h-[95vh]">
+        <div className="flex flex-col w-full sm:max-w-lg mx-auto bg-surface rounded-t-xl sm:rounded-xl border border-border overflow-hidden max-h-[95vh]">
           {/* Header */}
           <div className="flex items-center justify-center p-4 border-b border-border">
             <h2 className="text-text-primary text-lg font-bold leading-tight">{t('apiKeys.create.created.title')}</h2>
@@ -139,7 +139,7 @@ export const CreateKeyPage: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
       <div
-        className="flex flex-col w-full sm:max-w-lg mx-auto bg-surface rounded-t-xl sm:rounded-xl border border-border shadow-2xl overflow-hidden max-h-[95vh]"
+        className="flex flex-col w-full sm:max-w-lg mx-auto bg-surface rounded-t-xl sm:rounded-xl border border-border overflow-hidden max-h-[95vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

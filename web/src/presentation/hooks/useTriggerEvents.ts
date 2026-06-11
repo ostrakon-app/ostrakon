@@ -48,8 +48,9 @@ export function useTriggerEvents(
       filter,
     ],
     queryFn: async ({ pageParam }): Promise<TriggerEventsResponse> => {
+      if (!triggerId) throw new Error('triggerId is required');
       const timeParams = getTimeParams();
-      return getEvents(triggerId!, {
+      return getEvents(triggerId, {
         ...timeParams,
         sort,
         filter,

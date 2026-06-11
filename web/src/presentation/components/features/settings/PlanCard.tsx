@@ -23,14 +23,14 @@ const planConfig: Record<string, { name: string; color: string; bg: string; icon
   },
   premium: {
     name: 'Premium',
-    color: 'text-emerald-400',
-    bg: 'bg-emerald-500/10',
+    color: 'text-success',
+    bg: 'bg-success/10',
     icon: <BadgeCheck className="w-7 h-7" />,
   },
   enterprise: {
     name: 'Enterprise',
-    color: 'text-amber-400',
-    bg: 'bg-amber-500/10',
+    color: 'text-warning',
+    bg: 'bg-warning/10',
     icon: <Building2 className="w-7 h-7" />,
   },
 };

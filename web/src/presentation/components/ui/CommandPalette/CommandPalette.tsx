@@ -210,7 +210,7 @@ export const CommandPalette: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] bg-black/80 backdrop-blur-sm">
       <Command
-        className="w-full max-w-lg bg-surface rounded-xl border border-border shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-surface rounded-xl border border-border overflow-hidden"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             close();

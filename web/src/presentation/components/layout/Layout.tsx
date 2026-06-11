@@ -94,7 +94,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
 
           {/* Mobile Menu Dropdown */}
           {isMobileMenuOpen && (
-            <div className="absolute top-full left-0 w-full bg-background border-b border-border p-4 flex flex-col gap-2 md:hidden shadow-xl">
+            <div className="absolute top-full left-0 w-full bg-background border-b border-border p-4 flex flex-col gap-2 md:hidden">
               <button
                 onClick={() => handleNavigation('/dashboard')}
                 className={`p-3 rounded-lg text-left text-base font-medium ${isActive('/dashboard') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
