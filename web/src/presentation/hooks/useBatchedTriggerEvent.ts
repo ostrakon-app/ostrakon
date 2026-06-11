@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { TriggerWithStats, EventMode } from '../../domain/entities/Trigger';
 import { eventApi } from '../../infrastructure/api/eventApi';
 import { TRIGGERS_QUERY_KEY } from './useTriggers';
+import { GROUPS_QUERY_KEY } from './useGroups';
 
 interface QueuedEvent {
   triggerId: string;
@@ -134,6 +135,7 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
   const trigger = useCallback(
     (triggerId: string, metadata?: Record<string, unknown>, eventMode?: EventMode) => {
       // INSTANT optimistic update - increment counter immediately
+      const updater = (old: TriggerWithStats) => old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old;
       queryClient.setQueriesData<TriggerWithStats[]>(
         { queryKey: TRIGGERS_QUERY_KEY },
         (oldData) =>
@@ -143,7 +145,15 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
       );
       queryClient.setQueriesData<TriggerWithStats>(
         { queryKey: ['trigger', triggerId] },
-        (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
+        updater
+      );
+      // Also update group-level caches so group detail + group trigger cards reflect the count
+      queryClient.setQueriesData<TriggerWithStats[]>(
+        { queryKey: ['group'], exact: false },
+        (oldData) =>
+          oldData?.map((t) =>
+            t.id === triggerId ? { ...t, count: t.count + 1, totalEvents: t.totalEvents + 1 } : t
+          )
       );
 
       // Add event to queue
