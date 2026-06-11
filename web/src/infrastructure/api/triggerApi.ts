@@ -60,6 +60,7 @@ interface APICreateTriggerRequest {
   };
   event_mode?: 'click' | 'batch' | 'both';
   max_batch_size?: number | null;
+  group_id?: string | null;
 }
 
 interface APIUpdateTriggerRequest {
@@ -99,6 +100,7 @@ export const triggerApi = {
       public_quota: data.public_quota,
       event_mode: data.event_mode,
       max_batch_size: data.max_batch_size,
+      group_id: data.group_id ?? null,
     };
     const response = await httpClient.post<APITriggerResponse>('/triggers', apiData);
     return mapApiTriggerToDomain(response);

@@ -1,9 +1,11 @@
 import { X, Zap } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import { Collapsible } from '../../components/ui/Collapsible';
 import { Toggle } from '../../components/ui/Toggle';
+import { useGroups } from '../../hooks/useGroups';
+import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
 import { useCreateTriggerViewModel } from '../../viewModels/useCreateTriggerViewModel';
 
@@ -45,10 +47,16 @@ export const CreateTriggerModal: React.FC = () => {
     isMaxBatchSizeValid,
     maxBatchSizeMin,
     maxBatchSizeMax,
+    // Group
+    groupId,
+    setGroupId,
   } = useCreateTriggerViewModel({
     onSuccess: close,
     onCancel: close,
   });
+
+  const { data: groups, isLoading: groupsLoading } = useGroups();
+  const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
 
   // Reset form when modal opens
   useEffect(() => {
@@ -177,6 +185,52 @@ export const CreateTriggerModal: React.FC = () => {
               onBlur={handleAddTag}
             />
           </div>
+
+          {/* Group */}
+          <label className="flex flex-col gap-2">
+            <p className="text-text-secondary text-sm font-medium leading-normal">{t('create.group')}</p>
+            <div className="relative">
+              <select
+                className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base appearance-none cursor-pointer disabled:opacity-50"
+                value={groupId ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__create__') {
+                    setIsCreateGroupModalOpen(true);
+                  } else {
+                    setGroupId(val || undefined);
+                  }
+                }}
+                disabled={groupsLoading}
+              >
+                <option value="">—</option>
+                {groups?.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+                <option value="__create__">+ {t('groups.create.createNew')}</option>
+              </select>
+              {groupId && groups && (
+                <span
+                  className="absolute right-3 top-1/2 -translate-y-1/2 size-3 rounded-full pointer-events-none"
+                  style={{
+                    backgroundColor:
+                      groups.find((g) => g.id === groupId)?.color ?? 'transparent',
+                  }}
+                />
+              )}
+            </div>
+          </label>
+
+          <CreateGroupModal
+            isOpen={isCreateGroupModalOpen}
+            onClose={() => setIsCreateGroupModalOpen(false)}
+            onSuccess={(group) => {
+              setGroupId(group.id);
+              setIsCreateGroupModalOpen(false);
+            }}
+          />
 
           {/* Visibility Settings */}
           <div className="space-y-4">

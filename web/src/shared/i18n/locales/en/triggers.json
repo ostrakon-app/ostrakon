@@ -62,6 +62,7 @@
     "color": "Color Identifier",
     "tags": "Tags (optional)",
     "tagsPlaceholder": "Add tag and press Enter",
+    "group": "Group (optional)",
     "visibility": {
       "title": "Visibility",
       "makePublic": "Make this trigger public",

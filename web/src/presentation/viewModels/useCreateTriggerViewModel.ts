@@ -31,6 +31,9 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   const [eventMode, setEventMode] = useState<EventMode>('both');
   const [maxBatchSize, setMaxBatchSize] = useState<string>('');
 
+  // Group
+  const [groupId, setGroupId] = useState<string | undefined>();
+
   // Sync isPublic with "public" tag and reset related fields
   useEffect(() => {
     if (isPublic) {
@@ -95,6 +98,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
             : undefined,
         event_mode: eventMode,
         max_batch_size: parsedMaxBatchSize,
+        group_id: groupId,
       });
       onSuccess?.();
     } catch {
@@ -118,6 +122,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
     setDailyLimit(undefined);
     setEventMode('both');
     setMaxBatchSize('');
+    setGroupId(undefined);
   }, []);
 
   const selectedColorStyles = AVAILABLE_COLORS.find((c) => c.hex === color)?.tailwind ||
@@ -164,6 +169,9 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
     maxBatchSize,
     setMaxBatchSize,
     eventModes: EVENT_MODES,
+    // Group
+    groupId,
+    setGroupId,
     isMaxBatchSizeValid,
     maxBatchSizeMin: MAX_BATCH_SIZE_MIN,
     maxBatchSizeMax: MAX_BATCH_SIZE_MAX,

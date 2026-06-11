@@ -62,6 +62,7 @@
     "color": "Couleur",
     "tags": "Tags (optionnel)",
     "tagsPlaceholder": "Ajouter un tag et appuyer sur Entrée",
+    "group": "Groupe (optionnel)",
     "visibility": {
       "title": "Visibilité",
       "makePublic": "Rendre ce trigger public",
