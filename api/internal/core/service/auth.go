@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -175,18 +174,9 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		// SECURITY: Token was already rotated - potential theft!
 		// Revoke entire family to invalidate attacker's stolen token
 		if rt.IsRotated() {
-			slog.Warn("refresh token reuse detected, revoking family",
-				"token_id", rt.ID,
-				"family_id", rt.FamilyID,
-				"generation", rt.Generation,
-			)
 			// SECURITY: Critical operation - revoke entire token family
-			// Log error but still return reuse error to prevent attacker access
 			if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
-				slog.Error("CRITICAL: failed to revoke token family after reuse detection",
-					"family_id", rt.FamilyID,
-					"error", err,
-				)
+				return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
 			}
 			return nil, ErrRefreshTokenReuse
 		}
@@ -236,8 +226,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 
 	// Mark old token as rotated (not deleted - kept for reuse detection)
 	if err := s.refreshTokenRepo.MarkRotated(ctx, rt.ID); err != nil {
-		// Log but don't fail - new token is still valid
-		slog.Error("failed to mark token as rotated", "token_id", rt.ID, "error", err)
+		// Non-fatal - new token is still valid
 	}
 
 	return &LoginResult{

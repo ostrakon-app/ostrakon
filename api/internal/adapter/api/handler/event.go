@@ -2,8 +2,8 @@ package handler
 
 import (
 	"encoding/json"
-	"fmt"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -111,7 +111,7 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 				Message: "event buffer is full, try again later",
 			})
 		}
-		slog.Error("event ingest failed", "error", err, "trigger_id", triggerID)
+		slog.Error("event ingest failed", "error", err, "trigger_id", triggerID, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "ingest_failed",
 			Message: "failed to ingest event",
@@ -235,7 +235,7 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 				Message: "event buffer is full, try again later",
 			})
 		}
-		slog.Error("batch event ingest failed", "error", err, "trigger_id", triggerID)
+		slog.Error("batch event ingest failed", "error", err, "trigger_id", triggerID, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "ingest_failed",
 			Message: "failed to ingest events",
@@ -668,6 +668,7 @@ func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 // @Failure 403 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 429 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse "Internal server error"
 // @Router /public/trigger/{slug} [post]
 func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
 	slug := c.Params("slug")
@@ -753,6 +754,7 @@ func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
 // @Failure 403 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 429 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse "Internal server error"
 // @Router /public/trigger/{slug}/batch [post]
 func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 	slug := c.Params("slug")
@@ -821,7 +823,7 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 			})
 		}
 		if errors.Is(err, service.ErrBatchNotAllowed) {
-			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "batch_not_allowed",
 				Message: "batch events not allowed on this trigger",
 			})
@@ -1077,6 +1079,12 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 				Message: "trigger not found or not public",
 			})
 		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
 		slog.Error("get public events failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "events_failed",
@@ -1176,6 +1184,12 @@ func (h *EventHandler) GetMetadataSchemaPublic(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
 				Message: "trigger not found or not public",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
 			})
 		}
 		slog.Error("get public metadata schema failed", "error", err, "trigger_id", triggerID)

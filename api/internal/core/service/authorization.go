@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/hoka/becounted/internal/core/domain"
@@ -93,10 +94,10 @@ func (s *AuthorizationService) CanAccessTrigger(
 	// Get the trigger
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
 	if err != nil {
-		return false, ErrResourceNotFound
+		return false, fmt.Errorf("authorization.CanAccessTrigger: %w", ErrResourceNotFound)
 	}
 	if trigger == nil {
-		return false, ErrResourceNotFound
+		return false, fmt.Errorf("authorization.CanAccessTrigger: %w", ErrResourceNotFound)
 	}
 
 	return s.canAccessTriggerInternal(ctx, subject, trigger, action)
@@ -210,10 +211,10 @@ func (s *AuthorizationService) CheckTriggerOwnership(
 ) (bool, error) {
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
 	if err != nil {
-		return false, ErrResourceNotFound
+		return false, fmt.Errorf("authorization.CheckTriggerOwnership: %w", ErrResourceNotFound)
 	}
 	if trigger == nil {
-		return false, ErrResourceNotFound
+		return false, fmt.Errorf("authorization.CheckTriggerOwnership: %w", ErrResourceNotFound)
 	}
 
 	// Direct ownership check for account-owned triggers
@@ -252,7 +253,7 @@ func (s *AuthorizationService) GetAccessibleTriggerIDs(
 	if subject.IsAuthenticated() {
 		ownedTriggers, err := s.triggerRepo.GetByAccountID(ctx, subject.AccountID)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("authorization.GetAccessibleTriggerIDs: %w", err)
 		}
 		for _, t := range ownedTriggers {
 			ids = append(ids, t.ID)
@@ -267,7 +268,7 @@ func (s *AuthorizationService) GetAccessibleTriggerIDs(
 		subjectType := getSubjectType(subject)
 		accesses, err := s.triggerAccessRepo.GetBySubject(ctx, subjectType, subject.AccountID)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("authorization.GetAccessibleTriggerIDs: %w", err)
 		}
 		for _, access := range accesses {
 			permissionNeeded := actionToPermission(action)
@@ -398,10 +399,10 @@ func (s *AuthorizationService) RequirePermission(
 ) error {
 	can, err := s.CanAccessTrigger(ctx, subject, triggerID, action)
 	if err != nil {
-		return err
+		return fmt.Errorf("authorization.RequirePermission: %w", err)
 	}
 	if !can {
-		return ErrForbidden
+		return fmt.Errorf("authorization.RequirePermission: %w", ErrForbidden)
 	}
 	return nil
 }
@@ -414,10 +415,10 @@ func (s *AuthorizationService) RequireOwnership(
 ) error {
 	owns, err := s.CheckTriggerOwnership(ctx, subject, triggerID)
 	if err != nil {
-		return err
+		return fmt.Errorf("authorization.RequireOwnership: %w", err)
 	}
 	if !owns {
-		return ErrForbidden
+		return fmt.Errorf("authorization.RequireOwnership: %w", ErrForbidden)
 	}
 	return nil
 }

@@ -162,6 +162,7 @@ func (h *SharingHandler) ListAccess(c *fiber.Ctx) error {
 				Message: "you do not own this trigger",
 			})
 		}
+		slog.Error("list access grants failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "list_failed",
 			Message: "failed to list access grants",
@@ -248,6 +249,7 @@ func (h *SharingHandler) RevokeAccess(c *fiber.Ctx) error {
 				Message: "access grant not found",
 			})
 		}
+		slog.Error("revoke access failed", "error", err, "trigger_id", triggerID, "access_id", accessID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "revoke_failed",
 			Message: "failed to revoke access",
@@ -325,6 +327,7 @@ func (h *SharingHandler) CreateInvitation(c *fiber.Ctx) error {
 				Message: "invalid permissions",
 			})
 		}
+		slog.Error("create invitation failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "create_failed",
 			Message: "failed to create invitation",
@@ -399,6 +402,7 @@ func (h *SharingHandler) AcceptInvitation(c *fiber.Ctx) error {
 				Message: "cannot accept your own invitation",
 			})
 		}
+		slog.Error("accept invitation failed", "error", err, "token", token)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "accept_failed",
 			Message: "failed to accept invitation",
@@ -460,6 +464,7 @@ func (h *SharingHandler) ListInvitations(c *fiber.Ctx) error {
 				Message: "you do not own this trigger",
 			})
 		}
+		slog.Error("list invitations failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "list_failed",
 			Message: "failed to list invitations",
@@ -472,13 +477,13 @@ func (h *SharingHandler) ListInvitations(c *fiber.Ctx) error {
 	}
 	for i, inv := range invitations {
 		resp := dto.InvitationResponse{
-			ID:          inv.ID.String(),
-			TriggerID:   inv.TriggerID.String(),
+			ID:           inv.ID.String(),
+			TriggerID:    inv.TriggerID.String(),
 			TokenPreview: tokenPreview(inv.Token),
-			Permissions: inv.Permissions,
-			ExpiresAt:   inv.ExpiresAt.Format("2006-01-02T15:04:05Z07:00"),
-			Used:        inv.IsUsed(),
-			CreatedAt:   inv.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+			Permissions:  inv.Permissions,
+			ExpiresAt:    inv.ExpiresAt.Format("2006-01-02T15:04:05Z07:00"),
+			Used:         inv.IsUsed(),
+			CreatedAt:    inv.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		}
 		if inv.UsedBy != nil {
 			usedBy := inv.UsedBy.String()
@@ -550,6 +555,7 @@ func (h *SharingHandler) DeleteInvitation(c *fiber.Ctx) error {
 				Message: "you do not own this trigger",
 			})
 		}
+		slog.Error("delete invitation failed", "error", err, "trigger_id", triggerID, "invitation_id", invitationID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "delete_failed",
 			Message: "failed to delete invitation",

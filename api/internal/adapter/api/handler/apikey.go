@@ -115,10 +115,10 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(dto.APIKeyCreatedResponse{
-		ID:        result.ID,
-		Key:       result.FullKey,
-		Name:      result.Name,
-		Scopes:    result.Scopes,
+		ID:     result.ID,
+		Key:    result.FullKey,
+		Name:   result.Name,
+		Scopes: result.Scopes,
 	})
 }
 
@@ -130,7 +130,7 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id   path      string              true  "ID de la clé API"
-// @Success      200  {object}  dto.SuccessResponse "Clé révoquée"
+// @Success      204  "No Content"
 // @Failure      400  {object}  dto.ErrorResponse   "Requête invalide"
 // @Failure      401  {object}  dto.ErrorResponse   "Non autorisé"
 // @Failure      404  {object}  dto.ErrorResponse   "Clé non trouvée"
@@ -167,8 +167,5 @@ func (h *APIKeyHandler) Delete(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.SuccessResponse{
-		Success: true,
-		Message: "API key revoked successfully",
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }

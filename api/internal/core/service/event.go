@@ -659,6 +659,7 @@ func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID
 		}
 		canAccess, err := s.authzService.CanAccessTrigger(ctx, subject, triggerID, action)
 		if err != nil {
+			slog.Debug("canAccessTrigger authorization check failed", "error", err, "account_id", accountID, "trigger_id", triggerID, "action", action)
 			return false
 		}
 		return canAccess

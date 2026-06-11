@@ -121,7 +121,7 @@ func (r *GroupRepository) Update(ctx context.Context, group *domain.Group) error
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("group not found")
+		return nil
 	}
 
 	return nil
@@ -136,7 +136,7 @@ func (r *GroupRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("group not found")
+		return nil
 	}
 
 	return nil

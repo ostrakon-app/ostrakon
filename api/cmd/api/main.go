@@ -37,6 +37,30 @@
 // @tag.name System
 // @tag.description Health check et métriques
 
+// @tag.name Groups
+// @tag.description Trigger groups management
+
+// @tag.name Account
+// @tag.description Account information and settings
+
+// @tag.name Public
+// @tag.description Public endpoints (no authentication)
+
+// @tag.name Sharing
+// @tag.description Trigger sharing and permissions
+
+// @tag.name SSE
+// @tag.description Server-Sent Events for real-time updates
+
+// @tag.name Tenants
+// @tag.description Tenant (organization) management
+
+// @tag.name Tenant Members
+// @tag.description Tenant member management
+
+// @tag.name Tenant Invitations
+// @tag.description Tenant invitation management
+
 package main
 
 import (

@@ -2,12 +2,13 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	
+
 	"github.com/lib/pq"
 
 	"github.com/hoka/becounted/internal/core/domain"
@@ -69,7 +70,7 @@ func (r *TriggerInvitationRepository) GetByToken(ctx context.Context, token stri
 		&invitation.CreatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to get invitation by token: %w", err)
@@ -134,7 +135,7 @@ func (r *TriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("invitation not found or already used")
+		return nil
 	}
 
 	return nil
@@ -150,7 +151,7 @@ func (r *TriggerInvitationRepository) Delete(ctx context.Context, id uuid.UUID) 
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("invitation not found")
+		return nil
 	}
 
 	return nil

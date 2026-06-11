@@ -359,7 +359,7 @@ func (r *TriggerRepository) Update(ctx context.Context, trigger *domain.Trigger)
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("trigger not found")
+		return nil
 	}
 
 	return nil
@@ -374,7 +374,7 @@ func (r *TriggerRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("trigger not found")
+		return nil
 	}
 
 	return nil

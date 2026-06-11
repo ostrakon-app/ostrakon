@@ -134,7 +134,7 @@ func (r *AccountRepository) UpdatePlan(ctx context.Context, id uuid.UUID, plan d
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("account not found")
+		return nil
 	}
 
 	return nil
@@ -149,7 +149,7 @@ func (r *AccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UU
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("account not found")
+		return nil
 	}
 
 	return nil
@@ -164,7 +164,7 @@ func (r *AccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("account not found")
+		return nil
 	}
 
 	return nil

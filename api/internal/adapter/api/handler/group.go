@@ -29,6 +29,17 @@ func NewGroupHandler(groupService *service.GroupService, eventRepo port.EventRep
 }
 
 // List handles GET /api/v1/groups
+// @Summary      List groups
+// @Description  Returns all groups for the authenticated account with trigger and event counts
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Success      200  {array}   dto.GroupResponse  "List of groups"
+// @Failure      401  {object}  dto.ErrorResponse  "Unauthorized"
+// @Failure      500  {object}  dto.ErrorResponse  "Internal error"
+// @Router       /groups [get]
 func (h *GroupHandler) List(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -76,6 +87,20 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 }
 
 // Create handles POST /api/v1/groups
+// @Summary      Create a group
+// @Description  Creates a new group for organizing triggers
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        request  body      dto.CreateGroupRequest  true  "Group details"
+// @Success      201      {object}  dto.GroupResponse       "Group created"
+// @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse       "Unauthorized"
+// @Failure      409      {object}  dto.ErrorResponse       "Name already exists"
+// @Failure      500      {object}  dto.ErrorResponse       "Internal error"
+// @Router       /groups [post]
 func (h *GroupHandler) Create(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -130,6 +155,20 @@ func (h *GroupHandler) Create(c *fiber.Ctx) error {
 }
 
 // Get handles GET /api/v1/groups/:id
+// @Summary      Get a group
+// @Description  Returns details of a specific group with trigger and event counts
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id   path      string               true  "Group ID (UUID)"
+// @Success      200  {object}  dto.GroupResponse    "Group details"
+// @Failure      400  {object}  dto.ErrorResponse    "Invalid group ID"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      404  {object}  dto.ErrorResponse    "Group not found"
+// @Failure      500  {object}  dto.ErrorResponse    "Internal error"
+// @Router       /groups/{id} [get]
 func (h *GroupHandler) Get(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -186,6 +225,22 @@ func (h *GroupHandler) Get(c *fiber.Ctx) error {
 }
 
 // Update handles PATCH /api/v1/groups/:id
+// @Summary      Update a group
+// @Description  Updates a group's name, color, or icon
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id       path      string                    true  "Group ID (UUID)"
+// @Param        request  body      dto.UpdateGroupRequest    true  "Group fields to update"
+// @Success      200      {object}  dto.GroupResponse         "Group updated"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
+// @Failure      404      {object}  dto.ErrorResponse         "Group not found"
+// @Failure      409      {object}  dto.ErrorResponse         "Name already exists"
+// @Failure      500      {object}  dto.ErrorResponse         "Internal error"
+// @Router       /groups/{id} [patch]
 func (h *GroupHandler) Update(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -274,6 +329,19 @@ func (h *GroupHandler) Update(c *fiber.Ctx) error {
 }
 
 // Delete handles DELETE /api/v1/groups/:id
+// @Summary      Delete a group
+// @Description  Deletes a group (triggers are ungrouped, not deleted)
+// @Tags         Groups
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id   path      string               true  "Group ID (UUID)"
+// @Success      204  "No Content"
+// @Failure      400  {object}  dto.ErrorResponse    "Invalid group ID"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      404  {object}  dto.ErrorResponse    "Group not found"
+// @Failure      500  {object}  dto.ErrorResponse    "Internal error"
+// @Router       /groups/{id} [delete]
 func (h *GroupHandler) Delete(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -310,6 +378,20 @@ func (h *GroupHandler) Delete(c *fiber.Ctx) error {
 }
 
 // GetTriggers handles GET /api/v1/groups/:id/triggers
+// @Summary      Get group triggers
+// @Description  Returns all triggers in a group with event counts
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id   path      string                  true  "Group ID (UUID)"
+// @Success      200  {array}   dto.TriggerResponse     "List of triggers in group"
+// @Failure      400  {object}  dto.ErrorResponse       "Invalid group ID"
+// @Failure      401  {object}  dto.ErrorResponse       "Unauthorized"
+// @Failure      404  {object}  dto.ErrorResponse       "Group not found"
+// @Failure      500  {object}  dto.ErrorResponse       "Internal error"
+// @Router       /groups/{id}/triggers [get]
 func (h *GroupHandler) GetTriggers(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
@@ -368,6 +450,24 @@ func (h *GroupHandler) GetTriggers(c *fiber.Ctx) error {
 }
 
 // GetStats handles GET /api/v1/groups/:id/stats
+// @Summary      Get group stats
+// @Description  Returns aggregated event statistics for all triggers in a group
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id        path      string             true   "Group ID (UUID)"
+// @Param        from      query     string             false  "Start time (default: now-1h)"
+// @Param        to        query     string             false  "End time (default: now)"
+// @Param        interval  query     string             false  "Bucket interval (default: 1m)"
+// @Param        filter    query     string             false  "JSON metadata filter"
+// @Success      200       {object}  dto.GroupStatsResponse  "Group statistics"
+// @Failure      400       {object}  dto.ErrorResponse       "Invalid request"
+// @Failure      401       {object}  dto.ErrorResponse       "Unauthorized"
+// @Failure      404       {object}  dto.ErrorResponse       "Group not found"
+// @Failure      500       {object}  dto.ErrorResponse       "Internal error"
+// @Router       /groups/{id}/stats [get]
 func (h *GroupHandler) GetStats(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {

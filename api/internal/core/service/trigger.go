@@ -57,6 +57,17 @@ func NewTriggerService(triggerRepo port.TriggerRepository, accountRepo port.Acco
 	}
 }
 
+// ValidateGroupAssignment checks that a trigger and group share the same owner
+func ValidateGroupAssignment(trigger *domain.Trigger, group *domain.Group) error {
+	if group == nil {
+		return ErrGroupNotFound
+	}
+	if trigger.OwnerType != group.OwnerType || trigger.OwnerID != group.OwnerID {
+		return ErrGroupOwnerMismatch
+	}
+	return nil
+}
+
 // WithTriggerAccessRepo sets the trigger access repository for collaboration features
 func (s *TriggerService) WithTriggerAccessRepo(repo port.TriggerAccessRepository) *TriggerService {
 	s.triggerAccessRepo = repo
@@ -432,8 +443,7 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 				if group == nil {
 					return nil, ErrGroupNotFound
 				}
-				gs := &GroupService{groupRepo: s.groupRepo}
-				if err := gs.ValidateGroupAssignment(trigger, group); err != nil {
+				if err := ValidateGroupAssignment(trigger, group); err != nil {
 					return nil, err
 				}
 			}

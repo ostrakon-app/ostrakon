@@ -442,7 +442,7 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id   path      string               true  "ID du trigger (UUID)"
-// @Success      200  {object}  dto.SuccessResponse  "Trigger supprimé"
+// @Success      204  "No Content"
 // @Failure      400  {object}  dto.ErrorResponse    "ID invalide"
 // @Failure      401  {object}  dto.ErrorResponse    "Non autorisé"
 // @Failure      403  {object}  dto.ErrorResponse    "Permissions insuffisantes"
@@ -481,10 +481,7 @@ func (h *TriggerHandler) Delete(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.SuccessResponse{
-		Success: true,
-		Message: "trigger deleted successfully",
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // ListPublic handles GET /api/v1/public/triggers

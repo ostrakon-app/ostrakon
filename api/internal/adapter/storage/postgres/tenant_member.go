@@ -157,7 +157,7 @@ func (r *TenantMemberRepository) UpdateRole(ctx context.Context, id uuid.UUID, r
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("member not found")
+		return nil
 	}
 
 	return nil
@@ -172,7 +172,7 @@ func (r *TenantMemberRepository) Delete(ctx context.Context, id uuid.UUID) error
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("member not found")
+		return nil
 	}
 
 	return nil
@@ -187,7 +187,7 @@ func (r *TenantMemberRepository) DeleteByTenantAndAccount(ctx context.Context, t
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("member not found")
+		return nil
 	}
 
 	return nil

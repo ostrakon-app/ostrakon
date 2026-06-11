@@ -127,7 +127,7 @@ func (r *TenantInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID,
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("invitation not found or already used")
+		return nil
 	}
 
 	return nil
@@ -142,7 +142,7 @@ func (r *TenantInvitationRepository) Delete(ctx context.Context, id uuid.UUID) e
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("invitation not found")
+		return nil
 	}
 
 	return nil

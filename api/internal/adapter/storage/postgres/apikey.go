@@ -153,7 +153,7 @@ func (r *APIKeyRepository) Delete(ctx context.Context, id string) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("API key not found")
+		return nil
 	}
 
 	return nil

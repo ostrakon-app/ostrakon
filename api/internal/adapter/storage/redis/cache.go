@@ -3,6 +3,7 @@ package redis
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -41,7 +42,7 @@ func (c *Cache) GetAPIKey(ctx context.Context, keyHash string) (*CachedAPIKey, e
 
 	data, err := c.client.Get(ctx, key).Bytes()
 	if err != nil {
-		if err == redis.Nil {
+		if errors.Is(err, redis.Nil) {
 			return nil, nil // Cache miss
 		}
 		return nil, fmt.Errorf("failed to get cached API key: %w", err)

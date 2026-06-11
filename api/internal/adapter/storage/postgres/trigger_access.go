@@ -2,11 +2,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	
+
 	"github.com/lib/pq"
 
 	"github.com/hoka/becounted/internal/core/domain"
@@ -57,7 +58,7 @@ func (r *TriggerAccessRepository) Revoke(ctx context.Context, triggerID uuid.UUI
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("access grant not found")
+		return nil
 	}
 
 	return nil
@@ -73,7 +74,7 @@ func (r *TriggerAccessRepository) RevokeByID(ctx context.Context, id uuid.UUID) 
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("access grant not found")
+		return nil
 	}
 
 	return nil
@@ -100,7 +101,7 @@ func (r *TriggerAccessRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 		&access.CreatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to get access by ID: %w", err)
@@ -248,7 +249,7 @@ func (r *TriggerAccessRepository) GetAccess(ctx context.Context, triggerID uuid.
 		&access.CreatedAt,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("failed to get access: %w", err)

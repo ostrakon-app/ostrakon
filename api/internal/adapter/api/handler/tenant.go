@@ -116,7 +116,7 @@ func (h *TenantHandler) Create(c *fiber.Ctx) error {
 		}
 		if errors.Is(err, service.ErrInvalidSlug) {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error:   "invalid_slug",
+				Error:   "invalid_request",
 				Message: "slug must be 3-50 lowercase alphanumeric characters with hyphens",
 			})
 		}
@@ -264,7 +264,7 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 // @Security     BearerAuth
 // @Param        id       path      string                  true  "Tenant ID (UUID)"
 // @Param        request  body      dto.DeleteTenantRequest false "Delete options"
-// @Success      200      {object}  dto.SuccessResponse     "Tenant deleted"
+// @Success      204      "No Content"
 // @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
 // @Failure      401      {object}  dto.ErrorResponse       "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse       "Not the owner"
@@ -311,10 +311,7 @@ func (h *TenantHandler) Delete(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.SuccessResponse{
-		Success: true,
-		Message: "tenant deleted successfully",
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // --- Member Management ---
@@ -755,7 +752,7 @@ func (h *TenantHandler) CreateInvitation(c *fiber.Ctx) error {
 // @Security     BearerAuth
 // @Param        id   path      string              true  "Tenant ID (UUID)"
 // @Param        iid  path      string              true  "Invitation ID (UUID)"
-// @Success      200  {object}  dto.SuccessResponse "Invitation revoked"
+// @Success      204  "No Content"
 // @Failure      400  {object}  dto.ErrorResponse   "Invalid ID"
 // @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
 // @Failure      403  {object}  dto.ErrorResponse   "Insufficient permissions"
@@ -806,10 +803,7 @@ func (h *TenantHandler) RevokeInvitation(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.SuccessResponse{
-		Success: true,
-		Message: "invitation revoked successfully",
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 // GetInvitationByToken handles GET /api/v1/tenants/invitations/:token
@@ -843,7 +837,7 @@ func (h *TenantHandler) GetInvitationByToken(c *fiber.Ctx) error {
 			})
 		}
 		if errors.Is(err, service.ErrInvitationExpired) {
-			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			return c.Status(fiber.StatusGone).JSON(dto.ErrorResponse{
 				Error:   "expired",
 				Message: "invitation has expired",
 			})
@@ -904,7 +898,7 @@ func (h *TenantHandler) AcceptInvitation(c *fiber.Ctx) error {
 			})
 		}
 		if errors.Is(err, service.ErrInvitationExpired) {
-			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			return c.Status(fiber.StatusGone).JSON(dto.ErrorResponse{
 				Error:   "expired",
 				Message: "invitation has expired",
 			})

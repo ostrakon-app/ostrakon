@@ -168,7 +168,7 @@ func (r *TenantRepository) Update(ctx context.Context, tenant *domain.Tenant) er
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("tenant not found")
+		return nil
 	}
 
 	return nil
@@ -183,7 +183,7 @@ func (r *TenantRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("tenant not found")
+		return nil
 	}
 
 	return nil
