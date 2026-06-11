@@ -10,3 +10,4 @@ export { LiveStatusBubble } from './LiveStatusBubble';
 export { MetadataFilterSelector } from './MetadataFilterSelector';
 export { TimeRangeSelector } from './TimeRangeSelector';
 export { Toggle } from './Toggle';
+export { Breadcrumbs } from './Breadcrumbs';

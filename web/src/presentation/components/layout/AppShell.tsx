@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
 import { useThemeStore } from '../../stores/themeStore';
+import { Breadcrumbs } from '../ui/Breadcrumbs';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -88,7 +89,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-14 border-b border-border flex items-center px-6 justify-between shrink-0 bg-surface">
-          <div />
+          <Breadcrumbs />
           <div className="flex items-center gap-2">
             <button
               onClick={openCreateTrigger}

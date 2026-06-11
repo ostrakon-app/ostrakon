@@ -1,10 +1,11 @@
-import { ChevronRight, Folder, Settings } from 'lucide-react';
-import React, { useState } from 'react';
+import { Folder, Settings } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
+import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 import { formatBucketLabel } from '../../../domain/models/statsModel';
 import { enrichTriggerWithStats } from '../../../domain/models/triggerModel';
 import { ChartType, TimeRange, TIME_RANGE_TO_FROM, TIME_RANGE_TO_INTERVAL } from '../../../shared/constants/config';
@@ -47,6 +48,17 @@ export const GroupDetailsPage: React.FC = () => {
   const { data: groupTriggers, isLoading: isLoadingTriggers } = useGroupTriggers(id || '');
   const { data: stats, isLoading: isLoadingStats } = useGroupStats(id || '', statsParams);
 
+  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
+
+  useEffect(() => {
+    if (group) {
+      setBreadcrumbs([
+        { label: 'Dashboard', path: '/dashboard' },
+        { label: group.name },
+      ]);
+    }
+  }, [group, setBreadcrumbs]);
+
   const isLoading = isLoadingGroup || isLoadingTriggers;
 
   const chartData = stats?.buckets?.map((bucket) => ({
@@ -78,18 +90,8 @@ export const GroupDetailsPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full">
 
-      {/* Breadcrumb + Settings */}
-      <div className="flex items-center justify-between">
-        <nav className="flex items-center gap-1.5 text-sm font-sans text-text-muted">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="hover:text-text-primary transition-colors"
-          >
-            {t('details.breadcrumb.dashboard')}
-          </button>
-          <ChevronRight className="w-3.5 h-3.5" />
-          <span className="text-text-secondary">{group.name}</span>
-        </nav>
+      {/* Settings button */}
+      <div className="flex justify-end">
         <Button
           variant="outline"
           size="sm"

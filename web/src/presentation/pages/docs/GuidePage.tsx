@@ -1,7 +1,8 @@
-import { FileText, ChevronRight, ArrowLeft, ArrowRight } from 'lucide-react';
+import { FileText, ArrowLeft, ArrowRight } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
 import { Spinner } from '@/presentation/components/ui';
 import { GUIDES } from '@/shared/constants/docsNavigation';
@@ -15,6 +16,18 @@ export const GuidePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const guide = GUIDES.find((g) => g.slug === slug);
+
+  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
+
+  useEffect(() => {
+    if (slug && guide) {
+      setBreadcrumbs([
+        { label: t('guide.breadcrumb.docs'), path: '/docs' },
+        { label: t('guide.breadcrumb.guides') },
+        { label: guide.title || slug },
+      ]);
+    }
+  }, [slug, guide, setBreadcrumbs, t]);
 
   useEffect(() => {
     if (!slug) return;
@@ -65,21 +78,7 @@ export const GuidePage: React.FC = () => {
   return (
     <div>
       {/* Sticky Header */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-6 px-6 py-4 mb-4 border-b border-border">
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-text-muted">
-          <button
-            onClick={() => navigate('/docs')}
-            className="hover:text-text-secondary transition-colors"
-          >
-            {t('guide.breadcrumb.docs')}
-          </button>
-          <ChevronRight className="w-4 h-4" />
-          <span>{t('guide.breadcrumb.guides')}</span>
-          <ChevronRight className="w-4 h-4" />
-          <span className="text-text-secondary">{guide?.title || slug}</span>
-        </nav>
-      </div>
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-6 px-6 py-4 mb-4 border-b border-border" />
 
       {/* Content */}
       <article className="prose prose-invert max-w-none">

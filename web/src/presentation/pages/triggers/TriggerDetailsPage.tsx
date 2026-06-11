@@ -1,10 +1,11 @@
-import { ChevronRight, Settings, Zap, Copy, Check } from 'lucide-react';
-import React, { useState } from 'react';
+import { Settings, Zap, Copy, Check } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
+import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 import { MetadataFilters } from '../../../domain/entities/Event';
 import { EmptyState } from '../../components/features/EmptyState';
 import { EventsLog } from '../../components/features/EventsLog';
@@ -88,6 +89,17 @@ export const TriggerDetailsPage: React.FC = () => {
         : undefined,
   });
 
+  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
+
+  useEffect(() => {
+    if (trigger) {
+      setBreadcrumbs([
+        { label: t('details.breadcrumb.dashboard'), path: '/dashboard' },
+        { label: trigger.name },
+      ]);
+    }
+  }, [trigger, setBreadcrumbs, t]);
+
   const events = eventsData?.pages.flatMap((page) => page.events) ?? [];
   const isEventsEmpty = !isLoadingEvents && events.length === 0;
 
@@ -132,19 +144,9 @@ export const TriggerDetailsPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full">
 
-      {/* Breadcrumb + Settings */}
-      <div className="flex items-center justify-between">
-        <nav className="flex items-center gap-1.5 text-sm font-sans text-text-muted">
-          <button
-            onClick={handleBack}
-            className="hover:text-text-primary transition-colors"
-          >
-            {t('details.breadcrumb.dashboard')}
-          </button>
-          <ChevronRight className="w-3.5 h-3.5" />
-          <span className="text-text-secondary">{trigger.name}</span>
-        </nav>
-        {hasManagePermission && (
+      {/* Settings button */}
+      {hasManagePermission && (
+        <div className="flex justify-end">
           <Button
             variant="outline"
             size="sm"
@@ -154,8 +156,8 @@ export const TriggerDetailsPage: React.FC = () => {
             <Settings className="w-4 h-4" />
             {t('details.settings', 'Settings')}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Page header */}
       <div className="flex flex-col gap-1">

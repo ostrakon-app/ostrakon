@@ -6,3 +6,4 @@ export { useLanguageStore, type Language } from './languageStore';
 export { useCommandPaletteStore } from './commandPaletteStore';
 export { useThemeStore } from './themeStore';
 export { useDateFormatStore, type DateFormat } from './dateFormatStore';
+export { useBreadcrumbStore, type BreadcrumbItem } from './breadcrumbStore';
