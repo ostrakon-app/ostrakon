@@ -11,13 +11,12 @@ BeCounted supporte le streaming d'événements en temps réel via Server-Sent Ev
 ### Tous les événements
 
 ```javascript
+const token = 'VOTRE_TOKEN';
+
+// Le token est passé en query parameter car EventSource
+// ne supporte pas les headers personnalisés dans le navigateur
 const eventSource = new EventSource(
-  'https://api.becounted.io/api/v1/events/stream',
-  {
-    headers: {
-      'Authorization': 'Bearer VOTRE_TOKEN'
-    }
-  }
+  `https://api.becounted.io/api/v1/events/stream?token=${token}`
 );
 
 eventSource.onmessage = (event) => {
@@ -33,13 +32,10 @@ eventSource.onerror = (error) => {
 ### Événements d'un trigger spécifique
 
 ```javascript
+const token = 'VOTRE_TOKEN';
+
 const eventSource = new EventSource(
-  `https://api.becounted.io/api/v1/events/stream/${triggerId}`,
-  {
-    headers: {
-      'Authorization': 'Bearer VOTRE_TOKEN'
-    }
-  }
+  `https://api.becounted.io/api/v1/events/stream/${triggerId}?token=${token}`
 );
 ```
 

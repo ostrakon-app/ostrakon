@@ -30,12 +30,14 @@ curl -X POST https://api.becounted.io/api/v1/groups \
 
 ## Ajouter des triggers à un groupe
 
+Pour ajouter un trigger a un groupe, editez les parametres du trigger et selectionnez le groupe depuis la liste deroulante.
+
 ```bash
-curl -X PATCH https://api.becounted.io/api/v1/groups/{groupId}/triggers \
+curl -X PATCH https://api.becounted.io/api/v1/triggers/{triggerId} \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "trigger_ids": ["uuid-1", "uuid-2"]
+    "group_id": "uuid-du-groupe"
   }'
 ```
 
