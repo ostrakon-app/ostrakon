@@ -576,7 +576,7 @@ func (s *TenantService) TransferTriggerToTenant(ctx context.Context, accountID u
 	}
 
 	// Only admin or owner can receive triggers
-	if !member.CanManageTriggers() {
+	if !member.CanTransferTriggers() {
 		return ErrTenantForbidden
 	}
 
@@ -619,8 +619,17 @@ func (s *TenantService) TransferTriggerToAccount(ctx context.Context, accountID 
 	}
 
 	// Only admin or owner can transfer out
-	if !member.CanManageTriggers() {
+	if !member.CanTransferTriggers() {
 		return ErrTenantForbidden
+	}
+
+	// Verify the target account exists before moving ownership
+	target, err := s.accountRepo.GetByID(ctx, targetAccountID)
+	if err != nil {
+		return fmt.Errorf("failed to get target account: %w", err)
+	}
+	if target == nil {
+		return ErrAccountNotFound
 	}
 
 	// Update trigger ownership

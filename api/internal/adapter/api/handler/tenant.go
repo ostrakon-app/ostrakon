@@ -993,6 +993,12 @@ func (h *TenantHandler) TransferTrigger(c *fiber.Ctx) error {
 				Message: "trigger not found",
 			})
 		}
+		if errors.Is(err, service.ErrAccountNotFound) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "target account not found",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerTransferForbidden) || errors.Is(err, service.ErrTenantForbidden) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",

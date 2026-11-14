@@ -58,6 +58,13 @@ func (m *TenantMember) CanManageTriggers() bool {
 	return m.Role == TenantRoleOwner || m.Role == TenantRoleAdmin || m.Role == TenantRoleMember
 }
 
+// CanTransferTriggers returns true if the member can transfer trigger ownership
+// into or out of the tenant. Transfers change ownership, so they are restricted
+// to admins and owners; plain members keep CanManageTriggers for CRUD only.
+func (m *TenantMember) CanTransferTriggers() bool {
+	return m.IsAdmin()
+}
+
 // CanCreateTriggers returns true if the member can create triggers
 func (m *TenantMember) CanCreateTriggers() bool {
 	return m.CanManageTriggers()
