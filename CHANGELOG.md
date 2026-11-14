@@ -3,6 +3,51 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.2.0] - 2026-11-14
+
+### Bug Fixes
+- Use bash interpreter for i18n-check hook (f8bfd97)
+- Correct auth flow, scope format, and API field names in guides (ed5b448)
+- Make DB/Redis internal-only, bind API to 3001 (a3cc45d)
+- UUID type cast in quota advisory lock queries (953b188)
+- Invitation i18n keys + group trigger counter (a896e25)
+- Update group caches on trigger event optimistic updates (19a2f8e)
+- Invalidate group caches after trigger events (8a439ff)
+- Swagger coverage, error handling, consistency fixes (f531f32)
+- Update errors.md — sentinels live in service/ not domain/ (92ddef8)
+- Build web image from repo root context (30336bb)
+
+### CI/CD
+- Replace per-submodule CI with monorepo CI (c492cb7)
+
+### Chores
+- Add design doc, remove stale tool artifacts (9d0f7a1)
+- Fix broken symlinks, add AI conventions plan (de166dc)
+- Gitignore .claude/workflows/ (5dd1501)
+
+### Documentation
+- Add groups + troubleshooting guides, regenerate swagger, fix index (62fe7aa)
+- Add reusable test plan (13 sections, 80+ test cases, smoke script) (0509264)
+- Update test plan with all results (25+ tested, 3 bugs found) (3cf3643)
+- Add group detail tests and bug #4 (trigger count in group view) (5132fb2)
+- Add all undocumented API routes to api.md (f423e15)
+- Fix env vars, SSE guide, groups guide accuracy (ca481f8)
+- Tickets live in Plane perso/BEC (fda32a3)
+
+### Features
+- Add AI agent conventions — 11 rules, 6 skills, 1 hook (8f2f916)
+- UX fixes — 1 (907a0a7)
+- UX fixes — 2 (2e11b45)
+- UX fixes — 3 (69a948f)
+- UX fixes — 4 (084bc6a)
+
+### Refactor
+- Consolidate docs, remove serena (b67c716)
+- Remove git submodules, absorb api + web into monorepo (cacaf19)
+- Move docker-compose and Caddyfile into docker/ (6f89fdf)
+- Remove local Docker registry, all images via CI (2ec94fc)
+- Simplify Makefiles (3859554)
+
 ## [0.1.1] - 2026-05-28
 
 ### Chores
