@@ -306,8 +306,7 @@ func TestTriggerHandler_Delete(t *testing.T) {
 		resp := testApp.PerformRequestNoError(req)
 		defer resp.Body.Close()
 
-		testutil.AssertStatus(t, http.StatusOK, resp)
-		testutil.AssertSuccessResponse(t, resp)
+		testutil.AssertStatus(t, http.StatusNoContent, resp)
 	})
 
 	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
