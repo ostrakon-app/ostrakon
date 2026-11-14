@@ -18,13 +18,17 @@ type MockAccountRepository struct {
 	byBlindIndex map[string]*domain.Account
 
 	// Error injection
-	CreateErr              error
-	GetByIDErr             error
-	GetByBlindIndexErr     error
-	GetAllErr              error
-	UpdatePlanErr          error
-	UpdatePassphraseErr    error
-	DeleteErr              error
+	CreateErr           error
+	GetByIDErr          error
+	GetByBlindIndexErr  error
+	GetAllErr           error
+	UpdatePlanErr       error
+	UpdatePassphraseErr error
+	DeleteErr           error
+
+	// BlindIndexLookups records every blind index value queried via GetByBlindIndex,
+	// in order. Useful for asserting which lookup path a service took.
+	BlindIndexLookups []string
 }
 
 func NewMockAccountRepository() *MockAccountRepository {
@@ -63,8 +67,9 @@ func (m *MockAccountRepository) GetByBlindIndex(ctx context.Context, blindIndex 
 	if m.GetByBlindIndexErr != nil {
 		return nil, m.GetByBlindIndexErr
 	}
-	m.mu.RLock()
-	defer m.mu.RUnlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.BlindIndexLookups = append(m.BlindIndexLookups, blindIndex)
 	if account, ok := m.byBlindIndex[blindIndex]; ok {
 		return account, nil
 	}
@@ -143,6 +148,7 @@ func (m *MockAccountRepository) Reset() {
 	m.UpdatePlanErr = nil
 	m.UpdatePassphraseErr = nil
 	m.DeleteErr = nil
+	m.BlindIndexLookups = nil
 }
 
 // MockRefreshTokenRepository implements port.RefreshTokenRepository for testing
@@ -152,14 +158,14 @@ type MockRefreshTokenRepository struct {
 	byHash map[string]*domain.RefreshToken
 
 	// Error injection
-	CreateErr           error
-	GetByHashErr        error
-	DeleteByIDErr       error
+	CreateErr            error
+	GetByHashErr         error
+	DeleteByIDErr        error
 	DeleteByAccountIDErr error
-	DeleteExpiredErr    error
-	MarkRotatedErr      error
-	RevokeFamilyErr     error
-	DeleteOldRotatedErr error
+	DeleteExpiredErr     error
+	MarkRotatedErr       error
+	RevokeFamilyErr      error
+	DeleteOldRotatedErr  error
 }
 
 func NewMockRefreshTokenRepository() *MockRefreshTokenRepository {
@@ -315,7 +321,7 @@ type MockTriggerRepository struct {
 	UpdateErr                      error
 	DeleteErr                      error
 	GetByOwnerErr                  error
-	GetByOwnerAndGroupErr             error
+	GetByOwnerAndGroupErr          error
 	GetPublicByIDErr               error
 	ListPublicErr                  error
 	ListPublicFilteredErr          error
@@ -649,7 +655,7 @@ func (m *MockTriggerRepository) Reset() {
 	m.UpdateErr = nil
 	m.DeleteErr = nil
 	m.GetByOwnerErr = nil
-		m.GetByOwnerAndGroupErr = nil
+	m.GetByOwnerAndGroupErr = nil
 	m.GetPublicByIDErr = nil
 	m.ListPublicErr = nil
 	m.ListPublicFilteredErr = nil

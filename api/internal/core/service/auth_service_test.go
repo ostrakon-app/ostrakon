@@ -19,6 +19,7 @@ import (
 func testAuthConfig() config.AuthConfig {
 	return config.AuthConfig{
 		JWTSecret:        "test-secret-key-for-testing-purposes-only",
+		OSPPepper:        "test-osp-pepper-at-least-32-characters",
 		JWTExpiry:        15 * time.Minute,
 		RefreshExpiry:    7 * 24 * time.Hour,
 		OSPLength:        16,
@@ -71,6 +72,26 @@ func TestAuthService_Register(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to create account")
 	})
+
+	t.Run("is not resolvable via legacy SHA256 index", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		result, err := svc.Register(context.Background())
+		require.NoError(t, err)
+
+		// Anti-downgrade: a freshly registered account must only be resolvable via
+		// the HMAC index, never via the unsalted legacy SHA256(osp).
+		resolved, err := accountRepo.GetByBlindIndex(context.Background(), HashSHA256(result.OSP))
+		require.NoError(t, err)
+		assert.Nil(t, resolved, "account must not be resolvable via legacy SHA256 index")
+
+		resolved, err = accountRepo.GetByBlindIndex(context.Background(), HMACBlindIndex(result.OSP, svc.cfg.OSPPepper))
+		require.NoError(t, err)
+		require.NotNil(t, resolved)
+		assert.Equal(t, result.AccountID, resolved.ID)
+	})
 }
 
 // --- Login ---
@@ -94,6 +115,60 @@ func TestAuthService_Login(t *testing.T) {
 		assert.Greater(t, loginResult.ExpiresIn, int64(0), "expires_in should be positive")
 	})
 
+	t.Run("looks up by HMAC blind index first", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		regResult, err := svc.Register(context.Background())
+		require.NoError(t, err)
+
+		// Clear lookups recorded during Register to observe Login lookups only.
+		accountRepo.BlindIndexLookups = nil
+
+		_, err = svc.Login(context.Background(), regResult.OSP)
+		require.NoError(t, err)
+
+		require.Len(t, accountRepo.BlindIndexLookups, 1,
+			"an HMAC hit must not trigger the legacy fallback lookup")
+		assert.Equal(t, HMACBlindIndex(regResult.OSP, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
+	})
+
+	t.Run("lazily migrates legacy SHA256 blind index on login", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		const osp = "legacy-osp-value"
+		hash, err := HashArgon2(osp, svc.cfg)
+		require.NoError(t, err)
+
+		legacyIndex := HashSHA256(osp)
+		account := domain.NewAccount(hash, &legacyIndex)
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		_, err = svc.Login(context.Background(), osp)
+		require.NoError(t, err)
+
+		// First HMAC, then legacy fallback.
+		require.Len(t, accountRepo.BlindIndexLookups, 2)
+		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
+		assert.Equal(t, legacyIndex, accountRepo.BlindIndexLookups[1])
+
+		// The account's stored index is now the HMAC value.
+		stored, err := accountRepo.GetByID(context.Background(), account.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored.PassphraseBlindIndex)
+		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), *stored.PassphraseBlindIndex)
+
+		// A second login hits the HMAC path directly.
+		accountRepo.BlindIndexLookups = nil
+		_, err = svc.Login(context.Background(), osp)
+		require.NoError(t, err)
+		require.Len(t, accountRepo.BlindIndexLookups, 1)
+		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
+	})
+
 	t.Run("returns error for invalid OSP", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
@@ -103,6 +178,40 @@ func TestAuthService_Login(t *testing.T) {
 
 		assert.Nil(t, loginResult)
 		assert.ErrorIs(t, err, ErrInvalidOSP)
+	})
+
+	t.Run("does not re-key legacy index when OSP fails verification", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		const suppliedOSP = "supplied-osp-value"
+		const realOSP = "real-osp-value"
+
+		// Legacy-index account whose index matches the supplied OSP but whose
+		// Argon2 hash belongs to a different OSP. The legacy hit must fail
+		// verification and must NOT trigger the re-key UPDATE.
+		legacyIndex := HashSHA256(suppliedOSP)
+		realHash, err := HashArgon2(realOSP, svc.cfg)
+		require.NoError(t, err)
+		account := domain.NewAccount(realHash, &legacyIndex)
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		loginResult, err := svc.Login(context.Background(), suppliedOSP)
+
+		assert.Nil(t, loginResult)
+		assert.ErrorIs(t, err, ErrInvalidOSP)
+
+		// HMAC miss then legacy hit, but the failed Argon2 gate means no re-key.
+		require.Len(t, accountRepo.BlindIndexLookups, 2)
+		assert.Equal(t, HMACBlindIndex(suppliedOSP, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
+		assert.Equal(t, legacyIndex, accountRepo.BlindIndexLookups[1])
+
+		stored, err := accountRepo.GetByID(context.Background(), account.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored.PassphraseBlindIndex)
+		assert.Equal(t, legacyIndex, *stored.PassphraseBlindIndex,
+			"legacy blind index must not be re-keyed when Argon2 verification fails")
 	})
 
 	t.Run("returns error when account not found by blind index", func(t *testing.T) {

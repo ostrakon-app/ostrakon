@@ -73,8 +73,9 @@ func (s *AuthService) Register(ctx context.Context) (*RegisterResult, error) {
 		return nil, fmt.Errorf("failed to hash OSP: %w", err)
 	}
 
-	// Create blind index with SHA256 (fast - for O(1) lookup)
-	blindIndex := HashSHA256(osp)
+	// Create blind index with HMAC-SHA256 (fast - for O(1) lookup, peppered so a
+	// DB leak alone cannot be brute-forced offline)
+	blindIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
 
 	// Create account
 	account := domain.NewAccount(hash, &blindIndex)
@@ -97,13 +98,26 @@ type LoginResult struct {
 
 // Login authenticates an account with OSP and returns tokens
 func (s *AuthService) Login(ctx context.Context, osp string) (*LoginResult, error) {
-	// Compute blind index for O(1) lookup
-	blindIndex := HashSHA256(osp)
-
-	// Lookup account by blind index
-	account, err := s.accountRepo.GetByBlindIndex(ctx, blindIndex)
+	// Primary lookup: HMAC-SHA256 blind index (peppered).
+	hmacIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
+	account, err := s.accountRepo.GetByBlindIndex(ctx, hmacIndex)
 	if err != nil {
 		return nil, fmt.Errorf("failed to lookup account: %w", err)
+	}
+
+	// Legacy fallback: accounts created before the pepper migration still store
+	// SHA256(osp). If the HMAC lookup missed, try the legacy index and lazily
+	// re-key the account after successful authentication.
+	legacyMatched := false
+	if account == nil {
+		legacyIndex := HashSHA256(osp)
+		account, err = s.accountRepo.GetByBlindIndex(ctx, legacyIndex)
+		if err != nil {
+			return nil, fmt.Errorf("failed to lookup account: %w", err)
+		}
+		if account != nil {
+			legacyMatched = true
+		}
 	}
 
 	// Timing-constant authentication: every path performs exactly one Argon2
@@ -121,6 +135,15 @@ func (s *AuthService) Login(ctx context.Context, osp string) (*LoginResult, erro
 
 	if account == nil || !valid {
 		return nil, ErrInvalidOSP
+	}
+
+	// Lazy migration: re-key a legacy SHA-256 index to the HMAC value so the
+	// next login hits the primary path directly. Non-fatal on failure: the
+	// account still authenticates and the legacy path is retried next login.
+	if legacyMatched {
+		if err := s.accountRepo.UpdatePassphraseHash(ctx, account.ID, account.PassphraseHash, &hmacIndex); err != nil {
+			// Non-fatal - see above.
+		}
 	}
 
 	// Account authenticated successfully
@@ -291,8 +314,8 @@ func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID) (strin
 		return "", fmt.Errorf("failed to hash OSP: %w", err)
 	}
 
-	// Create blind index with SHA256 (for O(1) lookup)
-	blindIndex := HashSHA256(osp)
+	// Create blind index with HMAC-SHA256 (peppered, for O(1) lookup)
+	blindIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
 
 	// Update passphrase and blind index
 	if err := s.accountRepo.UpdatePassphraseHash(ctx, accountID, hash, &blindIndex); err != nil {

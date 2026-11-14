@@ -30,6 +30,9 @@ auth:
   # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
   # Must be at least 32 characters
   jwt_secret: "please-change-this-to-a-secure-secret-key-of-at-least-32-characters"
+  # Server-side pepper (HMAC key) for the OSP blind index. Dev placeholder only;
+  # in prod set a real secret via BECOUNTED_AUTH_OSP_PEPPER (never stored in DB).
+  osp_pepper: "dev-osp-pepper-at-least-32-characters-long"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
   osp_length: 16

@@ -36,6 +36,8 @@ auth:
   # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
   # Must be at least 32 characters
   jwt_secret: "${BECOUNTED_AUTH_JWT_SECRET}"
+  # SECURITY: OSP blind-index pepper MUST be set via BECOUNTED_AUTH_OSP_PEPPER env var.
+  # No default here on purpose: startup fails closed if it is missing.
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
   osp_length: 16

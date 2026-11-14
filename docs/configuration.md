@@ -6,6 +6,8 @@ Copy `api/config.yaml.example` → `api/config.yaml`. Override with `BECOUNTED_*
 
 Only single-word field names and manually handled vars are supported via env.
 Fields with underscores (e.g. `jwt_secret`, `ssl_mode`) must be set in config.yaml.
+Exceptions handled manually: `BECOUNTED_SERVER_TRUSTED_PROXIES`, `BECOUNTED_COOKIE_SECURE`,
+`BECOUNTED_COOKIE_DOMAIN`, and `BECOUNTED_AUTH_OSP_PEPPER`.
 
 ```bash
 # Server
@@ -27,6 +29,11 @@ BECOUNTED_REDIS_PASSWORD=
 BECOUNTED_REDIS_DB=0
 
 # Auth (set JWT secret in config.yaml — only single-word fields work via env)
+BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper
+#   Required by ALL entry points (serve, migrate, db) — startup fails closed if missing or <32 chars.
+#   The OSP blind index is HMAC-SHA256 keyed by this pepper. Legacy SHA-256 indexes are lazily
+#   re-keyed on each account's next successful login; an account that never logs in again keeps
+#   the legacy index (the fallback path stays as long as any pre-migration account exists).
 BECOUNTED_COOKIE_NAME=bc_refresh
 BECOUNTED_COOKIE_DOMAIN=
 BECOUNTED_COOKIE_SECURE=false
@@ -62,6 +69,7 @@ POSTGRES_USER=becounted
 POSTGRES_PASSWORD=becounted
 POSTGRES_DB=becounted
 JWT_SECRET=your-secret-key-at-least-32-chars
+OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars  # prod compose: ${OSP_PEPPER:?OSP_PEPPER is required}
 DOMAIN=example.com
 ```
 

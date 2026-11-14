@@ -18,6 +18,7 @@ services:
       - BECOUNTED_REDIS_HOST=redis
       - BECOUNTED_REDIS_PORT=6379
       - BECOUNTED_AUTH_JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - BECOUNTED_AUTH_OSP_PEPPER=${OSP_PEPPER:?OSP_PEPPER is required}
       - BECOUNTED_GEOIP_ENABLED=true
       - BECOUNTED_GEOIP_DATABASE=/data/GeoLite2-City.mmdb
       - BECOUNTED_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}

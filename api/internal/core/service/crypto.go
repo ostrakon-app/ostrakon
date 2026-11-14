@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -165,10 +166,27 @@ func VerifyArgon2(password, encodedHash string, cfg config.AuthConfig) (bool, er
 	return subtle.ConstantTimeCompare(computedHash, decodedHash) == 1, nil
 }
 
-// HashSHA256 creates a SHA256 hash of the input
+// HashSHA256 creates a SHA256 hash of the input.
+//
+// Deprecated for OSP blind-index lookups: unsalted SHA-256 is brute-forceable
+// offline for short OSPs. Use HMACBlindIndex for new OSP lookups. HashSHA256
+// remains in use for (a) the legacy blind-index fallback during migration and
+// (b) hashing high-entropy values (refresh tokens, API keys) where unsalted
+// SHA-256 is appropriate.
 func HashSHA256(input string) string {
 	hash := sha256.Sum256([]byte(input))
 	return hex.EncodeToString(hash[:])
+}
+
+// HMACBlindIndex computes the peppered blind index for an OSP.
+//
+// HMAC-SHA256 with a server-side pepper means a DB leak alone no longer allows
+// offline brute-force of short OSPs (classic blind-index pattern, cf. CipherSweet).
+// The pepper lives in config (outside the DB) and is required at startup.
+func HMACBlindIndex(osp, pepper string) string {
+	mac := hmac.New(sha256.New, []byte(pepper))
+	mac.Write([]byte(osp))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // VerifySHA256 verifies a value against a SHA256 hash

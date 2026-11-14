@@ -69,6 +69,7 @@ func (r RedisConfig) Addr() string {
 
 type AuthConfig struct {
 	JWTSecret        string        `koanf:"jwt_secret"`
+	OSPPepper        string        `koanf:"osp_pepper"` // Server-side HMAC key for the OSP blind index. Secret, never stored in DB.
 	JWTExpiry        time.Duration `koanf:"jwt_expiry"`
 	RefreshExpiry    time.Duration `koanf:"refresh_expiry"`
 	OSPLength        int           `koanf:"osp_length"`
@@ -147,6 +148,7 @@ func defaultConfig() *Config {
 		},
 		Auth: AuthConfig{
 			JWTSecret:        "",
+			OSPPepper:        "",
 			JWTExpiry:        15 * time.Minute,
 			RefreshExpiry:    7 * 24 * time.Hour,
 			OSPLength:        16,
@@ -238,6 +240,12 @@ func Load(configPaths ...string) (*Config, error) {
 	if v := os.Getenv("BECOUNTED_COOKIE_DOMAIN"); v != "" {
 		cfg.Cookie.Domain = v
 	}
+	// OSP blind-index pepper (HMAC key). Field name contains an underscore, so the
+	// generic BECOUNTED_AUTH_OSP_PEPPER -> auth.osp.pepper mapping would miss it.
+	// Secret stays outside the DB; empty is rejected by Validate (fail-closed).
+	if v := os.Getenv("BECOUNTED_AUTH_OSP_PEPPER"); v != "" {
+		cfg.Auth.OSPPepper = v
+	}
 
 	// 6. Validate
 	if err := cfg.Validate(); err != nil {
@@ -272,6 +280,12 @@ func (c *Config) Validate() error {
 	}
 	if len(c.Auth.JWTSecret) < 32 {
 		errs = append(errs, errors.New("auth.jwt_secret must be at least 32 characters"))
+	}
+	if c.Auth.OSPPepper == "" {
+		errs = append(errs, errors.New("auth.osp_pepper is required"))
+	}
+	if len(c.Auth.OSPPepper) < 32 {
+		errs = append(errs, errors.New("auth.osp_pepper must be at least 32 characters"))
 	}
 	if c.Auth.OSPLength < 8 {
 		errs = append(errs, errors.New("auth.osp_length must be at least 8"))

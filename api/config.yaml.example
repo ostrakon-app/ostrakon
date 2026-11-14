@@ -31,6 +31,9 @@ redis:
 
 auth:
   jwt_secret: "your-super-secret-jwt-key-at-least-32-chars"
+  # Server-side pepper (HMAC key) for the OSP blind index. Secret, never stored
+  # in the DB. Required at startup; also overridable via BECOUNTED_AUTH_OSP_PEPPER.
+  osp_pepper: "your-secret-osp-pepper-at-least-32-chars"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
   osp_length: 16

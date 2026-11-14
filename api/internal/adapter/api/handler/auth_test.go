@@ -25,6 +25,7 @@ import (
 func testAuthConfig() config.AuthConfig {
 	return config.AuthConfig{
 		JWTSecret:        "test-secret-key-for-testing-purposes-only",
+		OSPPepper:        "test-osp-pepper-at-least-32-characters",
 		JWTExpiry:        15 * time.Minute,
 		RefreshExpiry:    7 * 24 * time.Hour,
 		OSPLength:        16,
