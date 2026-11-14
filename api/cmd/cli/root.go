@@ -57,7 +57,7 @@ var rootCmd = &cobra.Command{
 		// Setup API client with auth
 		tokens, _ := tokenStore.Load()
 		resolver := client.NewAuthResolver(cfg.APIKey, os.Getenv("BCTL_API_KEY"), tokens)
-		apiClient = client.New(cfg.Endpoint, resolver)
+		apiClient = client.New(cfg.Endpoint, resolver).WithTokenStore(tokenStore)
 
 		return nil
 	},
