@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -59,6 +60,12 @@ var rootCmd = &cobra.Command{
 		resolver := client.NewAuthResolver(cfg.APIKey, os.Getenv("BCTL_API_KEY"), tokens)
 		apiClient = client.New(cfg.Endpoint, resolver).WithTokenStore(tokenStore)
 
+		// Fail early when a JWT-only command is invoked with API key auth,
+		// instead of sending a request the server would reject with 403.
+		if err := checkJWTAuth(cmd, apiClient); err != nil {
+			return newExitError(client.MapExitCode(http.StatusForbidden), "forbidden", err.Error())
+		}
+
 		return nil
 	},
 	SilenceUsage:  true,
@@ -72,8 +79,17 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&flagQuiet, "quiet", "q", false, "Minimal output")
 }
 
-// exitWithError prints an error in the current format and exits.
-func exitWithError(code int, errCode, message string) {
-	output.PrintError(outFormat, code, errCode, message)
-	os.Exit(code)
+// exitError carries a mapped exit code plus the user-facing error code and
+// message. main() prints it and exits with the code instead of the generic 1.
+type exitError struct {
+	code    int
+	errCode string
+	message string
+}
+
+func (e *exitError) Error() string { return e.message }
+
+// newExitError builds an error carrying the given exit code.
+func newExitError(code int, errCode, message string) error {
+	return &exitError{code: code, errCode: errCode, message: message}
 }

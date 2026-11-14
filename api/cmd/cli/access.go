@@ -19,6 +19,9 @@ var apiKeysCmd = &cobra.Command{
 var apiKeysListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List API keys",
+	Annotations: map[string]string{
+		authRequirementKey: authRequirementJWT,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp []dto.APIKeyResponse
 		httpResp, err := apiClient.Get("/keys", nil, &resp)
@@ -71,6 +74,9 @@ var (
 var apiKeysCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create an API key",
+	Annotations: map[string]string{
+		authRequirementKey: authRequirementJWT,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		body := dto.CreateAPIKeyRequest{
 			Name:   apiKeyCreateName,
@@ -111,6 +117,9 @@ var apiKeysRevokeCmd = &cobra.Command{
 	Use:   "revoke <id>",
 	Short: "Revoke an API key",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		authRequirementKey: authRequirementJWT,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		httpResp, err := apiClient.Delete("/keys/"+args[0], nil, nil)
 		if err != nil {

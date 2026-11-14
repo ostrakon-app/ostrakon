@@ -188,6 +188,9 @@ var authStatusCmd = &cobra.Command{
 var authRotateCmd = &cobra.Command{
 	Use:   "rotate",
 	Short: "Rotate your OSP (JWT-only)",
+	Annotations: map[string]string{
+		authRequirementKey: authRequirementJWT,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp dto.RotateResponse
 		httpResp, err := apiClient.Post("/auth/rotate", nil, &resp)
@@ -223,14 +226,13 @@ func init() {
 	rootCmd.AddCommand(registerCmd, loginCmd, logoutCmd, authCmd)
 }
 
-// handleAPIError parses an error response and exits with the appropriate code.
+// handleAPIError parses an error response and returns an error carrying the
+// mapped exit code.
 func handleAPIError(resp *client.Response) error {
 	var apiErr dto.ErrorResponse
 	if err := client.UnmarshalBody(resp.Body, &apiErr); err != nil {
 		return fmt.Errorf("API error (HTTP %d)", resp.StatusCode)
 	}
 
-	code := client.MapExitCode(resp.StatusCode)
-	exitWithError(code, apiErr.Error, apiErr.Message)
-	return nil // unreachable
+	return newExitError(client.MapExitCode(resp.StatusCode), apiErr.Error, apiErr.Message)
 }
