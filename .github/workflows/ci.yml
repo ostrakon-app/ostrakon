@@ -1,18 +1,13 @@
 name: CI — Build & Push
 
 # Monorepo CI: builds api and/or web Docker images on push to main.
-# Each image is tagged with the parent commit SHA. The release workflow
+# Both images are built on every push (no change detection) so release.yml
+# always finds :<sha> for both. Each image is tagged with the parent commit SHA. The release workflow
 # promotes :<sha> → :vX.Y.Z + :prod.
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'api/**'
-      - 'web/**'
-      - 'docker/*'
-      - 'Makefile'
-      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 env:
@@ -20,36 +15,10 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Detect which components changed
-  # ------------------------------------------------------------------
-  changes:
-    name: Detect changes
-    runs-on: ubuntu-latest
-    outputs:
-      api: ${{ steps.filter.outputs.api }}
-      web: ${{ steps.filter.outputs.web }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            api:
-              - 'api/**'
-              - 'docker/*'
-              - 'Makefile'
-            web:
-              - 'web/**'
-              - 'docker/*'
-              - 'Makefile'
-
-  # ------------------------------------------------------------------
   # Build & push API image
   # ------------------------------------------------------------------
   api:
     name: API
-    needs: changes
-    if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -79,8 +48,6 @@ jobs:
   # ------------------------------------------------------------------
   web:
     name: Web
-    needs: changes
-    if: ${{ needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -99,7 +66,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: ./web
+          context: .
+          file: web/Dockerfile
           push: true
           tags: ${{ env.REGISTRY }}/becounted-web:${{ github.sha }}
           cache-from: type=gha,scope=web

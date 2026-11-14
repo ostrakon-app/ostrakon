@@ -39,7 +39,7 @@ typecheck: ## Run TypeScript type checking
 # ==============================================================================
 
 docker-build: build ## Build production Docker image
-	docker build -t becounted-web:latest .
+	docker build -f Dockerfile -t becounted-web:latest ..
 
 # ==============================================================================
 # Utilities

@@ -1,0 +1,16 @@
+# Root-context build (web image: docker build -f web/Dockerfile .)
+# The api image uses ./api as context and is not affected.
+.git
+.github
+.claude
+.codex
+.audit
+api
+docker
+dogfood-output
+node_modules
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.DS_Store

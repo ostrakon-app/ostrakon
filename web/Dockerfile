@@ -1,3 +1,4 @@
+# Build context: repo root.  docker build -f web/Dockerfile .
 # ==============================================================================
 # Stage 1: Build
 # ==============================================================================
@@ -10,13 +11,19 @@ WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
 # Copy package files for dependency installation
-COPY package.json pnpm-lock.yaml ./
+COPY web/package.json web/pnpm-lock.yaml ./
 
 # Install dependencies
 RUN pnpm install --frozen-lockfile
 
-# Copy source code
-COPY . .
+# Copy source code (build context is the repo root)
+COPY web/ ./
+
+# public/docs/{guides,openapi.json} are git symlinks to ../docs (outside the
+# web dir), dangling in the image: replace them with real copies.
+RUN rm -rf public/docs/guides public/docs/openapi.json
+COPY docs/guides ./public/docs/guides
+COPY docs/openapi.json ./public/docs/openapi.json
 
 # Build argument for API URL (defaults to relative path for Caddy proxy)
 ARG VITE_API_BASE_URL=/api/v1
@@ -34,7 +41,7 @@ FROM caddy:2-alpine AS production
 COPY --from=builder /app/dist /srv
 
 # Runtime analytics injection
-COPY docker-entrypoint.sh /usr/local/bin/
+COPY web/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Expose ports
