@@ -257,9 +257,9 @@ func (r *Router) setupRoutes() {
 		invitations.Post("/:token/accept", r.sharingHandler.AcceptInvitation)
 	}
 
-	// Trigger transfer route (JWT auth required)
+	// Trigger transfer route (JWT auth required - API keys cannot transfer ownership)
 	if r.tenantHandler != nil {
-		triggers.Post("/:id/transfer", r.rateLimiter.Middleware(), middleware.RequireScopeForTrigger("manage"), r.tenantHandler.TransferTrigger)
+		triggers.Post("/:id/transfer", r.rateLimiter.Middleware(), r.authMiddleware.RequireJWTOnly(), r.tenantHandler.TransferTrigger)
 	}
 
 	// Groups routes
