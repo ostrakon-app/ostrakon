@@ -74,7 +74,7 @@ BeCounted utilise l'**OSP (One-Shot Password)** — pas de couple email/password
 bctl register
   → POST /auth/register
   → affiche l'OSP + account_id
-  → stocke l'OSP dans ~/.config/bctl/auth.json (permissions 0600)
+  → n'affiche QUE l'OSP — ne le stocke pas (l'utilisateur doit le conserver)
   → ⚠️ message: "Save your OSP — it's your only way to log in"
 
 bctl login [--osp <osp>]
