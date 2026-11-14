@@ -47,6 +47,9 @@ var accountMeCmd = &cobra.Command{
 var accountUsageCmd = &cobra.Command{
 	Use:   "usage",
 	Short: "Show account usage statistics",
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp dto.UsageResponse
 		httpResp, err := apiClient.Get("/account/usage", nil, &resp)
@@ -61,6 +64,18 @@ var accountUsageCmd = &cobra.Command{
 		case "json":
 			f := output.NewJSONFormatter(os.Stdout, flagQuiet)
 			return f.WriteObject(resp)
+		case "csv":
+			f := output.NewCSVFormatter(os.Stdout)
+			rows := [][]string{{
+				resp.Period,
+				fmt.Sprintf("%d", resp.Triggers.Current),
+				fmt.Sprintf("%d", resp.Triggers.Max),
+				fmt.Sprintf("%d", resp.Events.Current),
+				fmt.Sprintf("%d", resp.Events.Max),
+				fmt.Sprintf("%d", resp.APIRequests.CurrentRPM),
+				fmt.Sprintf("%d", resp.APIRequests.MaxRPM),
+			}}
+			return f.WriteTable([]string{"Period", "Triggers", "Triggers Max", "Events", "Events Max", "RPM", "RPM Max"}, rows)
 		default:
 			fmt.Printf("Period:     %s\n", resp.Period)
 			fmt.Printf("Triggers:   %d / %d\n", resp.Triggers.Current, resp.Triggers.Max)

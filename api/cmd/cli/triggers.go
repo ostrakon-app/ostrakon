@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -19,6 +20,9 @@ var triggersCmd = &cobra.Command{
 var triggersListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all triggers",
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp []dto.TriggerResponse
 		httpResp, err := apiClient.Get("/triggers", nil, &resp)
@@ -239,6 +243,9 @@ var triggersMetadataCmd = &cobra.Command{
 	Use:   "metadata <id>",
 	Short: "Show discovered metadata schema",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp dto.MetadataSchemaResponse
 		httpResp, err := apiClient.Get("/triggers/"+args[0]+"/metadata", nil, &resp)
@@ -253,6 +260,18 @@ var triggersMetadataCmd = &cobra.Command{
 		case "json":
 			f := output.NewJSONFormatter(os.Stdout, flagQuiet)
 			return f.WriteObject(resp)
+		case "csv":
+			f := output.NewCSVFormatter(os.Stdout)
+			keys := make([]string, 0, len(resp.Fields))
+			for k := range resp.Fields {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			rows := make([][]string, 0, len(keys))
+			for _, k := range keys {
+				rows = append(rows, []string{k, resp.Fields[k]})
+			}
+			return f.WriteTable([]string{"Field", "Type"}, rows)
 		default:
 			fmt.Printf("Trigger:  %s\n", resp.TriggerID)
 			fmt.Printf("Analyzed: %d events\n\n", resp.TotalEventsAnalyzed)

@@ -52,6 +52,13 @@ var rootCmd = &cobra.Command{
 			outFormat = output.ResolveFormat(cfg.Output, output.IsTTY())
 		}
 
+		// Reject csv output on commands that cannot render CSV (no matter the
+		// source: --output flag, config, or env), instead of silently falling
+		// back to table output.
+		if err := checkCSVSupport(cmd, outFormat); err != nil {
+			return err
+		}
+
 		// Setup token store
 		tokenStore = client.NewTokenStore(client.DefaultTokenPath())
 

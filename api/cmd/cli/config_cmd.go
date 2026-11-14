@@ -43,6 +43,9 @@ var configGetCmd = &cobra.Command{
 var configListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all config values",
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		entries := cfg.List()
 
@@ -54,6 +57,13 @@ var configListCmd = &cobra.Command{
 				m[e.Key] = e.Value
 			}
 			return f.WriteObject(m)
+		case "csv":
+			f := output.NewCSVFormatter(os.Stdout)
+			rows := make([][]string, len(entries))
+			for i, e := range entries {
+				rows[i] = []string{e.Key, e.Value}
+			}
+			return f.WriteTable([]string{"Key", "Value"}, rows)
 		default:
 			f := output.NewTableFormatter(os.Stdout)
 			rows := make([][]string, len(entries))

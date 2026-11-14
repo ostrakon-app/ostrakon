@@ -18,6 +18,9 @@ var groupsCmd = &cobra.Command{
 var groupsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all groups",
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp []dto.GroupResponse
 		httpResp, err := apiClient.Get("/groups", nil, &resp)
@@ -192,6 +195,9 @@ var groupsTriggersCmd = &cobra.Command{
 	Use:   "triggers <id>",
 	Short: "List triggers in a group",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp []dto.TriggerResponse
 		httpResp, err := apiClient.Get("/groups/"+args[0]+"/triggers", nil, &resp)
@@ -206,6 +212,17 @@ var groupsTriggersCmd = &cobra.Command{
 		case "json":
 			f := output.NewJSONFormatter(os.Stdout, flagQuiet)
 			return f.WriteList(resp, nil)
+		case "csv":
+			f := output.NewCSVFormatter(os.Stdout)
+			rows := make([][]string, len(resp))
+			for i, t := range resp {
+				events := ""
+				if t.TotalEvents != nil {
+					events = fmt.Sprintf("%d", *t.TotalEvents)
+				}
+				rows[i] = []string{t.ID.String(), t.Name, events}
+			}
+			return f.WriteTable([]string{"ID", "Name", "Events"}, rows)
 		default:
 			f := output.NewTableFormatter(os.Stdout)
 			rows := make([][]string, len(resp))
@@ -231,6 +248,9 @@ var groupsStatsCmd = &cobra.Command{
 	Use:   "stats <id>",
 	Short: "Get aggregated stats for a group",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		query := map[string]string{
 			"from":     groupStatsFrom,
@@ -251,6 +271,13 @@ var groupsStatsCmd = &cobra.Command{
 		case "json":
 			f := output.NewJSONFormatter(os.Stdout, flagQuiet)
 			return f.WriteObject(resp)
+		case "csv":
+			f := output.NewCSVFormatter(os.Stdout)
+			rows := make([][]string, len(resp.Buckets))
+			for i, b := range resp.Buckets {
+				rows[i] = []string{b.Time, fmt.Sprintf("%d", b.Count)}
+			}
+			return f.WriteTable([]string{"Time", "Count"}, rows)
 		default:
 			fmt.Printf("Group: %s\n", resp.GroupID)
 			fmt.Printf("Period: %s -> %s\n", resp.From, resp.To)

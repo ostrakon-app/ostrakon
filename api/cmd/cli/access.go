@@ -21,6 +21,7 @@ var apiKeysListCmd = &cobra.Command{
 	Short: "List API keys",
 	Annotations: map[string]string{
 		authRequirementKey: authRequirementJWT,
+		outputCSVKey:       outputCSVSupported,
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var resp []dto.APIKeyResponse

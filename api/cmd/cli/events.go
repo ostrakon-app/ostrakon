@@ -112,6 +112,9 @@ var eventsListCmd = &cobra.Command{
 	Use:   "list <trigger-id>",
 	Short: "List events for a trigger",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		query := map[string]string{
 			"from":   eventsFrom,
@@ -178,6 +181,9 @@ var eventsStatsCmd = &cobra.Command{
 	Use:   "stats <trigger-id>",
 	Short: "Get aggregated stats for a trigger",
 	Args:  cobra.ExactArgs(1),
+	Annotations: map[string]string{
+		outputCSVKey: outputCSVSupported,
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		query := map[string]string{
 			"from":     statsFrom,
