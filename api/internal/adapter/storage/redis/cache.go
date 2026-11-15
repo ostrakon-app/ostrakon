@@ -116,9 +116,14 @@ func (c *Cache) InvalidateAPIKeyByPattern(ctx context.Context, pattern string) e
 // account. Account deletion removes the key rows, so their hashes cannot be
 // looked up anymore: the entries are found by scanning the cache and comparing
 // the account ID they carry. Uses SCAN instead of KEYS to avoid blocking Redis.
+//
+// Keys are collected across the whole scan and deleted once at the end: a DEL
+// during the scan can make SCAN skip keys, and a deleted account's key must not
+// survive in the cache.
 func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.UUID) error {
 	var cursor uint64
 	const batchSize = 100
+	var stale []string
 
 	for {
 		keys, nextCursor, err := c.client.Scan(ctx, cursor, apiKeyCachePrefix+"*", batchSize).Result()
@@ -132,7 +137,6 @@ func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.U
 				return fmt.Errorf("failed to read cached API keys: %w", err)
 			}
 
-			stale := make([]string, 0, len(keys))
 			for i, raw := range values {
 				data, ok := raw.(string)
 				if !ok {
@@ -146,17 +150,17 @@ func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.U
 					stale = append(stale, keys[i])
 				}
 			}
-
-			if len(stale) > 0 {
-				if err := c.client.Del(ctx, stale...).Err(); err != nil {
-					return fmt.Errorf("failed to delete cached API keys: %w", err)
-				}
-			}
 		}
 
 		cursor = nextCursor
 		if cursor == 0 {
 			break
+		}
+	}
+
+	if len(stale) > 0 {
+		if err := c.client.Del(ctx, stale...).Err(); err != nil {
+			return fmt.Errorf("failed to delete cached API keys: %w", err)
 		}
 	}
 

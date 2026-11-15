@@ -67,6 +67,24 @@ func (c *Client) Triggers() []uuid.UUID {
 	return triggers
 }
 
+// setTriggers replaces the client's trigger set and returns the previous one.
+func (c *Client) setTriggers(triggers []uuid.UUID) []uuid.UUID {
+	c.triggersMu.Lock()
+	defer c.triggersMu.Unlock()
+
+	previous := make([]uuid.UUID, 0, len(c.triggers))
+	for t := range c.triggers {
+		previous = append(previous, t)
+	}
+
+	c.triggers = make(map[uuid.UUID]struct{}, len(triggers))
+	for _, t := range triggers {
+		c.triggers[t] = struct{}{}
+	}
+
+	return previous
+}
+
 // addTrigger subscribes the client to a trigger.
 func (c *Client) addTrigger(triggerID uuid.UUID) {
 	c.triggersMu.Lock()

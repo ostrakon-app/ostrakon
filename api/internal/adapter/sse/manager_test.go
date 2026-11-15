@@ -410,6 +410,72 @@ func TestManager_UnsubscribeAccountFromTrigger(t *testing.T) {
 	}
 }
 
+// TestManager_RefreshClientSubscriptions covers the connect-time race: the
+// subscription set is resolved before the client is registered, so it is
+// re-applied once the client exists.
+func TestManager_RefreshClientSubscriptions(t *testing.T) {
+	mgr := newTestManager()
+	accountID := uuid.New()
+	triggerID := uuid.New()
+
+	client := sse.NewClient(&accountID, nil, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+
+	assert.True(t, mgr.RefreshClientSubscriptions(client.ID(), []uuid.UUID{triggerID}))
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID))
+
+	mgr.Distribute(triggerID, broadcastPayload(t, triggerID))
+	select {
+	case got := <-client.Messages():
+		assert.Equal(t, triggerID, triggerIDOf(t, got))
+	default:
+		t.Fatal("the refreshed subscription did not receive the event")
+	}
+
+	// A trigger the refresh drops must stop receiving events.
+	otherTrigger := uuid.New()
+	assert.True(t, mgr.RefreshClientSubscriptions(client.ID(), []uuid.UUID{otherTrigger}))
+	assert.Equal(t, 0, mgr.ClientCountForTrigger(triggerID))
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(otherTrigger))
+
+	assert.False(t, mgr.RefreshClientSubscriptions("unknown-client", nil),
+		"a disconnected client must not be resurrected")
+}
+
+// TestManager_ConcurrentSubscriptionUpdatesAndRegistration exercises the
+// triggersMu serialization: a subscription update racing a registration or an
+// unregistration must not leave a subscriber behind.
+func TestManager_ConcurrentSubscriptionUpdatesAndRegistration(t *testing.T) {
+	mgr := sse.NewManager(config.SSEConfig{
+		MaxClients:        1000,
+		MaxClientsPerUser: 1000,
+		ClientBufferSize:  4,
+	})
+	accountID := uuid.New()
+	triggerID := uuid.New()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			client := sse.NewClient(&accountID, nil, 4)
+			if err := mgr.RegisterClient(client); err != nil {
+				return
+			}
+			mgr.SubscribeAccountToTrigger(accountID, triggerID)
+			mgr.UnsubscribeAccountFromTrigger(accountID, triggerID)
+			mgr.UnregisterClient(client.ID())
+		}()
+	}
+	wg.Wait()
+
+	assert.Equal(t, 0, mgr.ClientCount())
+	assert.Equal(t, 0, mgr.ClientCountForTrigger(triggerID),
+		"no subscriber may be left behind after every stream unregistered")
+}
+
 func TestManager_CloseAccountStreams(t *testing.T) {
 	mgr := newTestManager()
 	triggerID := uuid.New()

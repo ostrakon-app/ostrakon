@@ -42,7 +42,7 @@ type AuthService struct {
 	loginEvents *LoginEventService
 	// Optional dependencies used to revoke a deleted account's live
 	// credentials: cached API keys, unexpired JWTs, and open SSE streams.
-	apiKeyCache port.APIKeyCache
+	apiKeyCache port.APIKeyCachePurger
 	denylist    port.AccountDenylist
 	streams     port.StreamRegistry
 }
@@ -397,7 +397,7 @@ func (s *AuthService) WithLoginEventService(events *LoginEventService) *AuthServ
 
 // WithCredentialRevocation enables purging cached API keys and denying
 // unexpired JWTs when an account is deleted.
-func (s *AuthService) WithCredentialRevocation(apiKeyCache port.APIKeyCache, denylist port.AccountDenylist) *AuthService {
+func (s *AuthService) WithCredentialRevocation(apiKeyCache port.APIKeyCachePurger, denylist port.AccountDenylist) *AuthService {
 	s.apiKeyCache = apiKeyCache
 	s.denylist = denylist
 	return s

@@ -41,6 +41,10 @@ func (h *TriggerHandler) WithStreamSubscriptions(subscriptions port.StreamSubscr
 // A stream resolves its subscriptions once, at connect: without this, a trigger
 // created while the account is connected stays silent until the client
 // reconnects.
+//
+// Only the acting account's streams are updated. Other members of a tenant that
+// gains a tenant-owned trigger are not notified; they pick it up on their next
+// reconnect.
 func (h *TriggerHandler) subscribeStreams(accountID, triggerID uuid.UUID) {
 	if h.subscriptions == nil {
 		return
@@ -53,6 +57,9 @@ func (h *TriggerHandler) subscribeStreams(accountID, triggerID uuid.UUID) {
 }
 
 // unsubscribeStreams drops a deleted trigger from the account's open streams.
+// Like subscribeStreams, it only covers the acting account's streams: another
+// tenant member keeps a subscription to the deleted trigger, which is harmless
+// because nothing is distributed for it anymore.
 func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
 	if h.subscriptions == nil {
 		return

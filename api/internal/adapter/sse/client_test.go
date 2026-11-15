@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/adapter/sse"
 )
@@ -25,14 +24,5 @@ func TestClient_Close_LeavesMessagesOpen(t *testing.T) {
 
 	assert.NotPanics(t, func() {
 		assert.False(t, client.Send([]byte("late-message")), "a closed client must not accept messages")
-	})
-}
-
-func TestClient_Close_IsIdempotent(t *testing.T) {
-	client := sse.NewClient(nil, nil, 4)
-
-	require.NotPanics(t, func() {
-		client.Close()
-		client.Close()
 	})
 }

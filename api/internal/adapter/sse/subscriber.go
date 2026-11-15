@@ -3,6 +3,7 @@ package sse
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -37,8 +38,8 @@ func NewSubscriber(redisClient *redis.Client, manager *Manager) *Subscriber {
 
 // Start starts listening to Redis Pub/Sub
 func (s *Subscriber) Start() error {
-	// Subscribe to pattern for all SSE events
-	s.pubsub = s.redis.PSubscribe(s.ctx, channelPrefix+"*")
+	// Subscribe to all SSE events and to the stream control channels
+	s.pubsub = s.redis.PSubscribe(s.ctx, channelPrefix+"*", controlChannelPrefix+"*")
 
 	// Wait for subscription confirmation
 	_, err := s.pubsub.Receive(s.ctx)
@@ -46,7 +47,8 @@ func (s *Subscriber) Start() error {
 		return err
 	}
 
-	slog.Info("SSE subscriber started", "pattern", channelPrefix+"*")
+	slog.Info("SSE subscriber started",
+		"patterns", []string{channelPrefix + "*", controlChannelPrefix + "*"})
 
 	// Start message processor
 	s.wg.Add(1)
@@ -78,14 +80,16 @@ func (s *Subscriber) processMessages() {
 
 func (s *Subscriber) handleMessage(msg *redis.Message) {
 	// Parse the channel to determine message type
-	// Channel format: sse:events:trigger:{uuid}
+	// Event channels:   sse:events:trigger:{uuid}
+	// Control channels: sse:control:close-account:{uuid}
+	//                   sse:control:subscribe:{account-uuid}:{trigger-uuid}
+	//                   sse:control:unsubscribe:{account-uuid}:{trigger-uuid}
 
 	slog.Debug("SSE subscriber received message", "channel", msg.Channel)
 
-	// Check if it's a trigger-specific channel
-	if strings.HasPrefix(msg.Channel, channelTriggerFmt) {
-		triggerIDStr := strings.TrimPrefix(msg.Channel, channelTriggerFmt)
-		triggerID, err := uuid.Parse(triggerIDStr)
+	switch {
+	case strings.HasPrefix(msg.Channel, channelTriggerFmt):
+		triggerID, err := uuid.Parse(strings.TrimPrefix(msg.Channel, channelTriggerFmt))
 		if err != nil {
 			slog.Error("failed to parse trigger ID from channel",
 				"channel", msg.Channel,
@@ -96,10 +100,73 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 
 		slog.Debug("SSE subscriber distributing to trigger", "trigger_id", triggerID)
 		s.manager.Distribute(triggerID, []byte(msg.Payload))
-		return
+
+	case strings.HasPrefix(msg.Channel, controlCloseAccountFmt):
+		accountID, err := uuid.Parse(strings.TrimPrefix(msg.Channel, controlCloseAccountFmt))
+		if err != nil {
+			slog.Error("failed to parse account ID from control channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		closed := s.manager.CloseAccountStreams(accountID)
+		slog.Debug("SSE subscriber closed account streams",
+			"account_id", accountID, "streams_closed", closed)
+
+	case strings.HasPrefix(msg.Channel, controlSubscribeFmt):
+		accountID, triggerID, err := parseControlPair(msg.Channel, controlSubscribeFmt)
+		if err != nil {
+			slog.Error("failed to parse subscription control channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		updated := s.manager.SubscribeAccountToTrigger(accountID, triggerID)
+		slog.Debug("SSE subscriber subscribed account streams",
+			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
+
+	case strings.HasPrefix(msg.Channel, controlUnsubscribeFmt):
+		accountID, triggerID, err := parseControlPair(msg.Channel, controlUnsubscribeFmt)
+		if err != nil {
+			slog.Error("failed to parse subscription control channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		updated := s.manager.UnsubscribeAccountFromTrigger(accountID, triggerID)
+		slog.Debug("SSE subscriber unsubscribed account streams",
+			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
+
+	default:
+		slog.Warn("received message on unknown channel", "channel", msg.Channel)
+	}
+}
+
+// parseControlPair extracts the account and trigger IDs from a
+// {prefix}{account-uuid}:{trigger-uuid} control channel.
+func parseControlPair(channel, prefix string) (uuid.UUID, uuid.UUID, error) {
+	parts := strings.Split(strings.TrimPrefix(channel, prefix), ":")
+	if len(parts) != 2 {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("malformed control channel %q", channel)
 	}
 
-	slog.Warn("received message on unknown channel", "channel", msg.Channel)
+	accountID, err := uuid.Parse(parts[0])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("invalid account ID in control channel %q: %w", channel, err)
+	}
+
+	triggerID, err := uuid.Parse(parts[1])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("invalid trigger ID in control channel %q: %w", channel, err)
+	}
+
+	return accountID, triggerID, nil
 }
 
 // Stop stops the subscriber

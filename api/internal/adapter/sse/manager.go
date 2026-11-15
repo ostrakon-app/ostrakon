@@ -160,6 +160,38 @@ func (m *Manager) CloseAccountStreams(accountID uuid.UUID) int {
 	return len(owned)
 }
 
+// RefreshClientSubscriptions replaces a client's trigger subscriptions with the
+// given set and updates the trigger map. Returns false when the client is no
+// longer registered, so a caller that resolved the set before a disconnect does
+// not resurrect a subscription.
+func (m *Manager) RefreshClientSubscriptions(clientID string, triggers []uuid.UUID) bool {
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	clientVal, ok := m.clients.Load(clientID)
+	if !ok {
+		return false
+	}
+	client := clientVal.(*Client)
+
+	previous := client.setTriggers(triggers)
+	current := make(map[uuid.UUID]struct{}, len(triggers))
+	for _, triggerID := range triggers {
+		current[triggerID] = struct{}{}
+	}
+
+	for _, triggerID := range previous {
+		if _, ok := current[triggerID]; !ok {
+			m.unsubscribeFromTriggerLocked(clientID, triggerID)
+		}
+	}
+	for _, triggerID := range triggers {
+		m.subscribeToTriggerLocked(clientID, triggerID)
+	}
+
+	return true
+}
+
 // SubscribeAccountToTrigger subscribes every stream owned by the account to the
 // trigger and returns how many streams were updated. A trigger created while
 // the account is connected must reach the open streams, which resolved their

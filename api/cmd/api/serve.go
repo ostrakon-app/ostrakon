@@ -196,6 +196,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	var ssePublisher *sse.Publisher
 	var sseSubscriber *sse.Subscriber
 	var sseHandler *handler.SSEHandler
+	var streamControl *sse.ClusterStreams
 
 	if cfg.SSE.Enabled {
 		sseManager = sse.NewManager(cfg.SSE)
@@ -225,8 +226,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 		sseHandler = handler.NewSSEHandler(sseManager, triggerService, authorizationService)
 
-		// A deleted account's streams must not stay open.
-		authService.WithStreamRegistry(sseManager)
+		// Stream control is applied locally and broadcast to the other
+		// instances: a deleted account's streams must not stay open anywhere,
+		// and a trigger change must reach every instance's clients.
+		streamControl = sse.NewClusterStreams(sseManager, ssePublisher)
+		authService.WithStreamRegistry(streamControl)
 	}
 
 	// Start ingest worker after SSE broadcaster is configured to avoid race condition
@@ -245,8 +249,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
 	triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
-	if sseManager != nil {
-		triggerHandler.WithStreamSubscriptions(sseManager)
+	if streamControl != nil {
+		triggerHandler.WithStreamSubscriptions(streamControl)
 	}
 	eventHandler := handler.NewEventHandler(eventService)
 	sharingHandler := handler.NewSharingHandler(permissionService)

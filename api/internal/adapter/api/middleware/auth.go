@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -18,6 +19,10 @@ import (
 
 const (
 	AuthContextKey = "auth"
+
+	// denylistCheckTimeout bounds the revocation check so a slow cache cannot
+	// stall authentication; on timeout the account table is consulted instead.
+	denylistCheckTimeout = 100 * time.Millisecond
 )
 
 // AuthMiddleware handles JWT and API Key authentication
@@ -61,7 +66,7 @@ func (m *AuthMiddleware) Required() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authCtx, err := m.authenticate(c)
 		if err != nil {
-			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			return c.Status(authErrorStatus(err)).JSON(dto.ErrorResponse{
 				Error:   "unauthorized",
 				Message: err.Error(),
 			})
@@ -70,6 +75,15 @@ func (m *AuthMiddleware) Required() fiber.Handler {
 		c.Locals(AuthContextKey, authCtx)
 		return c.Next()
 	}
+}
+
+// authErrorStatus maps an authentication error to its HTTP status. A failed
+// credential is a 401; an unavailable revocation store is a 500.
+func authErrorStatus(err error) int {
+	if e, ok := err.(*fiber.Error); ok {
+		return e.Code
+	}
+	return fiber.StatusUnauthorized
 }
 
 // Optional returns a middleware that optionally authenticates
@@ -90,7 +104,7 @@ func (m *AuthMiddleware) RequireJWTOnly() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authCtx, err := m.authenticate(c)
 		if err != nil {
-			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			return c.Status(authErrorStatus(err)).JSON(dto.ErrorResponse{
 				Error:   "unauthorized",
 				Message: err.Error(),
 			})
@@ -140,16 +154,13 @@ func (m *AuthMiddleware) authenticateJWT(c *fiber.Ctx, token string) (*domain.Au
 	}
 
 	// A deleted account's JWTs stay cryptographically valid until they expire:
-	// the denylist is what revokes them. Fail open on a denylist error so a
-	// Redis outage does not lock every account out.
-	if m.denylist != nil {
-		denied, err := m.denylist.IsAccountDenied(c.Context(), claims.AccountID)
-		if err != nil {
-			slog.Warn("account denylist check failed, allowing token",
-				"error", err, "account_id", claims.AccountID)
-		} else if denied {
-			return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
-		}
+	// the denylist is what revokes them.
+	denied, err := m.isAccountDenied(c, claims.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if denied {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
 	}
 
 	return &domain.AuthContext{
@@ -168,7 +179,16 @@ func (m *AuthMiddleware) authenticateAPIKey(c *fiber.Ctx, key string) (*domain.A
 	if m.cache != nil {
 		cached, err := m.cache.GetAPIKey(c.Context(), hash)
 		if err == nil && cached != nil {
-			// Cache hit
+			// A cached key can outlive the deletion that purged the cache by a
+			// race: never trust a hit without the revocation check.
+			denied, err := m.isAccountDenied(c, cached.AccountID)
+			if err != nil {
+				return nil, err
+			}
+			if denied {
+				return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
+			}
+
 			return &domain.AuthContext{
 				AccountID: cached.AccountID,
 				Plan:      cached.Plan,
@@ -191,6 +211,18 @@ func (m *AuthMiddleware) authenticateAPIKey(c *fiber.Ctx, key string) (*domain.A
 	account, err := m.accountRepo.GetByID(c.Context(), apiKey.AccountID)
 	if err != nil || account == nil {
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "account not found")
+	}
+
+	// The account row was just read, so only the denylist can still revoke it:
+	// a deletion that raced this lookup purged the cache and denied the account
+	// after the read. Never re-cache a denied account.
+	denied, err := m.deniedByDenylist(c, apiKey.AccountID)
+	if err != nil {
+		// The row exists, so a cache failure cannot re-validate a deleted
+		// account on this path.
+		slog.Warn("account denylist check failed", "error", err, "account_id", apiKey.AccountID)
+	} else if denied {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
 	}
 
 	// Cache the result
@@ -230,6 +262,40 @@ func (m *AuthMiddleware) authenticateAPIKey(c *fiber.Ctx, key string) (*domain.A
 		AuthType:  domain.AuthTypeAPIKey,
 		Scopes:    apiKey.Scopes,
 	}, nil
+}
+
+// deniedByDenylist reports whether the account's credentials were revoked. A
+// nil denylist (no cache configured) never denies.
+func (m *AuthMiddleware) deniedByDenylist(c *fiber.Ctx, accountID uuid.UUID) (bool, error) {
+	if m.denylist == nil {
+		return false, nil
+	}
+
+	ctx, cancel := context.WithTimeout(c.Context(), denylistCheckTimeout)
+	defer cancel()
+
+	return m.denylist.IsAccountDenied(ctx, accountID)
+}
+
+// isAccountDenied is deniedByDenylist with a fallback to the account table when
+// the denylist is unreachable. A missing row means the account was deleted, so
+// a cache outage never re-validates a deleted account's credentials.
+func (m *AuthMiddleware) isAccountDenied(c *fiber.Ctx, accountID uuid.UUID) (bool, error) {
+	if m.denylist != nil {
+		denied, err := m.deniedByDenylist(c, accountID)
+		if err == nil {
+			return denied, nil
+		}
+		slog.Warn("account denylist check failed, falling back to the account table",
+			"error", err, "account_id", accountID)
+	}
+
+	account, err := m.accountRepo.GetByID(c.Context(), accountID)
+	if err != nil {
+		return false, fiber.NewError(fiber.StatusInternalServerError, "authentication unavailable")
+	}
+
+	return account == nil, nil
 }
 
 // GetAuthContext retrieves the auth context from the request

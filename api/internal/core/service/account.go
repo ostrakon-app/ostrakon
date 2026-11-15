@@ -5,11 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/core/port"
 )
+
+// revocationTimeout bounds the best-effort credential revocation that follows
+// an account deletion.
+const revocationTimeout = 5 * time.Second
 
 // ErrAccountOwnsSharedTenant is returned when the account owns a tenant that
 // still has other members. Deleting the account would silently destroy their
@@ -60,9 +65,11 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, os
 	// live: purge the cached API keys, deny the unexpired JWTs, and close the
 	// open SSE streams. The deletion is committed, so these are best-effort and
 	// never turn into a failure — each error is logged instead. The context is
-	// detached from the request: a client hanging up must not leave credentials
-	// valid behind it.
-	revokeCtx := context.WithoutCancel(ctx)
+	// detached from the request — a client hanging up must not leave credentials
+	// valid behind it — but bounded, so a hung cache cannot stall the response.
+	revokeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationTimeout)
+	defer cancel()
+
 	if s.apiKeyCache != nil {
 		if err := s.apiKeyCache.InvalidateAPIKeysByAccount(revokeCtx, accountID); err != nil {
 			slog.Error("failed to invalidate cached API keys of deleted account",

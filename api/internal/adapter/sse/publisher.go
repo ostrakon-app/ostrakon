@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -18,6 +19,13 @@ import (
 const (
 	channelPrefix     = "sse:events:"
 	channelTriggerFmt = channelPrefix + "trigger:"
+
+	// Control channels carry stream management commands instead of events. The
+	// payload is empty: the channel itself carries the command.
+	controlChannelPrefix   = "sse:control:"
+	controlCloseAccountFmt = controlChannelPrefix + "close-account:"
+	controlSubscribeFmt    = controlChannelPrefix + "subscribe:"
+	controlUnsubscribeFmt  = controlChannelPrefix + "unsubscribe:"
 )
 
 // Publisher publishes events to Redis Pub/Sub for cross-instance distribution
@@ -204,6 +212,38 @@ func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain
 	}
 
 	slog.Debug("published aggregated batch to Redis", "events", len(events), "triggers", len(byTrigger))
+	return nil
+}
+
+// PublishCloseAccountStreams asks every instance to close the account's
+// streams. A deletion handled by one instance must not leave the account's
+// streams open on the others.
+func (p *Publisher) PublishCloseAccountStreams(ctx context.Context, accountID uuid.UUID) error {
+	return p.publishControl(ctx, controlCloseAccountFmt+accountID.String())
+}
+
+// PublishSubscribeAccountToTrigger asks every instance to subscribe the
+// account's streams to the trigger.
+func (p *Publisher) PublishSubscribeAccountToTrigger(ctx context.Context, accountID, triggerID uuid.UUID) error {
+	return p.publishControl(ctx, controlSubscribeFmt+accountID.String()+":"+triggerID.String())
+}
+
+// PublishUnsubscribeAccountFromTrigger asks every instance to unsubscribe the
+// account's streams from the trigger.
+func (p *Publisher) PublishUnsubscribeAccountFromTrigger(ctx context.Context, accountID, triggerID uuid.UUID) error {
+	return p.publishControl(ctx, controlUnsubscribeFmt+accountID.String()+":"+triggerID.String())
+}
+
+func (p *Publisher) publishControl(ctx context.Context, channel string) error {
+	if p.IsDegraded() {
+		slog.Debug("SSE publisher in degraded mode, skipping control publish", "channel", channel)
+		return nil
+	}
+
+	if err := p.redis.Publish(ctx, channel, "").Err(); err != nil {
+		return fmt.Errorf("failed to publish SSE control message: %w", err)
+	}
+
 	return nil
 }
 

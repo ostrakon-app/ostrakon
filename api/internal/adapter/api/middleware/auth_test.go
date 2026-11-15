@@ -6,14 +6,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	goredis "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	redisadapter "github.com/hoka/becounted/internal/adapter/storage/redis"
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
 	"github.com/hoka/becounted/internal/testing/testutil"
 )
@@ -70,13 +74,33 @@ func TestRequireScopeForTrigger_ForbiddenNamesRequiredScope(t *testing.T) {
 // newJWTTestMiddleware builds an auth middleware with a real JWT service and
 // mock repositories, so tokens can be generated and presented end to end.
 func newJWTTestMiddleware() (*middleware.AuthMiddleware, *service.JWTService) {
+	auth, jwtService, _, _ := newJWTTestMiddlewareWithRepos()
+	return auth, jwtService
+}
+
+// newJWTTestMiddlewareWithRepos also exposes the mock repositories, for tests
+// that need to seed accounts or API keys.
+func newJWTTestMiddlewareWithRepos() (*middleware.AuthMiddleware, *service.JWTService, *mock.MockAccountRepository, *mock.MockAPIKeyRepository) {
 	cfg := config.AuthConfig{
 		JWTSecret: "test-jwt-secret-at-least-32-bytes-long",
 		JWTExpiry: 15 * time.Minute,
 	}
 	jwtService := service.NewJWTService(cfg)
-	auth := middleware.NewAuthMiddleware(jwtService, mock.NewMockAPIKeyRepository(), mock.NewMockAccountRepository())
-	return auth, jwtService
+	accountRepo := mock.NewMockAccountRepository()
+	apiKeyRepo := mock.NewMockAPIKeyRepository()
+	auth := middleware.NewAuthMiddleware(jwtService, apiKeyRepo, accountRepo)
+	return auth, jwtService, accountRepo, apiKeyRepo
+}
+
+// newRedisTestCache wires the real cache adapter to an in-memory Redis.
+func newRedisTestCache(t *testing.T) *redisadapter.Cache {
+	t.Helper()
+
+	mr := miniredis.RunT(t)
+	client := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+
+	return redisadapter.NewCache(client)
 }
 
 func bearerRequest(t *testing.T, path, token string) *http.Request {
@@ -128,9 +152,12 @@ func TestAuthMiddleware_Required_AccountDenylist(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusOK, resp)
 	})
 
-	t.Run("fails open when the denylist is unavailable", func(t *testing.T) {
-		auth, jwtService := newJWTTestMiddleware()
-		token, err := jwtService.Generate(uuid.New(), domain.PlanFree)
+	t.Run("falls back to the account table when the denylist is unavailable", func(t *testing.T) {
+		auth, jwtService, accountRepo, _ := newJWTTestMiddlewareWithRepos()
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		token, err := jwtService.Generate(account.ID, domain.PlanFree)
 		require.NoError(t, err)
 
 		denylist := mock.NewMockCredentialCache()
@@ -144,6 +171,138 @@ func TestAuthMiddleware_Required_AccountDenylist(t *testing.T) {
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusOK, resp)
+	})
+
+	t.Run("rejects a deleted account when the denylist is unavailable", func(t *testing.T) {
+		auth, jwtService, _, _ := newJWTTestMiddlewareWithRepos()
+		// The account row is gone: the denylist is down, so the table is the
+		// only source of truth and it says the account was deleted.
+		token, err := jwtService.Generate(uuid.New(), domain.PlanFree)
+		require.NoError(t, err)
+
+		denylist := mock.NewMockCredentialCache()
+		denylist.IsAccountDeniedErr = context.DeadlineExceeded
+		auth.WithAccountDenylist(denylist)
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		resp := ta.PerformRequestNoError(bearerRequest(t, "/me", token))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+
+	t.Run("returns 500 when neither the denylist nor the account table answers", func(t *testing.T) {
+		auth, jwtService, accountRepo, _ := newJWTTestMiddlewareWithRepos()
+		accountRepo.GetByIDErr = context.DeadlineExceeded
+
+		token, err := jwtService.Generate(uuid.New(), domain.PlanFree)
+		require.NoError(t, err)
+
+		denylist := mock.NewMockCredentialCache()
+		denylist.IsAccountDeniedErr = context.DeadlineExceeded
+		auth.WithAccountDenylist(denylist)
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		resp := ta.PerformRequestNoError(bearerRequest(t, "/me", token))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusInternalServerError, resp)
+	})
+}
+
+// TestAuthMiddleware_Required_APIKeyDenylist covers API-key revocation: a cache
+// hit outlives the deletion that purged the cache, and a lookup that raced the
+// purge must not re-cache a denied account.
+func TestAuthMiddleware_Required_APIKeyDenylist(t *testing.T) {
+	const rawKey = "sk_test_api_key"
+
+	t.Run("rejects a cached key of a denied account", func(t *testing.T) {
+		auth, _, _, _ := newJWTTestMiddlewareWithRepos()
+		cache := newRedisTestCache(t)
+		auth.WithCache(cache).WithAccountDenylist(cache)
+
+		accountID := uuid.New()
+		hash := service.HashSHA256(rawKey)
+		require.NoError(t, cache.SetAPIKey(context.Background(), hash, &redisadapter.CachedAPIKey{
+			ID: "key-id", AccountID: accountID, Plan: domain.PlanFree,
+		}))
+		require.NoError(t, cache.DenyAccount(context.Background(), accountID, time.Minute))
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		req := testutil.NewGetRequest("/me")
+		req.Header.Set("X-API-Key", rawKey)
+		resp := ta.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+
+	t.Run("does not re-cache the key of a denied account", func(t *testing.T) {
+		auth, _, accountRepo, apiKeyRepo := newJWTTestMiddlewareWithRepos()
+		cache := newRedisTestCache(t)
+		auth.WithCache(cache).WithAccountDenylist(cache)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		hash := service.HashSHA256(rawKey)
+		require.NoError(t, apiKeyRepo.Create(context.Background(),
+			domain.NewAPIKey(account.ID, "test", nil, "key-id", hash)))
+		// The deletion raced this lookup: the account row is still readable but
+		// the account is already denied.
+		require.NoError(t, cache.DenyAccount(context.Background(), account.ID, time.Minute))
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		req := testutil.NewGetRequest("/me")
+		req.Header.Set("X-API-Key", rawKey)
+		resp := ta.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+
+		// The cache write is asynchronous: poll so a regression is caught.
+		for i := 0; i < 10; i++ {
+			cached, err := cache.GetAPIKey(context.Background(), hash)
+			require.NoError(t, err)
+			require.Nil(t, cached, "a denied account's key must not be re-cached")
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+
+	t.Run("accepts and caches the key of an active account", func(t *testing.T) {
+		auth, _, accountRepo, apiKeyRepo := newJWTTestMiddlewareWithRepos()
+		cache := newRedisTestCache(t)
+		auth.WithCache(cache).WithAccountDenylist(cache)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		hash := service.HashSHA256(rawKey)
+		require.NoError(t, apiKeyRepo.Create(context.Background(),
+			domain.NewAPIKey(account.ID, "test", nil, "key-id", hash)))
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		req := testutil.NewGetRequest("/me")
+		req.Header.Set("X-API-Key", rawKey)
+		resp := ta.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		require.Eventually(t, func() bool {
+			cached, err := cache.GetAPIKey(context.Background(), hash)
+			return err == nil && cached != nil
+		}, time.Second, 10*time.Millisecond, "an active account's key must be cached")
 	})
 }
 

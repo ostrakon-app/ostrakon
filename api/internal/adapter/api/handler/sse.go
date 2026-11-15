@@ -64,11 +64,8 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 	// granted, and tenant-owned through membership. An account with no
 	// accessible trigger subscribes to nothing — the empty list is never
 	// expanded into a wildcard over all triggers.
-	triggerIDs, err := h.authzService.GetAccessibleTriggerIDs(
-		c.Context(),
-		service.NewAuthSubjectFromContext(auth),
-		domain.ActionStats,
-	)
+	subject := service.NewAuthSubjectFromContext(auth)
+	triggerIDs, err := h.authzService.GetAccessibleTriggerIDs(c.Context(), subject, domain.ActionStats)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "internal_error",
@@ -76,7 +73,13 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 		})
 	}
 
-	return h.streamEvents(c, &auth.AccountID, triggerIDs)
+	// Resolved again once the client is registered: a trigger created in
+	// between would otherwise be missing from the stream.
+	refresh := func() ([]uuid.UUID, error) {
+		return h.authzService.GetAccessibleTriggerIDs(c.Context(), subject, domain.ActionStats)
+	}
+
+	return h.streamEvents(c, &auth.AccountID, triggerIDs, refresh)
 }
 
 // StreamTrigger handles GET /api/v1/events/stream/:id
@@ -135,7 +138,7 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 		})
 	}
 
-	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID})
+	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil)
 }
 
 // StreamPublic handles GET /api/v1/public/events/stream/:id
@@ -176,7 +179,7 @@ func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
 	}
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{triggerID})
+	return h.streamEvents(c, nil, []uuid.UUID{triggerID}, nil)
 }
 
 // StreamPublicBySlug handles GET /api/v1/public/events/stream/trigger/:slug
@@ -221,11 +224,11 @@ func (h *SSEHandler) StreamPublicBySlug(c *fiber.Ctx) error {
 	)
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID})
+	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID}, nil)
 }
 
 // streamEvents establishes an SSE connection and streams events
-func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID) error {
+func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID, refresh func() ([]uuid.UUID, error)) error {
 	// Create SSE client
 	client := sse.NewClient(accountID, triggers, h.manager.Config().ClientBufferSize)
 
@@ -241,6 +244,19 @@ func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers [
 			Error:   "connection_failed",
 			Message: "failed to establish SSE connection",
 		})
+	}
+
+	// A trigger created between the resolution and the registration would be
+	// missing from the stream: re-resolve now that the client is registered and
+	// apply the difference.
+	if refresh != nil {
+		if refreshed, err := refresh(); err != nil {
+			slog.Warn("failed to refresh SSE subscriptions after registration",
+				"error", err, "client_id", client.ID())
+		} else {
+			h.manager.RefreshClientSubscriptions(client.ID(), refreshed)
+			triggers = refreshed
+		}
 	}
 
 	// Set SSE headers
@@ -267,11 +283,7 @@ func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers [
 
 		for {
 			select {
-			case msg, ok := <-client.Messages():
-				if !ok {
-					// Channel closed, client disconnected
-					return
-				}
+			case msg := <-client.Messages():
 				// Write SSE event
 				fmt.Fprintf(w, "event: event\ndata: %s\n\n", msg)
 				if err := w.Flush(); err != nil {
