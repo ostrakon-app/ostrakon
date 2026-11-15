@@ -19,6 +19,8 @@ import {
   PublicTriggerDetailsPage,
   SettingsPage,
   CreateKeyPage,
+  OrganizationsPage,
+  OrganizationPage,
   AcceptInvitationPage,
   DocsPage,
 } from './presentation/pages';
@@ -73,6 +75,10 @@ function App() {
           <Route path="/trigger/:id/settings" element={<AppShell><PrivateRoute><TriggerSettingsPage /></PrivateRoute></AppShell>} />
           <Route path="/group/:id" element={<AppShell><PrivateRoute><GroupDetailsPage /></PrivateRoute></AppShell>} />
           <Route path="/group/:id/settings" element={<AppShell><PrivateRoute><GroupSettingsPage /></PrivateRoute></AppShell>} />
+
+          {/* Organizations */}
+          <Route path="/orgs" element={<AppShell><PrivateRoute><OrganizationsPage /></PrivateRoute></AppShell>} />
+          <Route path="/orgs/:id" element={<AppShell><PrivateRoute><OrganizationPage /></PrivateRoute></AppShell>} />
 
           {/* Modal Routes */}
           <Route path="/create-key" element={<PrivateRoute><CreateKeyPage /></PrivateRoute>} />

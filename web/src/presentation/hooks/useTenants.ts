@@ -1,10 +1,12 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
 import {
   CreateTenantRequest,
   UpdateTenantRequest,
   DeleteTenantRequest,
   CreateTenantInvitationRequest,
   UpdateMemberRoleRequest,
+  Tenant,
+  TenantRole,
 } from '../../domain/entities/Tenant';
 import { tenantApi } from '../../infrastructure/api/tenantApi';
 
@@ -17,6 +19,47 @@ export function useTenants() {
     queryKey: TENANTS_QUERY_KEY,
     queryFn: () => tenantApi.list(),
   });
+}
+
+export interface TenantOverview {
+  tenant: Tenant;
+  role?: TenantRole;
+  memberCount?: number;
+}
+
+// Enriches the tenant list with the caller's role and member count. The list
+// endpoint only returns tenant metadata, so this composes `useTenant` and
+// `useTenantMembers` (same query keys) in parallel for each tenant.
+export function useTenantsOverview() {
+  const tenantsQuery = useTenants();
+  const tenants = tenantsQuery.data ?? [];
+
+  const roleQueries = useQueries({
+    queries: tenants.map((tenant) => ({
+      queryKey: ['tenant', tenant.id],
+      queryFn: () => tenantApi.get(tenant.id),
+      enabled: !!tenant.id,
+    })),
+  });
+
+  const memberQueries = useQueries({
+    queries: tenants.map((tenant) => ({
+      queryKey: ['tenantMembers', tenant.id],
+      queryFn: () => tenantApi.listMembers(tenant.id),
+      enabled: !!tenant.id,
+    })),
+  });
+
+  const overview: TenantOverview[] = tenants.map((tenant, index) => ({
+    tenant,
+    role: roleQueries[index]?.data?.role,
+    memberCount: memberQueries[index]?.data?.length,
+  }));
+
+  return {
+    ...tenantsQuery,
+    overview,
+  };
 }
 
 export function useTenant(tenantId: string) {
@@ -57,8 +100,10 @@ export function useDeleteTenant() {
   return useMutation({
     mutationFn: ({ tenantId, data }: { tenantId: string; data?: DeleteTenantRequest }) =>
       tenantApi.delete(tenantId, data),
-    onSuccess: () => {
+    onSuccess: (_, { tenantId }) => {
       queryClient.invalidateQueries({ queryKey: TENANTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['tenantMembers', tenantId] });
     },
   });
 }
@@ -102,8 +147,10 @@ export function useLeaveTenant() {
 
   return useMutation({
     mutationFn: (tenantId: string) => tenantApi.leave(tenantId),
-    onSuccess: () => {
+    onSuccess: (_, tenantId) => {
       queryClient.invalidateQueries({ queryKey: TENANTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] });
+      queryClient.invalidateQueries({ queryKey: ['tenantMembers', tenantId] });
     },
   });
 }
@@ -115,6 +162,9 @@ export function useTenantInvitationPreview(token: string) {
     queryKey: ['tenantInvitationPreview', token],
     queryFn: () => tenantApi.previewInvitation(token),
     enabled: !!token,
+    // A 404 means the token belongs to a trigger invitation (or is invalid);
+    // retrying only delays the fallback UI.
+    retry: false,
   });
 }
 

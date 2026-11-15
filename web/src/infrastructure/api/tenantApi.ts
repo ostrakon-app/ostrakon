@@ -42,6 +42,7 @@ interface APITenantInvitationResponse {
   id: string;
   tenant_id: string;
   token: string;
+  token_preview?: string;
   role: TenantRole;
   created_at: string;
   created_by: string;
@@ -88,6 +89,7 @@ const mapInvitationToDomain = (api: APITenantInvitationResponse): TenantInvitati
   id: api.id,
   tenantId: api.tenant_id,
   token: api.token,
+  tokenPreview: api.token_preview,
   role: api.role,
   createdAt: api.created_at,
   createdBy: api.created_by,
@@ -169,7 +171,10 @@ export const tenantApi = {
 
   // Preview invitation (public, no auth required)
   previewInvitation: async (token: string): Promise<TenantInvitationPreview> => {
-    const response = await httpClient.get<APIInvitationPreviewResponse>(`/tenants/invitations/${token}`);
+    const response = await httpClient.get<APIInvitationPreviewResponse>(
+      `/tenants/invitations/${token}`,
+      true
+    );
     return mapInvitationPreviewToDomain(response);
   },
 

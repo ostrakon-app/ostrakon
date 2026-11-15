@@ -1,0 +1,136 @@
+{
+  "title": "Organisations",
+  "subtitle": "Les organisations partagent des triggers, des groupes et des clés API entre leurs membres.",
+  "empty": "Vous n'êtes encore membre d'aucune organisation.",
+  "loading": "Chargement...",
+  "create": {
+    "namePlaceholder": "Nom de la nouvelle organisation",
+    "submit": "Créer",
+    "success": "Organisation créée",
+    "error": "Échec de la création de l'organisation"
+  },
+  "list": {
+    "organization": "Organisation",
+    "role": "Votre rôle",
+    "members": "Membres",
+    "created": "Créée"
+  },
+  "roles": {
+    "owner": "Propriétaire",
+    "admin": "Admin",
+    "member": "Membre",
+    "viewer": "Lecteur"
+  },
+  "detail": {
+    "membersCount_one": "{{count}} membre",
+    "membersCount_other": "{{count}} membres",
+    "tabs": {
+      "members": "Membres",
+      "invitations": "Invitations",
+      "settings": "Paramètres"
+    }
+  },
+  "members": {
+    "intro": "Ajoutez des personnes avec un lien d'invitation. Il porte un rôle et une expiration.",
+    "createInvite": "Créer un lien d'invitation",
+    "readOnly": "Seuls les propriétaires et les admins peuvent inviter des personnes ou changer les rôles.",
+    "columns": {
+      "member": "Membre",
+      "role": "Rôle",
+      "joined": "Rejoint"
+    },
+    "you": "Vous",
+    "removeTitle": "Retirer le membre",
+    "removeConsequence": "Ce membre perdra l'accès à l'organisation et à ses triggers.",
+    "removeSuccess": "Membre retiré",
+    "removeError": "Échec du retrait du membre",
+    "roleSuccess": "Rôle mis à jour",
+    "roleError": "Échec de la mise à jour du rôle"
+  },
+  "invitations": {
+    "role": "Rôle",
+    "expiryOptions": {
+      "1day": "Expire dans 1 jour",
+      "7days": "Expire dans 7 jours",
+      "30days": "Expire dans 30 jours"
+    },
+    "create": "Créer un lien d'invitation",
+    "createSuccess": "Lien d'invitation créé",
+    "createError": "Échec de la création du lien d'invitation",
+    "createdTitle": "Lien d'invitation créé",
+    "copy": "Copier le lien",
+    "copied": "Lien copié",
+    "notice": "Toute personne disposant de ce lien peut l'accepter jusqu'à son expiration. Partagez-le via un canal de confiance.",
+    "columns": {
+      "link": "Lien d'invitation",
+      "role": "Rôle",
+      "status": "Statut",
+      "expires": "Expire"
+    },
+    "status": {
+      "active": "Actif",
+      "used": "Utilisé",
+      "expired": "Expiré"
+    },
+    "revoke": "Révoquer l'invitation",
+    "revokeTitle": "Révoquer l'invitation",
+    "revokeConsequence": "Ce lien d'invitation cessera de fonctionner. Les personnes qui l'ont déjà accepté conservent leur accès.",
+    "revokeSuccess": "Invitation révoquée",
+    "revokeError": "Échec de la révocation de l'invitation",
+    "empty": "Aucun lien d'invitation."
+  },
+  "settings": {
+    "general": "Général",
+    "name": "Nom",
+    "description": "Description",
+    "tenantId": "ID du tenant",
+    "slug": "Slug",
+    "save": "Enregistrer",
+    "saveSuccess": "Organisation mise à jour",
+    "saveError": "Échec de la mise à jour de l'organisation",
+    "membership": "Votre adhésion",
+    "yourRole": "Votre rôle",
+    "leave": "Quitter l'organisation",
+    "leaveTitle": "Quitter l'organisation",
+    "leaveConsequence": "Vous perdrez l'accès à cette organisation et à ses triggers.",
+    "leaveSuccess": "Vous avez quitté l'organisation",
+    "leaveError": "Échec pour quitter l'organisation",
+    "ownerCannotLeave": "Les propriétaires ne peuvent pas quitter l'organisation. Transférez la propriété ou supprimez d'abord l'organisation.",
+    "transfer": {
+      "title": "Transférer un trigger",
+      "description": "Déplacez l'un de vos triggers personnels dans cette organisation.",
+      "select": "Sélectionner un trigger",
+      "submit": "Transférer vers l'organisation",
+      "success": "Trigger transféré",
+      "error": "Échec du transfert du trigger",
+      "empty": "Vous n'avez aucun trigger à transférer."
+    },
+    "danger": "Zone de danger",
+    "delete": "Supprimer l'organisation",
+    "deleteTitle": "Supprimer l'organisation",
+    "deleteConsequence": "Supprimer l'organisation retire ses membres et ses invitations. Ses triggers reviennent à votre compte.",
+    "deleteSuccess": "Organisation supprimée",
+    "deleteError": "Échec de la suppression de l'organisation",
+    "deleteConfirm": "Supprimer"
+  },
+  "invite": {
+    "title": "Vous êtes invité",
+    "subtitle": "{{name}} vous invite à rejoindre en tant que {{role}}.",
+    "organization": "Organisation",
+    "role": "Rôle",
+    "expires": "Expire",
+    "accept": "Accepter l'invitation",
+    "decline": "Refuser",
+    "successTitle": "Vous êtes membre",
+    "successBody": "Vous êtes maintenant membre de {{name}}.",
+    "openOrganization": "Ouvrir l'organisation",
+    "errorTitle": "Invitation indisponible",
+    "errorExpired": "Cette invitation a expiré.",
+    "errorUsed": "Cette invitation a déjà été utilisée.",
+    "errorAlreadyMember": "Vous êtes déjà membre de cette organisation.",
+    "errorNotLoggedIn": "Vous devez vous connecter pour accepter cette invitation.",
+    "errorGeneric": "Échec de l'acceptation de cette invitation. Réessayez.",
+    "logIn": "Se connecter",
+    "goBack": "Retour"
+  }
+}

@@ -30,6 +30,7 @@ export interface TenantInvitation {
   id: string;
   tenantId: string;
   token: string;
+  tokenPreview?: string;
   role: TenantRole;
   createdAt: string;
   createdBy: string;

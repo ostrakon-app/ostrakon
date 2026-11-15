@@ -1,25 +1,37 @@
-import { CheckCircle2, AlertCircle, Mail } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle2, Mail } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../../stores/authStore';
-import { Button } from '../../components/ui/Button';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Button, Spinner } from '@/presentation/components/ui';
+import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { useAcceptInvitation } from '../../hooks/useInvitations';
+import { useAcceptTenantInvitation, useTenantInvitationPreview } from '../../hooks/useTenants';
+import { useAuthStore } from '../../stores/authStore';
 
-type AcceptState = 'loading' | 'ready' | 'accepting' | 'success' | 'error';
+type AcceptState = 'ready' | 'accepting' | 'success' | 'error';
+type ErrorKind = 'expired' | 'used' | 'alreadyMember' | 'notLoggedIn' | 'generic';
 
-export const AcceptInvitationPage: React.FC = () => {
-  const { token } = useParams<{ token: string }>();
-  const navigate = useNavigate();
+const deriveErrorKind = (message: string): ErrorKind => {
+  if (message.includes('expired')) return 'expired';
+  if (message.includes('used')) return 'used';
+  if (message.includes('already')) return 'alreadyMember';
+  if (message.includes('Session expired')) return 'notLoggedIn';
+  return 'generic';
+};
+
+const isNotFound = (message: string): boolean => message.toLowerCase().includes('not found');
+
+// Trigger-sharing invitations still land on /invitations/:token but have no
+// preview endpoint. When the tenant preview 404s we fall back to this card.
+const TriggerInvitationCard: React.FC<{ token: string }> = ({ token }) => {
   const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  const accessToken = useAuthStore((state) => state.accessToken);
   const acceptInvitation = useAcceptInvitation();
   const [state, setState] = useState<AcceptState>('ready');
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleAccept = async () => {
-    if (!token) return;
-
-    const accessToken = useAuthStore.getState().accessToken;
     if (!accessToken) {
       navigate(`/auth/login?redirect=/invitations/${token}`);
       return;
@@ -30,45 +42,32 @@ export const AcceptInvitationPage: React.FC = () => {
       await acceptInvitation.mutateAsync(token);
       setState('success');
     } catch (error) {
-      setState('error');
-      if (error instanceof Error) {
-        if (error.message.includes('expired') || error.message.includes('used')) {
-          setErrorMessage(t('invitation.error.expiredOrUsed'));
-        } else if (error.message.includes('Session expired')) {
-          navigate(`/auth/login?redirect=/invitations/${token}`);
-          return;
-        } else {
-          setErrorMessage(t('invitation.error.failed'));
-        }
-      } else {
-        setErrorMessage(t('invitation.error.unexpected'));
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('Session expired')) {
+        navigate(`/auth/login?redirect=/invitations/${token}`);
+        return;
       }
+      setState('error');
+      setErrorMessage(
+        message.includes('expired') || message.includes('used')
+          ? t('invitation.error.expiredOrUsed')
+          : t('invitation.error.failed'),
+      );
     }
   };
 
-  const handleGoToDashboard = () => {
-    navigate('/dashboard');
-  };
-
-  const handleGoToLogin = () => {
-    navigate('/login');
-  };
-
-  // Render based on state
   if (state === 'success') {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="w-full max-w-md text-center space-y-6">
-          <div className="flex items-center justify-center size-20 mx-auto rounded-full bg-success/10 text-success">
-            <CheckCircle2 className="w-8 h-8" />
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-success/10 text-success">
+            <CheckCircle2 className="h-8 w-8" />
           </div>
           <div>
-            <h1 className="text-text-primary text-2xl font-bold mb-2">{t('invitation.accepted.title')}</h1>
-            <p className="text-text-secondary">
-              {t('invitation.accepted.description')}
-            </p>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invitation.accepted.title')}</h1>
+            <p className="text-text-secondary">{t('invitation.accepted.description')}</p>
           </div>
-          <Button variant="primary" onClick={handleGoToDashboard} fullWidth>
+          <Button variant="primary" fullWidth onClick={() => navigate('/dashboard')}>
             {t('actions.goToDashboard')}
           </Button>
         </div>
@@ -78,22 +77,198 @@ export const AcceptInvitationPage: React.FC = () => {
 
   if (state === 'error') {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="w-full max-w-md text-center space-y-6">
-          <div className="flex items-center justify-center size-20 mx-auto rounded-full bg-error/10 text-error">
-            <AlertCircle className="w-8 h-8" />
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-error/10 text-error">
+            <AlertCircle className="h-8 w-8" />
           </div>
           <div>
-            <h1 className="text-text-primary text-2xl font-bold mb-2">{t('invitation.error.title')}</h1>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invitation.error.title')}</h1>
             <p className="text-text-secondary">{errorMessage}</p>
           </div>
-          <div className="flex gap-3">
-            <Button variant="ghost" onClick={() => navigate(-1)} className="flex-1">
-              {t('actions.goBack')}
+          <Button variant="ghost" fullWidth onClick={() => navigate('/')}>
+            {t('actions.goBack')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="w-full max-w-md space-y-6 text-center">
+        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Mail className="h-8 w-8" />
+        </div>
+        <div>
+          <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invitation.title')}</h1>
+          <p className="text-text-secondary">{t('invitation.description')}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="mb-1 text-xs text-text-muted">{t('invitation.invitationToken')}</p>
+          <p className="truncate font-mono text-sm text-text-primary">{token}</p>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="ghost" className="flex-1" onClick={() => navigate('/')}>
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            className="flex-1"
+            onClick={() => void handleAccept()}
+            isLoading={state === 'accepting'}
+          >
+            {t('actions.acceptInvitation')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const AcceptInvitationPage: React.FC = () => {
+  const { token } = useParams<{ token: string }>();
+  const navigate = useNavigate();
+  const { t } = useTranslation('organizations');
+  const { format: formatDate } = useDateFormatter();
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const preview = useTenantInvitationPreview(token ?? '');
+  const acceptInvitation = useAcceptTenantInvitation();
+
+  const [acceptState, setAcceptState] = useState<AcceptState>('ready');
+  const [errorKind, setErrorKind] = useState<ErrorKind>('generic');
+
+  const handleAccept = async () => {
+    if (!token) return;
+
+    if (!accessToken) {
+      setErrorKind('notLoggedIn');
+      setAcceptState('error');
+      return;
+    }
+
+    setAcceptState('accepting');
+    try {
+      await acceptInvitation.mutateAsync(token);
+      setAcceptState('success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('Session expired')) {
+        navigate(`/auth/login?redirect=/invitations/${token}`);
+        return;
+      }
+      setErrorKind(deriveErrorKind(message));
+      setAcceptState('error');
+    }
+  };
+
+  const errorText: Record<ErrorKind, string> = {
+    expired: t('invite.errorExpired'),
+    used: t('invite.errorUsed'),
+    alreadyMember: t('invite.errorAlreadyMember'),
+    notLoggedIn: t('invite.errorNotLoggedIn'),
+    generic: t('invite.errorGeneric'),
+  };
+
+  if (!token) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-error/10 text-error">
+            <AlertCircle className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invite.errorTitle')}</h1>
+            <p className="text-text-secondary">{t('invite.errorGeneric')}</p>
+          </div>
+          <Button variant="ghost" fullWidth onClick={() => navigate('/')}>
+            {t('invite.goBack')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (preview.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-muted">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (preview.isError) {
+    const message = preview.error?.message ?? '';
+    if (isNotFound(message)) {
+      return <TriggerInvitationCard token={token} />;
+    }
+
+    const kind = deriveErrorKind(message);
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-error/10 text-error">
+            <AlertCircle className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invite.errorTitle')}</h1>
+            <p className="text-text-secondary">{errorText[kind]}</p>
+          </div>
+          <Button variant="ghost" fullWidth onClick={() => navigate('/')}>
+            {t('invite.goBack')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (acceptState === 'success') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-success/10 text-success">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invite.successTitle')}</h1>
+            <p className="text-text-secondary">
+              {t('invite.successBody', { name: preview.data?.tenantName ?? '' })}
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => navigate(`/orgs/${preview.data?.tenantId ?? ''}`)}
+            fullWidth
+          >
+            {t('invite.openOrganization')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (acceptState === 'error') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-error/10 text-error">
+            <AlertCircle className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invite.errorTitle')}</h1>
+            <p className="text-text-secondary">{errorText[errorKind]}</p>
+          </div>
+          <div className="flex justify-center gap-3">
+            <Button variant="ghost" onClick={() => navigate('/')} className="flex-1">
+              {t('invite.goBack')}
             </Button>
-            {errorMessage.includes('logged in') && (
-              <Button variant="primary" onClick={handleGoToLogin} className="flex-1">
-                {t('actions.logIn')}
+            {errorKind === 'notLoggedIn' && (
+              <Button
+                variant="primary"
+                onClick={() => navigate(`/auth/login?redirect=/invitations/${token}`)}
+                className="flex-1"
+              >
+                {t('invite.logIn')}
               </Button>
             )}
           </div>
@@ -102,34 +277,58 @@ export const AcceptInvitationPage: React.FC = () => {
     );
   }
 
+  const invitation = preview.data;
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-md text-center space-y-6">
-        <div className="flex items-center justify-center size-20 mx-auto rounded-full bg-primary/10 text-primary">
-          <Mail className="w-8 h-8" />
-        </div>
-        <div>
-          <h1 className="text-text-primary text-2xl font-bold mb-2">{t('invitation.title')}</h1>
-          <p className="text-text-secondary">
-            {t('invitation.description')}
-          </p>
-        </div>
-        <div className="bg-surface rounded-xl border border-border p-4">
-          <p className="text-text-muted text-xs mb-1">{t('invitation.invitationToken')}</p>
-          <p className="text-text-primary font-mono text-sm truncate">{token}</p>
-        </div>
-        <div className="flex gap-3">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="flex-1">
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleAccept}
-            isLoading={state === 'accepting'}
-            className="flex-1"
-          >
-            {t('actions.acceptInvitation')}
-          </Button>
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="w-full max-w-md space-y-4">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="flex flex-col items-center gap-3 px-6 py-6 text-center">
+            <div className="flex size-14 items-center justify-center rounded-xl bg-primary text-primary-fg">
+              <Building2 className="h-7 w-7" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-text-primary">{t('invite.title')}</h1>
+              <p className="text-text-secondary">
+                {t('invite.subtitle', {
+                  name: invitation?.tenantName ?? '',
+                  role: invitation ? t(`roles.${invitation.role}`) : '',
+                })}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-border px-6 py-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-text-secondary">{t('invite.organization')}</span>
+              <span className="font-mono text-xs text-text-primary">{invitation?.tenantName}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-text-secondary">{t('invite.role')}</span>
+              <span className="font-mono text-xs text-text-primary">
+                {invitation ? t(`roles.${invitation.role}`) : ''}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-text-secondary">{t('invite.expires')}</span>
+              <span className="font-mono text-xs text-text-primary">
+                {invitation ? formatDate(invitation.expiresAt) : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-border px-6 py-3.5">
+            <Button variant="ghost" onClick={() => navigate('/')}>
+              {t('invite.decline')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleAccept()}
+              isLoading={acceptState === 'accepting'}
+            >
+              {t('invite.accept')}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

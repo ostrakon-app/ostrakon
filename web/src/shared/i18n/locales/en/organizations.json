@@ -1,0 +1,136 @@
+{
+  "title": "Organizations",
+  "subtitle": "Organizations share triggers, groups and API keys between members.",
+  "empty": "You are not a member of any organization yet.",
+  "loading": "Loading...",
+  "create": {
+    "namePlaceholder": "New organization name",
+    "submit": "Create",
+    "success": "Organization created",
+    "error": "Failed to create organization"
+  },
+  "list": {
+    "organization": "Organization",
+    "role": "Your role",
+    "members": "Members",
+    "created": "Created"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "member": "Member",
+    "viewer": "Viewer"
+  },
+  "detail": {
+    "membersCount_one": "{{count}} member",
+    "membersCount_other": "{{count}} members",
+    "tabs": {
+      "members": "Members",
+      "invitations": "Invitations",
+      "settings": "Settings"
+    }
+  },
+  "members": {
+    "intro": "Add people with an invite link. It carries a role and an expiry.",
+    "createInvite": "Create invite link",
+    "readOnly": "Only owners and admins can invite people or change roles.",
+    "columns": {
+      "member": "Member",
+      "role": "Role",
+      "joined": "Joined"
+    },
+    "you": "You",
+    "removeTitle": "Remove member",
+    "removeConsequence": "This member will lose access to the organization and its triggers.",
+    "removeSuccess": "Member removed",
+    "removeError": "Failed to remove member",
+    "roleSuccess": "Role updated",
+    "roleError": "Failed to update role"
+  },
+  "invitations": {
+    "role": "Role",
+    "expiryOptions": {
+      "1day": "Expires in 1 day",
+      "7days": "Expires in 7 days",
+      "30days": "Expires in 30 days"
+    },
+    "create": "Create invite link",
+    "createSuccess": "Invite link created",
+    "createError": "Failed to create invite link",
+    "createdTitle": "Invite link created",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "notice": "Anyone with this link can accept it until it expires. Share it through a channel you trust.",
+    "columns": {
+      "link": "Invite link",
+      "role": "Role",
+      "status": "Status",
+      "expires": "Expires"
+    },
+    "status": {
+      "active": "Active",
+      "used": "Used",
+      "expired": "Expired"
+    },
+    "revoke": "Revoke invitation",
+    "revokeTitle": "Revoke invitation",
+    "revokeConsequence": "This invite link will stop working. Anyone who already accepted keeps their access.",
+    "revokeSuccess": "Invitation revoked",
+    "revokeError": "Failed to revoke invitation",
+    "empty": "No invite links."
+  },
+  "settings": {
+    "general": "General",
+    "name": "Name",
+    "description": "Description",
+    "tenantId": "Tenant ID",
+    "slug": "Slug",
+    "save": "Save changes",
+    "saveSuccess": "Organization updated",
+    "saveError": "Failed to update organization",
+    "membership": "Your membership",
+    "yourRole": "Your role",
+    "leave": "Leave organization",
+    "leaveTitle": "Leave organization",
+    "leaveConsequence": "You will lose access to this organization and its triggers.",
+    "leaveSuccess": "You left the organization",
+    "leaveError": "Failed to leave organization",
+    "ownerCannotLeave": "Owners cannot leave. Transfer ownership or delete the organization first.",
+    "transfer": {
+      "title": "Transfer trigger",
+      "description": "Move one of your personal triggers into this organization.",
+      "select": "Select a trigger",
+      "submit": "Transfer to organization",
+      "success": "Trigger transferred",
+      "error": "Failed to transfer trigger",
+      "empty": "You have no triggers to transfer."
+    },
+    "danger": "Danger zone",
+    "delete": "Delete organization",
+    "deleteTitle": "Delete organization",
+    "deleteConsequence": "Deleting the organization removes its members and invitations. Its triggers move back to your account.",
+    "deleteSuccess": "Organization deleted",
+    "deleteError": "Failed to delete organization",
+    "deleteConfirm": "Delete"
+  },
+  "invite": {
+    "title": "You're invited",
+    "subtitle": "{{name}} invited you to join as {{role}}.",
+    "organization": "Organization",
+    "role": "Role",
+    "expires": "Expires",
+    "accept": "Accept invitation",
+    "decline": "Decline",
+    "successTitle": "You're in",
+    "successBody": "You are now a member of {{name}}.",
+    "openOrganization": "Open organization",
+    "errorTitle": "Invitation unavailable",
+    "errorExpired": "This invitation has expired.",
+    "errorUsed": "This invitation has already been used.",
+    "errorAlreadyMember": "You are already a member of this organization.",
+    "errorNotLoggedIn": "You need to log in to accept this invitation.",
+    "errorGeneric": "Failed to accept this invitation. Please try again.",
+    "logIn": "Log in",
+    "goBack": "Go back"
+  }
+}

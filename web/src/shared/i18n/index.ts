@@ -4,12 +4,14 @@ import enCommandPalette from './locales/en/commandPalette.json';
 import enCommon from './locales/en/common.json';
 import enDashboard from './locales/en/dashboard.json';
 import enDocs from './locales/en/docs.json';
+import enOrganizations from './locales/en/organizations.json';
 import enSettings from './locales/en/settings.json';
 import enTriggers from './locales/en/triggers.json';
 import frCommandPalette from './locales/fr/commandPalette.json';
 import frCommon from './locales/fr/common.json';
 import frDashboard from './locales/fr/dashboard.json';
 import frDocs from './locales/fr/docs.json';
+import frOrganizations from './locales/fr/organizations.json';
 import frSettings from './locales/fr/settings.json';
 import frTriggers from './locales/fr/triggers.json';
 
@@ -22,6 +24,7 @@ export const resources = {
     triggers: frTriggers,
     commandPalette: frCommandPalette,
     docs: frDocs,
+    organizations: frOrganizations,
   },
   en: {
     common: enCommon,
@@ -30,6 +33,7 @@ export const resources = {
     triggers: enTriggers,
     commandPalette: enCommandPalette,
     docs: enDocs,
+    organizations: enOrganizations,
   },
 } as const;
 
@@ -38,7 +42,7 @@ i18n.use(initReactI18next).init({
   lng: 'en',
   fallbackLng: 'en',
   defaultNS,
-  ns: ['common', 'settings', 'dashboard', 'triggers', 'commandPalette', 'docs'],
+  ns: ['common', 'settings', 'dashboard', 'triggers', 'commandPalette', 'docs', 'organizations'],
   interpolation: {
     escapeValue: false,
   },
