@@ -1622,7 +1622,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
                         "name": "filter",
                         "in": "query"
                     },
@@ -1897,7 +1897,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
                         "name": "filter",
                         "in": "query"
                     }
@@ -4661,8 +4661,8 @@ const docTemplate = `{
                         "type": "string"
                     },
                     "example": {
-                        "_source_ip": "string",
                         "count": "number",
+                        "page": "string",
                         "userId": "string"
                     }
                 },
@@ -5083,6 +5083,19 @@ const docTemplate = `{
                     "type": "string",
                     "example": "user-signups"
                 },
+                "owner_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_type": {
+                    "type": "string",
+                    "enum": [
+                        "account",
+                        "tenant",
+                        "system"
+                    ],
+                    "example": "account"
+                },
                 "public_quota": {
                     "$ref": "#/definitions/dto.PublicQuotaResponse"
                 },
@@ -5103,6 +5116,15 @@ const docTemplate = `{
                 "total_events": {
                     "type": "integer",
                     "example": 15234
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "tenant",
+                        "public"
+                    ],
+                    "example": "private"
                 }
             }
         },

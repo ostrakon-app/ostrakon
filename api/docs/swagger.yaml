@@ -400,8 +400,8 @@ definitions:
         additionalProperties:
           type: string
         example:
-          _source_ip: string
           count: number
+          page: string
           userId: string
         type: object
       total_events_analyzed:
@@ -702,6 +702,16 @@ definitions:
       name:
         example: user-signups
         type: string
+      owner_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      owner_type:
+        enum:
+        - account
+        - tenant
+        - system
+        example: account
+        type: string
       public_quota:
         $ref: '#/definitions/dto.PublicQuotaResponse'
       slug:
@@ -717,6 +727,13 @@ definitions:
       total_events:
         example: 15234
         type: integer
+      visibility:
+        enum:
+        - private
+        - tenant
+        - public
+        example: private
+        type: string
     type: object
   dto.UpdateGroupRequest:
     properties:
@@ -1849,7 +1866,7 @@ paths:
         in: query
         name: to
         type: string
-      - description: Filtre JSON sur les métadonnées
+      - description: Filtre JSON sur les métadonnées (clés réservées _* refusées)
         in: query
         name: filter
         type: string
@@ -2032,7 +2049,7 @@ paths:
         in: query
         name: interval
         type: string
-      - description: Filtre JSON sur les métadonnées
+      - description: Filtre JSON sur les métadonnées (clés réservées _* refusées)
         in: query
         name: filter
         type: string

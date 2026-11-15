@@ -80,6 +80,9 @@ func NewPublicQuotaResponse(quota *domain.PublicEventQuota) *PublicQuotaResponse
 type TriggerResponse struct {
 	ID                uuid.UUID            `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
 	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	OwnerType         string               `json:"owner_type" enums:"account,tenant,system" example:"account"`
+	OwnerID           uuid.UUID            `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Visibility        string               `json:"visibility" enums:"private,tenant,public" example:"private"`
 	Name              string               `json:"name" example:"user-signups"`
 	Slug              *string              `json:"slug,omitempty" example:"user-signups"`
 	Tags              []string             `json:"tags" example:"production,critical"`
@@ -103,6 +106,9 @@ func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota,
 	return &TriggerResponse{
 		ID:                trigger.ID,
 		AccountID:         trigger.AccountID,
+		OwnerType:         string(trigger.OwnerType),
+		OwnerID:           trigger.OwnerID,
+		Visibility:        string(trigger.Visibility),
 		Name:              trigger.Name,
 		Slug:              trigger.Slug,
 		Tags:              tags,
@@ -285,7 +291,7 @@ type UsageResponse struct {
 // MetadataSchemaResponse represents discovered metadata fields for a trigger's events
 type MetadataSchemaResponse struct {
 	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"_source_ip:string,userId:string,count:number"`
+	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
 	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
 }
 

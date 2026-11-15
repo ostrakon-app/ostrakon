@@ -110,6 +110,9 @@ func TestTriggerHandler_Get(t *testing.T) {
 
 		assert.Equal(t, trigger.ID, result.ID)
 		assert.Equal(t, trigger.Name, result.Name)
+		assert.Equal(t, "account", result.OwnerType)
+		assert.Equal(t, account.ID, result.OwnerID)
+		assert.Equal(t, "private", result.Visibility)
 	})
 
 	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
