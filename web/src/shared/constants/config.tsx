@@ -1,5 +1,19 @@
-import { MousePointerClick, Layers, Zap } from 'lucide-react';
-import React from 'react';
+import {
+  Bell,
+  Clock,
+  Cloud,
+  Cpu,
+  Database,
+  Folder,
+  Globe,
+  Heart,
+  Home,
+  Layers,
+  MousePointerClick,
+  Server,
+  Star,
+  Zap,
+} from 'lucide-react';
 
 export const API_CONFIG = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -11,6 +25,22 @@ export const AVAILABLE_COLORS = [
   { hex: '#22c55e', name: 'Green', tailwind: { text: 'text-green-400', bg: 'bg-green-500/20', stroke: '#4ade80' } },
   { hex: '#a855f7', name: 'Purple', tailwind: { text: 'text-purple-400', bg: 'bg-purple-500/20', stroke: '#c084fc' } },
   { hex: '#f59e0b', name: 'Amber', tailwind: { text: 'text-amber-400', bg: 'bg-amber-500/20', stroke: '#fbbf24' } },
+] as const;
+
+// 12 group icons for the icon picker (BEC-100)
+export const GROUP_ICONS = [
+  { value: 'folder', label: 'Folder', icon: <Folder className="size-4" /> },
+  { value: 'zap', label: 'Zap', icon: <Zap className="size-4" /> },
+  { value: 'globe', label: 'Globe', icon: <Globe className="size-4" /> },
+  { value: 'server', label: 'Server', icon: <Server className="size-4" /> },
+  { value: 'database', label: 'Database', icon: <Database className="size-4" /> },
+  { value: 'cpu', label: 'CPU', icon: <Cpu className="size-4" /> },
+  { value: 'cloud', label: 'Cloud', icon: <Cloud className="size-4" /> },
+  { value: 'home', label: 'Home', icon: <Home className="size-4" /> },
+  { value: 'bell', label: 'Bell', icon: <Bell className="size-4" /> },
+  { value: 'clock', label: 'Clock', icon: <Clock className="size-4" /> },
+  { value: 'heart', label: 'Heart', icon: <Heart className="size-4" /> },
+  { value: 'star', label: 'Star', icon: <Star className="size-4" /> },
 ] as const;
 
 export const TIME_RANGES = ['1h', '6h', '12h', '24h', '7d', '30d', '90d', '6m', '1y', 'custom'] as const;
@@ -55,9 +85,9 @@ export type ChartType = (typeof CHART_TYPES)[number];
 
 // Event mode configuration
 export const EVENT_MODES = [
-  { value: 'click' as const, icon: React.createElement(MousePointerClick, { className: 'w-4 h-4' }) },
-  { value: 'batch' as const, icon: React.createElement(Layers, { className: 'w-4 h-4' }) },
-  { value: 'both' as const, icon: React.createElement(Zap, { className: 'w-4 h-4' }) },
+  { value: 'click' as const, icon: <MousePointerClick className="size-4" /> },
+  { value: 'batch' as const, icon: <Layers className="size-4" /> },
+  { value: 'both' as const, icon: <Zap className="size-4" /> },
 ];
 
 export const MAX_BATCH_SIZE_MIN = 1;

@@ -11,3 +11,22 @@ export { MetadataFilterSelector } from './MetadataFilterSelector';
 export { TimeRangeSelector } from './TimeRangeSelector';
 export { Toggle } from './Toggle';
 export { Breadcrumbs } from './Breadcrumbs';
+
+// Shared UI primitives (BEC-100)
+export { Badge } from './Badge';
+export { Modal } from './Modal';
+export { ConfirmDialog } from './ConfirmDialog';
+export { Tabs } from './Tabs';
+export type { TabItem } from './Tabs';
+export { Skeleton } from './Skeleton';
+export { ErrorState } from './ErrorState';
+export { NotFound } from './NotFound';
+export { KpiCard } from './KpiCard';
+export { ColorPicker } from './ColorPicker';
+export type { ColorOption } from './ColorPicker';
+export { IconPicker } from './IconPicker';
+export type { IconOption } from './IconPicker';
+export { DataTable, SparklineCell } from './Table';
+export type { TableColumn, TableRow } from './Table';
+export { toast, toastError, toastSuccess } from './toast';
+export * from './charts';

@@ -208,7 +208,12 @@ export const CommandPalette: React.FC = () => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] bg-black/80 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('title')}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] bg-black/80 backdrop-blur-sm"
+    >
       <Command
         className="w-full max-w-lg bg-surface rounded-xl border border-border overflow-hidden"
         onKeyDown={(e) => {
