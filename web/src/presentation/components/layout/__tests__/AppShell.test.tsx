@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import '@/shared/i18n';
 import type { Account } from '@/domain/entities/Account';
 import { SSEConnectionState } from '@/domain/entities/SSEEvent';
@@ -160,6 +160,23 @@ describe('AppShell', () => {
 
     expect(tile.className).toContain('bg-primary');
     expect(tile.className).toContain('text-primary-fg');
+  });
+
+  it('opens the organizations page from the workspace switcher', () => {
+    const LocationProbe: React.FC = () => <div data-testid="location">{useLocation().pathname}</div>;
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AppShell>
+          <LocationProbe />
+        </AppShell>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Personal/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Manage organizations/i }));
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/orgs');
   });
 
   it.each([
