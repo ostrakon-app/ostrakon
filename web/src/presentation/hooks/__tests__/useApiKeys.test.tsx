@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { useApiKeys, useCreateApiKey, useDeleteApiKey, API_KEYS_QUERY_KEY } from '../useApiKeys';
+import { useApiKeys, useCreateApiKey, useDeleteApiKey } from '../useApiKeys';
 import { apiKeyRepository } from '@/infrastructure/repositories';
 import { APIKey, APIKeyCreatedResponse } from '@/domain/entities/ApiKey';
 

@@ -11,7 +11,7 @@ vi.mock('@/shared/themes', () => ({
   DEFAULT_THEME_ID: 'dark',
 }));
 
-import { getThemeById, applyTheme } from '@/shared/themes';
+import { applyTheme } from '@/shared/themes';
 
 beforeEach(() => {
   useThemeStore.setState({ themeId: 'dark' });

@@ -3,10 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { useHasManagePermission, useUserPermissions } from '../usePermissions';
 import { useAuthStore } from '../../stores/authStore';
-import { triggerRepository } from '@/infrastructure/repositories';
-import { eventRepository } from '@/infrastructure/repositories';
+import { eventRepository, triggerRepository } from '@/infrastructure/repositories';
 import { triggerAccessApi } from '@/infrastructure/api/triggerAccessApi';
-import { Trigger, TriggerWithStats } from '@/domain/entities/Trigger';
+import { Trigger } from '@/domain/entities/Trigger';
 import { TriggerAccess } from '@/domain/entities/TriggerAccess';
 
 // Mock repositories
@@ -70,18 +69,6 @@ const mockTrigger: Trigger = {
   totalEvents: 10,
   groupId: null,
 };
-
-const makeTriggerWithStats = (trigger: Trigger): TriggerWithStats => ({
-  ...trigger,
-  count: 0,
-  trend: [],
-  buckets: [],
-  totalTriggers: '0',
-  colorClass: '',
-  bgClass: '',
-  strokeColor: '',
-  icon: '',
-});
 
 const mockAccessList: TriggerAccess[] = [
   {

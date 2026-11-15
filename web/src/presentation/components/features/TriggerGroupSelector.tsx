@@ -1,4 +1,3 @@
-import { Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Group } from '../../../domain/entities/Group';

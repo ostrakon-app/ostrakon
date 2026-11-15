@@ -67,7 +67,7 @@ describe('enrichPublicTriggerWithStats', () => {
   });
 
   it('handles trigger without optional description', () => {
-    const { description, ...triggerNoDesc } = publicTrigger;
+    const { description: _description, ...triggerNoDesc } = publicTrigger;
     const result = enrichPublicTriggerWithStats(triggerNoDesc, buckets);
     expect(result.id).toBe('pub-1');
     expect(result.count).toBe(30);

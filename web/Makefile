@@ -1,4 +1,4 @@
-.PHONY: install build dev preview lint format typecheck clean docker-build help
+.PHONY: install build dev preview lint format typecheck test clean docker-build help
 
 # ==============================================================================
 # Variables
@@ -33,6 +33,9 @@ format: ## Format code
 
 typecheck: ## Run TypeScript type checking
 	$(PNPM) tsc --noEmit 2>/dev/null || echo "TypeScript check skipped"
+
+test: ## Run tests once (CI-friendly, no watch mode)
+	$(PNPM) test:run
 
 # ==============================================================================
 # Docker

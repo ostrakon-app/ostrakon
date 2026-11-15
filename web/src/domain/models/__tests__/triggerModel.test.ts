@@ -121,7 +121,7 @@ describe('enrichTriggerWithStats', () => {
   });
 
   it('handles trigger without optional description', () => {
-    const { description, ...triggerNoDesc } = baseTrigger;
+    const { description: _description, ...triggerNoDesc } = baseTrigger;
     const result = enrichTriggerWithStats(triggerNoDesc, buckets);
     expect(result.id).toBe('trigger-1');
     expect(result.count).toBe(15);

@@ -1,0 +1,5 @@
+# Node version for the repo. Pin to 24.x: node 24 ships pnpm (via corepack),
+# node 26 does not, so `pnpm` resolves in this repo without an explicit
+# `mise exec node@24 ...` prefix.
+[tools]
+node = "24"
