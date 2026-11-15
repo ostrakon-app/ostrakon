@@ -1,5 +1,19 @@
 {
   "unlimited": "Unlimited",
+  "errorState": {
+    "retry": "Retry"
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Not found",
+    "description": "The page you're looking for doesn't exist or has moved."
+  },
+  "colorPicker": {
+    "label": "Pick a color"
+  },
+  "iconPicker": {
+    "label": "Pick an icon"
+  },
   "actions": {
     "save": "Save",
     "cancel": "Cancel",
@@ -20,10 +34,15 @@
   },
   "nav": {
     "dashboard": "Dashboard",
+    "overview": "Overview",
     "explore": "Explore",
     "docs": "Docs",
     "settings": "Settings",
-    "createNew": "Create New"
+    "createNew": "Create New",
+    "groups": "Groups",
+    "developer": "Developer",
+    "apiKeys": "API keys",
+    "playground": "Playground"
   },
   "brand": "BeCounted",
   "invitation": {
@@ -205,7 +224,16 @@
     "backToHome": "Back to home"
   },
   "appShell": {
-    "newTrigger": "New trigger"
+    "newTrigger": "New trigger",
+    "searchPlaceholder": "Search...",
+    "eventsPerMinute": "{{count}}/min",
+    "eventsThisMonth": "events this month",
+    "commandK": "⌘K"
+  },
+  "workspace": {
+    "personal": "Personal",
+    "manageOrganizations": "Manage organizations",
+    "switch": "Switch workspace"
   },
   "eventsLog": {
     "clear": "Clear",
@@ -276,7 +304,11 @@
   "a11y": {
     "copyOsp": "Copy OSP",
     "toggleTheme": "Toggle theme",
-    "settings": "Settings"
+    "settings": "Settings",
+    "mainNav": "Main navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "logout": "Log out"
   },
   "session": {
     "expired": "Session expired. Please log in again."

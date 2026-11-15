@@ -1,5 +1,19 @@
 {
   "unlimited": "Illimité",
+  "errorState": {
+    "retry": "Réessayer"
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Introuvable",
+    "description": "La page que vous cherchez n'existe pas ou a été déplacée."
+  },
+  "colorPicker": {
+    "label": "Choisir une couleur"
+  },
+  "iconPicker": {
+    "label": "Choisir une icône"
+  },
   "actions": {
     "save": "Enregistrer",
     "cancel": "Annuler",
@@ -20,10 +34,15 @@
   },
   "nav": {
     "dashboard": "Tableau de bord",
+    "overview": "Vue d'ensemble",
     "explore": "Explorer",
     "docs": "Docs",
     "settings": "Paramètres",
-    "createNew": "Créer"
+    "createNew": "Créer",
+    "groups": "Groupes",
+    "developer": "Développeur",
+    "apiKeys": "Clés API",
+    "playground": "Playground"
   },
   "brand": "BeCounted",
   "invitation": {
@@ -205,7 +224,16 @@
     "backToHome": "Retour à l'accueil"
   },
   "appShell": {
-    "newTrigger": "Nouveau trigger"
+    "newTrigger": "Nouveau trigger",
+    "searchPlaceholder": "Rechercher...",
+    "eventsPerMinute": "{{count}}/min",
+    "eventsThisMonth": "événements ce mois-ci",
+    "commandK": "⌘K"
+  },
+  "workspace": {
+    "personal": "Personnel",
+    "manageOrganizations": "Gérer les organisations",
+    "switch": "Changer d'espace de travail"
   },
   "eventsLog": {
     "clear": "Effacer",
@@ -276,7 +304,11 @@
   "a11y": {
     "copyOsp": "Copier OSP",
     "toggleTheme": "Changer le thème",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "mainNav": "Navigation principale",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "logout": "Se déconnecter"
   },
   "session": {
     "expired": "Session expirée. Reconnecte-toi."

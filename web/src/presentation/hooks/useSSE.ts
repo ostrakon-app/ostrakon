@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useId } from 'react';
 
 const debug = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
 import { useQueryClient, InfiniteData } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import { StatsResponse } from '../../domain/entities/Stats';
 import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
 import { useAuthStore } from '../stores/authStore';
+import { useSSEStatusStore } from '../stores/sseStatusStore';
 import { useDebouncedInvalidation } from './useDebouncedInvalidation';
 import { GROUPS_QUERY_KEY } from './useGroups';
 import { PUBLIC_TRIGGERS_QUERY_KEY } from './usePublicTriggers';
@@ -24,14 +25,6 @@ import { TRIGGERS_QUERY_KEY } from './useTriggers';
 interface PublicTriggersWithPagination {
   triggers: PublicTriggerWithStats[];
   nextCursor?: string;
-}
-
-// Helper to check if we have a valid (non-expired) token
-function hasValidToken(): boolean {
-  const { accessToken, tokenExpiry } = useAuthStore.getState();
-  if (!accessToken || !tokenExpiry) return false;
-  // Consider expired if less than 1 minute remaining
-  return Date.now() < tokenExpiry - 60000;
 }
 
 interface UseSSEOptions {
@@ -72,6 +65,7 @@ function useSSEBase(
   listenTokenRefresh = false,
 ): UseSSEResult {
   const clientRef = useRef<SSEClient | null>(null);
+  const streamId = useId();
   const [connectionState, setConnectionState] = useState<SSEConnectionState>(
     SSEConnectionState.DISCONNECTED
   );
@@ -90,9 +84,10 @@ function useSSEBase(
   const handleStateChange = useCallback(
     (state: SSEConnectionState) => {
       setConnectionState(state);
+      useSSEStatusStore.getState().setStreamState(streamId, state);
       onConnectionChange?.(state);
     },
-    [onConnectionChange]
+    [onConnectionChange, streamId]
   );
 
   const reconnect = useCallback(() => {
@@ -119,6 +114,7 @@ function useSSEBase(
       return;
     }
 
+    useSSEStatusStore.getState().registerStream(streamId);
     clientRef.current = client;
     client.connect();
 
@@ -137,6 +133,7 @@ function useSSEBase(
       }
       clientRef.current?.disconnect();
       clientRef.current = null;
+      useSSEStatusStore.getState().unregisterStream(streamId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -168,6 +165,7 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
     (data: SSEEventData, base: BaseHandlers) => {
       const event = mapEventToDomain(data);
       base.setLastEvent(event);
+      useSSEStatusStore.getState().recordEvent();
 
       debug('[SSE] Event data received:', data);
 
@@ -227,6 +225,7 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
   const handleBatchEvent = useCallback(
     (data: SSEBatchEventData) => {
       const batchEvent = mapBatchEventToDomain(data);
+      useSSEStatusStore.getState().recordEvent(batchEvent.eventCount);
 
       debug('[SSE] Batch event data received:', data);
 
@@ -325,6 +324,7 @@ export function useSSETriggerEvents(
     (data: SSEEventData, base: BaseHandlers) => {
       const event = mapEventToDomain(data);
       base.setLastEvent(event);
+      useSSEStatusStore.getState().recordEvent();
 
       debug('[SSE] Event data received:', data);
 
@@ -371,6 +371,7 @@ export function useSSETriggerEvents(
   const handleBatchEvent = useCallback(
     (data: SSEBatchEventData) => {
       const batchEvent = mapBatchEventToDomain(data);
+      useSSEStatusStore.getState().recordEvent(batchEvent.eventCount);
 
       debug('[SSE] Batch event data received:', data);
 
@@ -452,6 +453,7 @@ export function useSSEPublicTriggerEvents(
     (data: SSEEventData, base: BaseHandlers) => {
       const event = mapEventToDomain(data);
       base.setLastEvent(event);
+      useSSEStatusStore.getState().recordEvent();
 
       // For public triggers, we can't reliably identify our own events
       // since public events may not have consistent account_id
@@ -520,6 +522,7 @@ export function useSSEPublicTriggerBySlug(
     (data: SSEEventData, base: BaseHandlers) => {
       const event = mapEventToDomain(data);
       base.setLastEvent(event);
+      useSSEStatusStore.getState().recordEvent();
 
       debug('[SSE:Slug] Event received:', {
         triggerId: event.triggerId,
@@ -571,6 +574,7 @@ export function useSSEPublicTriggerBySlug(
   const handleBatchEvent = useCallback(
     (data: SSEBatchEventData, base: BaseHandlers) => {
       const batchEvent = mapBatchEventToDomain(data);
+      useSSEStatusStore.getState().recordEvent(batchEvent.eventCount);
 
       debug('[SSE:Slug] Batch event received:', {
         triggerId: batchEvent.triggerId,

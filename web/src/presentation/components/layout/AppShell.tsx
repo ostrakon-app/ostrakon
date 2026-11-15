@@ -1,104 +1,516 @@
-import { LayoutDashboard, Compass, BookOpen, Hash, Settings, Sun, Moon } from 'lucide-react';
-import React from 'react';
+import {
+  BookOpen,
+  Check,
+  ChevronsUpDown,
+  Code2,
+  Compass,
+  Hash,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  X,
+} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
+import { useLogout } from '../../hooks/useAuth';
+import { useGroups } from '../../hooks/useGroups';
+import { useTenants } from '../../hooks/useTenants';
+import { useTriggers } from '../../hooks/useTriggers';
 import { useAuthStore } from '../../stores/authStore';
+import { useCommandPaletteStore } from '../../stores/commandPaletteStore';
+import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
+import { computeEventsPerMinute, reduceConnectionState, useSSEStatusStore } from '../../stores/sseStatusStore';
 import { useThemeStore } from '../../stores/themeStore';
+import { useUIStore } from '../../stores/uiStore';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
-  { labelKey: 'nav.dashboard', path: '/dashboard', exact: true, icon: <LayoutDashboard className="w-4 h-4" /> },
-  { labelKey: 'nav.explore', path: '/explore', exact: true, icon: <Compass className="w-4 h-4" /> },
-  { labelKey: 'nav.docs', path: '/docs', exact: false, icon: <BookOpen className="w-4 h-4" /> },
+interface NavItem {
+  labelKey: string;
+  path: string;
+  icon: React.ReactNode;
+  exact?: boolean;
+}
+
+const MAIN_NAV: NavItem[] = [
+  { labelKey: 'nav.overview', path: '/dashboard', exact: true, icon: <LayoutDashboard className="size-4" /> },
+  { labelKey: 'nav.explore', path: '/explore', exact: false, icon: <Compass className="size-4" /> },
 ];
 
-export const AppShell: React.FC<AppShellProps> = ({ children }) => {
-  const location = useLocation();
-  const navigate = useNavigate();
+const DEVELOPER_NAV: NavItem[] = [
+  { labelKey: 'nav.apiKeys', path: '/settings/api-keys', icon: <KeyRound className="size-4" /> },
+  { labelKey: 'nav.playground', path: '/settings/playground', icon: <Code2 className="size-4" /> },
+  { labelKey: 'nav.docs', path: '/docs', icon: <BookOpen className="size-4" /> },
+];
+
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+
+const isPathActive = (pathname: string, item: NavItem): boolean => {
+  if (item.exact) return pathname === item.path;
+  return pathname === item.path || pathname.startsWith(`${item.path}/`);
+};
+
+const planLabel = (plan: string | undefined): string => {
+  const value = plan ?? 'free';
+  return value.charAt(0).toUpperCase() + value.slice(1);
+};
+
+const accountInitial = (id: string | undefined): string =>
+  (id?.slice(0, 2) ?? 'BC').toUpperCase();
+
+// ---------------------------------------------------------------------------
+// Live badge — mirrors the active SSE connection from the shared store.
+// ---------------------------------------------------------------------------
+
+const LiveBadge: React.FC = () => {
   const { t } = useTranslation('common');
-  const account = useAuthStore((state) => state.account);
-  const themeId = useThemeStore((state) => state.themeId);
-  const setTheme = useThemeStore((state) => state.setTheme);
+  const connectionState = useSSEStatusStore((s) =>
+    reduceConnectionState(Object.values(s.streams)),
+  );
+  const eventTimestamps = useSSEStatusStore((s) => s.eventTimestamps);
+  const [now, setNow] = useState(() => Date.now());
 
-  const isActive = (item: { path: string; exact?: boolean }) =>
-    item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path);
+  // Tick once per second so the rate decays even when no events arrive.
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
-  const toggleTheme = () => setTheme(themeId === 'dark' ? 'light' : 'dark');
-  const accountInitial = account?.id?.slice(0, 2).toUpperCase() ?? 'BC';
+  const ratePerMinute = computeEventsPerMinute(eventTimestamps, now);
+
+  const isConnected = connectionState === SSEConnectionState.CONNECTED;
+  const isBusy =
+    connectionState === SSEConnectionState.CONNECTING ||
+    connectionState === SSEConnectionState.RECONNECTING;
+
+  const dotClass = isConnected
+    ? 'bg-success'
+    : isBusy
+      ? 'bg-warning animate-pulse'
+      : connectionState === SSEConnectionState.ERROR
+        ? 'bg-error'
+        : 'bg-text-muted';
+  const labelKey = isConnected
+    ? 'sse.connected'
+    : isBusy
+      ? connectionState === SSEConnectionState.CONNECTING
+        ? 'sse.connecting'
+        : 'sse.reconnecting'
+      : connectionState === SSEConnectionState.ERROR
+        ? 'sse.error'
+        : 'sse.disconnected';
+  const labelClass = isConnected
+    ? 'text-success'
+    : isBusy
+      ? 'text-warning'
+      : connectionState === SSEConnectionState.ERROR
+        ? 'text-error'
+        : 'text-text-secondary';
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
-      <aside className="w-60 flex-shrink-0 border-r border-border bg-surface flex flex-col">
+    <div
+      title={t(labelKey)}
+      className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs whitespace-nowrap"
+    >
+      <span className={`size-1.5 rounded-full ${dotClass}`} />
+      <span className={`font-semibold ${labelClass}`}>{t(labelKey)}</span>
+      {isConnected && (
+        <span className="font-mono text-text-secondary">
+          {t('appShell.eventsPerMinute', { count: ratePerMinute })}
+        </span>
+      )}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Workspace switcher — personal workspace + organizations.
+// ---------------------------------------------------------------------------
+
+const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  const account = useAuthStore((s) => s.account);
+  const { data: tenants = [] } = useTenants();
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string>('personal');
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setIsOpen(false);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isOpen]);
+
+  const workspaces = useMemo(
+    () => [
+      { id: 'personal', name: t('workspace.personal'), sub: account?.plan ?? 'free', initial: 'BC' },
+      ...tenants.map((tenant) => ({
+        id: tenant.id,
+        name: tenant.name,
+        sub: tenant.plan,
+        initial: (tenant.slug.slice(0, 2) || tenant.name.slice(0, 2)).toUpperCase(),
+      })),
+    ],
+    [account?.plan, tenants, t],
+  );
+
+  const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
+
+  const select = (id: string) => {
+    setActiveId(id);
+    setIsOpen(false);
+    onNavigate?.();
+    // Per-tenant workspace filtering is not wired yet (P7 — organizations).
+    // Navigate to the dashboard as the closest workspace view; the selected
+    // workspace is reflected locally until org scoping lands.
+    navigate('/dashboard');
+  };
+
+  return (
+    <div ref={ref} className="relative px-2 pt-2">
+      <button
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        className={`w-full flex items-center gap-2 rounded-lg border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-border-strong ${focusRing}`}
+      >
+        <span className="flex size-5 flex-none items-center justify-center rounded bg-primary text-xs font-semibold font-mono text-primary-fg">
+          {active.initial}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text-primary">{active.name}</span>
+          <span className="block truncate text-xs text-text-muted">{active.sub}</span>
+        </span>
+        <ChevronsUpDown className="size-3.5 flex-none text-text-secondary" />
+      </button>
+
+      {isOpen && (
         <div
-          role="button"
-          tabIndex={0}
-          onClick={() => navigate('/dashboard')}
-          onKeyDown={(e) => e.key === 'Enter' && navigate('/dashboard')}
-          className="h-14 flex items-center px-4 border-b border-border cursor-pointer gap-2 hover:opacity-80 transition-opacity outline-none"
+          role="listbox"
+          aria-label={t('workspace.switch')}
+          className="absolute inset-x-2 top-full z-20 mt-1 flex flex-col gap-0.5 rounded-xl border border-border-strong bg-surface-elevated p-1"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center shrink-0">
-            <Hash className="w-4 h-4 text-text-primary" />
-          </div>
-          <span className="font-bold text-text-primary text-lg">{t('brand')}</span>
-        </div>
-
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(item);
-            return (
-              <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors text-left ${
-                  active
-                    ? 'bg-primary/10 text-primary font-medium'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-                }`}
-              >
-                <span className={active ? 'text-primary' : 'text-text-muted'}>
-                  {item.icon}
-                </span>
-                {t(item.labelKey)}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-border flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-surface-hover border border-border flex items-center justify-center text-xs font-bold text-text-primary shrink-0">
-            {accountInitial}
-          </div>
-          <span className="flex-1 text-text-secondary text-xs truncate font-mono">
-            {account?.plan ?? 'free'}
-          </span>
+          {workspaces.map((workspace) => (
+            <button
+              key={workspace.id}
+              role="option"
+              aria-selected={workspace.id === active.id}
+              onClick={() => select(workspace.id)}
+              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-hover ${focusRing}`}
+            >
+              <span className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover text-xs font-semibold font-mono text-text-secondary">
+                {workspace.initial}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-text-primary">{workspace.name}</span>
+                <span className="block truncate text-xs text-text-muted">{workspace.sub}</span>
+              </span>
+              {workspace.id === active.id && <Check className="size-3.5 text-primary" />}
+            </button>
+          ))}
+          <div className="my-0.5 h-px bg-border" />
           <button
-            onClick={() => navigate('/settings')}
-            aria-label={t("a11y.settings")}
-            className="text-text-muted hover:text-text-primary transition-colors p-1 rounded"
+            onClick={() => {
+              setIsOpen(false);
+              onNavigate?.();
+              navigate('/settings/account');
+            }}
+            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-surface-hover ${focusRing}`}
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="size-3.5" />
+            {t('workspace.manageOrganizations')}
           </button>
         </div>
+      )}
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Sidebar content — shared by the desktop rail and the mobile drawer.
+// ---------------------------------------------------------------------------
+
+const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { data: groups = [] } = useGroups();
+  const { data: triggers = [] } = useTriggers();
+  const account = useAuthStore((s) => s.account);
+  const logout = useLogout();
+
+  const go = useCallback(
+    (path: string) => {
+      navigate(path);
+      onNavigate?.();
+    },
+    [navigate, onNavigate],
+  );
+
+  const renderNavItem = (item: NavItem) => {
+    const active = isPathActive(location.pathname, item);
+    return (
+      <button
+        key={item.path}
+        onClick={() => go(item.path)}
+        aria-current={active ? 'page' : undefined}
+        className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
+          active
+            ? 'bg-primary/10 text-primary'
+            : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+        } ${focusRing}`}
+      >
+        <span className={active ? 'text-primary' : 'text-text-muted'}>{item.icon}</span>
+        {t(item.labelKey)}
+      </button>
+    );
+  };
+
+  // Plan utilization. There is no monthly-events endpoint yet, so this uses
+  // the trigger quota (the only usage-vs-limit number the frontend has).
+  const usagePct = useMemo(() => {
+    const limits = account?.limits;
+    if (!limits || limits.isUnlimited || !limits.maxTriggers) return 0;
+    return Math.min(100, Math.round((triggers.length / limits.maxTriggers) * 100));
+  }, [account?.limits, triggers.length]);
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Logo */}
+      <button
+        onClick={() => go('/dashboard')}
+        className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
+      >
+        <span className="flex size-7 flex-none items-center justify-center rounded-lg bg-primary">
+          <Hash className="size-4 text-primary-fg" />
+        </span>
+        <span className="text-lg font-bold text-text-primary">{t('brand')}</span>
+      </button>
+
+      <WorkspaceSwitcher onNavigate={onNavigate} />
+
+      <nav aria-label={t('a11y.mainNav')} className="flex-1 overflow-y-auto px-2 py-3">
+        <div className="flex flex-col gap-0.5">{MAIN_NAV.map(renderNavItem)}</div>
+
+        {groups.length > 0 && (
+          <>
+            <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+              {t('nav.groups')}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {groups.map((group) => {
+                const active = location.pathname === `/group/${group.id}`;
+                return (
+                  <button
+                    key={group.id}
+                    onClick={() => go(`/group/${group.id}`)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
+                      active
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+                    } ${focusRing}`}
+                  >
+                    <span
+                      className="size-2 flex-none rounded-sm"
+                      style={{ backgroundColor: group.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1 truncate">{group.name}</span>
+                    <span className="font-mono text-xs text-text-muted">{group.triggerCount}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+          {t('nav.developer')}
+        </div>
+        <div className="flex flex-col gap-0.5">{DEVELOPER_NAV.map(renderNavItem)}</div>
+      </nav>
+
+      {/* Usage bar — plan utilization (triggers vs limit until a monthly-events API lands) */}
+      <div className="px-2 pb-2">
+        <button
+          onClick={() => go('/settings/plan')}
+          className={`w-full flex flex-col gap-1.5 rounded-lg border border-border px-2.5 py-2 text-left transition-colors hover:border-border-strong ${focusRing}`}
+        >
+          <span className="flex items-center justify-between text-xs">
+            <span className="text-text-secondary">
+              {planLabel(account?.plan)} · {t('appShell.eventsThisMonth')}
+            </span>
+            <span className="font-mono text-text-muted">{usagePct}%</span>
+          </span>
+          <span className="h-1 w-full overflow-hidden rounded-full bg-border">
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${usagePct}%` }} />
+          </span>
+        </button>
+      </div>
+
+      {/* Account footer */}
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2.5">
+        <span className="flex size-7 flex-none items-center justify-center rounded-full border border-border bg-surface-hover text-xs font-bold font-mono text-text-primary">
+          {accountInitial(account?.id)}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-secondary">
+          {account?.plan ?? 'free'}
+        </span>
+        <button
+          onClick={() => void logout()}
+          aria-label={t('a11y.logout')}
+          className={`rounded p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+        >
+          <LogOut className="size-4" />
+        </button>
+        <button
+          onClick={() => go('/settings')}
+          aria-label={t('a11y.settings')}
+          className={`rounded p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+        >
+          <Settings className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// App shell
+// ---------------------------------------------------------------------------
+
+export const AppShell: React.FC<AppShellProps> = ({ children }) => {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  const themeId = useThemeStore((state) => state.themeId);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const openCreateTrigger = useCreateTriggerModalStore((s) => s.open);
+  const openCommandPalette = useCommandPaletteStore((s) => s.open);
+  const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } = useUIStore();
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMobileMenu();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileMenuOpen, closeMobileMenu]);
+
+  const toggleTheme = () => setTheme(themeId === 'dark' ? 'light' : 'dark');
+  const account = useAuthStore((s) => s.account);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      {/* Desktop sidebar */}
+      <aside className="hidden w-60 flex-none flex-col border-r border-border bg-surface md:flex">
+        <SidebarContent />
       </aside>
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-14 border-b border-border flex items-center px-6 justify-between shrink-0 bg-surface">
-          <Breadcrumbs />
-          <div className="flex items-center gap-2">
+      {/* Mobile drawer */}
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            aria-label={t('a11y.closeMenu')}
+            onClick={closeMobileMenu}
+            className="absolute inset-0 bg-background/80"
+          />
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-border bg-surface">
             <button
-              onClick={toggleTheme}
-              aria-label={t("a11y.toggleTheme")}
-              className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
+              onClick={closeMobileMenu}
+              aria-label={t('a11y.closeMenu')}
+              className={`absolute right-2 top-2 rounded-lg p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
             >
-              {themeId === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <X className="size-4" />
             </button>
-          </div>
+            <SidebarContent onNavigate={closeMobileMenu} />
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Topbar */}
+        <header className="flex h-14 flex-none items-center gap-2 border-b border-border bg-surface px-3 md:gap-3 md:px-5">
+          <button
+            onClick={toggleMobileMenu}
+            aria-label={t('a11y.openMenu')}
+            className={`rounded-lg p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text-primary md:hidden ${focusRing}`}
+          >
+            <Menu className="size-4" />
+          </button>
+
+          {/* Global search — opens the command palette */}
+          <button
+            onClick={openCommandPalette}
+            className={`flex h-8 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-sm ${focusRing}`}
+          >
+            <Search className="size-3.5 flex-none text-text-muted" />
+            <span className="flex-1 truncate text-sm text-text-muted">{t('appShell.searchPlaceholder')}</span>
+            <kbd className="hidden rounded border border-border px-1.5 font-mono text-xs text-text-secondary sm:inline">
+              {t('appShell.commandK')}
+            </kbd>
+          </button>
+
+          <div className="flex-1" />
+
+          <LiveBadge />
+
+          <button
+            onClick={toggleTheme}
+            aria-label={t('a11y.toggleTheme')}
+            className={`flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+          >
+            {themeId === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
+
+          <button
+            onClick={openCreateTrigger}
+            className={`hidden items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover sm:flex ${focusRing}`}
+          >
+            <Plus className="size-4" />
+            {t('appShell.newTrigger')}
+          </button>
+
+          <button
+            onClick={() => navigate('/settings/account')}
+            aria-label={t('a11y.settings')}
+            className={`flex size-8 flex-none items-center justify-center rounded-full border border-border bg-surface-hover text-xs font-bold font-mono text-text-primary transition-colors hover:bg-surface-hover/80 ${focusRing}`}
+          >
+            {accountInitial(account?.id)}
+          </button>
         </header>
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6">
+            <div className="mb-4">
+              <Breadcrumbs />
+            </div>
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );
