@@ -232,4 +232,12 @@ describe('DashboardPage', () => {
     expect(tableRows).toHaveLength(8);
     expect(tableRows[0].children).toHaveLength(6);
   });
+
+  it('renders the wall cards with the 24h count as the big number', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Wall' }));
+
+    expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.getByText('42 total · —')).toBeInTheDocument();
+  });
 });

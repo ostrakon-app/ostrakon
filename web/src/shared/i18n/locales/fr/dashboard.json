@@ -90,7 +90,7 @@
     "todayAllTime": "{{today}} aujourd'hui · {{allTime}} au total"
   },
   "wall": {
-    "todayLast": "{{today}} aujourd'hui · {{last}}",
+    "totalLast": "{{total}} au total · {{last}}",
     "fireTitle": "Déclencher un événement"
   },
   "empty": {

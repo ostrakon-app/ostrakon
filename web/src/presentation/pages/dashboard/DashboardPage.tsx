@@ -1,6 +1,5 @@
-import type { TFunction } from 'i18next';
 import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, Zap } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -25,6 +24,9 @@ import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
 import { useCreateTriggerModal } from '../../hooks';
 import { useDashboardViewModel } from '../../viewModels/useDashboardViewModel';
+import { formatClock, formatLastSeen, hasNonAccountOwner } from './dashboardFormat';
+import { FlashValue } from './FlashValue';
+import { WallTriggerCard } from './WallTriggerCard';
 
 type DashboardView = 'overview' | 'wall';
 
@@ -32,8 +34,6 @@ const VIEWS: { value: DashboardView; labelKey: string }[] = [
   { value: 'overview', labelKey: 'views.overview' },
   { value: 'wall', labelKey: 'views.wall' },
 ];
-
-const FLASH_MS = 700;
 
 // Chart bar heights and table row widths for the loading skeleton, so it
 // mirrors the real layout instead of collapsing into two grey blocks.
@@ -49,71 +49,12 @@ const CONTROL_CLASS =
 const iconForGroup = (icon: string | null): React.ReactNode =>
   GROUP_ICONS.find((entry) => entry.value === icon)?.icon ?? <Folder className="size-4" />;
 
-// Account-owned triggers are the default, so only surface a badge when the
-// owner is something else (organization or system).
-const hasNonAccountOwner = (trigger: TriggerWithStats): boolean =>
-  trigger.ownerType === 'tenant' || trigger.ownerType === 'system';
-
-function formatClock(iso: string, locale: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
-}
-
-function formatLastSeen(iso: string | null, t: TFunction, locale: string): string {
-  if (!iso) return t('table.noLast');
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return t('table.noLast');
-
-  const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
-  if (minutes < 1) return t('table.justNow');
-  if (minutes < 60) return t('table.minutesAgo', { value: minutes });
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t('table.hoursAgo', { value: hours });
-
-  return formatClock(iso, locale);
-}
-
 function summarizeMetadata(metadata: Record<string, unknown>): string {
   const entries = Object.entries(metadata ?? {})
     .filter(([key]) => !key.startsWith('_'))
     .slice(0, 2);
   return entries.map(([key, value]) => `${key}: ${String(value)}`).join(' · ');
 }
-
-interface FlashValueProps {
-  value: number;
-  className?: string;
-  defaultColorClass: string;
-}
-
-/** All-time counter that flashes success while a new event lands. */
-const FlashValue: React.FC<FlashValueProps> = ({ value, className = '', defaultColorClass }) => {
-  const [previous, setPrevious] = useState(value);
-  const [flash, setFlash] = useState(false);
-
-  // Adjusting state during render is React's documented pattern for deriving
-  // state from props: no extra commit, and the first render never flashes.
-  if (value !== previous) {
-    setPrevious(value);
-    setFlash(value > previous);
-  }
-
-  useEffect(() => {
-    if (!flash) return undefined;
-    const timeout = setTimeout(() => setFlash(false), FLASH_MS);
-    return () => clearTimeout(timeout);
-  }, [flash]);
-
-  return (
-    <span
-      className={`${className} transition-colors ${flash ? 'text-success' : defaultColorClass}`}
-    >
-      {value.toLocaleString()}
-    </span>
-  );
-};
 
 interface LiveStreamProps {
   events: TriggerEvent[];
@@ -315,8 +256,6 @@ interface WallGridProps {
 }
 
 const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpenGroup }) => {
-  const { t, i18n } = useTranslation('dashboard');
-
   return (
     <div className="flex flex-col gap-2.5">
       {rows.map((row) => {
@@ -347,55 +286,12 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
 
             <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2.5">
               {row.triggers.map((triggerRow) => (
-                <div
+                <WallTriggerCard
                   key={triggerRow.trigger.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-3 transition-colors hover:bg-surface-hover"
-                  style={{ borderTop: `2px solid ${triggerRow.trigger.strokeColor || 'var(--color-primary)'}` }}
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenTrigger(triggerRow.trigger.id)}
-                      className="min-w-0 truncate rounded text-left font-mono text-xs text-text-secondary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      {triggerRow.trigger.name}
-                    </button>
-                    {hasNonAccountOwner(triggerRow.trigger) && (
-                      <TriggerOwnerBadge
-                        trigger={triggerRow.trigger}
-                        className="max-w-[10rem] shrink-0"
-                      />
-                    )}
-                  </div>
-                  <div className="flex items-end justify-between gap-2">
-                    <FlashValue
-                      value={triggerRow.trigger.totalEvents}
-                      className="text-3xl font-bold leading-none tracking-tight tabular-nums"
-                      defaultColorClass="text-text-primary"
-                    />
-                    <SparklineCell
-                      data={triggerRow.trend12h}
-                      color={triggerRow.trigger.strokeColor || 'var(--color-primary)'}
-                      className="w-16"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
-                    <span>
-                      {t('wall.todayLast', {
-                        today: triggerRow.count24h.toLocaleString(),
-                        last: formatLastSeen(triggerRow.lastEventAt, t, i18n.language),
-                      })}
-                    </span>
-                    <button
-                      type="button"
-                      title={t('wall.fireTitle')}
-                      onClick={() => onFire(triggerRow.trigger)}
-                      className="rounded text-primary outline-none transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <Zap className="size-4" />
-                    </button>
-                  </div>
-                </div>
+                  triggerRow={triggerRow}
+                  onFire={onFire}
+                  onOpen={onOpenTrigger}
+                />
               ))}
             </div>
           </section>
