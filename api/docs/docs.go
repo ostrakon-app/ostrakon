@@ -5246,6 +5246,11 @@ const docTemplate = `{
         "dto.CreateTenantRequest": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value, stored as-is and fed straight into\nstyle={{backgroundColor}} by the web. It is data, not a bc-* theme token.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "description": {
                     "type": "string",
                     "example": "My organization description"
@@ -5849,9 +5854,27 @@ const docTemplate = `{
                     "type": "string",
                     "example": "user-signups"
                 },
+                "owner": {
+                    "type": "string",
+                    "example": "Acme Corp"
+                },
+                "owner_type": {
+                    "type": "string",
+                    "example": "tenant"
+                },
                 "slug": {
                     "type": "string",
                     "example": "user-signups"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "analytics",
+                        "signup"
+                    ]
                 },
                 "total_events": {
                     "type": "integer",
@@ -6044,6 +6067,11 @@ const docTemplate = `{
         "dto.TenantResponse": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -6072,6 +6100,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "my-org"
                 },
+                "trigger_count": {
+                    "type": "integer",
+                    "example": 3
+                },
                 "updated_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -6081,6 +6113,11 @@ const docTemplate = `{
         "dto.TenantWithRoleResponse": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -6112,6 +6149,10 @@ const docTemplate = `{
                 "slug": {
                     "type": "string",
                     "example": "my-org"
+                },
+                "trigger_count": {
+                    "type": "integer",
+                    "example": 3
                 },
                 "updated_at": {
                     "type": "string",
@@ -6288,6 +6329,11 @@ const docTemplate = `{
         "dto.UpdateTenantRequest": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color follows the same hex rule as CreateTenantRequest. An empty string\nclears the colour; nil leaves it untouched.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "description": {
                     "type": "string",
                     "example": "Updated description"
