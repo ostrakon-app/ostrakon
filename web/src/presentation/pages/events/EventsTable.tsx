@@ -22,7 +22,9 @@ interface EventsTableProps {
 
 const SKELETON_ROWS = 6;
 const COLUMN_COUNT = MAX_TABLE_FIELDS + 2;
-const GRID_COLUMNS = 'grid grid-cols-[76px_150px_repeat(4,minmax(0,1fr))] items-center gap-3';
+// The time column must fit the widest locale time ("12:00:00 AM") plus the
+// expand chevron without overflowing into the trigger column's color dot.
+const GRID_COLUMNS = 'grid grid-cols-[96px_150px_repeat(4,minmax(0,1fr))] items-center gap-3';
 
 function formatValue(value: unknown): string {
   if (value === undefined || value === null) return '—';
