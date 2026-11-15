@@ -34,6 +34,7 @@
   "overview": {
     "title": "BeCounted documentation",
     "subtitle": "Event counting over plain HTTP, with OSP (One Single Password) authentication.",
+    "codeTabs": "Code samples",
     "quickStart": {
       "title": "Quick start",
       "steps": {

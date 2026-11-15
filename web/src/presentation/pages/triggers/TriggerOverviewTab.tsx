@@ -72,7 +72,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
         <KpiCard
           label={t('overview.kpi.triggerId')}
           value={
-            <span className="flex items-center gap-2 font-mono text-base">
+            <span className="flex items-center gap-2 font-mono">
               <span className="truncate">{`${trigger.id.slice(0, 8)}…${trigger.id.slice(-4)}`}</span>
               <button
                 type="button"

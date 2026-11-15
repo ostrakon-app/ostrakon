@@ -9,13 +9,52 @@
   "newGroup": "Nouveau groupe",
   "kpis": {
     "eventsToday": "Événements aujourd'hui",
+    "eventsTodaySub_one": "sur {{count}} groupe",
+    "eventsTodaySub_other": "sur {{count}} groupes",
     "rightNow": "À l'instant/min",
+    "rightNowSub": "60 dernières secondes",
     "activeTriggers": "Triggers actifs",
-    "busiestToday": "Le plus actif"
+    "activeTriggersSub_one": "sur {{count}} trigger",
+    "activeTriggersSub_other": "sur {{count}} triggers",
+    "busiestToday": "Le plus actif",
+    "busiestTodaySub": "{{value}} événements sur 24 h"
   },
   "chart": {
-    "title": "Événements par heure",
-    "subtitle": "Dernières 24 heures · horaire",
+    "title": "Événements par {{interval}}",
+    "window": "{{range}} · {{cadence}}",
+    "customWindow": "{{from}} → {{to}} · {{cadence}}",
+    "range": "Période",
+    "interval": "Intervalle",
+    "customRange": "Personnalisé",
+    "customFrom": "Du",
+    "customTo": "Au",
+    "error": "Impossible de charger cette période.",
+    "retry": "Réessayer",
+    "rangeLabels": {
+      "1h": "Dernière heure",
+      "6h": "6 dernières heures",
+      "12h": "12 dernières heures",
+      "24h": "24 dernières heures",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours",
+      "6m": "6 derniers mois",
+      "1y": "Année écoulée"
+    },
+    "intervals": {
+      "minute": "minute",
+      "hour": "heure",
+      "day": "jour",
+      "week": "semaine",
+      "month": "mois"
+    },
+    "cadence": {
+      "minute": "par minute",
+      "hour": "horaire",
+      "day": "quotidien",
+      "week": "hebdomadaire",
+      "month": "mensuel"
+    },
     "ungrouped": "Sans groupe"
   },
   "stream": {
@@ -57,7 +96,8 @@
   "empty": {
     "title": "Aucun trigger",
     "description": "Créez votre premier trigger pour commencer à compter des événements.",
-    "newTrigger": "Nouveau trigger"
+    "newTrigger": "Nouveau trigger",
+    "readDocs": "Lire la doc"
   },
   "error": {
     "title": "Impossible de charger le tableau de bord",

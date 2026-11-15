@@ -1,0 +1,190 @@
+import { act, renderHook } from '@testing-library/react';
+import type { Group } from '@/domain/entities/Group';
+import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import { useDashboardViewModel } from '../useDashboardViewModel';
+
+const mocks = vi.hoisted(() => ({
+  useTriggers: vi.fn(),
+  useGroups: vi.fn(),
+  useSSEAllEvents: vi.fn(),
+  useBatchedTriggerEvent: vi.fn(),
+}));
+
+vi.mock('@/presentation/hooks/useTriggers', () => ({ useTriggers: mocks.useTriggers }));
+vi.mock('@/presentation/hooks/useGroups', () => ({ useGroups: mocks.useGroups }));
+vi.mock('@/presentation/hooks/useSSE', () => ({ useSSEAllEvents: mocks.useSSEAllEvents }));
+vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
+  useBatchedTriggerEvent: mocks.useBatchedTriggerEvent,
+}));
+
+vi.mock('@/presentation/stores/sseStatusStore', () => ({
+  useSSEStatusStore: (selector: (state: { eventTimestamps: number[] }) => unknown) =>
+    selector({ eventTimestamps: [] }),
+  computeEventsPerMinute: () => 0,
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) =>
+      options ? `${key}(${Object.values(options).join(',')})` : key,
+    i18n: { language: 'en' },
+  }),
+}));
+
+const group: Group = {
+  id: 'g1',
+  name: 'Homelab',
+  color: '#22c55e',
+  icon: 'server',
+  ownerType: 'account',
+  ownerId: 'account-1',
+  triggerCount: 1,
+  totalEvents: 10,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+};
+
+const trigger: TriggerWithStats = {
+  id: 't1',
+  name: 'nas-cron',
+  slug: null,
+  color: null,
+  tags: [],
+  accountId: 'account-1',
+  createdAt: '2026-01-01T00:00:00Z',
+  allowPublicEvents: false,
+  eventMode: 'both',
+  maxBatchSize: null,
+  totalEvents: 10,
+  groupId: 'g1',
+  count: 4,
+  trend: [4],
+  buckets: [{ time: new Date().toISOString(), count: 4 }],
+  totalTriggers: '4',
+  colorClass: '',
+  bgClass: '',
+  strokeColor: '#60a5fa',
+  icon: 'bolt',
+};
+
+const lastStatsParams = () => mocks.useTriggers.mock.calls.at(-1)?.[1];
+
+describe('useDashboardViewModel chart window', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.useTriggers.mockReturnValue({
+      data: [trigger],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mocks.useGroups.mockReturnValue({
+      data: [group],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mocks.useBatchedTriggerEvent.mockReturnValue({ trigger: vi.fn() });
+  });
+
+  it('queries the 24h/hourly window by default', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    expect(mocks.useTriggers).toHaveBeenCalledWith(undefined, {
+      from: 'now-24h',
+      interval: '1h',
+    });
+    expect(result.current.timeRange).toBe('24h');
+    expect(result.current.effectiveInterval).toBe('1h');
+    expect(result.current.intervalUnit).toBe('hour');
+  });
+
+  it('shares one cache entry with the dashboard query at the default window', () => {
+    renderHook(() => useDashboardViewModel());
+
+    const params = mocks.useTriggers.mock.calls.map(([, stats]) => stats);
+    expect(params).toHaveLength(2);
+    expect(params[0]).toEqual(params[1]);
+  });
+
+  it('re-queries the chart stats when the range changes', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    act(() => result.current.handleTimeRangeChange('7d'));
+
+    expect(result.current.timeRange).toBe('7d');
+    expect(result.current.effectiveInterval).toBe('1d');
+    expect(lastStatsParams()).toEqual({ from: 'now-168h', interval: '1d' });
+  });
+
+  it('sends the custom window to the stats query', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    act(() => result.current.handleTimeRangeChange('custom'));
+    act(() => result.current.setCustomFrom('2026-11-01'));
+    act(() => result.current.setCustomTo('2026-11-05'));
+
+    const params = lastStatsParams() as { from: string; to: string; interval: string };
+    expect(params).toHaveProperty('to');
+    expect(params.interval).toBe('6h');
+    expect(result.current.chartWindowLabel).toContain('chart.customWindow');
+    expect(result.current.chartWindowLabel).not.toContain('2026-11-01');
+  });
+
+  it('renders a human window label instead of raw API params', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    expect(result.current.chartWindowLabel).toContain('chart.rangeLabels.24h');
+    expect(result.current.chartWindowLabel).not.toContain('now-24h');
+  });
+
+  it('never plots another window while the chart query is in flight', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+    expect(result.current.chart.series).toHaveLength(1);
+
+    mocks.useTriggers.mockImplementation((_tags: unknown, stats: { from?: string }) =>
+      stats?.from === 'now-168h'
+        ? { data: undefined, isLoading: true, error: null, refetch: vi.fn() }
+        : { data: [trigger], isLoading: false, error: null, refetch: vi.fn() },
+    );
+
+    act(() => result.current.handleTimeRangeChange('7d'));
+
+    expect(result.current.isChartLoading).toBe(true);
+    expect(result.current.chart.data).toEqual([]);
+    // The legend does not depend on the window, so it stays visible.
+    expect(result.current.chart.series).toHaveLength(1);
+  });
+
+  it('surfaces a chart query error', () => {
+    const error = new Error('boom');
+    mocks.useTriggers.mockImplementation((_tags: unknown, stats: { from?: string }) =>
+      stats?.from === 'now-168h'
+        ? { data: undefined, isLoading: false, error, refetch: vi.fn() }
+        : { data: [trigger], isLoading: false, error: null, refetch: vi.fn() },
+    );
+
+    const { result } = renderHook(() => useDashboardViewModel());
+    act(() => result.current.handleTimeRangeChange('7d'));
+
+    expect(result.current.chartError).toBe(error);
+  });
+
+  it('clamps the interval to the range minimum', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    act(() => result.current.handleTimeRangeChange('1y'));
+    act(() => result.current.setChartInterval('1h'));
+
+    expect(result.current.effectiveInterval).toBe('7d');
+    expect(lastStatsParams()).toEqual({ from: 'now-8760h', interval: '7d' });
+  });
+
+  it('keeps the chart type selection', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    act(() => result.current.setChartType('line'));
+
+    expect(result.current.chartType).toBe('line');
+  });
+});

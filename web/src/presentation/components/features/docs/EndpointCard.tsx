@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '@/presentation/components/ui';
 import type { ParsedEndpoint, ParsedSchema } from '@/shared/utils/openApiParser';
 import { resolveRef, getTypeString } from '@/shared/utils/openApiParser';
 import { CodeBlock } from './CodeBlock';
@@ -84,12 +83,14 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
         aria-expanded={isExpanded}
         className="flex w-full flex-wrap items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <span className={`w-12 shrink-0 font-mono text-xs font-semibold uppercase ${methodColor}`}>
+        <span className={`w-14 shrink-0 font-mono text-xs font-semibold uppercase ${methodColor}`}>
           {endpoint.method}
         </span>
         <span className="break-all font-mono text-xs text-text-primary">{endpoint.path}</span>
         <span className="min-w-[140px] flex-1 text-sm text-text-secondary">{endpoint.summary}</span>
-        <Badge>{authLabel}</Badge>
+        <span className="rounded-full border border-border px-2 py-0 text-xs text-text-secondary">
+          {authLabel}
+        </span>
         {isExpanded ? (
           <ChevronUp className="size-4 shrink-0 text-text-muted" />
         ) : (

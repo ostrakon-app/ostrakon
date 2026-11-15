@@ -1,3 +1,4 @@
+import { AlertTriangle } from 'lucide-react';
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -19,12 +20,12 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </h1>
         ),
         h2: ({ children }) => (
-          <h2 className="mb-2 mt-6 text-base font-semibold text-text-primary">
+          <h2 className="mb-1.5 mt-4 text-lg font-semibold text-text-primary">
             {children}
           </h2>
         ),
         h3: ({ children }) => (
-          <h3 className="mb-1.5 mt-4 text-sm font-semibold text-text-primary">
+          <h3 className="mb-1.5 mt-4 text-base font-semibold text-text-primary">
             {children}
           </h3>
         ),
@@ -47,13 +48,29 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
             {children}
           </ul>
         ),
-        ol: ({ children }) => (
-          <ol className="mb-3 ml-5 list-decimal space-y-1 text-sm text-text-secondary">
-            {children}
-          </ol>
-        ),
-        li: ({ children }) => (
-          <li className="pl-1">
+        ol: ({ children }) => {
+          const items = React.Children.toArray(children).filter((child) => React.isValidElement(child));
+          return (
+            <ol className="mb-3 flex flex-col gap-1.5 text-sm text-text-secondary">
+              {items.map((child, index) => {
+                const item = child as React.ReactElement<{ children?: React.ReactNode; className?: string }>;
+                return React.cloneElement(item, {
+                  className: 'flex gap-2.5',
+                  children: (
+                    <>
+                      <span className="font-mono text-primary">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0 flex-1">{item.props.children}</div>
+                    </>
+                  ),
+                });
+              })}
+            </ol>
+          );
+        },
+        li: ({ children, className }) => (
+          <li className={className}>
             {children}
           </li>
         ),
@@ -90,6 +107,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
             <CodeBlock
               code={String(children)}
               language={match[1]}
+              variant="plain"
             />
           );
         },
@@ -102,8 +120,9 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         ),
 
         blockquote: ({ children }) => (
-          <blockquote className="mb-3 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 [&_p]:mb-0 [&_p]:text-warning">
-            {children}
+          <blockquote className="mb-3 flex items-start gap-2.5 rounded-lg border border-warning px-3 py-2.5 text-warning">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span className="flex-1 [&_p]:mb-0 [&_p]:text-warning">{children}</span>
           </blockquote>
         ),
 
@@ -116,7 +135,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </div>
         ),
         thead: ({ children }) => (
-          <thead className="bg-surface-hover">
+          <thead>
             {children}
           </thead>
         ),
@@ -126,7 +145,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </tbody>
         ),
         tr: ({ children }) => (
-          <tr className="transition-colors hover:bg-surface-hover">
+          <tr>
             {children}
           </tr>
         ),
@@ -136,7 +155,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </th>
         ),
         td: ({ children }) => (
-          <td className="px-3 py-2 text-sm text-text-secondary">
+          <td className="px-3 py-2 text-xs text-text-secondary">
             {children}
           </td>
         ),

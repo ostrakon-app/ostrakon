@@ -39,7 +39,7 @@ const loadSettings = (): NotificationSettings => {
 
 const NotificationRow: React.FC<NotificationRowProps> = ({ label, description, enabled, onChange }) => {
   return (
-    <div className="flex items-center gap-3 border-b border-border py-2.5 last:border-0">
+    <div className="flex items-center gap-3 border-b border-border py-2.5">
       <div className="flex-1">
         <p className="text-sm font-medium text-text-primary">{label}</p>
         <p className="text-xs text-text-secondary">{description}</p>
@@ -66,10 +66,10 @@ export const NotificationsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('notifications.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('notifications.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('notifications.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('notifications.description')}</p>
       </div>
 
       <SettingsSection title={t('notifications.email.title')}>

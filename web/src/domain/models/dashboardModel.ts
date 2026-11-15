@@ -19,6 +19,14 @@ export interface DashboardKpis {
   eventsToday: number;
   activeTriggers: number;
   busiestToday: string | null;
+  busiestCount: number;
+}
+
+/** Time window and bucket size the chart axis is built from. */
+export interface ChartWindow {
+  fromMs: number;
+  toMs: number;
+  intervalMs: number;
 }
 
 export interface DashboardTriggerRow {
@@ -48,12 +56,6 @@ export function hourSlotMs(ms: number): number {
 /** Truncate a date to the start of its hour (local time). */
 export function hourSlot(date: Date): number {
   return hourSlotMs(date.getTime());
-}
-
-/** "14:00" style label for an hour slot. */
-export function hourLabel(slot: number): string {
-  const hours = new Date(slot).getHours().toString().padStart(2, '0');
-  return `${hours}:00`;
 }
 
 /** Hour slots for the last `count` hours, oldest first, ending at `nowMs`. */
@@ -104,18 +106,55 @@ export function computeDashboardKpis(triggers: TriggerWithStats[]): DashboardKpi
     eventsToday,
     activeTriggers,
     busiestToday: busiest && count24h(busiest) > 0 ? busiest.name : null,
+    busiestCount: busiest ? count24h(busiest) : 0,
   };
 }
 
-export function buildHourlyChart(
+// TimescaleDB anchors every bucket grid on 2000-01-03, not the Unix epoch:
+// 7d buckets start on Mondays and 30d buckets are offset from epoch multiples.
+const BUCKET_ORIGIN_MS = Date.UTC(2000, 0, 3);
+
+/**
+ * Bucket boundaries for the chart axis.
+ *
+ * Every stats bucket lands on the same backend grid, so the axis is stepped
+ * from the earliest bucket and extended back to the requested window. That
+ * keeps 7d/30d buckets aligned with the backend origin. A window without any
+ * bucket falls back to the same origin so an empty chart does not jump when
+ * the first event lands.
+ */
+function buildSlots(window: ChartWindow, bucketTimes: number[]): number[] {
+  const { fromMs, toMs, intervalMs } = window;
+  if (intervalMs <= 0 || toMs < fromMs) return [];
+
+  let start: number;
+  if (bucketTimes.length > 0) {
+    start = bucketTimes[0];
+    for (const time of bucketTimes) {
+      if (time < start) start = time;
+    }
+    // `>=` keeps the bucket that contains `fromMs`; otherwise the axis width
+    // would depend on whether that first bucket happens to hold events.
+    while (start - intervalMs >= fromMs) start -= intervalMs;
+  } else {
+    start =
+      BUCKET_ORIGIN_MS + Math.ceil((fromMs - BUCKET_ORIGIN_MS) / intervalMs) * intervalMs;
+  }
+
+  const slots: number[] = [];
+  for (let slot = start; slot <= toMs; slot += intervalMs) slots.push(slot);
+  return slots;
+}
+
+/** Series membership only depends on the triggers' groups, never on the window. */
+export function buildChartSeries(
   triggers: TriggerWithStats[],
   groups: Group[],
-  nowMs: number,
   ungroupedLabel: string,
   ungroupedColor: string,
-): { data: DashboardDatum[]; series: DashboardSeries[] } {
-  const groupById = new Map(groups.map((group) => [group.id, group]));
+): DashboardSeries[] {
   const UNGROUPED_KEY = '__ungrouped__';
+  const groupById = new Map(groups.map((group) => [group.id, group]));
 
   const series: DashboardSeries[] = groups
     .filter((group) => triggers.some((trigger) => trigger.groupId === group.id))
@@ -128,11 +167,35 @@ export function buildHourlyChart(
     series.push({ key: UNGROUPED_KEY, label: ungroupedLabel, color: ungroupedColor });
   }
 
-  const slots = buildHourSlots(nowMs, 24);
+  return series;
+}
+
+export function buildChart(
+  triggers: TriggerWithStats[],
+  groups: Group[],
+  window: ChartWindow,
+  ungroupedLabel: string,
+  ungroupedColor: string,
+  formatSlot: (slotMs: number) => string,
+): { data: DashboardDatum[]; series: DashboardSeries[] } {
+  const groupById = new Map(groups.map((group) => [group.id, group]));
+  const UNGROUPED_KEY = '__ungrouped__';
+
+  const series = buildChartSeries(triggers, groups, ungroupedLabel, ungroupedColor);
+
+  const bucketTimes: number[] = [];
+  for (const trigger of triggers) {
+    for (const bucket of trigger.buckets) {
+      const time = new Date(bucket.time).getTime();
+      if (!Number.isNaN(time)) bucketTimes.push(time);
+    }
+  }
+
+  const slots = buildSlots(window, bucketTimes);
   const indexBySlot = new Map(slots.map((slot, index) => [slot, index]));
 
   const data: DashboardDatum[] = slots.map((slot) => {
-    const datum: DashboardDatum = { label: hourLabel(slot) };
+    const datum: DashboardDatum = { label: formatSlot(slot) };
     for (const entry of series) datum[entry.key] = 0;
     return datum;
   });
@@ -140,7 +203,7 @@ export function buildHourlyChart(
   for (const trigger of triggers) {
     const key = trigger.groupId && groupById.has(trigger.groupId) ? trigger.groupId : UNGROUPED_KEY;
     for (const bucket of trigger.buckets) {
-      const index = indexBySlot.get(hourSlotMs(new Date(bucket.time).getTime()));
+      const index = indexBySlot.get(new Date(bucket.time).getTime());
       if (index === undefined) continue;
       data[index][key] = (data[index][key] as number) + bucket.count;
     }

@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { Zap } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
@@ -25,7 +25,6 @@ import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
 import { TimeRangeSelector } from '@/presentation/components/ui/TimeRangeSelector';
 import { useBatchedTriggerEvent } from '@/presentation/hooks/useBatchedTriggerEvent';
 import { useGroup, useGroupStats, useGroupTriggers } from '@/presentation/hooks/useGroups';
-import { useBreadcrumbStore } from '@/presentation/stores/breadcrumbStore';
 import {
   ChartType,
   TimeRange,
@@ -48,7 +47,6 @@ export const GroupDetailsPage: React.FC = () => {
   const navigate = useNavigate();
   const { format: formatDate } = useDateFormatter();
   const { trigger: fireTrigger } = useBatchedTriggerEvent(250);
-  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
   const [chartType, setChartType] = useState<ChartType>('bar');
@@ -97,15 +95,6 @@ export const GroupDetailsPage: React.FC = () => {
 
   const isLoadingTriggers =
     isLoadingGroupTriggers || triggerStatsQueries.some((query) => query.isLoading);
-
-  useEffect(() => {
-    if (group) {
-      setBreadcrumbs([
-        { label: t('details.breadcrumb.dashboard'), path: '/dashboard' },
-        { label: group.name },
-      ]);
-    }
-  }, [group, setBreadcrumbs, t]);
 
   if (!group && isLoadingGroup) {
     return (

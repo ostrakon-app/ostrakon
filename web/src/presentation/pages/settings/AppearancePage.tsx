@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { events, track } from '@/lib/umami';
@@ -27,18 +26,15 @@ const ThemeCard: React.FC<ThemeCardProps> = ({ theme, isSelected, onSelect }) =>
         className="flex h-20 gap-1.5 rounded-md border border-border p-2"
         style={{ backgroundColor: theme.colors.background }}
       >
-        <div className="w-1/3 rounded" style={{ backgroundColor: theme.colors.surfaceElevated }} />
+        <div className="w-1/3 rounded" style={{ backgroundColor: theme.colors.surface }} />
         <div className="flex flex-1 flex-col gap-1.5">
           <div className="h-2.5 w-1/2 rounded" style={{ backgroundColor: theme.colors.primary }} />
           <div className="flex-1 rounded" style={{ backgroundColor: theme.colors.surface }} />
         </div>
       </div>
-      <div className="flex items-center justify-between">
-        <span className={`text-sm font-medium ${isSelected ? 'text-primary' : 'text-text-primary'}`}>
-          {theme.name}
-        </span>
-        {isSelected && <Check className="size-4 text-primary" />}
-      </div>
+      <span className={`text-sm font-medium ${isSelected ? 'text-primary' : 'text-text-primary'}`}>
+        {theme.name}
+      </span>
     </button>
   );
 };
@@ -59,10 +55,10 @@ export const AppearancePage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('appearance.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('appearance.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('appearance.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('appearance.description')}</p>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -96,10 +92,14 @@ export const AppearancePage: React.FC = () => {
                 <span className="rounded border border-border px-1.5 py-0.5 font-mono text-xs font-semibold text-text-secondary">
                   {lang.code.toUpperCase()}
                 </span>
-                <span className={`flex-1 text-sm font-medium ${selected ? 'text-primary' : 'text-text-primary'}`}>
-                  {lang.name}
+                <span className="min-w-0 flex-1">
+                  <span className={`block text-sm font-medium ${selected ? 'text-primary' : 'text-text-primary'}`}>
+                    {lang.name}
+                  </span>
+                  <span className="block text-xs text-text-secondary">
+                    {t(`appearance.language.sub.${lang.code}`)}
+                  </span>
                 </span>
-                {selected && <Check className="size-4 text-primary" />}
               </button>
             );
           })}

@@ -41,11 +41,16 @@
   "nav": {
     "dashboard": "Tableau de bord",
     "overview": "Vue d'ensemble",
+    "events": "Événements",
     "explore": "Explorer",
+    "organizations": "Organisations",
     "docs": "Docs",
     "settings": "Paramètres",
     "createNew": "Créer",
     "groups": "Groupes",
+    "newGroup": "Nouveau groupe",
+    "noGroups": "Aucun groupe",
+    "createOne": "En créer un",
     "developer": "Développeur",
     "apiKeys": "Clés API",
     "playground": "Playground"
@@ -326,6 +331,7 @@
     "toggleTheme": "Changer le thème",
     "settings": "Paramètres",
     "mainNav": "Navigation principale",
+    "breadcrumb": "Fil d'Ariane",
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
     "logout": "Se déconnecter"

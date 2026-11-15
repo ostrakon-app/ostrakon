@@ -5,6 +5,7 @@ export interface Tenant {
   name: string;
   slug: string;
   description?: string;
+  color?: string;
   ownerId: string;
   plan: string;
   createdAt: string;

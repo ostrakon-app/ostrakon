@@ -41,11 +41,16 @@
   "nav": {
     "dashboard": "Dashboard",
     "overview": "Overview",
+    "events": "Events",
     "explore": "Explore",
+    "organizations": "Organizations",
     "docs": "Docs",
     "settings": "Settings",
     "createNew": "Create New",
     "groups": "Groups",
+    "newGroup": "New group",
+    "noGroups": "No groups",
+    "createOne": "Create one",
     "developer": "Developer",
     "apiKeys": "API keys",
     "playground": "Playground"
@@ -326,6 +331,7 @@
     "toggleTheme": "Toggle theme",
     "settings": "Settings",
     "mainNav": "Main navigation",
+    "breadcrumb": "Breadcrumb",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "logout": "Log out"

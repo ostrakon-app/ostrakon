@@ -1,5 +1,5 @@
 import { Zap } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { MetadataFilters } from '@/domain/entities/Event';
@@ -16,7 +16,6 @@ import { useMetadataSchema } from '@/presentation/hooks/useMetadataSchema';
 import { useHasManagePermission } from '@/presentation/hooks/usePermissions';
 import { useSSETriggerEvents } from '@/presentation/hooks/useSSE';
 import { useTriggerEvents } from '@/presentation/hooks/useTriggerEvents';
-import { useBreadcrumbStore } from '@/presentation/stores/breadcrumbStore';
 import { useTriggerDetailsViewModel } from '@/presentation/viewModels/useTriggerDetailsViewModel';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { TriggerEventsTab } from './TriggerEventsTab';
@@ -63,18 +62,7 @@ export const TriggerDetailsPage: React.FC = () => {
       Object.keys(metadataFilters).length > 0 ? JSON.stringify(metadataFilters) : undefined,
   });
 
-  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
   const group = groups?.find((entry) => entry.id === trigger?.groupId);
-
-  useEffect(() => {
-    if (trigger) {
-      setBreadcrumbs([
-        { label: t('details.breadcrumb.dashboard'), path: '/dashboard' },
-        ...(group ? [{ label: group.name, path: `/group/${group.id}` }] : []),
-        { label: trigger.name },
-      ]);
-    }
-  }, [trigger, group, setBreadcrumbs, t]);
 
   const allowedTabs = hasManagePermission
     ? [...BASE_TABS, 'settings']

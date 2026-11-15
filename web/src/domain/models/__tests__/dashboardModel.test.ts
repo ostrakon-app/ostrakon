@@ -1,11 +1,10 @@
 import { Group } from '../../entities/Group';
 import { TriggerWithStats } from '../../entities/Trigger';
 import {
+  buildChart,
   buildGroupedRows,
-  buildHourlyChart,
   buildSparkline,
   computeDashboardKpis,
-  hourLabel,
 } from '../dashboardModel';
 
 const baseTrigger: TriggerWithStats = {
@@ -65,12 +64,6 @@ describe('buildSparkline', () => {
   });
 });
 
-describe('hourLabel', () => {
-  it('formats the hour as HH:00', () => {
-    expect(hourLabel(NOW.getTime())).toBe('14:00');
-  });
-});
-
 describe('computeDashboardKpis', () => {
   it('sums today counts and finds the busiest trigger', () => {
     const triggers = [
@@ -83,50 +76,145 @@ describe('computeDashboardKpis', () => {
     expect(kpis.eventsToday).toBe(10);
     expect(kpis.activeTriggers).toBe(2);
     expect(kpis.busiestToday).toBe('B');
+    expect(kpis.busiestCount).toBe(7);
   });
 
   it('returns null busiest when nothing fired today', () => {
     const kpis = computeDashboardKpis([{ ...baseTrigger, count: 0 }]);
     expect(kpis.busiestToday).toBeNull();
+    expect(kpis.busiestCount).toBe(0);
   });
 });
 
-describe('buildHourlyChart', () => {
-  it('stacks counts per group across 24 hourly slots', () => {
-    const triggerA: TriggerWithStats = {
-      ...baseTrigger,
-      id: 'ta',
-      name: 'A',
-      groupId: 'g1',
-      buckets: [bucketAt(-1, 2), bucketAt(-2, 3)],
-    };
-    const triggerU: TriggerWithStats = {
-      ...baseTrigger,
-      id: 'tu',
-      name: 'U',
-      groupId: null,
-      buckets: [bucketAt(-1, 5)],
-    };
+describe('buildChart', () => {
+  const HOUR = 3_600_000;
+  // UTC-aligned so the axis math is timezone independent.
+  const NOW_MS = Date.UTC(2026, 10, 15, 12, 0, 0);
 
-    const { data, series } = buildHourlyChart(
-      [triggerA, triggerU],
+  const bucketAtOffset = (offsetHours: number, count: number) => ({
+    time: new Date(NOW_MS + offsetHours * HOUR).toISOString(),
+    count,
+  });
+
+  const slotLabel = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+
+  const inGroup: TriggerWithStats = {
+    ...baseTrigger,
+    id: 'ta',
+    name: 'A',
+    groupId: 'g1',
+    buckets: [bucketAtOffset(-1, 2), bucketAtOffset(-2, 3)],
+  };
+  const ungrouped: TriggerWithStats = {
+    ...baseTrigger,
+    id: 'tu',
+    name: 'U',
+    groupId: null,
+    buckets: [bucketAtOffset(-1, 5)],
+  };
+
+  it('stacks counts per group and zero-fills the requested window', () => {
+    const { data, series } = buildChart(
+      [inGroup, ungrouped],
       [groupA],
-      NOW.getTime(),
+      { fromMs: NOW_MS - 3 * HOUR, toMs: NOW_MS, intervalMs: HOUR },
       'Ungrouped',
       'var(--color-primary)',
+      slotLabel,
     );
 
     expect(series.map((s) => s.label)).toEqual(['Alpha', 'Ungrouped']);
     expect(series[0].color).toBe('#ef4444');
     expect(series[1].color).toBe('var(--color-primary)');
-    expect(data).toHaveLength(24);
+    // The bucket that contains `fromMs` is part of the window.
+    expect(data.map((datum) => datum.label)).toEqual(['09:00', '10:00', '11:00', '12:00']);
+    expect(data[0]).toMatchObject({ label: '09:00', g1: 0 });
+    expect(data[1]).toMatchObject({ label: '10:00', g1: 3 });
+    expect(data[2]).toMatchObject({ label: '11:00', g1: 2, __ungrouped__: 5 });
+    expect(data[3]).toMatchObject({ label: '12:00', g1: 0, __ungrouped__: 0 });
+  });
 
-    const last = data[23]; // now slot
-    const previous = data[22]; // -1h slot
-    expect(previous[groupA.id]).toBe(2);
-    expect(previous.__ungrouped__).toBe(5);
-    expect(previous.label).toBe('13:00');
-    expect(last.label).toBe('14:00');
+  it('keeps the axis width when the window starts off a bucket boundary', () => {
+    const { data } = buildChart(
+      [inGroup],
+      [groupA],
+      { fromMs: NOW_MS - 4.5 * HOUR, toMs: NOW_MS, intervalMs: HOUR },
+      'Ungrouped',
+      'var(--color-primary)',
+      slotLabel,
+    );
+
+    expect(data.map((datum) => datum.label)).toEqual([
+      '08:00',
+      '09:00',
+      '10:00',
+      '11:00',
+      '12:00',
+    ]);
+    expect(data[2].g1).toBe(3);
+  });
+
+  it('aggregates buckets into the selected interval', () => {
+    const coarse: TriggerWithStats = {
+      ...baseTrigger,
+      id: 'tc',
+      name: 'C',
+      groupId: 'g1',
+      buckets: [bucketAtOffset(-12, 2), bucketAtOffset(-6, 3)],
+    };
+
+    const { data } = buildChart(
+      [coarse],
+      [groupA],
+      { fromMs: NOW_MS - 18 * HOUR, toMs: NOW_MS, intervalMs: 6 * HOUR },
+      'Ungrouped',
+      'var(--color-primary)',
+      slotLabel,
+    );
+
+    expect(data.map((datum) => datum.label)).toEqual(['18:00', '00:00', '06:00', '12:00']);
+    expect(data[0].g1).toBe(0);
+    expect(data[1].g1).toBe(2);
+    expect(data[2].g1).toBe(3);
+    expect(data[3].g1).toBe(0);
+  });
+
+  it('keeps an empty axis when no bucket landed in the window', () => {
+    const idle: TriggerWithStats = { ...baseTrigger, id: 'idle', groupId: 'g1', buckets: [] };
+
+    const { data } = buildChart(
+      [idle],
+      [groupA],
+      { fromMs: NOW_MS - 2 * HOUR, toMs: NOW_MS, intervalMs: HOUR },
+      'Ungrouped',
+      'var(--color-primary)',
+      slotLabel,
+    );
+
+    expect(data).toHaveLength(3);
+    expect(data.every((datum) => datum.g1 === 0)).toBe(true);
+  });
+
+  it('anchors an empty 7d axis on the backend origin, not the Unix epoch', () => {
+    const DAY = 24 * HOUR;
+    const idle: TriggerWithStats = { ...baseTrigger, id: 'idle', groupId: 'g1', buckets: [] };
+    const dayLabel = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+    const { data } = buildChart(
+      [idle],
+      [groupA],
+      { fromMs: Date.UTC(2026, 10, 1), toMs: Date.UTC(2026, 10, 30), intervalMs: 7 * DAY },
+      'Ungrouped',
+      'var(--color-primary)',
+      dayLabel,
+    );
+
+    expect(data.length).toBeGreaterThan(0);
+    // TimescaleDB starts 7d buckets on Mondays (origin 2000-01-03); the Unix
+    // epoch would put them on Thursdays.
+    for (const datum of data) {
+      expect(new Date(`${datum.label}T00:00:00Z`).getUTCDay()).toBe(1);
+    }
   });
 });
 

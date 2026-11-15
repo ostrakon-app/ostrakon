@@ -1,5 +1,4 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { SETTINGS_NAVIGATION } from '@/shared/constants/settingsNavigation';
@@ -13,19 +12,6 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
   const location = useLocation();
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(
-    new Set(SETTINGS_NAVIGATION.map(s => s.id))
-  );
-
-  const toggleSection = (section: string) => {
-    const newExpanded = new Set(expandedSections);
-    if (newExpanded.has(section)) {
-      newExpanded.delete(section);
-    } else {
-      newExpanded.add(section);
-    }
-    setExpandedSections(newExpanded);
-  };
 
   const handleNavigation = (path: string) => {
     navigate(`/settings/${path}`);
@@ -37,53 +23,40 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
   };
 
   return (
-    <nav className={`w-64 flex-shrink-0 overflow-y-auto ${className}`}>
-      <div className="p-4 space-y-4">
-        {/* Header */}
-        <div className="px-3 py-2">
-          <h2 className="text-lg font-bold text-text-primary">{t('sidebar.title')}</h2>
-          <p className="text-xs text-text-muted">{t('sidebar.subtitle')}</p>
-        </div>
-
-        {/* Navigation Sections */}
-        {SETTINGS_NAVIGATION.map((section) => (
+    <nav className={`flex w-full flex-col gap-0.5 ${className}`}>
+      {SETTINGS_NAVIGATION.map((section) => {
+        const isDanger = section.id === 'danger';
+        return (
           <div key={section.id}>
-            <button
-              onClick={() => toggleSection(section.id)}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:text-text-secondary ${
-                section.id === 'danger' ? 'text-error' : 'text-text-muted'
+            <div
+              className={`px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest ${
+                isDanger ? 'text-error' : 'text-text-muted'
               }`}
             >
-              <span>{t(section.titleKey)}</span>
-              {expandedSections.has(section.id)
-                ? <ChevronUp className="w-4 h-4" />
-                : <ChevronDown className="w-4 h-4" />
-              }
-            </button>
-
-            {expandedSections.has(section.id) && (
-              <div className="mt-1 space-y-1">
-                {section.items.map((item) => (
-                  <button
-                    key={item.path}
-                    onClick={() => handleNavigation(item.path)}
-                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
-                      isActive(item.path)
-                        ? 'bg-primary/20 text-primary'
-                        : section.id === 'danger'
-                        ? 'text-error hover:text-error/80 hover:bg-error/10'
-                        : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-                    }`}
-                  >
-                    {item.icon}
-                    {t(item.titleKey)}
-                  </button>
-                ))}
-              </div>
-            )}
+              {t(section.titleKey)}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {section.items.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => handleNavigation(item.path)}
+                  className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                    isActive(item.path)
+                      ? 'bg-primary/15 text-primary'
+                      : isDanger
+                      ? 'text-error hover:bg-error/10'
+                      : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+                  }`}
+                >
+                  {item.icon}
+                  {t(item.titleKey)}
+                </button>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </nav>
   );
 };

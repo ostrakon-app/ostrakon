@@ -59,10 +59,10 @@ requests.post(
   const languages: PlaygroundLanguage[] = ['curl', 'javascript', 'python'];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('playground.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('playground.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('playground.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('playground.description')}</p>
       </div>
 
       <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4">
@@ -102,7 +102,7 @@ requests.post(
                 type="button"
                 onClick={() => setLanguage(lang)}
                 className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
-                  language === lang ? 'bg-primary text-text-primary' : 'text-text-secondary hover:text-text-primary'
+                  language === lang ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
                 {t(`playground.tabs.${lang}`)}

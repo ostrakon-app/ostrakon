@@ -1,21 +1,25 @@
-import { ChevronRight } from 'lucide-react';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
+import { useBreadcrumbs } from '../../hooks/useBreadcrumbs';
 
 export const Breadcrumbs: React.FC = () => {
-  const items = useBreadcrumbStore((state) => state.items);
+  const { t } = useTranslation('common');
+  const items = useBreadcrumbs().filter((item) => item.label);
   const navigate = useNavigate();
 
   if (items.length === 0) return null;
 
   return (
-    <nav className="flex items-center gap-1.5 text-sm font-sans text-text-muted">
+    <nav
+      aria-label={t('a11y.breadcrumb')}
+      className="mb-4 flex items-center gap-1.5 text-xs font-sans text-text-muted"
+    >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
         return (
-          <React.Fragment key={item.label}>
-            {index > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+          <React.Fragment key={`${item.label}-${index}`}>
+            {index > 0 && <span aria-hidden="true">/</span>}
             {item.path && !isLast ? (
               <button
                 onClick={() => item.path && navigate(item.path)}
@@ -24,7 +28,12 @@ export const Breadcrumbs: React.FC = () => {
                 {item.label}
               </button>
             ) : (
-              <span className="text-text-secondary whitespace-nowrap">{item.label}</span>
+              <span
+                aria-current={isLast ? 'page' : undefined}
+                className="text-text-primary whitespace-nowrap"
+              >
+                {item.label}
+              </span>
             )}
           </React.Fragment>
         );

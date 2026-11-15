@@ -12,7 +12,6 @@ vi.mock('@/infrastructure/repositories', () => ({
   },
   eventRepository: {
     getEvents: vi.fn(),
-    getStats: vi.fn(),
     getMetadataSchema: vi.fn(),
   },
   apiKeyRepository: {},
@@ -69,13 +68,6 @@ describe('useEventsExplorer', () => {
           ? { triggerId, fields: { source: 'string', count: 'number' }, totalEventsAnalyzed: 10 }
           : { triggerId, fields: { source: 'string', flag: 'boolean' }, totalEventsAnalyzed: 5 },
     );
-    vi.mocked(eventRepository.getStats).mockImplementation(async (triggerId) => ({
-      triggerId,
-      total: 1,
-      from: 'from',
-      to: 'to',
-      buckets: [{ time: '2026-01-01T00:00:00Z', count: 1 }],
-    }));
   });
 
   it('fans out one page per trigger, merges the results and advances every cursor', async () => {
@@ -88,7 +80,7 @@ describe('useEventsExplorer', () => {
       return eventsResponse('t2', '2026-01-01T11:00:00Z', null, false);
     });
 
-    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h', interval: '1h' }), {
+    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h' }), {
       wrapper: createWrapper(),
     });
 
@@ -106,9 +98,6 @@ describe('useEventsExplorer', () => {
       count: 'number',
       flag: 'boolean',
     });
-    expect(result.current.stats.total).toBe(2);
-    expect(result.current.stats.buckets).toEqual([{ time: '2026-01-01T00:00:00Z', count: 2 }]);
-
     act(() => result.current.loadMore());
 
     await waitFor(() => expect(result.current.events).toHaveLength(3));
@@ -139,7 +128,7 @@ describe('useEventsExplorer', () => {
         : eventsResponse('t2', '2026-01-01T11:00:00Z', 'cursor-t2', true);
     });
 
-    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h', interval: '1h' }), {
+    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h' }), {
       wrapper: createWrapper(),
     });
 
@@ -165,7 +154,7 @@ describe('useEventsExplorer', () => {
       return eventsResponse('t2', '2026-01-01T11:00:00Z', null, false);
     });
 
-    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h', interval: '1h' }), {
+    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h' }), {
       wrapper: createWrapper(),
     });
 
@@ -176,31 +165,14 @@ describe('useEventsExplorer', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
-  it('clamps the stats interval to the range minimum', async () => {
-    vi.mocked(eventRepository.getEvents).mockResolvedValue(
-      eventsResponse('t1', '2026-01-01T10:00:00Z', null, false),
-    );
-
-    renderHook(() => useEventsExplorer({ timeRange: '1y', interval: '1m' }), {
-      wrapper: createWrapper(),
-    });
-
-    await waitFor(() => expect(eventRepository.getStats).toHaveBeenCalled());
-    expect(eventRepository.getStats).toHaveBeenCalledWith(
-      't1',
-      expect.objectContaining({ interval: '7d' }),
-    );
-  });
-
   it('scopes the fan-out to a single trigger', async () => {
     vi.mocked(eventRepository.getEvents).mockResolvedValue(
       eventsResponse('t2', '2026-01-01T11:00:00Z', null, false),
     );
 
-    const { result } = renderHook(
-      () => useEventsExplorer({ timeRange: '24h', interval: '1h', triggerId: 't2' }),
-      { wrapper: createWrapper() },
-    );
+    const { result } = renderHook(() => useEventsExplorer({ timeRange: '24h', triggerId: 't2' }), {
+      wrapper: createWrapper(),
+    });
 
     await waitFor(() => expect(result.current.events).toHaveLength(1));
     expect(result.current.scopedTriggers.map((entry) => entry.id)).toEqual(['t2']);

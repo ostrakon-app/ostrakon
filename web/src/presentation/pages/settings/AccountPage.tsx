@@ -21,10 +21,10 @@ export const AccountPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('account.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('account.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('account.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('account.description')}</p>
       </div>
 
       <SettingsSection title={t('account.identity.title')}>
@@ -41,7 +41,7 @@ export const AccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/settings/plan')}
-                className="cursor-pointer text-xs text-primary hover:underline"
+                className="cursor-pointer text-xs text-text-secondary hover:text-text-primary"
               >
                 {t('account.identity.planLabel', { plan: account.plan })} · {t('account.identity.viewPlanDetails')}
               </button>

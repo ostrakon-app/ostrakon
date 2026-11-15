@@ -6,10 +6,10 @@ export const DangerZonePage: React.FC = () => {
   const { t } = useTranslation('settings');
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('dangerZone.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('dangerZone.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('dangerZone.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('dangerZone.description')}</p>
       </div>
 
       <div className="flex flex-col gap-2.5 rounded-lg border border-error bg-surface p-4">

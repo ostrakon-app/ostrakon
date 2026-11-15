@@ -47,7 +47,9 @@ export const ApiReferencePage: React.FC = () => {
     );
   }
 
-  const decodedTag = decodeURIComponent(tag);
+  // React Router already decodes route params — decoding again throws on a
+  // malformed sequence and mangles a tag that legitimately contains a '%'.
+  const decodedTag = tag;
   const endpoints = spec.endpointsByTag.get(decodedTag) || [];
   const section = API_SECTIONS.find((entry) => entry.tag === decodedTag);
 
@@ -63,7 +65,7 @@ export const ApiReferencePage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">

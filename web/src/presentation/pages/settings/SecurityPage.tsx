@@ -31,10 +31,10 @@ export const SecurityPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('settings:security.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('settings:security.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('settings:security.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('settings:security.description')}</p>
       </div>
 
       <SettingsSection title={t('settings:security.auth.title')}>
@@ -48,11 +48,12 @@ export const SecurityPage: React.FC = () => {
             <div className="flex flex-col gap-1.5 rounded-md border border-success p-3">
               <p className="font-medium text-success">{t('settings:security.auth.newPasswordGenerated')}</p>
               <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-2 font-mono text-sm text-text-primary break-all">
+                <code className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs text-text-primary break-all">
                   {newOsp}
                 </code>
                 <Button
                   variant="outline"
+                  size="sm"
                   className="shrink-0"
                   onClick={() => copyToClipboard(newOsp)}
                   icon={<Copy className="size-4" />}

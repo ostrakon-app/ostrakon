@@ -34,6 +34,7 @@
   "overview": {
     "title": "Documentation BeCounted",
     "subtitle": "Comptage d'événements en HTTP simple, avec authentification OSP (One Single Password).",
+    "codeTabs": "Exemples de code",
     "quickStart": {
       "title": "Démarrage rapide",
       "steps": {

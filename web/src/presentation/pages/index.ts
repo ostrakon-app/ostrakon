@@ -6,7 +6,7 @@ export { EventsPage } from './events';
 export { TriggerDetailsPage, CreateTriggerModal, TriggerSettingsPage } from './triggers';
 export { GroupDetailsPage, GroupSettingsPage } from './groups';
 export { ExplorePage, PublicTriggerDetailsPage } from './explore';
-export { ProfilePage, CreateKeyPage } from './profile';
+export { CreateKeyPage } from './profile';
 export { SettingsPage } from './settings';
 export { OrganizationsPage, OrganizationPage } from './organizations';
 export { AcceptInvitationPage } from './invitations';

@@ -1,19 +1,30 @@
 import type { TFunction } from 'i18next';
 import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, Zap } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Button, ErrorState, KpiCard, Skeleton, SparklineCell, StackedBars } from '@/presentation/components/ui';
+import {
+  Button,
+  ChartTypeToggle,
+  ErrorState,
+  KpiCard,
+  Skeleton,
+  SparklineCell,
+  StackedBars,
+} from '@/presentation/components/ui';
 import { TriggerEvent } from '../../../domain/entities/SSEEvent';
 import { TriggerWithStats } from '../../../domain/entities/Trigger';
 import { DashboardGroupRow } from '../../../domain/models/dashboardModel';
-import { GROUP_ICONS } from '../../../shared/constants/config';
+import {
+  GROUP_ICONS,
+  StatsInterval,
+  TIME_RANGES,
+  TimeRange,
+} from '../../../shared/constants/config';
 import { CreateGroupModal } from '../../components/features/CreateGroupModal';
-import { EmptyState } from '../../components/features/EmptyState';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
 import { useCreateTriggerModal } from '../../hooks';
 import { useDashboardViewModel } from '../../viewModels/useDashboardViewModel';
-import { PinnedPanes } from './PinnedPanes';
 
 type DashboardView = 'overview' | 'wall';
 
@@ -21,6 +32,19 @@ const VIEWS: { value: DashboardView; labelKey: string }[] = [
   { value: 'overview', labelKey: 'views.overview' },
   { value: 'wall', labelKey: 'views.wall' },
 ];
+
+const FLASH_MS = 700;
+
+// Chart bar heights and table row widths for the loading skeleton, so it
+// mirrors the real layout instead of collapsing into two grey blocks.
+const SKELETON_BAR_HEIGHTS = [
+  38, 62, 45, 78, 52, 34, 70, 58, 42, 84, 48, 66,
+  30, 74, 56, 40, 80, 50, 64, 36, 72, 46, 60, 44,
+];
+const SKELETON_ROW_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5'];
+
+const CONTROL_CLASS =
+  'cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary outline-none transition-colors hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary';
 
 const iconForGroup = (icon: string | null): React.ReactNode =>
   GROUP_ICONS.find((entry) => entry.value === icon)?.icon ?? <Folder className="size-4" />;
@@ -58,6 +82,39 @@ function summarizeMetadata(metadata: Record<string, unknown>): string {
   return entries.map(([key, value]) => `${key}: ${String(value)}`).join(' · ');
 }
 
+interface FlashValueProps {
+  value: number;
+  className?: string;
+  defaultColorClass: string;
+}
+
+/** All-time counter that flashes success while a new event lands. */
+const FlashValue: React.FC<FlashValueProps> = ({ value, className = '', defaultColorClass }) => {
+  const [previous, setPrevious] = useState(value);
+  const [flash, setFlash] = useState(false);
+
+  // Adjusting state during render is React's documented pattern for deriving
+  // state from props: no extra commit, and the first render never flashes.
+  if (value !== previous) {
+    setPrevious(value);
+    setFlash(value > previous);
+  }
+
+  useEffect(() => {
+    if (!flash) return undefined;
+    const timeout = setTimeout(() => setFlash(false), FLASH_MS);
+    return () => clearTimeout(timeout);
+  }, [flash]);
+
+  return (
+    <span
+      className={`${className} transition-colors ${flash ? 'text-success' : defaultColorClass}`}
+    >
+      {value.toLocaleString()}
+    </span>
+  );
+};
+
 interface LiveStreamProps {
   events: TriggerEvent[];
   triggers: TriggerWithStats[];
@@ -75,7 +132,7 @@ const LiveStream: React.FC<LiveStreamProps> = ({ events, triggers, onOpenExplore
 
   return (
     <section className="flex flex-col rounded-lg border border-border bg-surface min-w-0">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
         <span className="size-1.5 rounded-full bg-accent-live" />
         <span className="flex-1 font-semibold text-text-primary">{t('stream.title')}</span>
         <button
@@ -157,7 +214,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
 
           return (
             <div key={key}>
-              <div className="flex items-center gap-2.5 border-t border-border bg-surface-hover/50 px-4 py-1.5">
+              <div className="flex items-center gap-2.5 border-t border-border bg-surface-elevated px-4 py-1.5">
                 <button
                   type="button"
                   onClick={() => onToggleGroup(key)}
@@ -223,9 +280,11 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                     <div className="text-right text-text-secondary tabular-nums">
                       {triggerRow.count24h.toLocaleString()}
                     </div>
-                    <div className="text-right font-semibold text-text-primary tabular-nums">
-                      {triggerRow.trigger.totalEvents.toLocaleString()}
-                    </div>
+                    <FlashValue
+                      value={triggerRow.trigger.totalEvents}
+                      className="text-right font-semibold tabular-nums"
+                      defaultColorClass="text-primary"
+                    />
                     <div className="text-right font-mono text-xs text-text-muted">
                       {formatLastSeen(triggerRow.lastEventAt, t, i18n.language)}
                     </div>
@@ -259,7 +318,7 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
   const { t, i18n } = useTranslation('dashboard');
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2.5">
       {rows.map((row) => {
         const key = row.group?.id ?? '__ungrouped__';
         return (
@@ -290,7 +349,7 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
               {row.triggers.map((triggerRow) => (
                 <div
                   key={triggerRow.trigger.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
+                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-3 transition-colors hover:bg-surface-hover"
                   style={{ borderTop: `2px solid ${triggerRow.trigger.strokeColor || 'var(--color-primary)'}` }}
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
@@ -309,12 +368,15 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
                     )}
                   </div>
                   <div className="flex items-end justify-between gap-2">
-                    <span className="text-2xl font-bold leading-none tracking-tight text-text-primary tabular-nums">
-                      {triggerRow.trigger.totalEvents.toLocaleString()}
-                    </span>
+                    <FlashValue
+                      value={triggerRow.trigger.totalEvents}
+                      className="text-3xl font-bold leading-none tracking-tight tabular-nums"
+                      defaultColorClass="text-text-primary"
+                    />
                     <SparklineCell
                       data={triggerRow.trend12h}
                       color={triggerRow.trigger.strokeColor || 'var(--color-primary)'}
+                      className="w-16"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
@@ -356,6 +418,22 @@ export const DashboardPage: React.FC = () => {
     kpis,
     eventsPerMinute,
     chart,
+    isChartLoading,
+    chartError,
+    refetchChart,
+    chartType,
+    setChartType,
+    chartWindowLabel,
+    intervalUnit,
+    intervalOptions,
+    effectiveInterval,
+    timeRange,
+    handleTimeRangeChange,
+    setChartInterval,
+    customFrom,
+    setCustomFrom,
+    customTo,
+    setCustomTo,
     groupRows,
     feed,
     handleTrigger,
@@ -414,7 +492,8 @@ export const DashboardPage: React.FC = () => {
         </div>
         <Button
           variant="outline"
-          icon={<FolderPlus className="size-4" />}
+          size="sm"
+          icon={<FolderPlus className="size-3.5" />}
           onClick={() => setIsCreateGroupOpen(true)}
         >
           {t('newGroup')}
@@ -423,17 +502,85 @@ export const DashboardPage: React.FC = () => {
 
       {/* Loading */}
       {isLoading && (
-        <div aria-busy="true" className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div aria-busy="true" className="flex flex-col gap-5">
+          <Skeleton className="h-[26px] w-[220px]" />
+
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="rounded-lg border border-border bg-surface p-4">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="mt-3 h-7 w-20" />
+              <div
+                key={index}
+                className="flex h-[100px] flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3.5"
+              >
+                <Skeleton className="h-2.5 w-2/5" />
+                <Skeleton className="h-[26px] w-3/5" />
+                <Skeleton className="h-2.5 w-1/2" />
               </div>
             ))}
           </div>
-          <Skeleton className="h-48 w-full rounded-lg" />
-          <Skeleton className="h-64 w-full rounded-lg" />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-center gap-3.5">
+                <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-2.5 w-24" />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Skeleton className="h-6 w-16 rounded-md" />
+                  <Skeleton className="h-6 w-12 rounded-md" />
+                  <Skeleton className="h-6 w-20 rounded-md" />
+                </div>
+              </div>
+              <div className="flex h-[170px] items-end gap-[3px]">
+                {SKELETON_BAR_HEIGHTS.map((height, index) => (
+                  <div
+                    key={index}
+                    data-chart-bar=""
+                    aria-hidden="true"
+                    className="flex-1 animate-pulse rounded-sm bg-surface-elevated"
+                    style={{ height: `${height}%` }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col rounded-lg border border-border bg-surface">
+              <div className="px-4 pt-3.5 pb-2.5">
+                <Skeleton className="h-3 w-24" />
+              </div>
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-2.5 border-t border-border px-4 py-1.5">
+                  <Skeleton className="h-2.5 w-10" />
+                  <Skeleton className="h-2.5 flex-1" />
+                  <Skeleton className="h-2.5 w-16" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border bg-surface">
+            <div className="grid grid-cols-[minmax(0,1.6fr)_90px_80px_100px_70px_70px] items-center gap-3 px-4 py-2.5">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <Skeleton key={index} className="h-2.5" />
+              ))}
+            </div>
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div
+                key={index}
+                data-table-row=""
+                className="grid grid-cols-[minmax(0,1.6fr)_90px_80px_100px_70px_70px] items-center gap-3 border-t border-border px-4 py-1.5"
+              >
+                <Skeleton
+                  className={`h-2.5 ${SKELETON_ROW_WIDTHS[index % SKELETON_ROW_WIDTHS.length]}`}
+                />
+                <Skeleton className="h-2.5" />
+                <Skeleton className="h-2.5" />
+                <Skeleton className="h-2.5" />
+                <Skeleton className="h-2.5" />
+                <Skeleton className="h-2.5" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -449,17 +596,20 @@ export const DashboardPage: React.FC = () => {
 
       {/* Empty */}
       {!isLoading && !error && !hasTriggers && (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-12">
-          <EmptyState
-            title={t('empty.title')}
-            description={t('empty.description')}
-            icon={<Zap className="h-8 w-8" />}
-            action={
-              <Button icon={<Plus className="size-4" />} onClick={openCreateTrigger}>
-                {t('empty.newTrigger')}
-              </Button>
-            }
-          />
+        <div className="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-border-strong bg-surface px-5 py-14 text-center">
+          <div className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary">
+            <Zap className="size-5" />
+          </div>
+          <p className="text-xl font-bold text-text-primary">{t('empty.title')}</p>
+          <p className="max-w-[440px] text-text-secondary">{t('empty.description')}</p>
+          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
+            <Button icon={<Plus className="size-4" />} onClick={openCreateTrigger}>
+              {t('empty.newTrigger')}
+            </Button>
+            <Button variant="outline" onClick={() => navigate('/docs')}>
+              {t('empty.readDocs')}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -467,21 +617,93 @@ export const DashboardPage: React.FC = () => {
       {!isLoading && !error && hasTriggers && (
         <>
           {/* KPI row */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <KpiCard label={t('kpis.eventsToday')} value={kpis.eventsToday.toLocaleString()} />
-            <KpiCard label={t('kpis.rightNow')} value={eventsPerMinute} />
-            <KpiCard label={t('kpis.activeTriggers')} value={kpis.activeTriggers} />
-            <KpiCard label={t('kpis.busiestToday')} value={kpis.busiestToday ?? t('table.noLast')} />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+            <KpiCard
+              label={t('kpis.eventsToday')}
+              value={kpis.eventsToday.toLocaleString()}
+              sub={t('kpis.eventsTodaySub', { count: groups.length })}
+              size="lg"
+            />
+            <KpiCard
+              label={t('kpis.rightNow')}
+              value={eventsPerMinute}
+              sub={t('kpis.rightNowSub')}
+              size="lg"
+            />
+            <KpiCard
+              label={t('kpis.activeTriggers')}
+              value={kpis.activeTriggers}
+              sub={t('kpis.activeTriggersSub', { count: triggers.length })}
+              size="lg"
+            />
+            <KpiCard
+              label={t('kpis.busiestToday')}
+              value={kpis.busiestToday ?? t('table.noLast')}
+              sub={
+                kpis.busiestToday
+                  ? t('kpis.busiestTodaySub', { value: kpis.busiestCount.toLocaleString() })
+                  : undefined
+              }
+              size="lg"
+            />
           </div>
 
           {view === 'overview' ? (
             <>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-semibold text-text-primary">{t('chart.title')}</h2>
-                      <p className="font-mono text-xs text-text-muted">{t('chart.subtitle')}</p>
+                <section className="flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-4 min-w-0">
+                  <div className="flex flex-wrap items-center gap-3.5">
+                    <div className="min-w-40 flex-1">
+                      <h2 className="font-semibold text-text-primary">
+                        {t('chart.title', { interval: t(`chart.intervals.${intervalUnit}`) })}
+                      </h2>
+                      <p className="text-xs text-text-muted">{chartWindowLabel}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        aria-label={t('chart.range')}
+                        value={timeRange}
+                        onChange={(event) => handleTimeRangeChange(event.target.value as TimeRange)}
+                        className={CONTROL_CLASS}
+                      >
+                        {TIME_RANGES.map((range) => (
+                          <option key={range} value={range}>
+                            {range === 'custom' ? t('chart.customRange') : range}
+                          </option>
+                        ))}
+                      </select>
+                      {timeRange === 'custom' && (
+                        <>
+                          <input
+                            type="date"
+                            aria-label={t('chart.customFrom')}
+                            value={customFrom}
+                            onChange={(event) => setCustomFrom(event.target.value)}
+                            className={CONTROL_CLASS}
+                          />
+                          <span className="text-text-muted">→</span>
+                          <input
+                            type="date"
+                            aria-label={t('chart.customTo')}
+                            value={customTo}
+                            onChange={(event) => setCustomTo(event.target.value)}
+                            className={CONTROL_CLASS}
+                          />
+                        </>
+                      )}
+                      <select
+                        aria-label={t('chart.interval')}
+                        value={effectiveInterval}
+                        onChange={(event) => setChartInterval(event.target.value as StatsInterval)}
+                        className={CONTROL_CLASS}
+                      >
+                        {intervalOptions.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                      <ChartTypeToggle value={chartType} onChange={setChartType} />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       {chart.series.map((series) => (
@@ -498,7 +720,33 @@ export const DashboardPage: React.FC = () => {
                       ))}
                     </div>
                   </div>
-                  <StackedBars data={chart.data} series={chart.series} height={200} />
+                  {chartError ? (
+                    <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+                      <p className="text-sm text-text-muted">{t('chart.error')}</p>
+                      <Button variant="outline" size="sm" onClick={() => void refetchChart()}>
+                        {t('chart.retry')}
+                      </Button>
+                    </div>
+                  ) : isChartLoading ? (
+                    <div aria-busy="true" className="flex h-[170px] items-end gap-[3px]">
+                      {SKELETON_BAR_HEIGHTS.map((height, index) => (
+                        <div
+                          key={index}
+                          data-chart-bar=""
+                          aria-hidden="true"
+                          className="flex-1 animate-pulse rounded-sm bg-surface-elevated"
+                          style={{ height: `${height}%` }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <StackedBars
+                      data={chart.data}
+                      series={chart.series}
+                      chartType={chartType}
+                      height={170}
+                    />
+                  )}
                 </section>
 
                 <LiveStream
@@ -508,8 +756,6 @@ export const DashboardPage: React.FC = () => {
                   onOpenTrigger={(triggerId) => navigate(`/trigger/${triggerId}`)}
                 />
               </div>
-
-              <PinnedPanes />
 
               <OverviewTable
                 rows={groupRows}

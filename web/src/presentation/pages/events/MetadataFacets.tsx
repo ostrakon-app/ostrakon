@@ -2,25 +2,30 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MetadataFieldType, MetadataFilters, TriggerEvent } from '@/domain/entities/Event';
-import { Badge, Skeleton } from '@/presentation/components/ui';
-import { computeFieldFacets, computeNumericRange } from './eventsExplorerModel';
+import { Skeleton } from '@/presentation/components/ui';
+import {
+  computeFieldCoverage,
+  computeFieldFacets,
+  computeNumericRange,
+} from './eventsExplorerModel';
 
 interface MetadataFacetsProps {
   fields: Record<string, MetadataFieldType>;
   totalEventsAnalyzed: number;
+  source: string;
   events: TriggerEvent[];
   activeFilters: MetadataFilters;
   isLoading: boolean;
   onToggleValue: (field: string, value: unknown) => void;
 }
 
-const TYPE_VARIANT: Record<MetadataFieldType, 'neutral' | 'info' | 'warning' | 'primary'> = {
-  string: 'neutral',
-  number: 'info',
-  boolean: 'warning',
-  object: 'primary',
-  array: 'primary',
-  null: 'neutral',
+const TYPE_TEXT: Record<MetadataFieldType, string> = {
+  string: 'text-text-secondary',
+  number: 'text-success',
+  boolean: 'text-warning',
+  object: 'text-primary',
+  array: 'text-primary',
+  null: 'text-text-muted',
 };
 
 const DEFAULT_OPEN_FIELDS = 4;
@@ -28,6 +33,7 @@ const DEFAULT_OPEN_FIELDS = 4;
 export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   fields,
   totalEventsAnalyzed,
+  source,
   events,
   activeFilters,
   isLoading,
@@ -49,7 +55,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   return (
     <aside
       aria-label={t('schema.title')}
-      className="border-border bg-surface flex w-full flex-none flex-col gap-3 rounded-lg border p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-56 lg:overflow-y-auto"
+      className="border-border bg-surface flex w-full flex-none flex-col gap-3 rounded-lg border p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-[216px] lg:overflow-y-auto"
     >
       <div className="flex flex-col gap-0.5">
         <h2 className="text-text-muted text-xs font-medium tracking-widest uppercase">
@@ -58,6 +64,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
         <p className="text-text-secondary text-xs">
           {t('schema.analyzed', { count: totalEventsAnalyzed })}
         </p>
+        <p className="text-text-muted font-mono text-xs break-words">{source}</p>
       </div>
 
       {isLoading ? (
@@ -78,6 +85,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
           const panelId = `metadata-field-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
           const facets = type === 'number' ? [] : computeFieldFacets(events, key);
           const range = type === 'number' ? computeNumericRange(events, key) : null;
+          const coverage = computeFieldCoverage(events, key);
 
           return (
             <div key={key} className="flex flex-col gap-1.5">
@@ -96,10 +104,27 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
                 <span className="text-primary min-w-0 flex-1 truncate font-mono text-xs font-medium">
                   {key}
                 </span>
-                <Badge variant={TYPE_VARIANT[type]} className="font-mono">
+                <span
+                  className={`border-border rounded border px-1.5 font-mono text-xs font-medium ${TYPE_TEXT[type]}`}
+                >
                   {t(`schema.types.${type}`)}
-                </Badge>
+                </span>
               </button>
+
+              <div
+                title={t('schema.coverage', { percent: coverage })}
+                className="flex items-center gap-1.5"
+              >
+                <div className="bg-border h-[3px] flex-1 rounded-full">
+                  <div
+                    className="bg-primary h-full rounded-full"
+                    style={{ width: `${coverage}%` }}
+                  />
+                </div>
+                <span className="text-text-muted shrink-0 text-right font-mono text-xs">
+                  {t('schema.coverageValue', { percent: coverage })}
+                </span>
+              </div>
 
               {expanded && (
                 <div id={panelId} className="flex flex-col gap-0.5 pl-4">

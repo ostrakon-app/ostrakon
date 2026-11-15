@@ -7,6 +7,7 @@ interface ModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: React.ReactNode;
+  icon?: React.ReactNode;
   description?: React.ReactNode;
   children?: React.ReactNode;
   footer?: React.ReactNode;
@@ -18,6 +19,7 @@ export const Modal: React.FC<ModalProps> = ({
   open,
   onOpenChange,
   title,
+  icon,
   description,
   children,
   footer,
@@ -35,7 +37,10 @@ export const Modal: React.FC<ModalProps> = ({
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-[18px] py-3.5">
             <div className="min-w-0">
-              <Dialog.Title className="text-lg font-bold text-text-primary">{title}</Dialog.Title>
+              <Dialog.Title className="flex items-center gap-2 text-lg font-bold text-text-primary">
+                {icon}
+                {title}
+              </Dialog.Title>
               {description && (
                 <Dialog.Description className="mt-1 text-sm text-text-secondary">
                   {description}

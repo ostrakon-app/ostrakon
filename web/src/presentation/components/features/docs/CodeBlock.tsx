@@ -10,6 +10,8 @@ interface CodeBlockProps {
   title?: string;
   showCopy?: boolean;
   showLineNumbers?: boolean;
+  variant?: 'default' | 'plain';
+  bordered?: boolean;
 }
 
 export const CodeBlock: React.FC<CodeBlockProps> = ({
@@ -18,6 +20,8 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   title,
   showCopy = true,
   showLineNumbers = false,
+  variant = 'default',
+  bordered = true,
 }) => {
   const [copied, setCopied] = useState(false);
   const { t } = useTranslation('docs');
@@ -54,10 +58,11 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   };
 
   const normalizedLanguage = languageMap[language] || language;
+  const isPlain = variant === 'plain';
 
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-surface">
-      {(title || showCopy) && (
+    <div className={`relative overflow-hidden bg-surface ${bordered ? 'rounded-md border border-border' : ''}`}>
+      {!isPlain && (title || showCopy) && (
         <div className="flex items-center justify-between border-b border-border bg-surface-hover px-4 py-2">
           <span className="truncate font-mono text-xs text-text-muted">
             {title ?? normalizedLanguage}
@@ -86,7 +91,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       >
         {({ className, style, tokens, getLineProps, getTokenProps }) => (
           <pre
-            className={`${className} p-4 overflow-x-auto text-sm`}
+            className={`${className} overflow-x-auto ${isPlain ? 'px-3.5 py-3 pr-10 text-xs' : 'p-4 text-sm'}`}
             style={{ ...style, background: 'transparent', margin: 0 }}
           >
             {tokens.map((line, i) => (
@@ -106,6 +111,21 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
           </pre>
         )}
       </Highlight>
+      {/* Deliberate deviation from the design: fenced docs blocks keep a copy
+          action. Copying the snippet is the main task on an API docs page. */}
+      {isPlain && showCopy && (
+        <button
+          onClick={handleCopy}
+          aria-label={copied ? t('code.copied') : t('code.copyAria')}
+          title={copied ? t('code.copied') : t('code.copy')}
+          className="absolute right-2 top-2 grid size-7 place-items-center rounded-sm border border-border bg-surface-elevated text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {copied
+            ? <Check className="size-3.5 text-success" />
+            : <Copy className="size-3.5" />
+          }
+        </button>
+      )}
     </div>
   );
 };

@@ -148,12 +148,12 @@ interface SparklineCellProps {
 export const SparklineCell: React.FC<SparklineCellProps> = ({
   data,
   color = 'var(--color-primary)',
-  className = '',
+  className = 'w-20',
 }) => {
   const points = data.map((value, index) => ({ index, value }));
 
   return (
-    <div className={`h-6 w-20 ${className}`}>
+    <div className={`h-6 ${className}`}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={points}>
           <Line

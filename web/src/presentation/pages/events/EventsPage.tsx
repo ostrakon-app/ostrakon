@@ -1,21 +1,12 @@
 import { Download, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MetadataFilters } from '@/domain/entities/Event';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { Button, ErrorState } from '@/presentation/components/ui';
-import { TimeRange } from '@/shared/constants/config';
-import { CustomDateRange } from '@/shared/types/dateRange';
-import {
-  allowedIntervals,
-  buildEventsCsv,
-  computeTableFields,
-  minIntervalForRange,
-  resolveInterval,
-} from './eventsExplorerModel';
-import { EventsStatsPanel } from './EventsStatsPanel';
+import { buildEventsCsv, computeTableFields } from './eventsExplorerModel';
 import { EventsTable } from './EventsTable';
 import { MetadataFacets } from './MetadataFacets';
 import { useEventsExplorer } from './useEventsExplorer';
@@ -26,28 +17,23 @@ interface FilterChip {
   onRemove: () => void;
 }
 
+// The design has no range control on the explorer; the window is fixed and
+// spelled out in the request line under the filter.
+const EVENTS_TIME_RANGE = '24h' as const;
+
 export const EventsPage: React.FC = () => {
   const { t } = useTranslation('events');
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [timeRange, setTimeRange] = useState<TimeRange>('24h');
-  const [customRange, setCustomRange] = useState<CustomDateRange | null>(null);
-  const [intervalOverride, setIntervalOverride] = useState<string | null>(null);
-  const [triggerId, setTriggerId] = useState<string | null>(null);
+  // Scope comes from the URL so a trigger or group page can link straight to
+  // its events. The producer links land in BEC-138 (trigger) and BEC-140 (group).
+  const triggerId = searchParams.get('trigger') || null;
+
   const [jsonText, setJsonText] = useState('');
   const [jsonFilter, setJsonFilter] = useState<MetadataFilters | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [facetFilters, setFacetFilters] = useState<MetadataFilters>({});
-
-  const minInterval = useMemo(
-    () => minIntervalForRange(timeRange, customRange),
-    [timeRange, customRange],
-  );
-  const interval = useMemo(
-    () => resolveInterval(intervalOverride ?? minInterval, minInterval),
-    [intervalOverride, minInterval],
-  );
-  const intervals = useMemo(() => allowedIntervals(minInterval), [minInterval]);
 
   const combinedFilter = useMemo<MetadataFilters>(
     () => ({ ...(jsonFilter ?? {}), ...facetFilters }),
@@ -56,12 +42,12 @@ export const EventsPage: React.FC = () => {
 
   const {
     triggers,
+    scopedTriggers,
     isLoadingTriggers,
     triggersError,
     refetchTriggers,
     events,
     schema,
-    stats,
     nextCursor,
     isLoadingEvents,
     isFetchingNextPage,
@@ -72,11 +58,8 @@ export const EventsPage: React.FC = () => {
     refetchEvents,
     failedTriggerIds,
     isLoadingSchema,
-    isLoadingStats,
   } = useEventsExplorer({
-    timeRange,
-    customRange,
-    interval,
+    timeRange: EVENTS_TIME_RANGE,
     triggerId,
     filter: combinedFilter,
   });
@@ -95,15 +78,12 @@ export const EventsPage: React.FC = () => {
     return computeTableFields(schemaKeys, events);
   }, [schema.fields, events]);
 
-  const handleTimeRangeChange = (range: TimeRange) => {
-    setTimeRange(range);
-    setIntervalOverride(null);
-  };
-
-  const handleCustomRangeChange = (range: CustomDateRange) => {
-    setCustomRange(range);
-    setIntervalOverride(null);
-  };
+  // A hand-typed or stale `?trigger=` id matches no accessible trigger: the
+  // fan-out is disabled, so say so instead of showing an empty "no events" table.
+  const unknownScope =
+    triggerId !== null &&
+    !isLoadingTriggers &&
+    !triggers.some((trigger) => trigger.id === triggerId);
 
   const handleToggleFacet = (field: string, value: unknown) => {
     if (value === null || value === undefined || typeof value === 'object') return;
@@ -145,6 +125,13 @@ export const EventsPage: React.FC = () => {
     setJsonError(null);
   };
 
+  const handleClearTriggerScope = () => {
+    if (!searchParams.has('trigger')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('trigger');
+    setSearchParams(next, { replace: true });
+  };
+
   const handleExport = () => {
     if (events.length === 0) {
       toast.error(t('export.empty'));
@@ -168,7 +155,7 @@ export const EventsPage: React.FC = () => {
     chips.push({
       key: `trigger-${triggerId}`,
       label: t('filters.chipTrigger', { name: triggerNames[triggerId] ?? triggerId }),
-      onRemove: () => setTriggerId(null),
+      onRemove: handleClearTriggerScope,
     });
   }
   for (const [field, value] of Object.entries(jsonFilter ?? {})) {
@@ -197,63 +184,80 @@ export const EventsPage: React.FC = () => {
     });
   }
 
+  const scopeLabel = triggerId ? (triggerNames[triggerId] ?? triggerId) : t('filters.allTriggers');
+  const filterLabel = Object.keys(combinedFilter).length > 0 ? JSON.stringify(combinedFilter) : '—';
+  const schemaSource = t('schema.source', {
+    scope: scopedTriggers.length === 1 ? scopedTriggers[0].id : '*',
+  });
+
+  const header = (
+    <header className="flex flex-wrap items-center gap-2.5">
+      <h1 className="text-text-primary mr-1.5 text-2xl font-bold tracking-tight">{t('title')}</h1>
+      {chips.map((chip) => (
+        <span
+          key={chip.key}
+          className="border-primary/40 bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs"
+        >
+          {chip.label}
+          <button
+            type="button"
+            onClick={chip.onRemove}
+            aria-label={t('filters.removeChip', { label: chip.label })}
+            className="hover:bg-primary/20 focus-visible:ring-primary rounded-full p-0.5 transition-colors outline-none focus-visible:ring-2"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <div className="flex-1" />
+      <span className="text-text-secondary font-mono text-xs" aria-live="polite">
+        {t('loaded', { count: events.length })}
+      </span>
+      <Button
+        variant="outline"
+        icon={<Download className="size-4" />}
+        onClick={handleExport}
+        className="px-3 py-1.5 text-xs"
+      >
+        {t('export.label')}
+      </Button>
+    </header>
+  );
+
   if (triggersError) {
     return (
-      <ErrorState
-        title={t('errors.triggers')}
-        description={t('errors.triggersDescription')}
-        onRetry={refetchTriggers}
-        retryLabel={t('table.retry')}
-      />
+      <div className="flex flex-col gap-4">
+        {header}
+        <ErrorState
+          title={t('errors.triggers')}
+          description={t('errors.triggersDescription')}
+          onRetry={refetchTriggers}
+          retryLabel={t('table.retry')}
+        />
+      </div>
     );
   }
 
   if (!isLoadingTriggers && triggers.length === 0) {
     return (
-      <EmptyState
-        title={t('noTriggers.title')}
-        description={t('noTriggers.description')}
-        action={
-          <Button variant="primary" onClick={() => navigate('/dashboard')}>
-            {t('noTriggers.action')}
-          </Button>
-        }
-      />
+      <div className="flex flex-col gap-4">
+        {header}
+        <EmptyState
+          title={t('noTriggers.title')}
+          description={t('noTriggers.description')}
+          action={
+            <Button variant="primary" onClick={() => navigate('/dashboard')}>
+              {t('noTriggers.action')}
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[220px] flex-1">
-          <h1 className="text-text-primary text-2xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-text-secondary text-sm">{t('subtitle')}</p>
-        </div>
-        <span className="text-text-secondary font-mono text-xs" aria-live="polite">
-          {t('loaded', { count: events.length })}
-        </span>
-        <Button
-          variant="outline"
-          icon={<Download className="size-4" />}
-          onClick={handleExport}
-          className="px-3 py-1.5 text-xs"
-        >
-          {t('export.label')}
-        </Button>
-      </header>
-
-      <EventsStatsPanel
-        total={stats.total}
-        buckets={stats.buckets}
-        isLoading={isLoadingStats || isLoadingTriggers}
-        timeRange={timeRange}
-        onTimeRangeChange={handleTimeRangeChange}
-        customRange={customRange}
-        onCustomRangeChange={handleCustomRangeChange}
-        interval={interval}
-        intervals={intervals}
-        onIntervalChange={setIntervalOverride}
-      />
+      {header}
 
       {failedTriggerIds.length > 0 && (
         <div
@@ -264,29 +268,13 @@ export const EventsPage: React.FC = () => {
         </div>
       )}
 
-      <section className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-3">
+      <section className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="events-trigger-scope"
-            className="text-text-muted text-xs font-medium tracking-widest uppercase"
+          <div
+            className={`bg-background flex min-w-[260px] flex-1 items-center overflow-hidden rounded-md border ${
+              jsonError ? 'border-error' : 'border-border'
+            }`}
           >
-            {t('filters.triggerScope')}
-          </label>
-          <select
-            id="events-trigger-scope"
-            value={triggerId ?? ''}
-            onChange={(event) => setTriggerId(event.target.value || null)}
-            className="border-border bg-background text-text-primary focus-visible:ring-primary max-w-[220px] rounded-md border px-2 py-1.5 text-xs outline-none focus-visible:ring-2"
-          >
-            <option value="">{t('filters.allTriggers')}</option>
-            {triggers.map((trigger) => (
-              <option key={trigger.id} value={trigger.id}>
-                {trigger.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="border-border bg-background flex min-w-[260px] flex-1 items-center overflow-hidden rounded-md border">
             <label
               htmlFor="events-json-filter"
               className="border-border text-text-muted border-r px-2.5 py-1.5 font-mono text-xs"
@@ -322,54 +310,55 @@ export const EventsPage: React.FC = () => {
             {jsonError}
           </p>
         )}
-        <p className="text-text-muted font-mono text-xs">{t('filters.reserved')}</p>
+        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2.5 font-mono text-xs">
+          <span className="min-w-[240px] flex-1 break-words">
+            {t('filters.request', {
+              scope: scopeLabel,
+              range: EVENTS_TIME_RANGE,
+              filter: filterLabel,
+            })}
+          </span>
+          <span className="shrink-0">{t('filters.reserved')}</span>
+        </div>
       </section>
 
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {chips.map((chip) => (
-            <span
-              key={chip.key}
-              className="border-primary/40 bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs"
-            >
-              {chip.label}
-              <button
-                type="button"
-                onClick={chip.onRemove}
-                aria-label={t('filters.removeChip', { label: chip.label })}
-                className="hover:bg-primary/20 focus-visible:ring-primary rounded-full p-0.5 transition-colors outline-none focus-visible:ring-2"
-              >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
+      {unknownScope ? (
+        <div
+          role="alert"
+          className="border-error/40 bg-error/10 text-error flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-xs"
+        >
+          <span className="min-w-0 flex-1">{t('errors.unknownScope', { id: triggerId })}</span>
+          <Button variant="ghost" onClick={handleClearTriggerScope} className="px-2 py-1 text-xs">
+            {t('filters.clearScope')}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-3 lg:flex-row">
+          <MetadataFacets
+            fields={schema.fields}
+            totalEventsAnalyzed={schema.totalEventsAnalyzed}
+            source={schemaSource}
+            events={events}
+            activeFilters={combinedFilter}
+            isLoading={isLoadingSchema || isLoadingTriggers || isLoadingEvents}
+            onToggleValue={handleToggleFacet}
+          />
+          <EventsTable
+            events={events}
+            fields={tableFields}
+            triggerNames={triggerNames}
+            triggerColors={triggerColors}
+            nextCursor={nextCursor}
+            isLoading={isLoadingEvents || isLoadingTriggers}
+            isFetchingNextPage={isFetchingNextPage}
+            isPlaceholderData={isPlaceholderData}
+            hasMore={hasMore}
+            error={eventsError}
+            onLoadMore={loadMore}
+            onRetry={refetchEvents}
+          />
         </div>
       )}
-
-      <div className="flex flex-col items-start gap-3 lg:flex-row">
-        <MetadataFacets
-          fields={schema.fields}
-          totalEventsAnalyzed={schema.totalEventsAnalyzed}
-          events={events}
-          activeFilters={combinedFilter}
-          isLoading={isLoadingSchema || isLoadingTriggers}
-          onToggleValue={handleToggleFacet}
-        />
-        <EventsTable
-          events={events}
-          fields={tableFields}
-          triggerNames={triggerNames}
-          triggerColors={triggerColors}
-          nextCursor={nextCursor}
-          isLoading={isLoadingEvents || isLoadingTriggers}
-          isFetchingNextPage={isFetchingNextPage}
-          isPlaceholderData={isPlaceholderData}
-          hasMore={hasMore}
-          error={eventsError}
-          onLoadMore={loadMore}
-          onRetry={refetchEvents}
-        />
-      </div>
     </div>
   );
 };

@@ -1,12 +1,11 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
 import { NotFound } from '@/presentation/components/ui';
 import { GUIDES, type GuideItem } from '@/shared/constants/docsNavigation';
 import { getApiOverviewMarkdown, getGuideMarkdown } from '@/shared/utils/docsContent';
-import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 
 type DocKind = 'guide' | 'api';
 
@@ -18,33 +17,13 @@ export const DocPage: React.FC<DocPageProps> = ({ kind = 'guide' }) => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation('docs');
-  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
-  const entry = kind === 'api' ? null : GUIDES.find((item) => item.slug === slug);
   const content =
     kind === 'api'
       ? getApiOverviewMarkdown()
       : slug
         ? getGuideMarkdown(slug)
         : null;
-
-  useEffect(() => {
-    if (kind === 'api') {
-      setBreadcrumbs([
-        { label: t('guide.breadcrumb.docs'), path: '/docs' },
-        { label: t('guide.breadcrumb.api') },
-      ]);
-      return;
-    }
-
-    if (!slug || !entry) return;
-
-    setBreadcrumbs([
-      { label: t('guide.breadcrumb.docs'), path: '/docs' },
-      { label: t('guide.breadcrumb.guides') },
-      { label: t(`sidebar.guidesList.${entry.slug}`, entry.title) },
-    ]);
-  }, [kind, slug, entry, setBreadcrumbs, t]);
 
   if (!content) {
     return (
@@ -58,7 +37,7 @@ export const DocPage: React.FC<DocPageProps> = ({ kind = 'guide' }) => {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-3.5">
       <article className="min-w-0">
         <MarkdownRenderer content={content} />
       </article>

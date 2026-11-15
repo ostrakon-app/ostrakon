@@ -9,13 +9,52 @@
   "newGroup": "New group",
   "kpis": {
     "eventsToday": "Events today",
+    "eventsTodaySub_one": "across {{count}} group",
+    "eventsTodaySub_other": "across {{count}} groups",
     "rightNow": "Right now/min",
+    "rightNowSub": "last 60 seconds",
     "activeTriggers": "Active triggers",
-    "busiestToday": "Busiest today"
+    "activeTriggersSub_one": "of {{count}} trigger",
+    "activeTriggersSub_other": "of {{count}} triggers",
+    "busiestToday": "Busiest today",
+    "busiestTodaySub": "{{value}} events in 24h"
   },
   "chart": {
-    "title": "Events per hour",
-    "subtitle": "Last 24 hours · hourly",
+    "title": "Events per {{interval}}",
+    "window": "{{range}} · {{cadence}}",
+    "customWindow": "{{from}} → {{to}} · {{cadence}}",
+    "range": "Range",
+    "interval": "Interval",
+    "customRange": "Custom",
+    "customFrom": "From",
+    "customTo": "To",
+    "error": "Could not load this window.",
+    "retry": "Retry",
+    "rangeLabels": {
+      "1h": "Last hour",
+      "6h": "Last 6 hours",
+      "12h": "Last 12 hours",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "6m": "Last 6 months",
+      "1y": "Last year"
+    },
+    "intervals": {
+      "minute": "minute",
+      "hour": "hour",
+      "day": "day",
+      "week": "week",
+      "month": "month"
+    },
+    "cadence": {
+      "minute": "per minute",
+      "hour": "hourly",
+      "day": "daily",
+      "week": "weekly",
+      "month": "monthly"
+    },
     "ungrouped": "Ungrouped"
   },
   "stream": {
@@ -57,7 +96,8 @@
   "empty": {
     "title": "No triggers yet",
     "description": "Create your first trigger to start counting events.",
-    "newTrigger": "New trigger"
+    "newTrigger": "New trigger",
+    "readDocs": "Read the docs"
   },
   "error": {
     "title": "Failed to load dashboard",

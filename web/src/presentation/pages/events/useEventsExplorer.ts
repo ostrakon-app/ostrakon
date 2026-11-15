@@ -4,26 +4,16 @@ import { MetadataFilters, TriggerEvent, TriggerEventsResponse } from '@/domain/e
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { eventRepository } from '@/infrastructure/repositories';
 import { TimeRange, TIME_RANGE_TO_FROM } from '@/shared/constants/config';
-import { CustomDateRange, formatDateForApi } from '@/shared/types/dateRange';
-import {
-  getMetadataSchemaUseCase,
-  getStatsUseCase,
-  getTriggerEventsUseCase,
-} from '@/shared/useCases/events';
+import { getMetadataSchemaUseCase, getTriggerEventsUseCase } from '@/shared/useCases/events';
 import { METADATA_SCHEMA_QUERY_KEY } from '../../hooks/useMetadataSchema';
 import { useTriggers } from '../../hooks/useTriggers';
 import {
   MergedMetadataSchema,
-  MergedStats,
   mergeMetadataSchemas,
-  mergeStats,
-  minIntervalForRange,
-  resolveInterval,
   sortEventsByTimeDesc,
 } from './eventsExplorerModel';
 
 export const EVENTS_EXPLORER_QUERY_KEY = ['eventsExplorer'] as const;
-export const EVENTS_EXPLORER_STATS_QUERY_KEY = ['eventsExplorerStats'] as const;
 
 const DEFAULT_LIMIT_PER_TRIGGER = 50;
 const NO_TRIGGERS: TriggerWithStats[] = [];
@@ -37,9 +27,7 @@ interface EventsExplorerPage {
 }
 
 export interface UseEventsExplorerParams {
-  timeRange: TimeRange;
-  customRange?: CustomDateRange | null;
-  interval: string;
+  timeRange: Exclude<TimeRange, 'custom'>;
   triggerId?: string | null;
   filter?: MetadataFilters;
   limitPerTrigger?: number;
@@ -53,7 +41,6 @@ export interface UseEventsExplorerResult {
   refetchTriggers: () => void;
   events: TriggerEvent[];
   schema: MergedMetadataSchema;
-  stats: MergedStats;
   nextCursor: string | null;
   isLoadingEvents: boolean;
   isFetchingNextPage: boolean;
@@ -64,7 +51,6 @@ export interface UseEventsExplorerResult {
   refetchEvents: () => void;
   failedTriggerIds: string[];
   isLoadingSchema: boolean;
-  isLoadingStats: boolean;
 }
 
 /**
@@ -77,15 +63,12 @@ export interface UseEventsExplorerResult {
  */
 export function useEventsExplorer({
   timeRange,
-  customRange,
-  interval,
   triggerId,
   filter,
   limitPerTrigger = DEFAULT_LIMIT_PER_TRIGGER,
 }: UseEventsExplorerParams): UseEventsExplorerResult {
   const getEvents = getTriggerEventsUseCase(eventRepository);
   const getSchema = getMetadataSchemaUseCase(eventRepository);
-  const getStats = getStatsUseCase(eventRepository);
 
   const triggersQuery = useTriggers();
   const triggers = triggersQuery.data ?? NO_TRIGGERS;
@@ -96,16 +79,7 @@ export function useEventsExplorer({
   );
   const triggerIdsKey = scopedTriggers.map((trigger) => trigger.id).join(',');
 
-  const timeParams = useMemo(() => {
-    if (timeRange === 'custom') {
-      if (!customRange) return null;
-      return {
-        from: formatDateForApi(customRange.from),
-        to: formatDateForApi(customRange.to),
-      };
-    }
-    return { from: TIME_RANGE_TO_FROM[timeRange] };
-  }, [timeRange, customRange]);
+  const timeParams = useMemo(() => ({ from: TIME_RANGE_TO_FROM[timeRange] }), [timeRange]);
 
   const filterJson = useMemo(() => {
     if (!filter) return undefined;
@@ -116,25 +90,15 @@ export function useEventsExplorer({
     return JSON.stringify(Object.fromEntries(entries));
   }, [filter]);
 
-  // A small interval over a long range explodes the bucket count (1m × 1y is
-  // ~525k buckets per trigger), so clamp it to the range minimum.
-  const minInterval = useMemo(
-    () => minIntervalForRange(timeRange, customRange),
-    [timeRange, customRange],
-  );
-  const effectiveInterval = resolveInterval(interval, minInterval);
-
   const eventsQuery = useInfiniteQuery({
     queryKey: [
       EVENTS_EXPLORER_QUERY_KEY,
       triggerIdsKey,
-      timeParams?.from,
-      timeParams?.to,
+      timeParams.from,
       filterJson,
       limitPerTrigger,
     ],
     queryFn: async ({ pageParam }): Promise<EventsExplorerPage> => {
-      if (!timeParams) throw new Error('time range is required');
       const cursors = pageParam;
       const targets = cursors
         ? scopedTriggers.filter((trigger) => cursors[trigger.id] !== null)
@@ -187,7 +151,7 @@ export function useEventsExplorer({
     },
     initialPageParam: null as Record<string, string | null> | null,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.cursors : undefined),
-    enabled: scopedTriggers.length > 0 && timeParams !== null,
+    enabled: scopedTriggers.length > 0,
     placeholderData: keepPreviousData,
   });
 
@@ -199,35 +163,12 @@ export function useEventsExplorer({
     })),
   });
 
-  const statsQueries = useQueries({
-    queries: scopedTriggers.map((trigger) => ({
-      queryKey: [
-        ...EVENTS_EXPLORER_STATS_QUERY_KEY,
-        trigger.id,
-        timeParams?.from,
-        timeParams?.to,
-        effectiveInterval,
-        filterJson,
-      ],
-      queryFn: () => {
-        if (!timeParams) throw new Error('time range is required');
-        return getStats(trigger.id, {
-          ...timeParams,
-          interval: effectiveInterval,
-          filter: filterJson,
-        });
-      },
-      enabled: timeParams !== null,
-    })),
-  });
-
   const events = useMemo(
     () => sortEventsByTimeDesc(eventsQuery.data?.pages.flatMap((page) => page.events) ?? []),
     [eventsQuery.data],
   );
 
   const schema = mergeMetadataSchemas(schemaQueries.map((query) => query.data));
-  const stats = mergeStats(statsQueries.map((query) => query.data));
 
   const isPlaceholderData = eventsQuery.isPlaceholderData;
   const lastPage = eventsQuery.data?.pages[eventsQuery.data.pages.length - 1];
@@ -264,7 +205,6 @@ export function useEventsExplorer({
     refetchTriggers,
     events,
     schema,
-    stats,
     nextCursor,
     isLoadingEvents: eventsQuery.isLoading,
     isFetchingNextPage: eventsQuery.isFetchingNextPage,
@@ -275,6 +215,5 @@ export function useEventsExplorer({
     refetchEvents,
     failedTriggerIds,
     isLoadingSchema: schemaQueries.some((query) => query.isLoading),
-    isLoadingStats: statsQueries.some((query) => query.isLoading),
   };
 }

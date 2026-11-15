@@ -1,14 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { TriggerEvent } from '@/domain/entities/Event';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import '@/shared/i18n';
 import { EventsPage } from '../EventsPage';
 import { useEventsExplorer } from '../useEventsExplorer';
-
-vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
-}));
 
 vi.mock('../useEventsExplorer', () => ({
   useEventsExplorer: vi.fn(),
@@ -51,7 +48,6 @@ const mockResult = {
   refetchTriggers: vi.fn(),
   events: [event],
   schema: { fields: { source: 'string' as const }, totalEventsAnalyzed: 10 },
-  stats: { total: 0, buckets: [] },
   nextCursor: null,
   isLoadingEvents: false,
   isFetchingNextPage: false,
@@ -62,7 +58,29 @@ const mockResult = {
   refetchEvents: vi.fn(),
   failedTriggerIds: [],
   isLoadingSchema: false,
-  isLoadingStats: false,
+};
+
+const renderPage = (entry = '/events') =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <EventsPage />
+    </MemoryRouter>,
+  );
+
+const lastParams = () => vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0];
+
+const GoTo: React.FC<{ to: string }> = ({ to }) => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(to)}>
+      {to}
+    </button>
+  );
+};
+
+const LocationProbe: React.FC = () => {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
 };
 
 describe('EventsPage', () => {
@@ -71,22 +89,21 @@ describe('EventsPage', () => {
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
   });
 
-  it('renders the schema sidebar and expands a row to its full JSON', () => {
-    render(<EventsPage />);
+  it('renders the page title and toggles a row between collapsed and full JSON', () => {
+    renderPage();
 
     expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument();
     expect(screen.getByText('Metadata schema')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /source/ })).toBeInTheDocument();
 
-    const table = screen.getByRole('table');
-    const row = within(table).getByText('First').closest('tr');
-    expect(row).not.toBeNull();
-    fireEvent.click(row as HTMLTableRowElement);
-
+    fireEvent.click(screen.getByText('First'));
     expect(screen.getByText(/"trigger_name": "First"/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('First'));
+    expect(screen.queryByText(/"trigger_name": "First"/)).not.toBeInTheDocument();
   });
 
-  it('shows an empty state when the account has no triggers', () => {
+  it('keeps the page title when the account has no triggers', () => {
     vi.mocked(useEventsExplorer).mockReturnValue({
       ...mockResult,
       triggers: [],
@@ -94,13 +111,14 @@ describe('EventsPage', () => {
       events: [],
     });
 
-    render(<EventsPage />);
+    renderPage();
 
+    expect(screen.getByRole('heading', { name: 'Events' })).toBeInTheDocument();
     expect(screen.getByText('No triggers yet')).toBeInTheDocument();
   });
 
   it('reports an invalid JSON filter instead of applying it', () => {
-    render(<EventsPage />);
+    renderPage();
 
     const input = screen.getByLabelText('filter');
     fireEvent.change(input, { target: { value: '{not json' } });
@@ -108,23 +126,23 @@ describe('EventsPage', () => {
 
     expect(screen.getByText('Filter must be a valid JSON object.')).toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0].filter).toEqual({});
+    expect(lastParams()?.filter).toEqual({});
   });
 
-  it('turns a facet click into a filter chip', () => {
-    render(<EventsPage />);
+  it('turns a facet click into a filter chip inside the header', () => {
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: /cron/ }));
 
-    expect(screen.getByText('source = cron')).toBeInTheDocument();
-    expect(vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0].filter).toEqual({
-      source: 'cron',
-    });
+    const header = screen.getByRole('heading', { name: 'Events' }).closest('header');
+    expect(header).not.toBeNull();
+    expect(within(header as HTMLElement).getByText('source = cron')).toBeInTheDocument();
+    expect(lastParams()?.filter).toEqual({ source: 'cron' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter source = cron' }));
 
     expect(screen.queryByText('source = cron')).not.toBeInTheDocument();
-    expect(vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0].filter).toEqual({});
+    expect(lastParams()?.filter).toEqual({});
   });
 
   it('shows a partial-error banner when some triggers fail', () => {
@@ -133,7 +151,7 @@ describe('EventsPage', () => {
       failedTriggerIds: ['t1'],
     });
 
-    render(<EventsPage />);
+    renderPage();
 
     expect(
       screen.getByText('1 trigger could not be loaded; its events are missing.'),
@@ -149,10 +167,133 @@ describe('EventsPage', () => {
       },
     });
 
-    render(<EventsPage />);
+    renderPage();
 
     expect(screen.getByText('object')).toBeInTheDocument();
     expect(screen.getByText('array')).toBeInTheDocument();
     expect(screen.getByText('null')).toBeInTheDocument();
+  });
+
+  it('does not render the removed stats panel or trigger scope select', () => {
+    renderPage();
+
+    expect(screen.queryByText('Events in range')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Trigger')).not.toBeInTheDocument();
+  });
+
+  it('prints the request scope line and the schema source', () => {
+    renderPage();
+
+    expect(screen.getByText('scope: All triggers · range: 24h · filter: —')).toBeInTheDocument();
+    expect(screen.getByText('GET /triggers/t1/metadata')).toBeInTheDocument();
+  });
+
+  it('shows the per-field coverage of the loaded events', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({
+      ...mockResult,
+      events: [event, { time: '2026-01-01T09:00:00Z', triggerId: 't1', metadata: { other: 'x' } }],
+    });
+
+    renderPage();
+
+    expect(screen.getByText('50% of loaded')).toBeInTheDocument();
+    expect(screen.getByTitle('present in 50% of loaded events')).toBeInTheDocument();
+  });
+
+  it('shows at most four metadata columns', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({
+      ...mockResult,
+      schema: {
+        fields: { a: 'string', b: 'string', c: 'string', d: 'string', e: 'string' },
+        totalEventsAnalyzed: 1,
+      },
+    });
+
+    renderPage();
+
+    for (const field of ['a', 'b', 'c', 'd']) {
+      expect(screen.getByRole('columnheader', { name: field })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('columnheader', { name: 'e' })).not.toBeInTheDocument();
+  });
+
+  it('renders a single centred row when there are no events', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({ ...mockResult, events: [] });
+
+    renderPage();
+
+    expect(screen.getByText('No events in this range')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Try widening the time range or clearing filters.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads the trigger scope from the URL and clears it from the chip', () => {
+    render(
+      <MemoryRouter initialEntries={['/events?trigger=t1']}>
+        <EventsPage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    expect(lastParams()?.triggerId).toBe('t1');
+    expect(screen.getByText('trigger = First')).toBeInTheDocument();
+    expect(screen.getByTestId('location').textContent).toBe('?trigger=t1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter trigger = First' }));
+
+    expect(lastParams()?.triggerId).toBeNull();
+    expect(screen.queryByText('trigger = First')).not.toBeInTheDocument();
+    expect(screen.getByTestId('location').textContent).toBe('');
+  });
+
+  it('follows a new trigger scope when the URL changes in place', () => {
+    render(
+      <MemoryRouter initialEntries={['/events']}>
+        <EventsPage />
+        <GoTo to="/events?trigger=t1" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '/events?trigger=t1' }));
+
+    expect(lastParams()?.triggerId).toBe('t1');
+  });
+
+  it('explains an unknown trigger scope and lets the user clear it', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({
+      ...mockResult,
+      scopedTriggers: [],
+      events: [],
+    });
+
+    renderPage('/events?trigger=ghost');
+
+    expect(lastParams()?.triggerId).toBe('ghost');
+    expect(screen.getByRole('alert')).toHaveTextContent('Unknown trigger scope: ghost');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear scope' }));
+
+    expect(lastParams()?.triggerId).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('counts a null value as present for coverage while the facet panel has nothing to show', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({
+      ...mockResult,
+      events: [
+        { time: '2026-01-01T10:00:00Z', triggerId: 't1', metadata: { payload: null } },
+        { time: '2026-01-01T09:00:00Z', triggerId: 't1', metadata: {} },
+      ],
+      schema: { fields: { payload: 'object' }, totalEventsAnalyzed: 2 },
+    });
+
+    renderPage();
+
+    expect(screen.getByText('50% of loaded')).toBeInTheDocument();
+    // The field is open by default (first four are), and the null value is not
+    // a clickable facet, so the panel has nothing to list.
+    expect(screen.getByText('Not present in loaded events.')).toBeInTheDocument();
   });
 });

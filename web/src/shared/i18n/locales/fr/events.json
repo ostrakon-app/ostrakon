@@ -1,12 +1,14 @@
 {
   "title": "Événements",
-  "subtitle": "Explorez les événements de tous vos triggers.",
   "loaded_one": "{{count}} événement chargé",
   "loaded_other": "{{count}} événements chargés",
   "schema": {
     "title": "Schéma des métadonnées",
     "analyzed_one": "{{count}} événement analysé",
     "analyzed_other": "{{count}} événements analysés",
+    "source": "GET /triggers/{{scope}}/metadata",
+    "coverage": "présent dans {{percent}} % des événements chargés",
+    "coverageValue": "{{percent}} % des chargés",
     "empty": "Aucune métadonnée découverte pour l'instant.",
     "notPresent": "Absent des événements chargés.",
     "range": "min {{min}} · max {{max}}",
@@ -20,22 +22,18 @@
     }
   },
   "filters": {
-    "triggerScope": "Trigger",
     "allTriggers": "Tous les triggers",
     "jsonLabel": "filtre",
     "jsonPlaceholder": "{\"_source_ip\":\"203.0.113.7\",\"source\":\"cron\"}",
     "apply": "Appliquer",
     "clear": "Effacer",
     "invalidJson": "Le filtre doit être un objet JSON valide.",
+    "request": "portée : {{scope}} · période : {{range}} · filtre : {{filter}}",
+    "clearScope": "Retirer la portée",
     "reserved": "Réservés : _source_ip · _user_agent · _timestamp",
     "chipTrigger": "trigger = {{name}}",
     "chipFilter": "{{key}} = {{value}}",
     "removeChip": "Retirer le filtre {{label}}"
-  },
-  "stats": {
-    "title": "Événements sur la période",
-    "interval": "Intervalle",
-    "empty": "Aucune statistique sur cette période."
   },
   "table": {
     "time": "Heure",
@@ -44,7 +42,6 @@
     "errorDescription": "L'API des événements a renvoyé une erreur. Réessayez ou affinez les filtres.",
     "retry": "Réessayer",
     "empty": "Aucun événement sur cette période",
-    "emptyDescription": "Élargissez la période ou effacez les filtres.",
     "loaded_one": "{{count}} événement chargé",
     "loaded_other": "{{count}} événements chargés",
     "nextCursor": "curseur suivant {{cursor}}",
@@ -63,6 +60,7 @@
   "errors": {
     "triggers": "Impossible de charger les triggers",
     "triggersDescription": "Les triggers sont nécessaires pour explorer les événements.",
+    "unknownScope": "Portée de trigger inconnue : {{id}}. Il a peut-être été supprimé ou appartient à un autre compte.",
     "partial_one": "{{count}} trigger n'a pas pu être chargé ; ses événements sont manquants.",
     "partial_other": "{{count}} triggers n'ont pas pu être chargés ; leurs événements sont manquants."
   },

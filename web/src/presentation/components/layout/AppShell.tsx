@@ -1,5 +1,7 @@
 import {
+  Activity,
   BookOpen,
+  Building2,
   Check,
   ChevronsUpDown,
   Code2,
@@ -30,6 +32,7 @@ import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore
 import { computeEventsPerMinute, reduceConnectionState, useSSEStatusStore } from '../../stores/sseStatusStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUIStore } from '../../stores/uiStore';
+import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 
 interface AppShellProps {
@@ -45,7 +48,9 @@ interface NavItem {
 
 const MAIN_NAV: NavItem[] = [
   { labelKey: 'nav.overview', path: '/dashboard', exact: true, icon: <LayoutDashboard className="size-4" /> },
+  { labelKey: 'nav.events', path: '/events', exact: true, icon: <Activity className="size-4" /> },
   { labelKey: 'nav.explore', path: '/explore', exact: false, icon: <Compass className="size-4" /> },
+  { labelKey: 'nav.organizations', path: '/orgs', exact: false, icon: <Building2 className="size-4" /> },
 ];
 
 const DEVELOPER_NAV: NavItem[] = [
@@ -68,6 +73,10 @@ const planLabel = (plan: string | undefined): string => {
 
 const accountInitial = (id: string | undefined): string =>
   (id?.slice(0, 2) ?? 'BC').toUpperCase();
+
+// The account has no display name or handle yet, so the footer shows a short
+// prefix of its id as the closest stable identifier.
+const shortAccountId = (id: string | undefined): string => id?.slice(0, 8) ?? '';
 
 // ---------------------------------------------------------------------------
 // Live badge — mirrors the active SSE connection from the shared store.
@@ -117,11 +126,18 @@ const LiveBadge: React.FC = () => {
       : connectionState === SSEConnectionState.ERROR
         ? 'text-error'
         : 'text-text-secondary';
+  const borderClass = isConnected
+    ? 'border-success/40'
+    : isBusy
+      ? 'border-warning/40'
+      : connectionState === SSEConnectionState.ERROR
+        ? 'border-error/40'
+        : 'border-border';
 
   return (
     <div
       title={t(labelKey)}
-      className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs whitespace-nowrap"
+      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap ${borderClass}`}
     >
       <span className={`size-1.5 rounded-full ${dotClass}`} />
       <span className={`font-semibold ${labelClass}`}>{t(labelKey)}</span>
@@ -165,12 +181,19 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
 
   const workspaces = useMemo(
     () => [
-      { id: 'personal', name: t('workspace.personal'), sub: account?.plan ?? 'free', initial: 'BC' },
+      {
+        id: 'personal',
+        name: t('workspace.personal'),
+        sub: account?.plan ?? 'free',
+        initial: 'BC',
+        color: null as string | null,
+      },
       ...tenants.map((tenant) => ({
         id: tenant.id,
         name: tenant.name,
         sub: tenant.plan,
         initial: (tenant.slug.slice(0, 2) || tenant.name.slice(0, 2)).toUpperCase(),
+        color: tenant.color || null,
       })),
     ],
     [account?.plan, tenants, t],
@@ -196,7 +219,14 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
         aria-expanded={isOpen}
         className={`w-full flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-border-strong ${focusRing}`}
       >
-        <span className="flex size-5 flex-none items-center justify-center rounded bg-primary text-xs font-semibold font-mono text-primary-fg">
+        {/* The workspace colour is user data (any hex), so it is drawn as a ring
+            around a neutral tile: the initial keeps its theme foreground. */}
+        <span
+          className={`flex size-6 flex-none items-center justify-center rounded-sm font-mono text-xs font-semibold ${
+            active.color ? 'bg-surface-hover text-text-primary' : 'bg-primary text-primary-fg'
+          }`}
+          style={active.color ? { boxShadow: `inset 0 0 0 2px ${active.color}` } : undefined}
+        >
           {active.initial}
         </span>
         <span className="min-w-0 flex-1">
@@ -220,7 +250,10 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
               onClick={() => select(workspace.id)}
               className={`flex items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-surface-hover ${focusRing}`}
             >
-              <span className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover text-xs font-semibold font-mono text-text-secondary">
+              <span
+                className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover font-mono text-xs font-semibold text-text-secondary"
+                style={workspace.color ? { boxShadow: `inset 0 0 0 2px ${workspace.color}` } : undefined}
+              >
                 {workspace.initial}
               </span>
               <span className="min-w-0 flex-1">
@@ -260,6 +293,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
   const { data: triggers = [] } = useTriggers();
   const account = useAuthStore((s) => s.account);
   const logout = useLogout();
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
 
   const go = useCallback(
     (path: string) => {
@@ -282,7 +316,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
             : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
         } ${focusRing}`}
       >
-        <span className={active ? 'text-primary' : 'text-text-muted'}>{item.icon}</span>
+        <span className="flex-none">{item.icon}</span>
         {t(item.labelKey)}
       </button>
     );
@@ -303,10 +337,10 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         onClick={() => go('/dashboard')}
         className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
       >
-        <span className="flex size-7 flex-none items-center justify-center rounded-md bg-primary">
-          <Hash className="size-4 text-primary-fg" />
+        <span className="flex size-6 flex-none items-center justify-center rounded-md bg-primary">
+          <Hash className="size-3.5 text-primary-fg" />
         </span>
-        <span className="text-lg font-bold text-text-primary">{t('brand')}</span>
+        <span className="text-sm font-bold tracking-tight text-text-primary">{t('brand')}</span>
       </button>
 
       <WorkspaceSwitcher onNavigate={onNavigate} />
@@ -314,37 +348,52 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       <nav aria-label={t('a11y.mainNav')} className="flex-1 overflow-y-auto px-2 py-3">
         <div className="flex flex-col gap-0.5">{MAIN_NAV.map(renderNavItem)}</div>
 
-        {groups.length > 0 && (
-          <>
-            <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
-              {t('nav.groups')}
-            </div>
-            <div className="flex flex-col gap-0.5">
-              {groups.map((group) => {
-                const active = location.pathname === `/group/${group.id}`;
-                return (
-                  <button
-                    key={group.id}
-                    onClick={() => go(`/group/${group.id}`)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
-                      active
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
-                    } ${focusRing}`}
-                  >
-                    <span
-                      className="size-2 flex-none rounded-sm"
-                      style={{ backgroundColor: group.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="flex-1 truncate">{group.name}</span>
-                    <span className="font-mono text-xs text-text-muted">{group.triggerCount}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
+        <div className="mt-4 mb-1 flex items-center px-2.5">
+          <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+            {t('nav.groups')}
+          </span>
+          <button
+            onClick={() => setIsCreateGroupOpen(true)}
+            aria-label={t('nav.newGroup')}
+            title={t('nav.newGroup')}
+            className={`rounded-sm p-0.5 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+          >
+            <Plus className="size-3.5" />
+          </button>
+        </div>
+        {groups.length > 0 ? (
+          <div className="flex flex-col gap-0.5">
+            {groups.map((group) => {
+              const active = location.pathname === `/group/${group.id}`;
+              return (
+                <button
+                  key={group.id}
+                  onClick={() => go(`/group/${group.id}`)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
+                    active
+                      ? 'bg-primary/10 text-primary'
+                      : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+                  } ${focusRing}`}
+                >
+                  <span
+                    className="size-2 flex-none rounded-sm"
+                    style={{ backgroundColor: group.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1 truncate">{group.name}</span>
+                  <span className="font-mono text-xs text-text-muted">{group.triggerCount}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <button
+            onClick={() => setIsCreateGroupOpen(true)}
+            className={`w-full rounded-md px-2.5 py-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover ${focusRing}`}
+          >
+            {t('nav.noGroups')} · <span className="text-primary">{t('nav.createOne')}</span>
+          </button>
         )}
 
         <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -377,7 +426,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
           {accountInitial(account?.id)}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-secondary">
-          {account?.plan ?? 'free'}
+          {shortAccountId(account?.id)}
         </span>
         <button
           onClick={() => void logout()}
@@ -394,6 +443,11 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
           <Settings className="size-4" />
         </button>
       </div>
+
+      <CreateGroupModal
+        isOpen={isCreateGroupOpen}
+        onClose={() => setIsCreateGroupOpen(false)}
+      />
     </div>
   );
 };
@@ -465,7 +519,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           {/* Global search — opens the command palette */}
           <button
             onClick={openCommandPalette}
-            className={`flex h-8 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-sm ${focusRing}`}
+            className={`flex h-8 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-[340px] ${focusRing}`}
           >
             <Search className="size-3.5 flex-none text-text-muted" />
             <span className="flex-1 truncate text-sm text-text-muted">{t('appShell.searchPlaceholder')}</span>
@@ -505,9 +559,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6">
-            <div className="mb-4">
-              <Breadcrumbs />
-            </div>
+            <Breadcrumbs />
             {children}
           </div>
         </main>

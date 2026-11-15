@@ -12,11 +12,11 @@ interface DocsSidebarProps {
 const itemClass = (active: boolean): string =>
   `flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
     active
-      ? 'bg-primary/10 text-primary'
+      ? 'bg-primary/15 text-primary'
       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
   }`;
 
-const sectionTitleClass = 'px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-widest text-text-muted';
+const sectionTitleClass = 'px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest text-text-muted';
 
 export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavigate }) => {
   const { t } = useTranslation('docs');
@@ -42,7 +42,7 @@ export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavi
         {t('sidebar.overview')}
       </button>
 
-      <div className="mt-3">
+      <div>
         <p className={sectionTitleClass}>{t('sidebar.guides')}</p>
         <div className="flex flex-col gap-0.5">
           {GUIDES.map((guide) => (
@@ -59,7 +59,7 @@ export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavi
         </div>
       </div>
 
-      <div className="mt-3">
+      <div>
         <p className={sectionTitleClass}>{t('sidebar.apiReference')}</p>
         <div className="flex flex-col gap-0.5">
           <button
@@ -84,7 +84,7 @@ export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavi
         </div>
       </div>
 
-      <div className="mt-3">
+      <div>
         <button
           type="button"
           onClick={() => go('/docs/schemas')}

@@ -24,7 +24,7 @@ describe('PlanPage', () => {
     useAuthStore.setState({ account: null });
   });
 
-  it('shows the API plan tiers without prices', () => {
+  it('shows every plan tier with its price', () => {
     render(<PlanPage />);
 
     expect(screen.getByRole('heading', { name: 'Plan & usage' })).toBeInTheDocument();
@@ -32,7 +32,9 @@ describe('PlanPage', () => {
     expect(screen.getAllByText('Premium').length).toBeGreaterThan(0);
     expect(screen.getByText('Enterprise')).toBeInTheDocument();
     expect(screen.getByText('Admin')).toBeInTheDocument();
-    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(screen.getByText('$0/mo')).toBeInTheDocument();
+    expect(screen.getAllByText('$29/mo').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('On request')).toHaveLength(2);
   });
 
   it('shows the real API limits and represents unlimited tiers', () => {
@@ -42,7 +44,21 @@ describe('PlanPage', () => {
     expect(screen.getByText('600 rpm')).toBeInTheDocument();
     expect(screen.getAllByText('1 year').length).toBeGreaterThan(0);
     expect(screen.getByText('10 years')).toBeInTheDocument();
-    expect(screen.getByText('Organizations')).toBeInTheDocument();
+    expect(screen.getAllByText('Organizations').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Unlimited').length).toBeGreaterThan(0);
+  });
+
+  it('renders a current-plan CTA and a support link per other plan card', () => {
+    render(<PlanPage />);
+
+    const currentCtas = screen.getAllByRole('button', { name: 'Current plan' });
+    expect(currentCtas).toHaveLength(1);
+    expect(currentCtas[0]).toBeDisabled();
+
+    const contactLinks = screen.getAllByRole('link', { name: 'Contact support' });
+    expect(contactLinks).toHaveLength(3);
+    contactLinks.forEach((link) => {
+      expect(link).toHaveAttribute('href', 'mailto:support@becounted.io');
+    });
   });
 });

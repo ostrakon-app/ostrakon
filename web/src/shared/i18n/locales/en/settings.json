@@ -30,7 +30,11 @@
     "title": "Appearance",
     "description": "Choose how BeCounted looks.",
     "language": {
-      "title": "Language"
+      "title": "Language",
+      "sub": {
+        "en": "English (US)",
+        "fr": "French (France)"
+      }
     }
   },
   "account": {
@@ -109,6 +113,14 @@
     "description": "Manage your plan and track your usage.",
     "currentPlan": "Current plan",
     "currentPlanBadge": "Current plan",
+    "price": {
+      "perMonth": "{{price}}/mo",
+      "onRequest": "On request"
+    },
+    "cta": {
+      "current": "Current plan",
+      "contactSupport": "Contact support"
+    },
     "planNames": {
       "free": "Free",
       "premium": "Premium",
@@ -147,6 +159,7 @@
     "empty": "No API keys. Create one to call the API from scripts.",
     "columns": {
       "name": "Name",
+      "key": "Key",
       "scopes": "Scopes",
       "lastUsed": "Last used",
       "created": "Created"

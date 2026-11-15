@@ -13,13 +13,13 @@ export const DateFormatPage: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('dateFormat.title')}</h1>
-        <p className="mt-1 text-text-secondary">{t('dateFormat.description')}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('dateFormat.title')}</h1>
+        <p className="mt-0.5 text-text-secondary">{t('dateFormat.description')}</p>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
         {DATE_FORMAT_OPTIONS.map((option) => {
           const selected = dateFormat === option.id;
           return (

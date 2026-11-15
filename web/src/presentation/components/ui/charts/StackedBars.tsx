@@ -1,12 +1,17 @@
 import React from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
 } from 'recharts';
+import type { ChartType } from '@/shared/constants/config';
 import { CHART_AXIS_TICK, CHART_TOOLTIP_STYLE } from './chartTheme';
 
 export interface StackedSeries {
@@ -24,26 +29,73 @@ interface StackedBarsProps {
   data: StackedDatum[];
   series: StackedSeries[];
   height?: number;
+  /** `bar` stacks the series; `line` and `area` draw one series per line. */
+  chartType?: ChartType;
 }
 
-export const StackedBars: React.FC<StackedBarsProps> = ({ data, series, height = 180 }) => (
+export const StackedBars: React.FC<StackedBarsProps> = ({
+  data,
+  series,
+  height = 180,
+  chartType = 'bar',
+}) => (
   <div style={{ height }} className="w-full">
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-        <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} contentStyle={CHART_TOOLTIP_STYLE} />
-        {series.map((seriesItem) => (
-          <Bar
-            key={seriesItem.key}
-            dataKey={seriesItem.key}
-            name={seriesItem.label}
-            stackId="stack"
-            fill={seriesItem.color}
-            animationDuration={400}
-          />
-        ))}
-      </BarChart>
+      {chartType === 'bar' ? (
+        <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
+          <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+          {series.map((seriesItem) => (
+            <Bar
+              key={seriesItem.key}
+              dataKey={seriesItem.key}
+              name={seriesItem.label}
+              stackId="stack"
+              fill={seriesItem.color}
+              animationDuration={400}
+            />
+          ))}
+        </BarChart>
+      ) : chartType === 'line' ? (
+        <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          {series.map((seriesItem) => (
+            <Line
+              key={seriesItem.key}
+              dataKey={seriesItem.key}
+              name={seriesItem.label}
+              stroke={seriesItem.color}
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
+              animationDuration={400}
+            />
+          ))}
+        </LineChart>
+      ) : (
+        <AreaChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          {series.map((seriesItem) => (
+            <Area
+              key={seriesItem.key}
+              dataKey={seriesItem.key}
+              name={seriesItem.label}
+              stackId="stack"
+              stroke={seriesItem.color}
+              fill={seriesItem.color}
+              fillOpacity={0.15}
+              strokeWidth={2}
+              activeDot={{ r: 4, strokeWidth: 0 }}
+              animationDuration={400}
+            />
+          ))}
+        </AreaChart>
+      )}
     </ResponsiveContainer>
   </div>
 );

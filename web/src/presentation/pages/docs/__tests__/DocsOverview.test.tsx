@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import '@/shared/i18n';
@@ -27,5 +27,19 @@ describe('DocsOverview', () => {
     expect(screen.getByRole('heading', { name: 'API reference' })).toBeInTheDocument();
     expect(screen.getByText('Organizations')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Base URL' })).toBeInTheDocument();
+  });
+
+  it('exposes the code sample as an accessible tab list', () => {
+    renderOverview();
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+
+    expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toBeInTheDocument();
   });
 });

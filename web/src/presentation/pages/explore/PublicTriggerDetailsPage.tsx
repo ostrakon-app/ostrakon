@@ -1,5 +1,5 @@
 import { Globe, Lock, Zap } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -30,7 +30,6 @@ import {
 } from '../../hooks/usePublicTriggers';
 import { useSSEPublicTriggerEvents } from '../../hooks/useSSE';
 import { useAuthStore } from '../../stores/authStore';
-import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 import { summarizeEventMetadata } from './publicTriggerMetadata';
 
 const RECENT_EVENTS_LIMIT = 6;
@@ -41,7 +40,6 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const { t } = useTranslation('common');
   const { format: formatDate } = useDateFormatter();
   const isInAppShell = useAuthStore((state) => state.isAuthenticated);
-  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
   const [chartType, setChartType] = useState<ChartType>('bar');
   const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
@@ -72,15 +70,6 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const { connectionState, lastHeartbeat } = useSSEPublicTriggerEvents(id);
 
   const isLive = connectionState === SSEConnectionState.CONNECTED;
-
-  useEffect(() => {
-    if (!trigger) return;
-    setBreadcrumbs([
-      { label: t('nav.overview'), path: '/dashboard' },
-      { label: t('nav.explore'), path: '/explore' },
-      { label: trigger.name },
-    ]);
-  }, [trigger, setBreadcrumbs, t]);
 
   const chartData = stats?.buckets?.map((bucket) => ({
     label: formatBucketLabel(bucket.time, timeRange),

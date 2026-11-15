@@ -1,86 +1,11 @@
 import { MetadataFieldType, TriggerEvent } from '@/domain/entities/Event';
-import { BucketResponse, StatsResponse } from '@/domain/entities/Stats';
-import { TimeRange } from '@/shared/constants/config';
-import { CustomDateRange, calculateCustomInterval } from '@/shared/types/dateRange';
 
-export const STATS_INTERVALS = [
-  '1m',
-  '5m',
-  '15m',
-  '30m',
-  '1h',
-  '6h',
-  '12h',
-  '1d',
-  '7d',
-  '30d',
-] as const;
-
-export type StatsInterval = (typeof STATS_INTERVALS)[number];
-
-const INTERVAL_SECONDS: Record<StatsInterval, number> = {
-  '1m': 60,
-  '5m': 300,
-  '15m': 900,
-  '30m': 1800,
-  '1h': 3600,
-  '6h': 21600,
-  '12h': 43200,
-  '1d': 86400,
-  '7d': 604800,
-  '30d': 2592000,
-};
-
-// Smallest interval that keeps a range under ~200 buckets per trigger.
-const MIN_INTERVAL_BY_RANGE: Record<Exclude<TimeRange, 'custom'>, StatsInterval> = {
-  '1h': '1m',
-  '6h': '5m',
-  '12h': '15m',
-  '24h': '30m',
-  '7d': '1h',
-  '30d': '6h',
-  '90d': '1d',
-  '6m': '1d',
-  '1y': '7d',
-};
-
-/** Smallest safe stats interval for a range, mirroring `calculateCustomInterval`. */
-export function minIntervalForRange(
-  timeRange: TimeRange,
-  customRange?: CustomDateRange | null,
-): StatsInterval {
-  if (timeRange === 'custom') {
-    if (!customRange) return '1h';
-    return calculateCustomInterval(customRange.from, customRange.to) as StatsInterval;
-  }
-  return MIN_INTERVAL_BY_RANGE[timeRange];
-}
-
-/** Intervals at or above the range minimum, so the bucket count stays bounded. */
-export function allowedIntervals(minInterval: StatsInterval): StatsInterval[] {
-  const minimum = INTERVAL_SECONDS[minInterval];
-  return STATS_INTERVALS.filter((interval) => INTERVAL_SECONDS[interval] >= minimum);
-}
-
-/** Clamps a requested interval to the range minimum. */
-export function resolveInterval(requested: string, minInterval: StatsInterval): StatsInterval {
-  if (
-    (STATS_INTERVALS as readonly string[]).includes(requested) &&
-    INTERVAL_SECONDS[requested as StatsInterval] >= INTERVAL_SECONDS[minInterval]
-  ) {
-    return requested as StatsInterval;
-  }
-  return minInterval;
-}
+/** Field columns the events table shows; shared with `computeTableFields`. */
+export const MAX_TABLE_FIELDS = 4;
 
 export interface MergedMetadataSchema {
   fields: Record<string, MetadataFieldType>;
   totalEventsAnalyzed: number;
-}
-
-export interface MergedStats {
-  total: number;
-  buckets: BucketResponse[];
 }
 
 export interface FacetValue {
@@ -108,32 +33,28 @@ export function mergeMetadataSchemas(
     if (!schema) continue;
     totalEventsAnalyzed += schema.totalEventsAnalyzed;
     for (const [key, type] of Object.entries(schema.fields)) {
-      if (!(key in fields)) fields[key] = type;
+      if (!Object.hasOwn(fields, key)) fields[key] = type;
     }
   }
 
   return { fields, totalEventsAnalyzed };
 }
 
-/** Merges per-trigger stats by summing buckets that share a timestamp. */
-export function mergeStats(stats: Array<StatsResponse | undefined>): MergedStats {
-  const buckets = new Map<string, number>();
-  let total = 0;
-
-  for (const entry of stats) {
-    if (!entry) continue;
-    total += entry.total;
-    for (const bucket of entry.buckets) {
-      buckets.set(bucket.time, (buckets.get(bucket.time) ?? 0) + bucket.count);
-    }
+/**
+ * Share of the loaded events that carry a metadata field, as a whole percent.
+ *
+ * The denominator is the rows currently in the browser, not the server-side
+ * analyzed count, so the sidebar labels the value "of loaded". Metadata is
+ * attacker-controlled, hence `Object.hasOwn`: `field in metadata` would count
+ * inherited keys such as `constructor` as present in every event.
+ */
+export function computeFieldCoverage(events: TriggerEvent[], field: string): number {
+  if (events.length === 0) return 0;
+  let present = 0;
+  for (const event of events) {
+    if (event.metadata && Object.hasOwn(event.metadata, field)) present += 1;
   }
-
-  return {
-    total,
-    buckets: [...buckets.entries()]
-      .sort(([left], [right]) => new Date(left).getTime() - new Date(right).getTime())
-      .map(([time, count]) => ({ time, count })),
-  };
+  return Math.round((present / events.length) * 100);
 }
 
 /** Counts the values of a metadata field across the loaded events. */
@@ -141,7 +62,7 @@ export function computeFieldFacets(events: TriggerEvent[], field: string, limit 
   const counts = new Map<string, { value: unknown; count: number }>();
 
   for (const event of events) {
-    if (!event.metadata || !(field in event.metadata)) continue;
+    if (!event.metadata || !Object.hasOwn(event.metadata, field)) continue;
     const value = event.metadata[field];
     // Facets are clickable filters, so only keep values the API can match
     // exactly (`metadata @> {key: value}`) with a primitive JSON value.
@@ -209,7 +130,7 @@ export function collectEventFields(events: TriggerEvent[]): string[] {
 export function computeTableFields(
   schemaFields: string[],
   events: TriggerEvent[],
-  max = 4,
+  max = MAX_TABLE_FIELDS,
 ): string[] {
   const fields = schemaFields.length > 0 ? schemaFields : collectEventFields(events);
   return fields.slice(0, max);

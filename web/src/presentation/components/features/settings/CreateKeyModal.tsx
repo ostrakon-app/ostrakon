@@ -176,7 +176,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
           </>
         }
       >
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3.5">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-text-primary">{t('settings:apiKeys.create.name')}</span>
             <input
@@ -308,7 +308,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     {t(`settings:${section.titleKey}`)}
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">
                   {section.options.map((option) => {
                     const selected = (actions[section.resource] ?? []).includes(option.action);
                     return (
@@ -375,6 +375,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
         onOpenChange={() => undefined}
         hideCloseButton
         title={t('settings:apiKeys.reveal.title')}
+        icon={<KeyRound className="size-4 text-primary" />}
         className="max-w-xl!"
         footer={
           <Button variant="primary" onClick={handleDone}>

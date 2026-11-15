@@ -20,7 +20,6 @@ import {
   useUpdateGroup,
 } from '@/presentation/hooks/useGroups';
 import { useTriggers, useUpdateTrigger } from '@/presentation/hooks/useTriggers';
-import { useBreadcrumbStore } from '@/presentation/stores/breadcrumbStore';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
 
 const DEFAULT_ICON = 'folder';
@@ -36,7 +35,6 @@ export const GroupSettingsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
   const { data: group, isLoading: isLoadingGroup } = useGroup(id ?? '');
   const { data: allTriggers, isLoading: isLoadingTriggers } = useTriggers();
@@ -59,16 +57,6 @@ export const GroupSettingsPage: React.FC = () => {
       setIcon(group.icon || DEFAULT_ICON);
     }
   }, [group]);
-
-  useEffect(() => {
-    if (group) {
-      setBreadcrumbs([
-        { label: t('details.breadcrumb.dashboard'), path: '/dashboard' },
-        { label: group.name, path: `/group/${group.id}` },
-        { label: t('groups.settings.title') },
-      ]);
-    }
-  }, [group, setBreadcrumbs, t]);
 
   const iconOptions = useMemo(() => groupIconOptions((key) => t(key)), [t]);
   const colorOptions = useMemo(

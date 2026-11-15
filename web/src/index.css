@@ -28,6 +28,12 @@
   --text-4xl:  36px;
   --text-4xl--line-height: 1.1;
 
+  /* KPI counters — the design uses 20px on trigger/public cards, 26px on the dashboard */
+  --text-kpi:    20px;
+  --text-kpi--line-height: 1.2;
+  --text-kpi-lg: 26px;
+  --text-kpi-lg--line-height: 1.15;
+
   /* Border radius — chips 6px, controls 8px, cards 10px, large surfaces 12px */
   --radius-sm:   0.375rem;
   --radius-md:   0.5rem;

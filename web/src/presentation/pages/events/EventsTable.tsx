@@ -2,8 +2,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerEvent } from '@/domain/entities/Event';
-import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { Button, ErrorState, Skeleton } from '@/presentation/components/ui';
+import { MAX_TABLE_FIELDS } from './eventsExplorerModel';
 
 interface EventsTableProps {
   events: TriggerEvent[];
@@ -21,6 +21,8 @@ interface EventsTableProps {
 }
 
 const SKELETON_ROWS = 6;
+const COLUMN_COUNT = MAX_TABLE_FIELDS + 2;
+const GRID_COLUMNS = 'grid grid-cols-[76px_150px_repeat(4,minmax(0,1fr))] items-center gap-3';
 
 function formatValue(value: unknown): string {
   if (value === undefined || value === null) return '—';
@@ -44,7 +46,9 @@ export const EventsTable: React.FC<EventsTableProps> = ({
 }) => {
   const { t, i18n } = useTranslation('events');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const columnCount = fields.length + 2;
+  // The design keeps four field columns even when fewer fields are known, so
+  // the grid template never shifts between loads.
+  const columns = Array.from({ length: MAX_TABLE_FIELDS }, (_, index) => fields[index] ?? '');
 
   const formatTime = (iso: string) => {
     const date = new Date(iso);
@@ -75,54 +79,63 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   return (
     <div className="border-border bg-surface flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-sm">
-          <thead>
-            <tr className="border-border border-b text-left">
-              <th className="text-text-muted px-3 py-2 text-xs font-medium tracking-widest uppercase">
-                {t('table.time')}
-              </th>
-              <th className="text-text-muted px-3 py-2 text-xs font-medium tracking-widest uppercase">
-                {t('table.trigger')}
-              </th>
-              {fields.map((field) => (
-                <th
-                  key={field}
-                  className="text-primary max-w-[220px] truncate px-3 py-2 font-mono text-xs font-medium"
-                  title={field}
+        <div className="min-w-[640px]" role="table" aria-label={t('title')}>
+          <div role="rowgroup">
+            <div
+              role="row"
+              className={`${GRID_COLUMNS} text-text-muted px-3.5 py-2.5 font-mono text-xs font-medium`}
+            >
+              <div role="columnheader">{t('table.time')}</div>
+              <div role="columnheader">{t('table.trigger')}</div>
+              {columns.map((field, index) => (
+                <div
+                  key={field || `empty-${index}`}
+                  role="columnheader"
+                  className={field ? 'text-primary truncate' : undefined}
+                  title={field || undefined}
                 >
                   {field}
-                </th>
+                </div>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </div>
+          </div>
+
+          <div role="rowgroup">
             {isLoading ? (
               Array.from({ length: SKELETON_ROWS }, (_, index) => (
-                <tr key={`skeleton-${index}`} className="border-border border-b last:border-b-0">
-                  {Array.from({ length: columnCount }, (__, cell) => (
-                    <td key={cell} className="px-3 py-2.5">
+                <div
+                  key={`skeleton-${index}`}
+                  role="row"
+                  className={`${GRID_COLUMNS} border-border border-t px-3.5 py-1.5`}
+                >
+                  {Array.from({ length: COLUMN_COUNT }, (__, cell) => (
+                    <div key={cell} role="cell">
                       <Skeleton className="h-4 w-full" />
-                    </td>
+                    </div>
                   ))}
-                </tr>
+                </div>
               ))
             ) : error ? (
-              <tr>
-                <td colSpan={columnCount} className="p-4">
+              <div role="row">
+                <div role="cell" aria-colspan={COLUMN_COUNT} className="border-border border-t p-4">
                   <ErrorState
                     title={t('table.error')}
                     description={t('table.errorDescription')}
                     onRetry={onRetry}
                     retryLabel={t('table.retry')}
                   />
-                </td>
-              </tr>
+                </div>
+              </div>
             ) : events.length === 0 ? (
-              <tr>
-                <td colSpan={columnCount}>
-                  <EmptyState title={t('table.empty')} description={t('table.emptyDescription')} />
-                </td>
-              </tr>
+              <div role="row">
+                <div
+                  role="cell"
+                  aria-colspan={COLUMN_COUNT}
+                  className="border-border text-text-secondary border-t py-8 text-center"
+                >
+                  {t('table.empty')}
+                </div>
+              </div>
             ) : (
               events.map((event, index) => {
                 const rowKey = `${event.triggerId}-${event.time}-${index}`;
@@ -130,11 +143,20 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                 const panelId = `event-json-${index}`;
                 return (
                   <React.Fragment key={rowKey}>
-                    <tr
+                    <div
+                      role="row"
+                      tabIndex={0}
                       onClick={() => toggleRow(rowKey)}
-                      className="border-border hover:bg-surface-hover cursor-pointer border-b transition-colors"
+                      onKeyDown={(keyEvent) => {
+                        if (keyEvent.target !== keyEvent.currentTarget) return;
+                        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                          keyEvent.preventDefault();
+                          toggleRow(rowKey);
+                        }
+                      }}
+                      className={`${GRID_COLUMNS} hover:bg-surface-hover focus-visible:ring-primary cursor-pointer px-3.5 py-1.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2`}
                     >
-                      <td className="text-text-muted px-3 py-2 font-mono text-xs whitespace-nowrap tabular-nums">
+                      <div role="cell">
                         <button
                           type="button"
                           onClick={(clickEvent) => {
@@ -146,56 +168,60 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                           aria-label={t(expanded ? 'table.collapse' : 'table.expand', {
                             time: formatTime(event.time),
                           })}
-                          className="focus-visible:ring-primary flex items-center gap-1.5 rounded outline-none focus-visible:ring-2"
+                          className="focus-visible:ring-primary text-text-muted flex items-center gap-1.5 rounded outline-none focus-visible:ring-2"
                         >
                           {expanded ? (
                             <ChevronDown className="size-3 shrink-0" />
                           ) : (
                             <ChevronRight className="size-3 shrink-0" />
                           )}
-                          {formatTime(event.time)}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 shrink-0 rounded-sm"
-                            style={{
-                              backgroundColor:
-                                triggerColors[event.triggerId] || 'var(--color-primary)',
-                            }}
-                          />
-                          <span className="text-text-primary truncate">
-                            {triggerNames[event.triggerId] ?? event.triggerId}
+                          <span className="whitespace-nowrap tabular-nums">
+                            {formatTime(event.time)}
                           </span>
+                        </button>
+                      </div>
+                      <div role="cell" className="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 shrink-0 rounded-sm"
+                          style={{
+                            backgroundColor:
+                              triggerColors[event.triggerId] || 'var(--color-primary)',
+                          }}
+                        />
+                        <span className="text-text-primary truncate">
+                          {triggerNames[event.triggerId] ?? event.triggerId}
                         </span>
-                      </td>
-                      {fields.map((field) => (
-                        <td
-                          key={field}
-                          className="text-text-secondary max-w-[220px] truncate px-3 py-2 font-mono text-xs"
-                          title={formatValue(event.metadata?.[field])}
+                      </div>
+                      {columns.map((field, columnIndex) => (
+                        <div
+                          key={field || `empty-${columnIndex}`}
+                          role="cell"
+                          className="text-text-secondary truncate"
+                          title={field ? formatValue(event.metadata?.[field]) : undefined}
                         >
-                          {formatValue(event.metadata?.[field])}
-                        </td>
+                          {field ? formatValue(event.metadata?.[field]) : '—'}
+                        </div>
                       ))}
-                    </tr>
+                    </div>
                     {expanded && (
-                      <tr id={panelId} className="border-border border-b">
-                        <td colSpan={columnCount} className="bg-background p-0">
-                          <pre className="text-text-secondary m-0 overflow-x-auto px-4 py-3 font-mono text-xs leading-relaxed">
+                      <div role="row">
+                        <div role="cell" aria-colspan={COLUMN_COUNT}>
+                          <pre
+                            id={panelId}
+                            className="border-border bg-background text-text-secondary m-0 overflow-x-auto border-t py-3 pr-4 pl-24 font-mono text-xs leading-relaxed"
+                          >
                             {buildJson(event)}
                           </pre>
-                        </td>
-                      </tr>
+                        </div>
+                      </div>
                     )}
                   </React.Fragment>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </div>
+        </div>
       </div>
 
       <div className="border-border flex flex-wrap items-center gap-3 border-t px-4 py-2.5">

@@ -1,15 +1,12 @@
 import { TriggerEvent } from '@/domain/entities/Event';
 import {
-  allowedIntervals,
   buildEventsCsv,
   collectEventFields,
+  computeFieldCoverage,
   computeFieldFacets,
   computeNumericRange,
   computeTableFields,
   mergeMetadataSchemas,
-  mergeStats,
-  minIntervalForRange,
-  resolveInterval,
   sortEventsByTimeDesc,
 } from '../eventsExplorerModel';
 
@@ -41,40 +38,43 @@ describe('mergeMetadataSchemas', () => {
       totalEventsAnalyzed: 0,
     });
   });
+
+  it('keeps a field named after an inherited object property', () => {
+    const merged = mergeMetadataSchemas([
+      { fields: { constructor: 'string' as const }, totalEventsAnalyzed: 1 },
+    ]);
+
+    expect(Object.hasOwn(merged.fields, 'constructor')).toBe(true);
+    expect(merged.fields.constructor).toBe('string');
+  });
 });
 
-describe('mergeStats', () => {
-  it('sums buckets with the same timestamp and sorts them ascending', () => {
-    const merged = mergeStats([
-      {
-        triggerId: 'a',
-        total: 3,
-        from: 'from',
-        to: 'to',
-        buckets: [
-          { time: '2026-01-01T01:00:00Z', count: 2 },
-          { time: '2026-01-01T00:00:00Z', count: 1 },
-        ],
-      },
-      {
-        triggerId: 'b',
-        total: 4,
-        from: 'from',
-        to: 'to',
-        buckets: [
-          { time: '2026-01-01T00:00:00Z', count: 3 },
-          { time: '2026-01-01T02:00:00Z', count: 1 },
-        ],
-      },
-      undefined,
-    ]);
+describe('computeFieldCoverage', () => {
+  it('returns the share of loaded events that carry the field', () => {
+    const events = [
+      event('2026-01-01T00:00:00Z', 'a', { source: 'cron' }),
+      event('2026-01-01T00:00:01Z', 'a', { source: null }),
+      event('2026-01-01T00:00:02Z', 'a', { other: 'x' }),
+      event('2026-01-01T00:00:03Z', 'a', { other: 'y' }),
+    ];
 
-    expect(merged.total).toBe(7);
-    expect(merged.buckets).toEqual([
-      { time: '2026-01-01T00:00:00Z', count: 4 },
-      { time: '2026-01-01T01:00:00Z', count: 2 },
-      { time: '2026-01-01T02:00:00Z', count: 1 },
-    ]);
+    expect(computeFieldCoverage(events, 'source')).toBe(50);
+    expect(computeFieldCoverage(events, 'other')).toBe(50);
+    expect(computeFieldCoverage(events, 'missing')).toBe(0);
+  });
+
+  it('reports zero coverage when no events are loaded', () => {
+    expect(computeFieldCoverage([], 'source')).toBe(0);
+  });
+
+  it('ignores inherited object properties', () => {
+    const events = [
+      event('2026-01-01T00:00:00Z', 'a', { source: 'cron' }),
+      event('2026-01-01T00:00:01Z', 'a', {}),
+    ];
+
+    expect(computeFieldCoverage(events, 'constructor')).toBe(0);
+    expect(computeFieldCoverage(events, 'toString')).toBe(0);
   });
 });
 
@@ -99,6 +99,10 @@ describe('computeFieldFacets', () => {
 
   it('returns no facets for an absent field', () => {
     expect(computeFieldFacets([event('2026-01-01T00:00:00Z', 'a', {})], 'missing')).toEqual([]);
+  });
+
+  it('does not treat inherited object properties as present', () => {
+    expect(computeFieldFacets([event('2026-01-01T00:00:00Z', 'a', {})], 'constructor')).toEqual([]);
   });
 
   it('skips values the API cannot match with an exact JSON filter', () => {
@@ -207,29 +211,4 @@ describe('buildEventsCsv', () => {
       expect(csv.split('\n')[1]).toContain(`"'${value}"`);
     },
   );
-});
-
-describe('stats interval clamping', () => {
-  it('derives the minimum interval from the range', () => {
-    expect(minIntervalForRange('1h')).toBe('1m');
-    expect(minIntervalForRange('30d')).toBe('6h');
-    expect(minIntervalForRange('1y')).toBe('7d');
-    expect(
-      minIntervalForRange('custom', {
-        from: new Date('2026-01-01T00:00:00Z'),
-        to: new Date('2026-01-02T00:00:00Z'),
-      }),
-    ).toBe('1h');
-  });
-
-  it('only allows intervals at or above the minimum', () => {
-    expect(allowedIntervals('7d')).toEqual(['7d', '30d']);
-    expect(allowedIntervals('1h')).toEqual(['1h', '6h', '12h', '1d', '7d', '30d']);
-  });
-
-  it('clamps a too-small requested interval to the range minimum', () => {
-    expect(resolveInterval('1m', '7d')).toBe('7d');
-    expect(resolveInterval('30d', '7d')).toBe('30d');
-    expect(resolveInterval('nope', '1h')).toBe('1h');
-  });
 });
