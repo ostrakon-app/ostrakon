@@ -195,7 +195,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 			slog.Warn("SSE enabled but Redis unavailable - using local broadcast only (single instance)")
 		}
 
-		sseHandler = handler.NewSSEHandler(sseManager, triggerService)
+		sseHandler = handler.NewSSEHandler(sseManager, triggerService, authorizationService)
 	}
 
 	// Start ingest worker after SSE broadcaster is configured to avoid race condition

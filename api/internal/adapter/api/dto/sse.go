@@ -46,14 +46,13 @@ type SSEErrorEvent struct {
 	Message string `json:"message"`
 }
 
-// NewSSEConnectedEvent creates a connected event response
+// NewSSEConnectedEvent creates a connected event response.
+// An empty trigger list means the client is subscribed to nothing and is
+// reported as such, never as a wildcard.
 func NewSSEConnectedEvent(clientID string, triggers []uuid.UUID) *SSEConnectedEvent {
 	subs := make([]string, 0, len(triggers))
 	for _, t := range triggers {
 		subs = append(subs, t.String())
-	}
-	if len(subs) == 0 {
-		subs = []string{"*"} // Subscribed to all
 	}
 	return &SSEConnectedEvent{
 		Type:          "connected",

@@ -290,7 +290,7 @@ func (s *AuthorizationService) GetAccessibleTriggerIDs(
 				permissionNeeded := actionToPermission(action)
 				hasPermission := false
 				switch permissionNeeded {
-				case domain.PermissionRead:
+				case domain.PermissionRead, domain.PermissionStats:
 					hasPermission = membership.CanReadTriggers()
 				case domain.PermissionHit:
 					hasPermission = membership.CanHitTriggers()

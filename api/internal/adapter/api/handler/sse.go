@@ -15,6 +15,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
 	"github.com/hoka/becounted/internal/adapter/sse"
+	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/service"
 )
 
@@ -22,13 +23,19 @@ import (
 type SSEHandler struct {
 	manager        *sse.Manager
 	triggerService *service.TriggerService
+	authzService   *service.AuthorizationService
 }
 
 // NewSSEHandler creates a new SSE handler
-func NewSSEHandler(manager *sse.Manager, triggerService *service.TriggerService) *SSEHandler {
+func NewSSEHandler(
+	manager *sse.Manager,
+	triggerService *service.TriggerService,
+	authzService *service.AuthorizationService,
+) *SSEHandler {
 	return &SSEHandler{
 		manager:        manager,
 		triggerService: triggerService,
+		authzService:   authzService,
 	}
 }
 
@@ -53,19 +60,20 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 		})
 	}
 
-	// Get all accessible triggers for this account
-	triggers, err := h.triggerService.List(c.Context(), auth.AccountID)
+	// Resolve every trigger the account may read stats on: owned, explicitly
+	// granted, and tenant-owned through membership. An account with no
+	// accessible trigger subscribes to nothing — the empty list is never
+	// expanded into a wildcard over all triggers.
+	triggerIDs, err := h.authzService.GetAccessibleTriggerIDs(
+		c.Context(),
+		service.NewAuthSubjectFromContext(auth),
+		domain.ActionStats,
+	)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "internal_error",
-			Message: "failed to get triggers",
+			Message: "failed to get accessible triggers",
 		})
-	}
-
-	// Extract trigger IDs
-	triggerIDs := make([]uuid.UUID, len(triggers))
-	for i, t := range triggers {
-		triggerIDs[i] = t.ID
 	}
 
 	return h.streamEvents(c, &auth.AccountID, triggerIDs)

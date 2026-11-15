@@ -25,7 +25,9 @@ type Client struct {
 	sent        atomic.Int64
 }
 
-// NewClient creates a new SSE client
+// NewClient creates a new SSE client.
+// The client is subscribed to exactly the given triggers: an empty list means
+// no subscription at all, never a wildcard over every trigger.
 func NewClient(accountID *uuid.UUID, triggers []uuid.UUID, bufferSize int) *Client {
 	c := &Client{
 		id:        uuid.New().String(),
@@ -62,21 +64,6 @@ func (c *Client) Triggers() []uuid.UUID {
 		triggers = append(triggers, t)
 	}
 	return triggers
-}
-
-// IsSubscribedTo checks if the client is subscribed to a specific trigger
-func (c *Client) IsSubscribedTo(triggerID uuid.UUID) bool {
-	c.triggersMu.RLock()
-	defer c.triggersMu.RUnlock()
-	_, ok := c.triggers[triggerID]
-	return ok
-}
-
-// IsSubscribedToAll returns true if client is subscribed to all triggers (empty subscription list)
-func (c *Client) IsSubscribedToAll() bool {
-	c.triggersMu.RLock()
-	defer c.triggersMu.RUnlock()
-	return len(c.triggers) == 0
 }
 
 // Send sends a message to the client (non-blocking, returns false if buffer full)

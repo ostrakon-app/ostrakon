@@ -73,17 +73,66 @@ func TestManager_Distribute_StripsSystemMetadataForPublicClients(t *testing.T) {
 	assert.Equal(t, "/home", ownerMetadata["page"])
 }
 
-func TestManager_Distribute_StripsSystemMetadataForPublicClientsSubscribedToAll(t *testing.T) {
+func TestManager_Distribute_ZeroTriggerClientReceivesNothing(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	// An account with no accessible triggers subscribes to nothing: the empty
+	// subscription list must never be interpreted as "all triggers".
+	client := sse.NewClient(&accountID, nil, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+
+	mgr.Distribute(triggerID, broadcastPayload(t, triggerID))
+
+	select {
+	case payload := <-client.Messages():
+		t.Fatalf("zero-trigger client received event for trigger %s: %s", triggerID, payload)
+	default:
+	}
+}
+
+func TestManager_Distribute_PublicZeroTriggerClientReceivesNothing(t *testing.T) {
 	mgr := newTestManager()
 	triggerID := uuid.New()
 
-	// Empty subscription list means "all triggers" (uuid.Nil subscription)
 	publicClient := sse.NewClient(nil, nil, 4)
 	require.NoError(t, mgr.RegisterClient(publicClient))
 
 	mgr.Distribute(triggerID, broadcastPayload(t, triggerID))
 
-	assert.Equal(t, map[string]interface{}{"page": "/home"}, metadataOf(t, <-publicClient.Messages()))
+	select {
+	case payload := <-publicClient.Messages():
+		t.Fatalf("zero-trigger public client received event for trigger %s: %s", triggerID, payload)
+	default:
+	}
+}
+
+func TestManager_Distribute_DeliversOnlyToSubscribedTrigger(t *testing.T) {
+	mgr := newTestManager()
+	ownTrigger := uuid.New()
+	otherTrigger := uuid.New()
+	accountID := uuid.New()
+
+	client := sse.NewClient(&accountID, []uuid.UUID{ownTrigger}, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+
+	mgr.Distribute(otherTrigger, broadcastPayload(t, otherTrigger))
+
+	select {
+	case payload := <-client.Messages():
+		t.Fatalf("client received event for trigger %s it is not subscribed to", triggerIDOf(t, payload))
+	default:
+	}
+
+	mgr.Distribute(ownTrigger, broadcastPayload(t, ownTrigger))
+
+	select {
+	case payload := <-client.Messages():
+		assert.Equal(t, ownTrigger, triggerIDOf(t, payload))
+	default:
+		t.Fatal("client did not receive the event for its own trigger")
+	}
 }
 
 func TestManager_Distribute_DropsUnsanitizablePayloadForPublicClients(t *testing.T) {
@@ -172,24 +221,10 @@ func TestManager_Distribute_DeliversBatchMessagesToPublicClients(t *testing.T) {
 	}
 }
 
-func TestManager_Distribute_KeepsSystemMetadataForAuthenticatedClientsSubscribedToAll(t *testing.T) {
-	mgr := newTestManager()
-	triggerID := uuid.New()
-	accountID := uuid.New()
+func triggerIDOf(t *testing.T, payload []byte) uuid.UUID {
+	t.Helper()
 
-	// Empty subscription list means "all triggers" (uuid.Nil subscription)
-	ownerClient := sse.NewClient(&accountID, nil, 4)
-	require.NoError(t, mgr.RegisterClient(ownerClient))
-
-	mgr.Distribute(triggerID, broadcastPayload(t, triggerID))
-
-	select {
-	case payload := <-ownerClient.Messages():
-		metadata := metadataOf(t, payload)
-		assert.Equal(t, "203.0.113.7", metadata["_source_ip"])
-		assert.Equal(t, "curl/8.0", metadata["_user_agent"])
-		assert.Equal(t, "/home", metadata["page"])
-	default:
-		t.Fatal("authenticated wildcard client did not receive the payload")
-	}
+	var msg domain.BroadcastMessage
+	require.NoError(t, json.Unmarshal(payload, &msg))
+	return msg.TriggerID
 }

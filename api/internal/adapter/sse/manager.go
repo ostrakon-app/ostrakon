@@ -75,14 +75,10 @@ func (m *Manager) RegisterClient(client *Client) error {
 	// Register the client
 	m.clients.Store(client.ID(), client)
 
-	// Subscribe to triggers
+	// Subscribe to triggers. A client with no triggers stays subscribed to
+	// nothing: an empty list must never fan out to every trigger.
 	for _, triggerID := range client.Triggers() {
 		m.subscribeToTrigger(client.ID(), triggerID)
-	}
-
-	// If client subscribes to all triggers (empty list), mark it
-	if client.IsSubscribedToAll() {
-		m.subscribeToTrigger(client.ID(), uuid.Nil) // uuid.Nil = "all triggers"
 	}
 
 	slog.Debug("SSE client registered",
@@ -122,11 +118,6 @@ func (m *Manager) UnregisterClient(clientID string) {
 		m.unsubscribeFromTrigger(clientID, triggerID)
 	}
 
-	// Remove from "all triggers" subscription
-	if client.IsSubscribedToAll() {
-		m.unsubscribeFromTrigger(clientID, uuid.Nil)
-	}
-
 	slog.Debug("SSE client unregistered",
 		"client_id", clientID,
 		"total_clients", m.totalCount.Load(),
@@ -147,6 +138,8 @@ func (m *Manager) unsubscribeFromTrigger(clientID string, triggerID uuid.UUID) {
 }
 
 // Distribute sends a message to all clients subscribed to the given trigger.
+// Only explicit subscribers of that trigger receive it: there is no wildcard
+// subscription, so an account with no triggers receives nothing.
 // Anonymous (public) clients receive a sanitized copy without server-generated
 // metadata (_source_ip, _user_agent, _geo_*).
 func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
@@ -166,13 +159,6 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 
 	// Send to clients subscribed to this specific trigger
 	if subscribers, ok := m.triggers.Load(triggerID); ok {
-		s, d := m.distributeTo(subscribers.(*sync.Map), message, sanitizedForPublic)
-		sent += s
-		dropped += d
-	}
-
-	// Send to clients subscribed to all triggers (uuid.Nil)
-	if subscribers, ok := m.triggers.Load(uuid.Nil); ok {
 		s, d := m.distributeTo(subscribers.(*sync.Map), message, sanitizedForPublic)
 		sent += s
 		dropped += d
