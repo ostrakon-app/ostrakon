@@ -2,7 +2,14 @@ import { CheckCircle2, Copy, X } from 'lucide-react';
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { API_KEY_PERMISSIONS, DEFAULT_API_KEY_PERMISSIONS } from '../../../shared/constants/permissions';
+import {
+  API_KEY_PERMISSIONS,
+  DEFAULT_API_KEY_PERMISSIONS,
+  DEFAULT_GROUP_PERMISSIONS,
+  GROUP_PERMISSIONS,
+  ApiKeyResource,
+  PermissionOption,
+} from '../../../shared/constants/permissions';
 import { Button } from '../../components/ui/Button';
 import { useCreateApiKey } from '../../hooks/useApiKeys';
 import { useTriggers } from '../../hooks/useTriggers';
@@ -17,12 +24,26 @@ export const CreateKeyPage: React.FC = () => {
 
   const [keyName, setKeyName] = useState('');
   const [showCreatedKey, setShowCreatedKey] = useState(false);
+  const [resource, setResource] = useState<ApiKeyResource>('trigger');
   const [scopeMode, setScopeMode] = useState<ScopeMode>('global');
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>(DEFAULT_API_KEY_PERMISSIONS);
   const [selectedTriggerIds, setSelectedTriggerIds] = useState<string[]>([]);
 
-  // Generate scopes based on mode, permissions, and selected triggers
+  const activePermissions: PermissionOption[] = resource === 'group' ? GROUP_PERMISSIONS : API_KEY_PERMISSIONS;
+
+  const handleResourceChange = (next: ApiKeyResource) => {
+    if (next === resource) return;
+    setResource(next);
+    setSelectedPermissions(next === 'group' ? DEFAULT_GROUP_PERMISSIONS : DEFAULT_API_KEY_PERMISSIONS);
+    setScopeMode('global');
+    setSelectedTriggerIds([]);
+  };
+
+  // Generate scopes based on resource, mode, permissions, and selected triggers
   const generatedScopes = useMemo(() => {
+    if (resource === 'group') {
+      return selectedPermissions.map((perm) => `group:${perm}:*`);
+    }
     if (scopeMode === 'global') {
       return selectedPermissions.map((perm) => `trigger:${perm}:*`);
     } else {
@@ -35,7 +56,7 @@ export const CreateKeyPage: React.FC = () => {
       });
       return scopes;
     }
-  }, [scopeMode, selectedPermissions, selectedTriggerIds]);
+  }, [resource, scopeMode, selectedPermissions, selectedTriggerIds]);
 
   const handlePermissionToggle = (permission: string) => {
     setSelectedPermissions((prev) =>
@@ -56,9 +77,9 @@ export const CreateKeyPage: React.FC = () => {
   const canSubmit = useMemo(() => {
     if (!keyName.trim()) return false;
     if (selectedPermissions.length === 0) return false;
-    if (scopeMode === 'per-trigger' && selectedTriggerIds.length === 0) return false;
+    if (resource === 'trigger' && scopeMode === 'per-trigger' && selectedTriggerIds.length === 0) return false;
     return true;
-  }, [keyName, selectedPermissions, scopeMode, selectedTriggerIds]);
+  }, [keyName, selectedPermissions, resource, scopeMode, selectedTriggerIds]);
 
   const handleCreate = () => {
     if (!canSubmit) return;
@@ -167,42 +188,73 @@ export const CreateKeyPage: React.FC = () => {
             />
           </label>
 
-          {/* Scope Mode */}
+          {/* Resource */}
           <div>
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-3">{t('apiKeys.create.scope')}</p>
+            <p className="text-text-secondary text-sm font-medium leading-normal pb-3">{t('apiKeys.create.resource')}</p>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setScopeMode('global')}
+                onClick={() => handleResourceChange('trigger')}
                 className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
-                  scopeMode === 'global'
+                  resource === 'trigger'
                     ? 'bg-primary text-text-primary'
                     : 'bg-surface-hover text-text-secondary hover:bg-surface'
                 }`}
               >
-                {t('apiKeys.create.global')}
+                {t('apiKeys.create.resourceTrigger')}
               </button>
               <button
                 type="button"
-                onClick={() => setScopeMode('per-trigger')}
+                onClick={() => handleResourceChange('group')}
                 className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
-                  scopeMode === 'per-trigger'
+                  resource === 'group'
                     ? 'bg-primary text-text-primary'
                     : 'bg-surface-hover text-text-secondary hover:bg-surface'
                 }`}
               >
-                {t('apiKeys.create.perTrigger')}
+                {t('apiKeys.create.resourceGroup')}
               </button>
             </div>
-            <p className="text-text-muted text-xs mt-2">
-              {scopeMode === 'global'
-                ? t('apiKeys.create.globalDesc')
-                : t('apiKeys.create.perTriggerDesc')}
-            </p>
           </div>
 
+          {/* Scope Mode (trigger resource only) */}
+          {resource === 'trigger' && (
+            <div>
+              <p className="text-text-secondary text-sm font-medium leading-normal pb-3">{t('apiKeys.create.scope')}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScopeMode('global')}
+                  className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+                    scopeMode === 'global'
+                      ? 'bg-primary text-text-primary'
+                      : 'bg-surface-hover text-text-secondary hover:bg-surface'
+                  }`}
+                >
+                  {t('apiKeys.create.global')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeMode('per-trigger')}
+                  className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
+                    scopeMode === 'per-trigger'
+                      ? 'bg-primary text-text-primary'
+                      : 'bg-surface-hover text-text-secondary hover:bg-surface'
+                  }`}
+                >
+                  {t('apiKeys.create.perTrigger')}
+                </button>
+              </div>
+              <p className="text-text-muted text-xs mt-2">
+                {scopeMode === 'global'
+                  ? t('apiKeys.create.globalDesc')
+                  : t('apiKeys.create.perTriggerDesc')}
+              </p>
+            </div>
+          )}
+
           {/* Trigger Selection (only for per-trigger mode) */}
-          {scopeMode === 'per-trigger' && (
+          {resource === 'trigger' && scopeMode === 'per-trigger' && (
             <div>
               <p className="text-text-secondary text-sm font-medium leading-normal pb-3">{t('apiKeys.create.selectTriggers')}</p>
               {isLoadingTriggers ? (
@@ -244,7 +296,7 @@ export const CreateKeyPage: React.FC = () => {
           <div>
             <p className="text-text-secondary text-sm font-medium leading-normal pb-3">{t('apiKeys.create.permissions')}</p>
             <div className="flex flex-col gap-3">
-              {API_KEY_PERMISSIONS.map(({ key, labelKey, descriptionKey, isDangerous }) => (
+              {activePermissions.map(({ key, labelKey, descriptionKey, isDangerous }) => (
                 <div key={key} className="flex items-start gap-3">
                   <input
                     type="checkbox"
@@ -266,10 +318,12 @@ export const CreateKeyPage: React.FC = () => {
             {selectedPermissions.length === 0 && (
               <p className="text-warning text-xs mt-2">{t('apiKeys.create.selectOnePermission')}</p>
             )}
-            {selectedPermissions.some(p => API_KEY_PERMISSIONS.find(opt => opt.key === p)?.isDangerous) && (
+            {selectedPermissions.some(p => activePermissions.find(opt => opt.key === p)?.isDangerous) && (
               <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 mt-3">
                 <p className="text-warning text-xs">
-                  {t('apiKeys.create.elevatedWarning')}
+                  {resource === 'group'
+                    ? t('apiKeys.create.elevatedWarningGroup')
+                    : t('apiKeys.create.elevatedWarning')}
                 </p>
               </div>
             )}

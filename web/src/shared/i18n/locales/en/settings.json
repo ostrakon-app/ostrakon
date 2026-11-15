@@ -179,6 +179,9 @@
       "title": "New API Key",
       "keyName": "Key Name",
       "keyNamePlaceholder": "e.g. Production Key",
+      "resource": "Resource",
+      "resourceTrigger": "Triggers",
+      "resourceGroup": "Groups",
       "scope": "Scope",
       "global": "Global",
       "perTrigger": "Per Trigger",
@@ -192,6 +195,7 @@
       "elevated": "(elevated)",
       "selectOnePermission": "Select at least one permission",
       "elevatedWarning": "Warning: You're granting elevated permissions. This key will be able to delete triggers or perform administrative actions.",
+      "elevatedWarningGroup": "Warning: You're granting elevated permissions. This key will be able to delete groups or perform administrative actions.",
       "generatedScopes": "Generated Scopes",
       "more": "+{{count}} more",
       "createButton": "Create Key",
@@ -280,6 +284,28 @@
     "manage": {
       "label": "Manage",
       "description": "Full access to all trigger operations"
+    }
+  },
+  "groupPermissions": {
+    "read": {
+      "label": "Read",
+      "description": "View groups and their configuration"
+    },
+    "stats": {
+      "label": "Stats",
+      "description": "Access group aggregated statistics"
+    },
+    "write": {
+      "label": "Write",
+      "description": "Modify group settings and configuration"
+    },
+    "delete": {
+      "label": "Delete",
+      "description": "Permanently delete groups"
+    },
+    "manage": {
+      "label": "Manage",
+      "description": "Full access to all group operations"
     }
   }
 }

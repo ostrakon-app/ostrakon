@@ -274,7 +274,7 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 
 | Component | Description | Examples |
 |-----------|-------------|----------|
-| `resource` | The type of resource | `trigger`, `key` |
+| `resource` | The type of resource | `trigger`, `group`, `key`, `tenant` |
 | `action` | The operation to perform | `read`, `write`, `manage` |
 | `target` | Specific resource ID or `*` for all | `*`, `uuid-123` |
 
@@ -290,11 +290,30 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 | `trigger:write:<id>` | Write events to a specific trigger |
 | `trigger:manage:*` | Create, update, and delete triggers |
 
+#### Group Scopes
+
+| Scope | Description |
+|-------|-------------|
+| `group:read:*` | List and get group details |
+| `group:write:*` | Update group settings (name, color, icon) |
+| `group:delete:*` | Delete groups |
+| `group:manage:*` | Create, update, and delete groups |
+| `group:stats:*` | Access group aggregated stats |
+
 #### Key Scopes
 
 | Scope | Description |
 |-------|-------------|
 | `key:manage:*` | Create and revoke API keys |
+
+#### Tenant Scopes
+
+| Scope | Description |
+|-------|-------------|
+| `tenant:read:*` | Read tenant information |
+| `tenant:write:*` | Modify tenant settings |
+| `tenant:delete:*` | Delete a tenant |
+| `tenant:admin:*` | Full administrative access to a tenant |
 
 ### Scope Matching
 
@@ -320,6 +339,8 @@ Scopes support wildcard matching:
 | Send events to one trigger | `trigger:write:<id>` |
 | Read stats for all triggers | `trigger:read:*` |
 | Full trigger management | `trigger:manage:*` |
+| Manage groups | `group:manage:*` |
+| Read group stats | `group:stats:*` |
 | Manage API keys | `key:manage:*` |
 
 ---

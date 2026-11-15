@@ -179,6 +179,9 @@
       "title": "Nouvelle clé API",
       "keyName": "Nom de la clé",
       "keyNamePlaceholder": "ex. Clé de production",
+      "resource": "Ressource",
+      "resourceTrigger": "Triggers",
+      "resourceGroup": "Groupes",
       "scope": "Scope",
       "global": "Global",
       "perTrigger": "Par Trigger",
@@ -192,6 +195,7 @@
       "elevated": "(élevé)",
       "selectOnePermission": "Sélectionnez au moins une permission",
       "elevatedWarning": "Attention : Vous accordez des permissions élevées. Cette clé pourra supprimer des triggers ou effectuer des actions administratives.",
+      "elevatedWarningGroup": "Attention : Vous accordez des permissions élevées. Cette clé pourra supprimer des groupes ou effectuer des actions administratives.",
       "generatedScopes": "Scopes générés",
       "more": "+{{count}} de plus",
       "createButton": "Créer la clé",
@@ -280,6 +284,28 @@
     "manage": {
       "label": "Gérer",
       "description": "Accès complet à toutes les opérations du trigger"
+    }
+  },
+  "groupPermissions": {
+    "read": {
+      "label": "Lecture",
+      "description": "Voir les groupes et leur configuration"
+    },
+    "stats": {
+      "label": "Statistiques",
+      "description": "Accéder aux statistiques agrégées des groupes"
+    },
+    "write": {
+      "label": "Écriture",
+      "description": "Modifier les paramètres et la configuration des groupes"
+    },
+    "delete": {
+      "label": "Supprimer",
+      "description": "Supprimer définitivement des groupes"
+    },
+    "manage": {
+      "label": "Gérer",
+      "description": "Accès complet à toutes les opérations sur les groupes"
     }
   }
 }
