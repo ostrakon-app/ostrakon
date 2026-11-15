@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -232,7 +233,7 @@ func RequireScope(scope string) fiber.Handler {
 		if !auth.HasScope(scope) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
-				Message: "insufficient permissions",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", scope),
 			})
 		}
 
@@ -268,7 +269,7 @@ func RequireScopeForTrigger(action string) fiber.Handler {
 		if !auth.HasScope(scope) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
-				Message: "insufficient permissions for this trigger",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", scope),
 			})
 		}
 
@@ -304,7 +305,7 @@ func RequireScopeForTriggersEvent(action string) fiber.Handler {
 		if !auth.HasScope(scope) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
-				Message: "insufficient permissions for this trigger",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", scope),
 			})
 		}
 
@@ -340,7 +341,7 @@ func RequireScopeForTenant(action string) fiber.Handler {
 		if !auth.HasScope(scope) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
-				Message: "insufficient permissions for this tenant",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", scope),
 			})
 		}
 
