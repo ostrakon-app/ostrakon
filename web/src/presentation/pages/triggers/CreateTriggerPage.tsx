@@ -1,8 +1,7 @@
-import { Plus, X, Zap } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CreateGroupModal } from '@/presentation/components/features/CreateGroupModal';
-import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { Modal } from '@/presentation/components/ui/Modal';
@@ -89,10 +88,11 @@ export const CreateTriggerModal: React.FC = () => {
           if (!open) handleCancel();
         }}
         title={t('create.title')}
-        className="!max-w-3xl"
+        className="!max-w-3xl flex max-h-[calc(100vh-2rem)] flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-wrap overflow-y-auto p-0"
         footer={
           <div className="flex w-full items-center justify-end gap-2">
-            <Button variant="ghost" onClick={handleCancel}>
+            <Button variant="outline" onClick={handleCancel}>
               {t('create.cancel')}
             </Button>
             <Button
@@ -106,8 +106,7 @@ export const CreateTriggerModal: React.FC = () => {
           </div>
         }
       >
-        <div className="grid max-h-[70vh] gap-6 overflow-y-auto pr-1 md:grid-cols-2">
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-[280px] flex-1 flex-col gap-3.5 p-[18px]">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">{t('create.name')}</span>
               <input
@@ -228,20 +227,19 @@ export const CreateTriggerModal: React.FC = () => {
 
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">{t('create.eventMode.title')}</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex gap-0.5 rounded-md border border-border bg-background p-0.5">
                 {eventModes.map((mode) => (
                   <button
                     key={mode.value}
                     type="button"
                     aria-pressed={eventMode === mode.value}
                     onClick={() => setEventMode(mode.value)}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-6 flex-1 rounded-sm px-2 py-1 text-center text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                       eventMode === mode.value
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-border bg-background text-text-secondary hover:border-border-hover'
+                        ? 'bg-primary text-primary-fg'
+                        : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
-                    {mode.icon}
                     {t(`create.eventMode.${mode.value}`)}
                   </button>
                 ))}
@@ -280,7 +278,7 @@ export const CreateTriggerModal: React.FC = () => {
               </label>
             )}
 
-            <div className="flex items-center gap-3 border-t border-border pt-3">
+            <div className="flex items-center gap-3">
               <div className="flex-1">
                 <p className="text-sm font-medium text-text-primary">{t('create.visibility.makePublic')}</p>
                 <p className="text-xs text-text-secondary">{t('create.visibility.makePublicDesc')}</p>
@@ -303,12 +301,12 @@ export const CreateTriggerModal: React.FC = () => {
             )}
           </div>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4">
+          <div className="flex min-w-[280px] flex-1 flex-col gap-3 border-t border-border bg-surface p-4 sm:border-t-0 sm:border-l">
             <span className="text-xs uppercase tracking-widest text-text-muted">
               {t('create.preview.title')}
             </span>
 
-            <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="overflow-hidden rounded-md border border-border bg-background">
               <div className="flex items-center gap-2 border-b border-border bg-surface-elevated px-3 py-1.5">
                 <span
                   aria-hidden="true"
@@ -328,41 +326,27 @@ export const CreateTriggerModal: React.FC = () => {
                 </span>
                 <span
                   aria-hidden="true"
-                  className="h-px w-12"
+                  className="h-0.5 w-12"
                   style={{ backgroundColor: color }}
                 />
-                <span className="font-mono text-sm font-semibold text-text-primary">0</span>
+                <span className="font-sans text-sm font-semibold tabular-nums text-text-primary">
+                  0
+                </span>
                 <span className="font-mono text-xs text-text-muted">
                   {t('create.preview.never')}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {isPublic && <Badge variant="info">{t('create.preview.public')}</Badge>}
-              {allowPublicEvents && <Badge variant="success">{t('create.preview.open')}</Badge>}
-              {eventMode !== 'both' && (
-                <Badge variant={eventMode === 'click' ? 'warning' : 'primary'}>
-                  {t(`create.eventMode.${eventMode}`)}
-                </Badge>
-              )}
-            </div>
-
             <p className="text-xs text-text-muted">{t('create.preview.hint')}</p>
 
-            <span className="text-xs uppercase tracking-widest text-text-muted">
+            <span className="mt-1.5 text-xs uppercase tracking-widest text-text-muted">
               {t('create.preview.snippetTitle')}
             </span>
-            <pre className="overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-text-secondary">
+            <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-xs leading-relaxed text-text-secondary">
               {snippet}
             </pre>
-
-            <div className="mt-auto flex items-center gap-2 text-xs text-text-muted">
-              <Zap className="size-3.5" />
-              {t('create.preview.fireHint')}
-            </div>
           </div>
-        </div>
       </Modal>
 
       <CreateGroupModal

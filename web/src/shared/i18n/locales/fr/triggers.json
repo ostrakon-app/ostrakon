@@ -43,13 +43,28 @@
     "details": {
       "title": "Détails du groupe",
       "overview": "Aperçu",
+      "events": {
+        "title": "Événements",
+        "schemaSource": "GET /groups/{{id}}/triggers/*/metadata"
+      },
+      "explore": "Explorer",
       "triggers": "Triggers",
       "noTriggers": "Aucun trigger dans ce groupe.",
       "settings": "Paramètres",
       "summary": "{{count}} triggers · {{today}} événements aujourd'hui",
       "chart": {
         "title": "Événements combinés",
-        "subtitle": "Tous les triggers de ce groupe"
+        "titlePer": "Événements combinés par {{per}}",
+        "subtitle": "Tous les triggers de ce groupe",
+        "params": "{{from}} · {{interval}}",
+        "range": "Période",
+        "interval": "Intervalle"
+      },
+      "panes": {
+        "title": "Panes",
+        "subtitle": "Graphiques épinglés depuis Explorer",
+        "new": "+ Nouveau pane dans Explorer",
+        "empty": "Aucun pane pour l'instant. Construisez un graphique dans Explorer et ajoutez-le ici."
       },
       "table": {
         "trigger": "Trigger",
@@ -455,7 +470,10 @@
     },
     "name": "Nom du Trigger",
     "namePlaceholder": "ex: Lire un livre",
+    "optional": "optionnel",
     "color": "Couleur",
+    "colorHint": "utilisée quand le trigger n'a pas de groupe",
+    "groupNone": "Aucun groupe",
     "description": "Description (optionnel)",
     "descriptionPlaceholder": "ex: Suivre quand je lis un chapitre",
     "tags": "Tags (optionnel)",
@@ -484,7 +502,8 @@
       "makePublic": "Rendre ce trigger public",
       "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
       "allowPublicEvents": "Autoriser les événements publics",
-      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger"
+      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger",
+      "changeOwnership": "Changer de propriétaire"
     },
     "quota": {
       "title": "Quota d'événements publics",
@@ -512,6 +531,11 @@
       "title": "Accès",
       "description": "Comptes qui peuvent utiliser ce trigger. Les autorisations s'appliquent immédiatement.",
       "accountId": "Identifiant du compte",
+      "accountIdLabel": "account_id {{id}}",
+      "accountPlaceholder": "Autoriser l'accès à un compte…",
+      "useManual": "Saisir un identifiant de compte",
+      "useList": "Choisir dans la liste",
+      "active": "actif",
       "grant": "Autoriser",
       "loading": "Chargement de la liste d'accès…",
       "empty": "Vous seul avez accès.",
@@ -522,7 +546,10 @@
       "grantSuccess": "Accès accordé",
       "grantError": "Échec de l'octroi de l'accès",
       "revokeSuccess": "Accès révoqué",
-      "revokeError": "Échec de la révocation de l'accès"
+      "revokeError": "Échec de la révocation de l'accès",
+      "minOnePermission": "Conservez au moins une permission",
+      "updateSuccess": "Permissions mises à jour",
+      "updateError": "Échec de la mise à jour des permissions"
     },
     "invitations": {
       "title": "Invitations",

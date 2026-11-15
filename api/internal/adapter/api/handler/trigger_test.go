@@ -362,6 +362,47 @@ func TestTriggerHandler_Update(t *testing.T) {
 		assert.Equal(t, "updated-name", result.Name)
 	})
 
+	t.Run("clears the group when group_id is an empty string", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		groupRepo := mock.NewMockGroupRepository()
+
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+
+		trigger := factory.ValidTrigger(account.ID)
+		trigger.GroupID = &group.ID
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+
+		// encoding/json collapses an explicit null to a nil outer pointer, so an
+		// empty string is the wire format for "ungroup".
+		empty := ""
+		groupID := &empty
+		req := testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), dto.UpdateTriggerRequest{
+			GroupID: &groupID,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Nil(t, result.GroupID)
+	})
+
 	t.Run("returns 404 for non-existent trigger", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		triggerRepo := mock.NewMockTriggerRepository()

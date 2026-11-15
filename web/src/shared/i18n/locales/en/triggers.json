@@ -43,13 +43,28 @@
     "details": {
       "title": "Group Details",
       "overview": "Overview",
+      "events": {
+        "title": "Events",
+        "schemaSource": "GET /groups/{{id}}/triggers/*/metadata"
+      },
+      "explore": "Explore",
       "triggers": "Triggers",
       "noTriggers": "No triggers in this group yet.",
       "settings": "Settings",
       "summary": "{{count}} triggers · {{today}} events today",
       "chart": {
         "title": "Combined events",
-        "subtitle": "Every trigger in this group"
+        "titlePer": "Combined events per {{per}}",
+        "subtitle": "Every trigger in this group",
+        "params": "{{from}} · {{interval}}",
+        "range": "Range",
+        "interval": "Interval"
+      },
+      "panes": {
+        "title": "Panes",
+        "subtitle": "Charts you pinned from Explore",
+        "new": "+ New pane in Explore",
+        "empty": "No panes yet. Build a chart in Explore and add it here."
       },
       "table": {
         "trigger": "Trigger",
@@ -455,7 +470,10 @@
     },
     "name": "Trigger Name",
     "namePlaceholder": "e.g. Read a book",
+    "optional": "optional",
     "color": "Color",
+    "colorHint": "used when the trigger has no group",
+    "groupNone": "No group",
     "description": "Description (optional)",
     "descriptionPlaceholder": "e.g. Track when I read a book chapter",
     "tags": "Tags (optional)",
@@ -484,7 +502,8 @@
       "makePublic": "Make this trigger public",
       "makePublicDesc": "Anyone can view this trigger in Explore",
       "allowPublicEvents": "Allow public events",
-      "allowPublicEventsDesc": "Anyone can submit events to this trigger"
+      "allowPublicEventsDesc": "Anyone can submit events to this trigger",
+      "changeOwnership": "Change in Ownership"
     },
     "quota": {
       "title": "Public event quota",
@@ -512,6 +531,11 @@
       "title": "Access",
       "description": "Accounts that can use this trigger. Grants apply immediately.",
       "accountId": "Account ID",
+      "accountIdLabel": "account_id {{id}}",
+      "accountPlaceholder": "Grant access to an account…",
+      "useManual": "Enter an account ID manually",
+      "useList": "Choose from the list",
+      "active": "active",
       "grant": "Grant",
       "loading": "Loading access list…",
       "empty": "Only you have access.",
@@ -522,7 +546,10 @@
       "grantSuccess": "Access granted",
       "grantError": "Failed to grant access",
       "revokeSuccess": "Access revoked",
-      "revokeError": "Failed to revoke access"
+      "revokeError": "Failed to revoke access",
+      "minOnePermission": "Keep at least one permission",
+      "updateSuccess": "Permissions updated",
+      "updateError": "Failed to update permissions"
     },
     "invitations": {
       "title": "Invitations",

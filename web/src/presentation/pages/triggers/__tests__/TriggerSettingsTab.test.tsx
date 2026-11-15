@@ -1,0 +1,261 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import type { TriggerAccess } from '@/domain/entities/TriggerAccess';
+import { TriggerSettingsTab } from '../TriggerSettingsTab';
+
+const mocks = vi.hoisted(() => ({
+  grantAccess: vi.fn(),
+  updateTrigger: vi.fn(),
+  toastError: vi.fn(),
+  useGrantCandidates: vi.fn(),
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+}));
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: mocks.toastError },
+}));
+
+vi.mock('@/shared/utils/dateFormatter', () => ({
+  useDateFormatter: () => ({ format: () => '2026-01-01' }),
+}));
+
+vi.mock('@/presentation/stores/authStore', () => ({
+  useAuthStore: (selector: (state: { account: { id: string } }) => unknown) =>
+    selector({ account: { id: 'acc-self' } }),
+}));
+
+vi.mock('@/presentation/viewModels/useEditTriggerViewModel', () => ({
+  useEditTriggerViewModel: () => ({
+    name: 'Deploys',
+    setName: vi.fn(),
+    slug: 'deploys',
+    setSlug: vi.fn(),
+    color: '#6366f1',
+    setColor: vi.fn(),
+    description: '',
+    setDescription: vi.fn(),
+    tags: [],
+    tagInput: '',
+    setTagInput: vi.fn(),
+    handleAddTag: vi.fn(),
+    handleRemoveTag: vi.fn(),
+    handleSubmit: vi.fn(),
+    reset: vi.fn(),
+    isLoading: false,
+    canSubmit: true,
+    isPublic: false,
+    setIsPublic: vi.fn(),
+    allowPublicEvents: false,
+    setAllowPublicEvents: vi.fn(),
+    hourlyLimit: undefined,
+    setHourlyLimit: vi.fn(),
+    dailyLimit: undefined,
+    setDailyLimit: vi.fn(),
+    eventMode: 'click',
+    setEventMode: vi.fn(),
+    maxBatchSize: '',
+    setMaxBatchSize: vi.fn(),
+    eventModes: [
+      { value: 'click', icon: null },
+      { value: 'batch', icon: null },
+      { value: 'both', icon: null },
+    ],
+    isMaxBatchSizeValid: true,
+    maxBatchSizeMin: 1,
+    maxBatchSizeMax: 1000,
+  }),
+}));
+
+vi.mock('@/presentation/hooks/useTriggerAccess', () => ({
+  useTriggerAccess: () => ({ data: accessList, isLoading: false }),
+  useGrantAccess: () => ({ mutateAsync: mocks.grantAccess, isPending: false }),
+  useRevokeAccess: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useGrantCandidates: mocks.useGrantCandidates,
+}));
+
+vi.mock('@/presentation/hooks/useInvitations', () => ({
+  useInvitations: () => ({ data: [], isLoading: false }),
+  useCreateInvitation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteInvitation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useTenants: () => ({ data: [{ id: 'tenant-1', name: 'Homelab' }] }),
+}));
+
+vi.mock('@/presentation/hooks/useGroups', () => ({
+  useGroups: () => ({ data: [{ id: 'group-1', name: 'Prod', color: '#ff0000' }] }),
+  useCreateGroup: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+vi.mock('@/presentation/hooks/useTriggers', () => ({
+  useUpdateTrigger: () => ({ mutate: mocks.updateTrigger, isPending: false }),
+  useTransferTrigger: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteTrigger: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+const accessList: TriggerAccess[] = [
+  {
+    id: 'access-1',
+    triggerId: 'trigger-1',
+    accountId: 'acc-member-123456',
+    permissions: ['read'],
+    grantedAt: '2026-01-01T00:00:00Z',
+    grantedBy: 'acc-self',
+  },
+];
+
+const candidates = [
+  { accountId: 'acc-member-123456', tenantName: 'Homelab' },
+  { accountId: 'acc-other-987654', tenantName: 'Homelab' },
+];
+
+const buildTrigger = (id: string): TriggerWithStats => ({
+  id,
+  name: 'Deploys',
+  slug: 'deploys',
+  color: null,
+  tags: [],
+  accountId: 'acc-self',
+  createdAt: '2026-01-01T00:00:00Z',
+  allowPublicEvents: false,
+  eventMode: 'click',
+  maxBatchSize: null,
+  totalEvents: 0,
+  groupId: null,
+  count: 0,
+  trend: [],
+  buckets: [],
+  totalTriggers: '0',
+  colorClass: '',
+  bgClass: '',
+  strokeColor: '',
+  icon: '',
+});
+
+const trigger = buildTrigger('trigger-1');
+
+describe('TriggerSettingsTab', () => {
+  beforeEach(() => {
+    mocks.grantAccess.mockReset();
+    mocks.grantAccess.mockResolvedValue({});
+    mocks.updateTrigger.mockReset();
+    mocks.toastError.mockReset();
+    mocks.useGrantCandidates.mockReset();
+    mocks.useGrantCandidates.mockImplementation((enabled: boolean) => ({
+      candidates: enabled ? candidates : [],
+      isLoading: false,
+    }));
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('offers organization members as grant candidates once the access section is opened', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    // Lazy: the member fan-out must not run before the section is opened.
+    expect(mocks.useGrantCandidates).toHaveBeenLastCalledWith(false);
+    expect(screen.getByLabelText('settings.access.accountId').tagName).toBe('INPUT');
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.nav.access' }));
+
+    expect(mocks.useGrantCandidates).toHaveBeenLastCalledWith(true);
+
+    const select = screen.getByLabelText('settings.access.accountId');
+    expect(select.tagName).toBe('SELECT');
+    expect(
+      within(select).getByRole('option', { name: 'acc-other-987654 · Homelab' })
+    ).toBeInTheDocument();
+    // The account that already has access is not offered again.
+    expect(
+      within(select).queryByRole('option', { name: 'acc-member-123456 · Homelab' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('falls back to manual account entry', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.nav.access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'settings.access.useManual' }));
+
+    expect(screen.getByLabelText('settings.access.accountId').tagName).toBe('INPUT');
+    expect(screen.getByRole('button', { name: 'settings.access.useList' })).toBeInTheDocument();
+  });
+
+  it('updates a grant permission through the grant endpoint', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    const list = screen.getByRole('list');
+    fireEvent.click(within(list).getByRole('button', { name: 'permissions.manage.label' }));
+
+    expect(mocks.grantAccess).toHaveBeenCalledWith({
+      triggerId: 'trigger-1',
+      data: { account_id: 'acc-member-123456', permissions: ['read', 'manage'] },
+    });
+  });
+
+  it('refuses to remove the last permission of a grant', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    const list = screen.getByRole('list');
+    fireEvent.click(within(list).getByRole('button', { name: 'permissions.read.label' }));
+
+    expect(mocks.grantAccess).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledWith('settings.access.minOnePermission');
+  });
+
+  it('ungroups through the group pills', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'settings.groupNone' }));
+
+    expect(mocks.updateTrigger).toHaveBeenCalledWith({
+      id: 'trigger-1',
+      data: { group_id: '' },
+    });
+  });
+
+  it('sets a group through the group pills', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Prod' }));
+
+    expect(mocks.updateTrigger).toHaveBeenCalledWith({
+      id: 'trigger-1',
+      data: { group_id: 'group-1' },
+    });
+  });
+
+  it('drops a pending transfer confirmation when the trigger changes', () => {
+    const { rerender } = render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    fireEvent.change(screen.getByLabelText('settings.ownership.selectTenant'), {
+      target: { value: 'tenant-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'settings.ownership.transfer' }));
+
+    expect(screen.getByText('settings.ownership.confirmMessage')).toBeInTheDocument();
+
+    rerender(<TriggerSettingsTab trigger={buildTrigger('trigger-2')} canManageAccess />);
+
+    expect(screen.queryByText('settings.ownership.confirmMessage')).not.toBeInTheDocument();
+  });
+
+  it('hides owner-only sections from a manage grantee', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess={false} />);
+
+    expect(screen.queryByRole('button', { name: 'settings.nav.access' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'settings.nav.ownership' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'settings.nav.dangerZone' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'settings.nav.general' })).toBeInTheDocument();
+  });
+});

@@ -32,7 +32,7 @@ export const TriggerDetailsPage: React.FC = () => {
   const { t } = useTranslation('triggers');
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { hasManagePermission } = useHasManagePermission(id || '');
+  const { hasManagePermission, isOwner } = useHasManagePermission(id || '');
   const { format: formatDate } = useDateFormatter();
   const { data: groups } = useGroups();
   const { data: tenants = [] } = useTenants();
@@ -197,7 +197,7 @@ export const TriggerDetailsPage: React.FC = () => {
     tabs.push({
       id: 'settings',
       label: t('tabs.settings'),
-      content: <TriggerSettingsTab trigger={trigger} />,
+      content: <TriggerSettingsTab trigger={trigger} canManageAccess={isOwner} />,
     });
   }
 

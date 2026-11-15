@@ -13,6 +13,8 @@ interface ModalProps {
   footer?: React.ReactNode;
   hideCloseButton?: boolean;
   className?: string;
+  /** Replaces the default body padding, e.g. `p-0` for edge-to-edge layouts. */
+  bodyClassName?: string;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -25,6 +27,7 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   hideCloseButton = false,
   className = '',
+  bodyClassName = 'p-[18px]',
 }) => {
   const { t } = useTranslation('common');
 
@@ -56,7 +59,7 @@ export const Modal: React.FC<ModalProps> = ({
               </Dialog.Close>
             )}
           </div>
-          <div className="p-[18px]">{children}</div>
+          <div className={bodyClassName}>{children}</div>
           {footer && (
             <div className="flex items-center justify-end gap-2 border-t border-border px-[18px] py-3">
               {footer}

@@ -399,11 +399,14 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	// Convert group_id from **string to **uuid.UUID
+	// Convert group_id from **string to **uuid.UUID.
+	// A JSON null collapses to a nil outer pointer in encoding/json, so an
+	// explicit null is indistinguishable from an absent field: the wire format
+	// for "clear the group" is an empty string.
 	var groupID **uuid.UUID
 	if req.GroupID != nil {
-		if *req.GroupID == nil {
-			// Explicit null → ungroup
+		if *req.GroupID == nil || **req.GroupID == "" {
+			// Explicit null or empty string → ungroup
 			groupID = new(*uuid.UUID)
 		} else {
 			// Parse UUID string

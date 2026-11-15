@@ -38,8 +38,11 @@ export function useEditTriggerViewModel(
   const [eventMode, setEventMode] = useState<EventMode>('both');
   const [maxBatchSize, setMaxBatchSize] = useState<string>('');
 
-  // Track if form has been initialized with trigger data
-  const [isInitialized, setIsInitialized] = useState(false);
+  // The trigger whose data the form currently holds. `/trigger/:id` keeps this
+  // view model mounted across navigation and `useTrigger` keeps the previous
+  // data while the next one loads, so tracking the id (not a boolean) is what
+  // stops trigger A's values from being saved into trigger B.
+  const [initializedTriggerId, setInitializedTriggerId] = useState<string | null>(null);
 
   const applyTrigger = useCallback((source: NonNullable<typeof trigger>) => {
     setName(source.name);
@@ -55,13 +58,16 @@ export function useEditTriggerViewModel(
     setMaxBatchSize(source.maxBatchSize !== null ? source.maxBatchSize.toString() : '');
   }, []);
 
-  // Pre-populate form when trigger data loads
+  // Pre-populate the form when the requested trigger's data loads. The id check
+  // keeps the placeholder data of the previous trigger out of the form.
   useEffect(() => {
-    if (trigger && !isInitialized) {
+    if (trigger && trigger.id === triggerId && initializedTriggerId !== triggerId) {
       applyTrigger(trigger);
-      setIsInitialized(true);
+      setInitializedTriggerId(triggerId);
     }
-  }, [trigger, isInitialized, applyTrigger]);
+  }, [trigger, triggerId, initializedTriggerId, applyTrigger]);
+
+  const isInitialized = initializedTriggerId === triggerId;
 
   // Sync isPublic with "public" tag and reset related fields
   useEffect(() => {
