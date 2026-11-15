@@ -1,3 +1,4 @@
+import { LogOut } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -23,50 +24,43 @@ export const AccountPage: React.FC = () => {
     <div className="flex flex-col gap-8">
       <div>
         <h1 className="text-2xl font-bold text-text-primary">{t('account.title')}</h1>
-        <p className="text-text-secondary mt-1">{t('account.description')}</p>
+        <p className="mt-1 text-text-secondary">{t('account.description')}</p>
       </div>
 
       <SettingsSection title={t('account.identity.title')}>
-        <div className="flex w-full flex-col gap-1">
-          <p className="text-text-primary text-lg font-bold">{t('account.identity.subtitle')}</p>
-          <p className="text-text-secondary text-sm">
-            {t('account.identity.description')}
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between mt-4">
-          <div className="flex flex-col gap-1">
-            <p className="text-text-secondary text-sm font-mono bg-surface-hover p-2 rounded w-fit">
-              {t('account.identity.idLabel')} {account?.id || t('account.identity.notAvailable')}
-            </p>
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <p className="text-sm font-semibold text-text-primary">{t('account.identity.subtitle')}</p>
+            <p className="text-text-secondary">{t('account.identity.description')}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary">
+              {account?.id || t('account.identity.notAvailable')}
+            </span>
             {account?.plan && (
               <button
+                type="button"
                 onClick={() => navigate('/settings/plan')}
-                className="text-primary text-xs hover:underline w-fit"
+                className="cursor-pointer text-xs text-primary hover:underline"
               >
-                {t('account.identity.planLabel', { plan: account.plan })} - {t('account.identity.viewPlanDetails')}
+                {t('account.identity.planLabel', { plan: account.plan })} · {t('account.identity.viewPlanDetails')}
               </button>
             )}
+            <div className="flex-1" />
+            <Button variant="outline" onClick={handleLogout} isLoading={isLoggingOut} icon={<LogOut className="size-4" />}>
+              {t('account.logout')}
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            className="h-8 text-sm"
-            onClick={handleLogout}
-            isLoading={isLoggingOut}
-          >
-            {t('account.logout')}
-          </Button>
         </div>
       </SettingsSection>
 
       <SettingsSection title={t('account.personalInfo.title')}>
-        <div className="flex w-full flex-col gap-1">
-          <p className="text-text-primary text-lg font-bold">{t('account.personalInfo.subtitle')}</p>
-          <p className="text-text-secondary text-sm">
-            {t('account.personalInfo.description')}
-          </p>
-        </div>
-        <div className="mt-4 text-text-muted text-sm">
-          <p>{t('account.personalInfo.comingSoon')}</p>
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <p className="text-sm font-semibold text-text-primary">{t('account.personalInfo.subtitle')}</p>
+            <p className="text-text-secondary">{t('account.personalInfo.description')}</p>
+          </div>
+          <p className="text-xs text-text-muted">{t('account.personalInfo.comingSoon')}</p>
         </div>
       </SettingsSection>
     </div>

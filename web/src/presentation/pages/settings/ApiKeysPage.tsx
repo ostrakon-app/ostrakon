@@ -1,120 +1,114 @@
-import { KeyRound, Trash2 } from 'lucide-react';
-import React from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { SettingsSection } from '@/presentation/components/features/settings';
+import { toast } from 'sonner';
+import { APIKey } from '@/domain/entities/ApiKey';
+import { CreateKeyModal } from '@/presentation/components/features/settings';
 import { Button } from '@/presentation/components/ui/Button';
+import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { useApiKeys, useDeleteApiKey } from '@/presentation/hooks/useApiKeys';
-import { useConfirm } from '@/presentation/hooks/useConfirm';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 
 export const ApiKeysPage: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);
   const { format: formatDate } = useDateFormatter();
-  const navigate = useNavigate();
-  const { confirm } = useConfirm();
-  const { data: apiKeys = [], isLoading: isLoadingKeys } = useApiKeys();
-  const { mutate: deleteApiKey, isPending: isDeletingKey } = useDeleteApiKey();
+  const { data: apiKeys = [], isLoading } = useApiKeys();
+  const { mutate: deleteApiKey, isPending: isDeleting } = useDeleteApiKey();
 
-  const handleDeleteKey = async (keyId: string) => {
-    const confirmed = await confirm({
-      title: t('settings:apiKeys.confirmDelete.title'),
-      message: t('settings:apiKeys.confirmDelete.message'),
-      confirmText: t('common:actions.delete'),
-      cancelText: t('common:actions.cancel'),
-      variant: 'danger',
+  const [modalOpen, setModalOpen] = useState(false);
+  const [revoking, setRevoking] = useState<APIKey | null>(null);
+
+  const handleRevoke = () => {
+    if (!revoking) return;
+    deleteApiKey(revoking.id, {
+      onSuccess: () => setRevoking(null),
+      onError: () => toast.error(t('settings:apiKeys.revokeError')),
     });
-
-    if (confirmed) {
-      deleteApiKey(keyId);
-    }
   };
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">{t('settings:apiKeys.title')}</h1>
-        <p className="text-text-secondary mt-1">
-          {t('settings:apiKeys.description')}
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-48 flex-1">
+          <h1 className="text-2xl font-bold text-text-primary">{t('settings:apiKeys.title')}</h1>
+          <p className="mt-1 text-text-secondary">{t('settings:apiKeys.description')}</p>
+        </div>
+        <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setModalOpen(true)}>
+          {t('settings:apiKeys.newKey')}
+        </Button>
       </div>
 
-      <SettingsSection title={t('settings:apiKeys.management.title')}>
-        <div className="flex flex-col -mx-4 -my-4">
-          <div className="p-4 border-b border-border">
-            <p className="text-text-primary text-lg font-bold">{t('settings:apiKeys.management.subtitle')}</p>
-            <p className="text-text-secondary text-sm mt-1">
-              {t('settings:apiKeys.management.description')}
-            </p>
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <div className="min-w-[760px]">
+          <div className="grid grid-cols-[150px_minmax(220px,1fr)_110px_90px_64px] gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-muted">
+            <div>{t('settings:apiKeys.columns.name')}</div>
+            <div>{t('settings:apiKeys.columns.scopes')}</div>
+            <div>{t('settings:apiKeys.columns.lastUsed')}</div>
+            <div>{t('settings:apiKeys.columns.created')}</div>
+            <div />
           </div>
 
-          <div className="flex flex-col">
-            {isLoadingKeys && (
-              <p className="text-text-secondary text-sm text-center py-6">
-                {t('settings:apiKeys.loading')}
-              </p>
-            )}
+          {isLoading && (
+            <div className="px-4 py-6 text-center text-sm text-text-secondary">
+              {t('settings:apiKeys.loading')}
+            </div>
+          )}
 
-            {!isLoadingKeys && apiKeys.length === 0 && (
-              <p className="text-text-secondary text-sm text-center py-6">
-                {t('settings:apiKeys.empty')}
-              </p>
-            )}
+          {!isLoading && apiKeys.length === 0 && (
+            <div className="px-4 py-8 text-center text-sm text-text-secondary">
+              {t('settings:apiKeys.empty')}
+            </div>
+          )}
 
-            {!isLoadingKeys &&
-              apiKeys.map((key) => (
-                <div
-                  key={key.id}
-                  className="flex items-center gap-4 px-4 py-3 justify-between border-b border-border last:border-0"
-                >
-                  <div className="flex items-center gap-4 overflow-hidden">
-                    <div className="text-text-primary flex items-center justify-center rounded-lg bg-surface-hover shrink-0 size-10">
-                      <KeyRound className="w-6 h-6" />
-                    </div>
-                    <div className="flex flex-col justify-center overflow-hidden">
-                      <p className="text-text-primary text-sm font-medium truncate">{key.name}</p>
-                      <div className="flex flex-wrap gap-1 mt-0.5">
-                        {key.scopes.map((scope) => (
-                          <span
-                            key={scope}
-                            className="text-text-muted text-xs bg-surface px-1.5 py-0.5 rounded"
-                          >
-                            {scope}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    {key.lastUsedAt && (
-                      <p className="text-text-muted text-xs">
-                        {t('settings:apiKeys.lastUsed')} {formatDate(key.lastUsedAt)}
-                      </p>
-                    )}
-                    <button
-                      onClick={() => handleDeleteKey(key.id)}
-                      disabled={isDeletingKey}
-                      className="text-error hover:text-error/80 p-2 rounded-full hover:bg-surface-hover disabled:opacity-50"
+          {!isLoading &&
+            apiKeys.map((key) => (
+              <div
+                key={key.id}
+                className="grid grid-cols-[150px_minmax(220px,1fr)_110px_90px_64px] items-center gap-3 border-t border-border px-4 py-2.5"
+              >
+                <div className="truncate text-sm font-medium text-text-primary">{key.name}</div>
+                <div className="flex flex-wrap gap-1">
+                  {key.scopes.map((scope) => (
+                    <span
+                      key={scope}
+                      className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-text-secondary"
                     >
-                      <Trash2 className="w-6 h-6" />
-                    </button>
-                  </div>
+                      {scope}
+                    </span>
+                  ))}
                 </div>
-              ))}
-          </div>
-
-          <div className="p-4 border-t border-border bg-surface/30">
-            <Button
-              onClick={() => navigate('/create-key')}
-              fullWidth
-              variant="primary"
-              className="h-10 text-sm"
-            >
-              {t('settings:apiKeys.createNew')}
-            </Button>
-          </div>
+                <div className="text-sm text-text-secondary">
+                  {key.lastUsedAt ? formatDate(key.lastUsedAt) : '—'}
+                </div>
+                <div className="text-sm text-text-secondary">{formatDate(key.createdAt)}</div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setRevoking(key)}
+                    title={t('settings:apiKeys.revoke')}
+                    aria-label={t('settings:apiKeys.revoke')}
+                    className="grid size-7 place-items-center rounded-md border border-border text-text-secondary transition-colors hover:border-error hover:text-error"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
         </div>
-      </SettingsSection>
+      </div>
+
+      <CreateKeyModal open={modalOpen} onOpenChange={setModalOpen} />
+
+      <ConfirmDialog
+        open={!!revoking}
+        onOpenChange={(next) => !next && setRevoking(null)}
+        title={t('settings:apiKeys.confirmRevoke.title')}
+        consequence={t('settings:apiKeys.confirmRevoke.message')}
+        confirmLabel={t('settings:apiKeys.revoke')}
+        cancelLabel={t('common:actions.cancel')}
+        onConfirm={handleRevoke}
+        isLoading={isDeleting}
+      />
     </div>
   );
 };
