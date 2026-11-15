@@ -75,6 +75,20 @@ describe('triggerApi', () => {
 
       expect(mockGet).toHaveBeenCalledWith('/triggers?tags=public%2Ctest');
     });
+
+    it('passes owner as query parameter', async () => {
+      mockGet.mockResolvedValue([]);
+      await triggerApi.list(undefined, 'tenant:acme');
+
+      expect(mockGet).toHaveBeenCalledWith('/triggers?owner=tenant%3Aacme');
+    });
+
+    it('passes tags and owner together', async () => {
+      mockGet.mockResolvedValue([]);
+      await triggerApi.list('public,test', 'personal');
+
+      expect(mockGet).toHaveBeenCalledWith('/triggers?tags=public%2Ctest&owner=personal');
+    });
   });
 
   describe('get', () => {

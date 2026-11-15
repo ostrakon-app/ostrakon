@@ -7,8 +7,12 @@ export const getTriggersUseCase = (
   triggerRepository: TriggerRepository,
   eventRepository: EventRepository
 ) => {
-  return async (statsParams?: StatsParams, tags?: string): Promise<TriggerWithStats[]> => {
-    const triggers = await triggerRepository.getAll(tags);
+  return async (
+    statsParams?: StatsParams,
+    tags?: string,
+    owner?: string
+  ): Promise<TriggerWithStats[]> => {
+    const triggers = await triggerRepository.getAll(tags, owner);
 
     // No stats params means callers only need the trigger list (e.g. the app
     // shell). Skip the per-trigger stats fan-out entirely.

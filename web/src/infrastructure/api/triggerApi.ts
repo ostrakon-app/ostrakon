@@ -111,9 +111,12 @@ interface APIUpdateTriggerRequest {
 }
 
 export const triggerApi = {
-  list: async (tags?: string): Promise<Trigger[]> => {
-    const query = tags ? `?tags=${encodeURIComponent(tags)}` : '';
-    const response = await httpClient.get<APITriggerResponse[]>(`/triggers${query}`);
+  list: async (tags?: string, owner?: string): Promise<Trigger[]> => {
+    const query = new URLSearchParams();
+    if (tags) query.set('tags', tags);
+    if (owner) query.set('owner', owner);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const response = await httpClient.get<APITriggerResponse[]>(`/triggers${qs}`);
     return response.map(mapApiTriggerToDomain);
   },
 

@@ -1,0 +1,78 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React from 'react';
+import { toast } from 'sonner';
+import { groupApi } from '@/infrastructure/api/groupApi';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
+import { useGroups } from '../useGroups';
+
+vi.mock('@/infrastructure/api/groupApi', () => ({
+  groupApi: {
+    list: vi.fn(),
+  },
+}));
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn() },
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
+}));
+
+const createWrapper = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+};
+
+describe('useGroups', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
+  });
+
+  it('scopes the query to the active workspace owner', async () => {
+    vi.mocked(groupApi.list).mockResolvedValue([]);
+    useWorkspaceStore.getState().setActiveWorkspace('org-1');
+
+    const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(groupApi.list).toHaveBeenCalledWith('tenant:org-1');
+  });
+
+  it('refetches when the workspace changes (new cache key)', async () => {
+    vi.mocked(groupApi.list).mockResolvedValue([]);
+    const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(groupApi.list).toHaveBeenCalledWith('personal');
+
+    act(() => {
+      useWorkspaceStore.getState().setActiveWorkspace('org-2');
+    });
+
+    await waitFor(() => expect(groupApi.list).toHaveBeenCalledWith('tenant:org-2'));
+    expect(groupApi.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the personal workspace on a 403', async () => {
+    const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
+    vi.mocked(groupApi.list).mockRejectedValue(forbidden);
+    useWorkspaceStore.getState().setActiveWorkspace('org-1');
+
+    const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual([]);
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
+    expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
+  });
+});

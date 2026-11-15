@@ -1,9 +1,11 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent } from '../useTriggers';
-import { triggerRepository, eventRepository } from '@/infrastructure/repositories';
+import { toast } from 'sonner';
 import { Trigger } from '@/domain/entities/Trigger';
+import { triggerRepository, eventRepository } from '@/infrastructure/repositories';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
+import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent } from '../useTriggers';
 
 vi.mock('@/infrastructure/repositories', () => ({
   triggerRepository: {
@@ -36,6 +38,17 @@ vi.mock('@/domain/models/triggerModel', () => ({
   }),
 }));
 
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn() },
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
+}));
+
 const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -63,6 +76,7 @@ const mockTrigger: Trigger = {
 describe('useTriggers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
   });
 
   it('fetches triggers with stats when stats params are given', async () => {
@@ -110,7 +124,7 @@ describe('useTriggers', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(triggerRepository.getAll).toHaveBeenCalledWith('production');
+    expect(triggerRepository.getAll).toHaveBeenCalledWith('production', 'personal');
   });
 
   it('passes statsParams to the event repository', async () => {
@@ -133,6 +147,56 @@ describe('useTriggers', () => {
       from: 'now-24h',
       interval: '1h',
     });
+  });
+
+  it('scopes the query to the active workspace owner', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+    useWorkspaceStore.getState().setActiveWorkspace('org-1');
+
+    const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.getAll).toHaveBeenCalledWith(undefined, 'tenant:org-1');
+  });
+
+  it('refetches when the workspace changes (new cache key)', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+    const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.getAll).toHaveBeenCalledWith(undefined, 'personal');
+
+    act(() => {
+      useWorkspaceStore.getState().setActiveWorkspace('org-2');
+    });
+
+    await waitFor(() =>
+      expect(triggerRepository.getAll).toHaveBeenCalledWith(undefined, 'tenant:org-2'),
+    );
+    expect(triggerRepository.getAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the personal workspace on a 403', async () => {
+    const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
+    vi.mocked(triggerRepository.getAll).mockRejectedValue(forbidden);
+    useWorkspaceStore.getState().setActiveWorkspace('org-1');
+
+    const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual([]);
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
+    expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
+  });
+
+  it('rethrows non-403 errors', async () => {
+    vi.mocked(triggerRepository.getAll).mockRejectedValue(new Error('network down'));
+
+    const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 

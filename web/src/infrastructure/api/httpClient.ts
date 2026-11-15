@@ -10,6 +10,12 @@ interface RequestOptions {
   skipAuth?: boolean;
 }
 
+// An HTTP error keeps its status so callers can react to a specific code
+// (e.g. a 403 means lost access, not a transient failure).
+export interface HttpError extends Error {
+  status?: number;
+}
+
 // Sanitize backend error responses to avoid leaking internal details
 function sanitizeError(responseText: string): string {
   try {
@@ -112,7 +118,9 @@ class HttpClient {
 
     if (!response.ok) {
       const text = await response.text().catch(() => '');
-      throw new Error(sanitizeError(text || 'Request failed'));
+      const error = new Error(sanitizeError(text || 'Request failed')) as HttpError;
+      error.status = response.status;
+      throw error;
     }
 
     // Handle 204 No Content

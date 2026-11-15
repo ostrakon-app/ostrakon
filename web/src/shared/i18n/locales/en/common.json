@@ -276,7 +276,8 @@
   "workspace": {
     "personal": "Personal",
     "manageOrganizations": "Manage organizations",
-    "switch": "Switch workspace"
+    "switch": "Switch workspace",
+    "lostAccess": "You no longer have access to this workspace — switched to Personal"
   },
   "eventsLog": {
     "clear": "Clear",

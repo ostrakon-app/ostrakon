@@ -88,7 +88,7 @@ describe('getTriggersUseCase', () => {
     expect(result[0].count).toBe(5);
     expect(result[1].count).toBe(5);
     expect(eventRepo.getStats).toHaveBeenCalledTimes(2);
-    expect(triggerRepo.getAll).toHaveBeenCalledWith(undefined);
+    expect(triggerRepo.getAll).toHaveBeenCalledWith(undefined, undefined);
   });
 
   it('skips stats entirely when no stats params are given', async () => {
@@ -131,7 +131,21 @@ describe('getTriggersUseCase', () => {
     const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
     await getTriggers({ interval: '1h' }, 'app,api');
 
-    expect(triggerRepo.getAll).toHaveBeenCalledWith('app,api');
+    expect(triggerRepo.getAll).toHaveBeenCalledWith('app,api', undefined);
+  });
+
+  it('passes the owner filter to the repository', async () => {
+    const triggerRepo = makeTriggerRepo({
+      getAll: vi.fn().mockResolvedValue([mockTriggers[0]]),
+    });
+    const eventRepo = makeEventRepo({
+      getStats: vi.fn().mockResolvedValue({ triggerId: '', total: 0, from: '', to: '', buckets: [] }),
+    });
+
+    const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
+    await getTriggers({ interval: '1h' }, undefined, 'tenant:acme');
+
+    expect(triggerRepo.getAll).toHaveBeenCalledWith(undefined, 'tenant:acme');
   });
 
   it('returns triggers with empty stats when event repository fails for one', async () => {

@@ -276,7 +276,8 @@
   "workspace": {
     "personal": "Personnel",
     "manageOrganizations": "Gérer les organisations",
-    "switch": "Changer d'espace de travail"
+    "switch": "Changer d'espace de travail",
+    "lostAccess": "Vous n'avez plus accès à cet espace — basculé sur Personnel"
   },
   "eventsLog": {
     "clear": "Effacer",

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
 import { TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
 import type { StatsParams } from '../../domain/repositories/EventRepository';
@@ -15,17 +16,33 @@ import {
   updateTriggerUseCase,
   deleteTriggerUseCase,
 } from '../../shared/useCases/triggers';
+import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
+import { useWorkspaceStore } from '../stores/workspaceStore';
 import { TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
+import { fallbackToPersonalWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];
 
 export function useTriggers(tags?: string, statsParams?: StatsParams) {
+  const { t } = useTranslation('common');
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const owner = ownerFilterFromWorkspace(activeWorkspaceId);
   const getTriggers = getTriggersUseCase(triggerRepository, eventRepository);
 
   return useQuery({
-    queryKey: [...TRIGGERS_QUERY_KEY, { tags, ...(statsParams ?? {}) }],
-    queryFn: () => getTriggers(statsParams, tags),
+    queryKey: [...TRIGGERS_QUERY_KEY, { tags, owner, ...(statsParams ?? {}) }],
+    queryFn: async () => {
+      try {
+        return await getTriggers(statsParams, tags, owner);
+      } catch (err) {
+        if (isForbiddenError(err)) {
+          fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'));
+          return [];
+        }
+        throw err;
+      }
+    },
   });
 }
 

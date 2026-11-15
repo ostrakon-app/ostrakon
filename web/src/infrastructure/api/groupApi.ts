@@ -52,8 +52,9 @@ const mapApiGroupToDomain = (api: APIGroupResponse): Group => ({
 });
 
 export const groupApi = {
-  list: async (): Promise<Group[]> => {
-    const response = await httpClient.get<APIGroupResponse[]>('/groups');
+  list: async (owner?: string): Promise<Group[]> => {
+    const query = owner ? `?owner=${encodeURIComponent(owner)}` : '';
+    const response = await httpClient.get<APIGroupResponse[]>(`/groups${query}`);
     return response.map(mapApiGroupToDomain);
   },
   get: async (id: string): Promise<Group> => {

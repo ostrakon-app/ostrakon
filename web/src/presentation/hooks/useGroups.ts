@@ -1,14 +1,32 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { CreateGroupRequest, UpdateGroupRequest } from '../../domain/entities/Group';
 import { groupApi } from '../../infrastructure/api/groupApi';
 import { events, track } from '../../lib/umami';
+import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
+import { useWorkspaceStore } from '../stores/workspaceStore';
+import { fallbackToPersonalWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const GROUPS_QUERY_KEY = ['groups'];
 
 export function useGroups() {
+  const { t } = useTranslation('common');
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const owner = ownerFilterFromWorkspace(activeWorkspaceId);
+
   return useQuery({
-    queryKey: GROUPS_QUERY_KEY,
-    queryFn: () => groupApi.list(),
+    queryKey: [...GROUPS_QUERY_KEY, { owner }],
+    queryFn: async () => {
+      try {
+        return await groupApi.list(owner);
+      } catch (err) {
+        if (isForbiddenError(err)) {
+          fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'));
+          return [];
+        }
+        throw err;
+      }
+    },
   });
 }
 

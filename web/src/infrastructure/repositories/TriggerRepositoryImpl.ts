@@ -7,8 +7,8 @@ import { TriggerRepository } from '../../domain/repositories/TriggerRepository';
 import { triggerApi } from '../api/triggerApi';
 
 export class TriggerRepositoryImpl implements TriggerRepository {
-  async getAll(tags?: string): Promise<Trigger[]> {
-    return triggerApi.list(tags);
+  async getAll(tags?: string, owner?: string): Promise<Trigger[]> {
+    return triggerApi.list(tags, owner);
   }
 
   async getById(id: string): Promise<Trigger> {
