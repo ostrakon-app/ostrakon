@@ -129,4 +129,76 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to get account")
 	})
+
+	t.Run("revokes cached API keys, JWTs and SSE streams after deletion", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		credentials := mock.NewMockCredentialCache()
+		streams := mock.NewMockStreamRegistry()
+		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
+		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+
+		require.NoError(t, svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value"))
+
+		assert.Equal(t, []uuid.UUID{account.ID}, credentials.InvalidatedAccountIDs(),
+			"the cached API keys of the deleted account must be purged")
+		denied := credentials.DeniedAccounts()
+		require.Len(t, denied, 1, "the deleted account's JWTs must be denied")
+		assert.Equal(t, account.ID, denied[0].AccountID)
+		assert.Equal(t, svc.jwtService.GetExpiry(), denied[0].TTL,
+			"the denylist entry must outlive every token issued before the deletion")
+		assert.Equal(t, []uuid.UUID{account.ID}, streams.ClosedAccountIDs(),
+			"the deleted account's streams must be closed")
+	})
+
+	t.Run("revokes nothing when the confirmation fails", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		credentials := mock.NewMockCredentialCache()
+		streams := mock.NewMockStreamRegistry()
+		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
+		account := storeAccountWithOSP(t, accountRepo, svc, "real-osp-value")
+
+		err := svc.DeleteAccount(context.Background(), account.ID, "wrong-osp-value")
+
+		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.Empty(t, credentials.InvalidatedAccountIDs())
+		assert.Empty(t, credentials.DeniedAccounts())
+		assert.Empty(t, streams.ClosedAccountIDs())
+	})
+
+	t.Run("revokes nothing when the cascade fails", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		credentials := mock.NewMockCredentialCache()
+		streams := mock.NewMockStreamRegistry()
+		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
+		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		accountRepo.DeleteAccountErr = port.ErrSharedTenantOwned
+
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+
+		assert.ErrorIs(t, err, ErrAccountOwnsSharedTenant)
+		assert.Empty(t, credentials.InvalidatedAccountIDs(),
+			"a surviving account must keep its credentials")
+		assert.Empty(t, credentials.DeniedAccounts())
+		assert.Empty(t, streams.ClosedAccountIDs())
+	})
+
+	t.Run("keeps the deletion successful when a revocation fails", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		credentials := mock.NewMockCredentialCache()
+		credentials.InvalidateByAccountErr = fmt.Errorf("redis unavailable")
+		credentials.DenyAccountErr = fmt.Errorf("redis unavailable")
+		svc.WithCredentialRevocation(credentials, credentials)
+		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+
+		require.NoError(t, err, "the committed deletion must not be reported as failed")
+		stored, getErr := accountRepo.GetByID(context.Background(), account.ID)
+		require.NoError(t, getErr)
+		assert.Nil(t, stored)
+	})
 }

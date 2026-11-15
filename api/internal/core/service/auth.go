@@ -40,6 +40,11 @@ type AuthService struct {
 	// Both are best-effort: a tracking failure never blocks authentication.
 	sessions    *SessionService
 	loginEvents *LoginEventService
+	// Optional dependencies used to revoke a deleted account's live
+	// credentials: cached API keys, unexpired JWTs, and open SSE streams.
+	apiKeyCache port.APIKeyCache
+	denylist    port.AccountDenylist
+	streams     port.StreamRegistry
 }
 
 // NewAuthService creates a new auth service
@@ -387,6 +392,21 @@ func (s *AuthService) WithSessionService(sessions *SessionService) *AuthService 
 // WithLoginEventService enables login history recording.
 func (s *AuthService) WithLoginEventService(events *LoginEventService) *AuthService {
 	s.loginEvents = events
+	return s
+}
+
+// WithCredentialRevocation enables purging cached API keys and denying
+// unexpired JWTs when an account is deleted.
+func (s *AuthService) WithCredentialRevocation(apiKeyCache port.APIKeyCache, denylist port.AccountDenylist) *AuthService {
+	s.apiKeyCache = apiKeyCache
+	s.denylist = denylist
+	return s
+}
+
+// WithStreamRegistry enables closing the account's open SSE streams when it is
+// deleted.
+func (s *AuthService) WithStreamRegistry(streams port.StreamRegistry) *AuthService {
+	s.streams = streams
 	return s
 }
 

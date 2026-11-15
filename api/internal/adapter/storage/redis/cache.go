@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	apiKeyCachePrefix = "cache:apikey:"
-	apiKeyCacheTTL    = 5 * time.Minute
+	apiKeyCachePrefix     = "cache:apikey:"
+	apiKeyCacheTTL        = 5 * time.Minute
+	accountDenylistPrefix = "denylist:account:"
 )
 
 // CachedAPIKey represents cached API key data
@@ -109,6 +110,82 @@ func (c *Cache) InvalidateAPIKeyByPattern(ctx context.Context, pattern string) e
 	}
 
 	return nil
+}
+
+// InvalidateAPIKeysByAccount removes every cached API key belonging to the
+// account. Account deletion removes the key rows, so their hashes cannot be
+// looked up anymore: the entries are found by scanning the cache and comparing
+// the account ID they carry. Uses SCAN instead of KEYS to avoid blocking Redis.
+func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.UUID) error {
+	var cursor uint64
+	const batchSize = 100
+
+	for {
+		keys, nextCursor, err := c.client.Scan(ctx, cursor, apiKeyCachePrefix+"*", batchSize).Result()
+		if err != nil {
+			return fmt.Errorf("failed to scan cached API keys: %w", err)
+		}
+
+		if len(keys) > 0 {
+			values, err := c.client.MGet(ctx, keys...).Result()
+			if err != nil {
+				return fmt.Errorf("failed to read cached API keys: %w", err)
+			}
+
+			stale := make([]string, 0, len(keys))
+			for i, raw := range values {
+				data, ok := raw.(string)
+				if !ok {
+					continue
+				}
+				var cached CachedAPIKey
+				if err := json.Unmarshal([]byte(data), &cached); err != nil {
+					continue
+				}
+				if cached.AccountID == accountID {
+					stale = append(stale, keys[i])
+				}
+			}
+
+			if len(stale) > 0 {
+				if err := c.client.Del(ctx, stale...).Err(); err != nil {
+					return fmt.Errorf("failed to delete cached API keys: %w", err)
+				}
+			}
+		}
+
+		cursor = nextCursor
+		if cursor == 0 {
+			break
+		}
+	}
+
+	return nil
+}
+
+// DenyAccount marks every JWT of the account as revoked for ttl. The entry is
+// keyed by account, so a single write covers every token issued before the
+// deletion; ttl should be the JWT lifetime, after which no token can be valid.
+func (c *Cache) DenyAccount(ctx context.Context, accountID uuid.UUID, ttl time.Duration) error {
+	key := accountDenylistPrefix + accountID.String()
+
+	if err := c.client.Set(ctx, key, "1", ttl).Err(); err != nil {
+		return fmt.Errorf("failed to deny account: %w", err)
+	}
+
+	return nil
+}
+
+// IsAccountDenied reports whether the account's JWTs are revoked.
+func (c *Cache) IsAccountDenied(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	key := accountDenylistPrefix + accountID.String()
+
+	n, err := c.client.Exists(ctx, key).Result()
+	if err != nil {
+		return false, fmt.Errorf("failed to check account denylist: %w", err)
+	}
+
+	return n > 0, nil
 }
 
 // Health checks Redis connection

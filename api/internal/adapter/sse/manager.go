@@ -26,6 +26,11 @@ type Manager struct {
 	triggers      sync.Map // triggerID -> *sync.Map[clientID]struct{}
 	accountCounts sync.Map // accountID -> *atomic.Int32
 
+	// triggersMu serializes the outer trigger map mutations (create, delete of
+	// the empty subscriber sets) so a subscription cannot be lost to a
+	// concurrent cleanup.
+	triggersMu sync.Mutex
+
 	config       config.SSEConfig
 	totalCount   atomic.Int32
 	shuttingDown atomic.Bool
@@ -72,14 +77,17 @@ func (m *Manager) RegisterClient(client *Client) error {
 		}
 	}
 
-	// Register the client
+	// Register the client and subscribe it in one critical section, so a
+	// concurrent subscription update sees either both or neither.
+	m.triggersMu.Lock()
 	m.clients.Store(client.ID(), client)
 
 	// Subscribe to triggers. A client with no triggers stays subscribed to
 	// nothing: an empty list must never fan out to every trigger.
 	for _, triggerID := range client.Triggers() {
-		m.subscribeToTrigger(client.ID(), triggerID)
+		m.subscribeToTriggerLocked(client.ID(), triggerID)
 	}
+	m.triggersMu.Unlock()
 
 	slog.Debug("SSE client registered",
 		"client_id", client.ID(),
@@ -94,6 +102,11 @@ func (m *Manager) RegisterClient(client *Client) error {
 
 // UnregisterClient removes an SSE client
 func (m *Manager) UnregisterClient(clientID string) {
+	// Held across the removal and the unsubscription so a concurrent
+	// subscription update cannot leave an entry behind for a gone client.
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
 	clientVal, ok := m.clients.LoadAndDelete(clientID)
 	if !ok {
 		return
@@ -115,7 +128,7 @@ func (m *Manager) UnregisterClient(clientID string) {
 
 	// Unsubscribe from triggers
 	for _, triggerID := range client.Triggers() {
-		m.unsubscribeFromTrigger(clientID, triggerID)
+		m.unsubscribeFromTriggerLocked(clientID, triggerID)
 	}
 
 	slog.Debug("SSE client unregistered",
@@ -124,16 +137,102 @@ func (m *Manager) UnregisterClient(clientID string) {
 	)
 }
 
-// subscribeToTrigger adds a client to a trigger's subscriber list
-func (m *Manager) subscribeToTrigger(clientID string, triggerID uuid.UUID) {
+// CloseAccountStreams closes every stream owned by the account and unregisters
+// it, returning how many were closed. Used when the account's credentials are
+// revoked: a deleted account must not keep receiving shared-tenant events.
+func (m *Manager) CloseAccountStreams(accountID uuid.UUID) int {
+	var owned []*Client
+	m.clients.Range(func(_, clientVal interface{}) bool {
+		client := clientVal.(*Client)
+		if client.AccountID() != nil && *client.AccountID() == accountID {
+			owned = append(owned, client)
+		}
+		return true
+	})
+
+	for _, client := range owned {
+		client.Close()
+		// The stream loop also unregisters on exit; UnregisterClient is
+		// idempotent, so doing it here makes the removal immediate.
+		m.UnregisterClient(client.ID())
+	}
+
+	return len(owned)
+}
+
+// SubscribeAccountToTrigger subscribes every stream owned by the account to the
+// trigger and returns how many streams were updated. A trigger created while
+// the account is connected must reach the open streams, which resolved their
+// subscriptions at connect and would otherwise stay silent for it.
+func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	updated := 0
+	m.clients.Range(func(_, clientVal interface{}) bool {
+		client := clientVal.(*Client)
+		if client.AccountID() == nil || *client.AccountID() != accountID {
+			return true
+		}
+
+		client.addTrigger(triggerID)
+		m.subscribeToTriggerLocked(client.ID(), triggerID)
+		updated++
+		return true
+	})
+
+	return updated
+}
+
+// UnsubscribeAccountFromTrigger removes the trigger from every stream owned by
+// the account and returns how many streams were updated.
+func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int {
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	updated := 0
+	m.clients.Range(func(_, clientVal interface{}) bool {
+		client := clientVal.(*Client)
+		if client.AccountID() == nil || *client.AccountID() != accountID {
+			return true
+		}
+
+		client.removeTrigger(triggerID)
+		m.unsubscribeFromTriggerLocked(client.ID(), triggerID)
+		updated++
+		return true
+	})
+
+	return updated
+}
+
+// subscribeToTriggerLocked adds a client to a trigger's subscriber list. The
+// caller must hold triggersMu.
+func (m *Manager) subscribeToTriggerLocked(clientID string, triggerID uuid.UUID) {
 	subscribers, _ := m.triggers.LoadOrStore(triggerID, &sync.Map{})
 	subscribers.(*sync.Map).Store(clientID, struct{}{})
 }
 
-// unsubscribeFromTrigger removes a client from a trigger's subscriber list
-func (m *Manager) unsubscribeFromTrigger(clientID string, triggerID uuid.UUID) {
-	if subscribers, ok := m.triggers.Load(triggerID); ok {
-		subscribers.(*sync.Map).Delete(clientID)
+// unsubscribeFromTriggerLocked removes a client from a trigger's subscriber
+// list and drops the outer entry once it is empty: an empty sync.Map left
+// behind for every deleted trigger would accumulate forever. The caller must
+// hold triggersMu.
+func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.UUID) {
+	val, ok := m.triggers.Load(triggerID)
+	if !ok {
+		return
+	}
+
+	subscribers := val.(*sync.Map)
+	subscribers.Delete(clientID)
+
+	empty := true
+	subscribers.Range(func(_, _ interface{}) bool {
+		empty = false
+		return false
+	})
+	if empty {
+		m.triggers.Delete(triggerID)
 	}
 }
 

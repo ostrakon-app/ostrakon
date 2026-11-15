@@ -1,0 +1,157 @@
+package mock
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// DeniedAccount records a DenyAccount call and the TTL it was given.
+type DeniedAccount struct {
+	AccountID uuid.UUID
+	TTL       time.Duration
+}
+
+// MockCredentialCache implements port.APIKeyCache and port.AccountDenylist for
+// testing. It records every revocation so a test can assert that deleting an
+// account purges its cached API keys and denies its JWTs.
+type MockCredentialCache struct {
+	mu                    sync.Mutex
+	invalidatedAccountIDs []uuid.UUID
+	deniedAccounts        []DeniedAccount
+	denied                map[uuid.UUID]bool
+
+	// Error injection
+	InvalidateAPIKeyErr    error
+	InvalidateByAccountErr error
+	DenyAccountErr         error
+	IsAccountDeniedErr     error
+}
+
+func NewMockCredentialCache() *MockCredentialCache {
+	return &MockCredentialCache{
+		denied: make(map[uuid.UUID]bool),
+	}
+}
+
+// InvalidateAPIKey implements the single-key invalidation of port.APIKeyCache.
+func (m *MockCredentialCache) InvalidateAPIKey(ctx context.Context, keyHash string) error {
+	return m.InvalidateAPIKeyErr
+}
+
+// InvalidateAPIKeysByAccount records an account-wide API key purge.
+func (m *MockCredentialCache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.UUID) error {
+	if m.InvalidateByAccountErr != nil {
+		return m.InvalidateByAccountErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.invalidatedAccountIDs = append(m.invalidatedAccountIDs, accountID)
+	return nil
+}
+
+// DenyAccount records a JWT denylist write.
+func (m *MockCredentialCache) DenyAccount(ctx context.Context, accountID uuid.UUID, ttl time.Duration) error {
+	if m.DenyAccountErr != nil {
+		return m.DenyAccountErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.deniedAccounts = append(m.deniedAccounts, DeniedAccount{AccountID: accountID, TTL: ttl})
+	m.denied[accountID] = true
+	return nil
+}
+
+// IsAccountDenied reports whether the account was denied.
+func (m *MockCredentialCache) IsAccountDenied(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	if m.IsAccountDeniedErr != nil {
+		return false, m.IsAccountDeniedErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.denied[accountID], nil
+}
+
+// InvalidatedAccountIDs returns the accounts whose cached keys were purged.
+func (m *MockCredentialCache) InvalidatedAccountIDs() []uuid.UUID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]uuid.UUID(nil), m.invalidatedAccountIDs...)
+}
+
+// DeniedAccounts returns the denylist writes, in order.
+func (m *MockCredentialCache) DeniedAccounts() []DeniedAccount {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]DeniedAccount(nil), m.deniedAccounts...)
+}
+
+// TriggerSubscription records a subscription update pushed to an account's
+// live streams.
+type TriggerSubscription struct {
+	AccountID uuid.UUID
+	TriggerID uuid.UUID
+}
+
+// MockStreamRegistry implements port.StreamRegistry and
+// port.StreamSubscriptions for testing. It records which accounts had their
+// streams closed and which trigger subscriptions were pushed.
+type MockStreamRegistry struct {
+	mu               sync.Mutex
+	closedAccountIDs []uuid.UUID
+	subscribed       []TriggerSubscription
+	unsubscribed     []TriggerSubscription
+}
+
+func NewMockStreamRegistry() *MockStreamRegistry {
+	return &MockStreamRegistry{}
+}
+
+// CloseAccountStreams records the account and reports one closed stream.
+func (m *MockStreamRegistry) CloseAccountStreams(accountID uuid.UUID) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closedAccountIDs = append(m.closedAccountIDs, accountID)
+	return 1
+}
+
+// SubscribeAccountToTrigger records the subscription push and reports one
+// updated stream.
+func (m *MockStreamRegistry) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.subscribed = append(m.subscribed, TriggerSubscription{AccountID: accountID, TriggerID: triggerID})
+	return 1
+}
+
+// UnsubscribeAccountFromTrigger records the subscription removal and reports
+// one updated stream.
+func (m *MockStreamRegistry) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.unsubscribed = append(m.unsubscribed, TriggerSubscription{AccountID: accountID, TriggerID: triggerID})
+	return 1
+}
+
+// ClosedAccountIDs returns the accounts whose streams were closed, in order.
+func (m *MockStreamRegistry) ClosedAccountIDs() []uuid.UUID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]uuid.UUID(nil), m.closedAccountIDs...)
+}
+
+// Subscribed returns the subscription pushes, in order.
+func (m *MockStreamRegistry) Subscribed() []TriggerSubscription {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]TriggerSubscription(nil), m.subscribed...)
+}
+
+// Unsubscribed returns the subscription removals, in order.
+func (m *MockStreamRegistry) Unsubscribed() []TriggerSubscription {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]TriggerSubscription(nil), m.unsubscribed...)
+}

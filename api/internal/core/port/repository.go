@@ -249,6 +249,10 @@ type GeoCityCount struct {
 // APIKeyCache defines the interface for API key caching
 type APIKeyCache interface {
 	InvalidateAPIKey(ctx context.Context, keyHash string) error
+	// InvalidateAPIKeysByAccount drops every cached key of the account. Account
+	// deletion removes the key rows, so their hashes cannot be looked up
+	// anymore: the cache must be purged by account instead.
+	InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.UUID) error
 }
 
 // TriggerAccessRepository defines the interface for trigger access persistence

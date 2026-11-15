@@ -1,7 +1,9 @@
 package sse_test
 
 import (
+	"context"
 	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
@@ -292,6 +294,157 @@ func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testin
 	require.NotNil(t, ownerMsg.Source)
 	require.NotNil(t, ownerMsg.Source.AccountID)
 	assert.Equal(t, accountID, *ownerMsg.Source.AccountID)
+}
+
+// TestManager_Distribute_AfterShutdownDoesNotPanic covers the send-on-closed
+// channel bug: Shutdown used to close the message channel, so the next
+// Distribute panicked on a send to a closed channel.
+func TestManager_Distribute_AfterShutdownDoesNotPanic(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	client := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+	payload := broadcastPayload(t, triggerID)
+
+	require.NoError(t, mgr.Shutdown(context.Background()))
+
+	assert.NotPanics(t, func() {
+		mgr.Distribute(triggerID, payload)
+	})
+}
+
+// TestManager_Shutdown_ConcurrentWithDistributeDoesNotPanic runs the shutdown
+// against active distributors. A panic in any goroutine fails the test binary.
+func TestManager_Shutdown_ConcurrentWithDistributeDoesNotPanic(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	client := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+	payload := broadcastPayload(t, triggerID)
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			for j := 0; j < 2000; j++ {
+				mgr.Distribute(triggerID, payload)
+			}
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		<-start
+		_ = mgr.Shutdown(context.Background())
+	}()
+
+	close(start)
+	wg.Wait()
+}
+
+// TestManager_SubscribeAccountToTrigger covers BEC-118: a stream that connected
+// before the trigger existed must receive its events without reconnecting.
+func TestManager_SubscribeAccountToTrigger(t *testing.T) {
+	mgr := newTestManager()
+	newTrigger := uuid.New()
+	accountID, otherAccountID := uuid.New(), uuid.New()
+
+	// Both clients connected while the account had no trigger: they subscribe
+	// to nothing.
+	client := sse.NewClient(&accountID, nil, 4)
+	otherClient := sse.NewClient(&otherAccountID, nil, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+	require.NoError(t, mgr.RegisterClient(otherClient))
+
+	payload := broadcastPayload(t, newTrigger)
+
+	mgr.Distribute(newTrigger, payload)
+	select {
+	case <-client.Messages():
+		t.Fatal("client received an event before being subscribed to the trigger")
+	default:
+	}
+
+	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, newTrigger))
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(newTrigger))
+
+	mgr.Distribute(newTrigger, payload)
+	select {
+	case got := <-client.Messages():
+		assert.Equal(t, newTrigger, triggerIDOf(t, got))
+	default:
+		t.Fatal("the subscribed client did not receive the new trigger's event")
+	}
+
+	select {
+	case <-otherClient.Messages():
+		t.Fatal("another account's stream must not be subscribed")
+	default:
+	}
+}
+
+func TestManager_UnsubscribeAccountFromTrigger(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	client := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(client))
+	require.Equal(t, 1, mgr.ClientCountForTrigger(triggerID))
+
+	assert.Equal(t, 1, mgr.UnsubscribeAccountFromTrigger(accountID, triggerID))
+	assert.Equal(t, 0, mgr.ClientCountForTrigger(triggerID))
+
+	mgr.Distribute(triggerID, broadcastPayload(t, triggerID))
+	select {
+	case got := <-client.Messages():
+		t.Fatalf("client received an event for the unsubscribed trigger: %s", got)
+	default:
+	}
+}
+
+func TestManager_CloseAccountStreams(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	target, other := uuid.New(), uuid.New()
+
+	targetClient := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	otherClient := sse.NewClient(&other, []uuid.UUID{triggerID}, 4)
+	publicClient := sse.NewClient(nil, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(targetClient))
+	require.NoError(t, mgr.RegisterClient(otherClient))
+	require.NoError(t, mgr.RegisterClient(publicClient))
+
+	assert.Equal(t, 1, mgr.CloseAccountStreams(target))
+
+	select {
+	case <-targetClient.Done():
+	default:
+		t.Fatal("the account's stream must be closed")
+	}
+	assertStreamOpen(t, otherClient)
+	assertStreamOpen(t, publicClient)
+
+	assert.Equal(t, 2, mgr.ClientCount(), "the closed stream must be unregistered")
+	assert.Equal(t, 2, mgr.ClientCountForTrigger(triggerID))
+	assert.Equal(t, 0, mgr.CloseAccountStreams(target), "closing twice must not report the stream again")
+}
+
+func assertStreamOpen(t *testing.T, client *sse.Client) {
+	t.Helper()
+
+	select {
+	case <-client.Done():
+		t.Fatal("stream must stay open")
+	default:
+	}
 }
 
 func triggerIDOf(t *testing.T, payload []byte) uuid.UUID {

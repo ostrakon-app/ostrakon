@@ -165,12 +165,16 @@ func runServe(cmd *cobra.Command, args []string) error {
 		cache = redisAdapter.NewCache(redisClient.Client())
 		// Wire cache to apiKeyService
 		apiKeyService.WithCache(cache)
+		// A deleted account must not keep authenticating from a cached API key
+		// or with an unexpired JWT.
+		authService.WithCredentialRevocation(cache, cache)
 	}
 
 	// Initialize middleware
 	authMiddleware := middleware.NewAuthMiddleware(jwtService, apiKeyRepo, accountRepo)
 	if cache != nil {
 		authMiddleware.WithCache(cache)
+		authMiddleware.WithAccountDenylist(cache)
 	}
 
 	var rateLimiter *middleware.RateLimiter
@@ -220,6 +224,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 		}
 
 		sseHandler = handler.NewSSEHandler(sseManager, triggerService, authorizationService)
+
+		// A deleted account's streams must not stay open.
+		authService.WithStreamRegistry(sseManager)
 	}
 
 	// Start ingest worker after SSE broadcaster is configured to avoid race condition
@@ -238,6 +245,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
 	triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+	if sseManager != nil {
+		triggerHandler.WithStreamSubscriptions(sseManager)
+	}
 	eventHandler := handler.NewEventHandler(eventService)
 	sharingHandler := handler.NewSharingHandler(permissionService)
 	tenantHandler := handler.NewTenantHandler(tenantService)

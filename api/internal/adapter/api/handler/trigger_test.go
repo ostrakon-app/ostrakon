@@ -385,6 +385,86 @@ func TestTriggerHandler_Update(t *testing.T) {
 	})
 }
 
+// TestTriggerHandler_UpdatesSSEStreamsOnTriggerChange covers BEC-118: a stream
+// resolves its subscriptions once, at connect, so a trigger created or deleted
+// while the account is connected must be pushed to the open streams.
+func TestTriggerHandler_UpdatesSSEStreamsOnTriggerChange(t *testing.T) {
+	t.Run("create subscribes the account's streams to the new trigger", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		streams := mock.NewMockStreamRegistry()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo).WithStreamSubscriptions(streams)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{Name: "first-trigger"})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var created dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &created)
+
+		assert.Equal(t, []mock.TriggerSubscription{
+			{AccountID: account.ID, TriggerID: created.ID},
+		}, streams.Subscribed(), "the creator's streams must follow the new trigger")
+		assert.Empty(t, streams.Unsubscribed())
+	})
+
+	t.Run("delete unsubscribes the account's streams from the trigger", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		streams := mock.NewMockStreamRegistry()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo).WithStreamSubscriptions(streams)
+
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodDelete, "/triggers/:id", triggerHandler.Delete)
+
+		req := testutil.NewDeleteRequest("/triggers/" + trigger.ID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusNoContent, resp)
+		assert.Equal(t, []mock.TriggerSubscription{
+			{AccountID: account.ID, TriggerID: trigger.ID},
+		}, streams.Unsubscribed(), "the account's streams must drop the deleted trigger")
+		assert.Empty(t, streams.Subscribed())
+	})
+
+	t.Run("a failed create leaves the streams alone", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		streams := mock.NewMockStreamRegistry()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo).WithStreamSubscriptions(streams)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{Name: ""})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		assert.Empty(t, streams.Subscribed(), "nothing changed, so the streams must not be disturbed")
+	})
+}
+
 func TestTriggerHandler_Delete(t *testing.T) {
 	t.Run("deletes trigger successfully", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()

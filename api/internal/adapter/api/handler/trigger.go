@@ -19,6 +19,7 @@ import (
 type TriggerHandler struct {
 	triggerService *service.TriggerService
 	eventRepo      port.EventRepository
+	subscriptions  port.StreamSubscriptions
 }
 
 // NewTriggerHandler creates a new trigger handler
@@ -26,6 +27,40 @@ func NewTriggerHandler(triggerService *service.TriggerService, eventRepo port.Ev
 	return &TriggerHandler{
 		triggerService: triggerService,
 		eventRepo:      eventRepo,
+	}
+}
+
+// WithStreamSubscriptions wires the SSE registry so live streams follow the
+// account's trigger set.
+func (h *TriggerHandler) WithStreamSubscriptions(subscriptions port.StreamSubscriptions) *TriggerHandler {
+	h.subscriptions = subscriptions
+	return h
+}
+
+// subscribeStreams adds a newly created trigger to the account's open streams.
+// A stream resolves its subscriptions once, at connect: without this, a trigger
+// created while the account is connected stays silent until the client
+// reconnects.
+func (h *TriggerHandler) subscribeStreams(accountID, triggerID uuid.UUID) {
+	if h.subscriptions == nil {
+		return
+	}
+
+	if updated := h.subscriptions.SubscribeAccountToTrigger(accountID, triggerID); updated > 0 {
+		slog.Debug("subscribed SSE streams to new trigger",
+			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
+	}
+}
+
+// unsubscribeStreams drops a deleted trigger from the account's open streams.
+func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
+	if h.subscriptions == nil {
+		return
+	}
+
+	if updated := h.subscriptions.UnsubscribeAccountFromTrigger(accountID, triggerID); updated > 0 {
+		slog.Debug("unsubscribed SSE streams from deleted trigger",
+			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
 	}
 }
 
@@ -219,6 +254,10 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 			Message: "failed to create trigger",
 		})
 	}
+
+	// The account's streams were subscribed before this trigger existed: push
+	// it to them so they start delivering without a reconnect.
+	h.subscribeStreams(auth.AccountID, trigger.ID)
 
 	// Fetch quota for response
 	quota, _ := h.triggerService.GetQuota(c.Context(), trigger.ID)
@@ -492,6 +531,9 @@ func (h *TriggerHandler) Delete(c *fiber.Ctx) error {
 			Message: "failed to delete trigger",
 		})
 	}
+
+	// The account's streams still list the deleted trigger: drop it.
+	h.unsubscribeStreams(auth.AccountID, id)
 
 	return c.SendStatus(fiber.StatusNoContent)
 }

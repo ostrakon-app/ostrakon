@@ -26,6 +26,7 @@ type AuthMiddleware struct {
 	apiKeyRepo  port.APIKeyRepository
 	accountRepo port.AccountRepository
 	cache       *redis.Cache
+	denylist    port.AccountDenylist
 }
 
 // NewAuthMiddleware creates a new auth middleware
@@ -45,6 +46,13 @@ func NewAuthMiddleware(
 // WithCache adds cache support to the middleware
 func (m *AuthMiddleware) WithCache(cache *redis.Cache) *AuthMiddleware {
 	m.cache = cache
+	return m
+}
+
+// WithAccountDenylist adds the denylist that revokes the JWTs of deleted
+// accounts. Without it, a deleted account's token stays valid until it expires.
+func (m *AuthMiddleware) WithAccountDenylist(denylist port.AccountDenylist) *AuthMiddleware {
+	m.denylist = denylist
 	return m
 }
 
@@ -129,6 +137,19 @@ func (m *AuthMiddleware) authenticateJWT(c *fiber.Ctx, token string) (*domain.Au
 	claims, err := m.jwtService.Validate(token)
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "invalid token")
+	}
+
+	// A deleted account's JWTs stay cryptographically valid until they expire:
+	// the denylist is what revokes them. Fail open on a denylist error so a
+	// Redis outage does not lock every account out.
+	if m.denylist != nil {
+		denied, err := m.denylist.IsAccountDenied(c.Context(), claims.AccountID)
+		if err != nil {
+			slog.Warn("account denylist check failed, allowing token",
+				"error", err, "account_id", claims.AccountID)
+		} else if denied {
+			return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
+		}
 	}
 
 	return &domain.AuthContext{

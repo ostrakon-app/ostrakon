@@ -36,6 +36,26 @@ type SSEClient interface {
 	Done() <-chan struct{}
 }
 
+// StreamRegistry closes live SSE streams. Subscriptions are resolved when a
+// stream connects, so a stream whose owner is gone must be closed.
+type StreamRegistry interface {
+	// CloseAccountStreams closes every stream owned by the account and returns
+	// how many were closed.
+	CloseAccountStreams(accountID uuid.UUID) int
+}
+
+// StreamSubscriptions updates the trigger subscriptions of live streams.
+// Subscriptions are resolved when a stream connects, so a trigger created or
+// deleted while the account is connected must be pushed to the open streams.
+type StreamSubscriptions interface {
+	// SubscribeAccountToTrigger subscribes every stream owned by the account to
+	// the trigger and returns how many streams were updated.
+	SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int
+	// UnsubscribeAccountFromTrigger removes the trigger from every stream owned
+	// by the account and returns how many streams were updated.
+	UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int
+}
+
 // SSEManager manages SSE client connections and message distribution
 type SSEManager interface {
 	// RegisterClient registers a new SSE client

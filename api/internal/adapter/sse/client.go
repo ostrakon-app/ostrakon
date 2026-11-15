@@ -18,6 +18,7 @@ type Client struct {
 	messages   chan []byte
 	done       chan struct{}
 	closeOnce  sync.Once
+	closed     atomic.Bool
 
 	// Metrics
 	dropped     atomic.Int64
@@ -66,8 +67,29 @@ func (c *Client) Triggers() []uuid.UUID {
 	return triggers
 }
 
-// Send sends a message to the client (non-blocking, returns false if buffer full)
+// addTrigger subscribes the client to a trigger.
+func (c *Client) addTrigger(triggerID uuid.UUID) {
+	c.triggersMu.Lock()
+	defer c.triggersMu.Unlock()
+
+	c.triggers[triggerID] = struct{}{}
+}
+
+// removeTrigger unsubscribes the client from a trigger.
+func (c *Client) removeTrigger(triggerID uuid.UUID) {
+	c.triggersMu.Lock()
+	defer c.triggersMu.Unlock()
+
+	delete(c.triggers, triggerID)
+}
+
+// Send sends a message to the client (non-blocking, returns false if buffer full
+// or the client is closed)
 func (c *Client) Send(data []byte) bool {
+	if c.closed.Load() {
+		return false
+	}
+
 	select {
 	case c.messages <- data:
 		c.sent.Add(1)
@@ -93,11 +115,13 @@ func (c *Client) Messages() <-chan []byte {
 	return c.messages
 }
 
-// Close closes the client connection
+// Close closes the client connection.
+// Only done is closed: messages stays open so a concurrent Send can never panic
+// on a closed channel. The stream loop exits on Done().
 func (c *Client) Close() {
 	c.closeOnce.Do(func() {
+		c.closed.Store(true)
 		close(c.done)
-		close(c.messages)
 	})
 }
 
