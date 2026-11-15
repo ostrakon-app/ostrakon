@@ -209,18 +209,29 @@ const (
 	broadcastTypeBatchEvent = "batch_event"
 )
 
-// sanitizePublicBroadcast removes server-generated metadata keys from a serialized
-// BroadcastMessage. Returns nil when the payload cannot be sanitized or has an
-// unknown shape, so callers never fall back to the raw message for anonymous clients.
+// sanitizePublicBroadcast removes server-generated metadata keys and every
+// attribution field from a serialized broadcast message. The source is reduced
+// to a plain public source: no account ID, no auth type, no authenticated/public
+// distinction. Returns nil when the payload cannot be sanitized or has an unknown
+// shape, so callers never fall back to the raw message for anonymous clients.
 func sanitizePublicBroadcast(message []byte) []byte {
-	var msg domain.BroadcastMessage
-	if err := json.Unmarshal(message, &msg); err != nil {
+	var envelope struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(message, &envelope); err != nil {
 		return nil
 	}
 
-	switch msg.Type {
+	switch envelope.Type {
 	case broadcastTypeEvent:
+		var msg domain.BroadcastMessage
+		if err := json.Unmarshal(message, &msg); err != nil {
+			return nil
+		}
 		msg.Metadata = domain.StripSystemMetadataJSON(msg.Metadata)
+		// Anonymous clients must never learn who triggered an event: drop the
+		// account ID, the auth type, and the authenticated/public distinction.
+		msg.Source = domain.EventSource{Type: domain.SourceTypePublic}
 
 		sanitized, err := json.Marshal(&msg)
 		if err != nil {
@@ -229,8 +240,21 @@ func sanitizePublicBroadcast(message []byte) []byte {
 		return sanitized
 
 	case broadcastTypeBatchEvent:
-		// Aggregated batch notifications carry no metadata
-		return message
+		// Aggregated batch notifications carry no metadata, but their source
+		// still identifies the triggering account
+		var msg domain.BatchBroadcastMessage
+		if err := json.Unmarshal(message, &msg); err != nil {
+			return nil
+		}
+		if msg.Source != nil {
+			msg.Source = &domain.EventSource{Type: domain.SourceTypePublic}
+		}
+
+		sanitized, err := json.Marshal(&msg)
+		if err != nil {
+			return nil
+		}
+		return sanitized
 
 	default:
 		// Unknown shape: never forward it to anonymous clients

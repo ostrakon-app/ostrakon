@@ -20,6 +20,10 @@ var (
 	ErrQuotaExceeded    = errors.New("public event quota exceeded")
 	ErrBatchNotAllowed  = errors.New("batch events not allowed for this trigger")
 	ErrMetadataTooLarge = errors.New("event metadata exceeds maximum allowed size")
+	// ErrReservedMetadataFilter rejects metadata filters on server-generated keys
+	// ("_"-prefixed) for public endpoints: they would turn stats/events into an
+	// attribution oracle.
+	ErrReservedMetadataFilter = errors.New("filter on reserved metadata fields is not allowed")
 )
 
 // MaxBatchSize is the global maximum batch size
@@ -290,8 +294,24 @@ func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, me
 	return nil
 }
 
+// validatePublicFilter rejects filters on server-generated metadata keys.
+// Public endpoints must fail closed: filtering on _source_ip, _user_agent or
+// _geo_* would let an anonymous caller confirm whether a given value hit the trigger.
+func validatePublicFilter(filter map[string]interface{}) error {
+	for key := range filter {
+		if domain.IsSystemMetadataKey(key) {
+			return ErrReservedMetadataFilter
+		}
+	}
+	return nil
+}
+
 // GetStatsPublic returns aggregated statistics for a public trigger
 func (s *EventService) GetStatsPublic(ctx context.Context, triggerID uuid.UUID, from, to, interval string, filter map[string]interface{}) (*port.StatsResult, error) {
+	if err := validatePublicFilter(filter); err != nil {
+		return nil, err
+	}
+
 	// Verify trigger exists and is public
 	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
 	if err != nil {
@@ -357,6 +377,10 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 
 // GetEventsPublic returns a paginated list of events for a public trigger
 func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *time.Time) (*port.EventsResult, error) {
+	if err := validatePublicFilter(filter); err != nil {
+		return nil, err
+	}
+
 	// Verify trigger exists and is public
 	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
 	if err != nil {
@@ -659,7 +683,17 @@ func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uu
 		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
 	}
 
-	return fields, total, nil
+	// Anonymous callers must not learn the names of server-generated fields
+	// (_source_ip, _user_agent, _geo_*): their presence is an attribution oracle.
+	publicFields := make([]port.MetadataField, 0, len(fields))
+	for _, field := range fields {
+		if domain.IsSystemMetadataKey(field.Key) {
+			continue
+		}
+		publicFields = append(publicFields, field)
+	}
+
+	return publicFields, total, nil
 }
 
 // canAccessTrigger checks if an account can perform an action on a trigger.

@@ -101,3 +101,88 @@ func TestEventService_GetEvents_KeepsSystemMetadata(t *testing.T) {
 	assert.Equal(t, "Rennes", metadata["_geo_city"])
 	assert.Equal(t, "/home", metadata["page"])
 }
+
+// --- Public filter guard ---
+
+func TestEventService_PublicEndpoints_RejectSystemMetadataFilter(t *testing.T) {
+	triggerRepo := mock.NewMockTriggerRepository()
+	eventRepo := mock.NewMockEventRepository()
+	svc := setupEventService(triggerRepo, mock.NewMockAccountRepository(), eventRepo)
+
+	filter := map[string]interface{}{"_source_ip": "203.0.113.7"}
+
+	_, err := svc.GetEventsPublic(context.Background(), uuid.New(), "now-1h", "now", filter, "desc", 100, nil)
+	assert.ErrorIs(t, err, ErrReservedMetadataFilter)
+
+	_, err = svc.GetStatsPublic(context.Background(), uuid.New(), "now-1h", "now", "1m", filter)
+	assert.ErrorIs(t, err, ErrReservedMetadataFilter)
+}
+
+func TestEventService_PublicEndpoints_AllowUserMetadataFilter(t *testing.T) {
+	triggerRepo := mock.NewMockTriggerRepository()
+	eventRepo := mock.NewMockEventRepository()
+	svc := setupEventService(triggerRepo, mock.NewMockAccountRepository(), eventRepo)
+
+	trigger := factory.PublicTrigger(uuid.New())
+	require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+	filter := map[string]interface{}{"page": "/home"}
+
+	_, err := svc.GetEventsPublic(context.Background(), trigger.ID, "now-1h", "now", filter, "desc", 100, nil)
+	require.NoError(t, err)
+	assert.Equal(t, filter, eventRepo.LastEventsQuery.Filter)
+
+	_, err = svc.GetStatsPublic(context.Background(), trigger.ID, "now-1h", "now", "1m", filter)
+	require.NoError(t, err)
+	assert.Equal(t, filter, eventRepo.LastStatsQuery.Filter)
+}
+
+// --- GetMetadataSchemaPublic ---
+
+func TestEventService_GetMetadataSchemaPublic_DropsSystemFields(t *testing.T) {
+	triggerRepo := mock.NewMockTriggerRepository()
+	eventRepo := mock.NewMockEventRepository()
+	svc := setupEventService(triggerRepo, mock.NewMockAccountRepository(), eventRepo)
+
+	trigger := factory.PublicTrigger(uuid.New())
+	require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+	eventRepo.MetadataSchema = []port.MetadataField{
+		{Key: "_source_ip", Type: "string"},
+		{Key: "_user_agent", Type: "string"},
+		{Key: "_geo_country", Type: "string"},
+		{Key: "_geo_city", Type: "string"},
+		{Key: "page", Type: "string"},
+	}
+	eventRepo.MetadataTotal = 42
+
+	fields, total, err := svc.GetMetadataSchemaPublic(context.Background(), trigger.ID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(42), total)
+	assert.Equal(t, []port.MetadataField{{Key: "page", Type: "string"}}, fields)
+}
+
+// --- GetMetadataSchema (authenticated) ---
+
+func TestEventService_GetMetadataSchema_KeepsSystemFields(t *testing.T) {
+	triggerRepo := mock.NewMockTriggerRepository()
+	accountRepo := mock.NewMockAccountRepository()
+	eventRepo := mock.NewMockEventRepository()
+	svc := setupEventService(triggerRepo, accountRepo, eventRepo)
+
+	account := seedAccount(accountRepo, domain.PlanFree)
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+	eventRepo.MetadataSchema = []port.MetadataField{
+		{Key: "_source_ip", Type: "string"},
+		{Key: "page", Type: "string"},
+	}
+
+	fields, _, err := svc.GetMetadataSchema(context.Background(), account.ID, trigger.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []port.MetadataField{
+		{Key: "_source_ip", Type: "string"},
+		{Key: "page", Type: "string"},
+	}, fields)
+}

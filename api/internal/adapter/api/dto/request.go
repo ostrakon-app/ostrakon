@@ -79,7 +79,7 @@ type StatsRequest struct {
 type EventsRequest struct {
 	From   string `query:"from" example:"now-1h"`
 	To     string `query:"to" example:"now"`
-	Filter string `query:"filter" example:"{\"_geo_country\":\"FR\"}"` // JSON string
+	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
 	Sort   string `query:"sort" example:"desc" enums:"asc,desc"`
 	Limit  int    `query:"limit" example:"100"`
 	Cursor string `query:"cursor" example:"2024-01-15T10:30:00Z"` // RFC3339 timestamp

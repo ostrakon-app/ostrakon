@@ -221,6 +221,79 @@ func TestManager_Distribute_DeliversBatchMessagesToPublicClients(t *testing.T) {
 	}
 }
 
+func TestManager_Distribute_StripsSourceAccountIDForPublicClients(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	publicClient := sse.NewClient(nil, []uuid.UUID{triggerID}, 4)
+	ownerClient := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(publicClient))
+	require.NoError(t, mgr.RegisterClient(ownerClient))
+
+	event := &domain.Event{
+		TriggerID:       triggerID,
+		Metadata:        json.RawMessage(`{"page":"/home"}`),
+		SourceAccountID: &accountID,
+		SourceAuthType:  domain.AuthTypeJWT,
+	}
+	payload, err := json.Marshal(domain.NewBroadcastMessage(event))
+	require.NoError(t, err)
+
+	mgr.Distribute(triggerID, payload)
+
+	publicPayload := <-publicClient.Messages()
+	assert.NotContains(t, string(publicPayload), "account_id")
+	assert.NotContains(t, string(publicPayload), "auth_type")
+	var publicMsg domain.BroadcastMessage
+	require.NoError(t, json.Unmarshal(publicPayload, &publicMsg))
+	assert.Equal(t, domain.SourceTypePublic, publicMsg.Source.Type)
+	assert.Nil(t, publicMsg.Source.AccountID)
+	assert.Empty(t, publicMsg.Source.AuthType)
+
+	var ownerMsg domain.BroadcastMessage
+	require.NoError(t, json.Unmarshal(<-ownerClient.Messages(), &ownerMsg))
+	require.NotNil(t, ownerMsg.Source.AccountID)
+	assert.Equal(t, accountID, *ownerMsg.Source.AccountID)
+}
+
+func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	accountID := uuid.New()
+
+	publicClient := sse.NewClient(nil, []uuid.UUID{triggerID}, 4)
+	ownerClient := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(publicClient))
+	require.NoError(t, mgr.RegisterClient(ownerClient))
+
+	batch := domain.NewBatchBroadcastMessage(triggerID, 3, time.Now(), &domain.EventSource{
+		Type:      domain.SourceTypeAuthenticated,
+		AccountID: &accountID,
+		AuthType:  domain.AuthTypeJWT,
+	})
+	payload, err := json.Marshal(batch)
+	require.NoError(t, err)
+
+	mgr.Distribute(triggerID, payload)
+
+	publicPayload := <-publicClient.Messages()
+	assert.NotContains(t, string(publicPayload), "account_id")
+	assert.NotContains(t, string(publicPayload), "auth_type")
+	var publicMsg domain.BatchBroadcastMessage
+	require.NoError(t, json.Unmarshal(publicPayload, &publicMsg))
+	require.NotNil(t, publicMsg.Source)
+	assert.Equal(t, domain.SourceTypePublic, publicMsg.Source.Type)
+	assert.Nil(t, publicMsg.Source.AccountID)
+	assert.Empty(t, publicMsg.Source.AuthType)
+
+	var ownerMsg domain.BatchBroadcastMessage
+	require.NoError(t, json.Unmarshal(<-ownerClient.Messages(), &ownerMsg))
+	require.NotNil(t, ownerMsg.Source)
+	require.NotNil(t, ownerMsg.Source.AccountID)
+	assert.Equal(t, accountID, *ownerMsg.Source.AccountID)
+}
+
 func triggerIDOf(t *testing.T, payload []byte) uuid.UUID {
 	t.Helper()
 

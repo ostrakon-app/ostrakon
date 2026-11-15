@@ -574,7 +574,7 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 // @Param        from      query     string             false  "Début (défaut: now-1h)"
 // @Param        to        query     string             false  "Fin (défaut: now)"
 // @Param        interval  query     string             false  "Intervalle (défaut: 1m)"
-// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées"
+// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
 // @Success      200       {object}  dto.StatsResponse  "Statistiques des événements"
 // @Failure      400       {object}  dto.ErrorResponse  "Requête invalide"
 // @Failure      404       {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
@@ -624,6 +624,12 @@ func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 	// Get stats using public method
 	result, err := h.eventService.GetStatsPublic(c.Context(), triggerID, req.From, req.To, req.Interval, filter)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
@@ -989,7 +995,7 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 // @Param        id      path      string                    true   "ID du trigger (UUID)"
 // @Param        from    query     string                    false  "Début (défaut: now-1h)"
 // @Param        to      query     string                    false  "Fin (défaut: now)"
-// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées"
+// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
 // @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
 // @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
 // @Param        cursor  query     string                    false  "Curseur pour pagination (timestamp RFC3339)"
@@ -1073,6 +1079,12 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 	// Get events using public method
 	result, err := h.eventService.GetEventsPublic(c.Context(), triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",

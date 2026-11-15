@@ -253,6 +253,14 @@ type MockEventRepository struct {
 	// For stats mocking
 	StatsResult  *port.StatsResult
 	EventsResult *port.EventsResult
+
+	// For metadata schema mocking
+	MetadataSchema []port.MetadataField
+	MetadataTotal  int64
+
+	// Last queries received, for filter forwarding assertions
+	LastStatsQuery  port.StatsQuery
+	LastEventsQuery port.EventsQuery
 }
 
 func NewMockEventRepository() *MockEventRepository {
@@ -272,6 +280,7 @@ func (m *MockEventRepository) BulkInsert(ctx context.Context, events []*domain.E
 }
 
 func (m *MockEventRepository) GetStats(ctx context.Context, query port.StatsQuery) (*port.StatsResult, error) {
+	m.LastStatsQuery = query
 	if m.GetStatsErr != nil {
 		return nil, m.GetStatsErr
 	}
@@ -289,6 +298,7 @@ func (m *MockEventRepository) GetStats(ctx context.Context, query port.StatsQuer
 }
 
 func (m *MockEventRepository) GetEvents(ctx context.Context, query port.EventsQuery) (*port.EventsResult, error) {
+	m.LastEventsQuery = query
 	if m.GetEventsErr != nil {
 		return nil, m.GetEventsErr
 	}
@@ -382,6 +392,9 @@ func (m *MockEventRepository) GetAllEvents() []*domain.Event {
 }
 
 func (m *MockEventRepository) GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	if m.MetadataSchema != nil {
+		return m.MetadataSchema, m.MetadataTotal, nil
+	}
 	// Return empty schema by default for tests
 	return []port.MetadataField{}, 0, nil
 }
