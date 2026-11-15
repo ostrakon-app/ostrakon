@@ -135,7 +135,7 @@ func (p *Publisher) PublishBatch(ctx context.Context, events []*domain.Event) er
 	return nil
 }
 
-// PublishBatchAggregated publishes one aggregated message per trigger
+// PublishBatchAggregated publishes one aggregated message per trigger and source
 // instead of individual messages for each event (reduces SSE traffic significantly)
 func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain.Event) error {
 	p.mu.RLock()
@@ -151,40 +151,13 @@ func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain
 		return nil
 	}
 
-	// Group events by triggerID
-	byTrigger := make(map[uuid.UUID][]*domain.Event)
-	for _, e := range events {
-		byTrigger[e.TriggerID] = append(byTrigger[e.TriggerID], e)
-	}
+	// Group events by trigger and source so a mixed flush (public + authenticated)
+	// is not attributed to the first event's source.
+	messages := buildBatchBroadcasts(events)
 
 	pipe := p.redis.Pipeline()
 
-	for triggerID, triggerEvents := range byTrigger {
-		// Find the latest timestamp
-		latestTime := triggerEvents[0].Time
-		for _, e := range triggerEvents {
-			if e.Time.After(latestTime) {
-				latestTime = e.Time
-			}
-		}
-
-		// Derive source from the first event's SourceAccountID and SourceAuthType
-		var source *domain.EventSource
-		if triggerEvents[0].SourceAccountID != nil {
-			source = &domain.EventSource{
-				Type:      domain.SourceTypeAuthenticated,
-				AccountID: triggerEvents[0].SourceAccountID,
-				AuthType:  triggerEvents[0].SourceAuthType,
-			}
-		} else {
-			source = &domain.EventSource{
-				Type: domain.SourceTypePublic,
-			}
-		}
-
-		// Create aggregated message
-		msg := domain.NewBatchBroadcastMessage(triggerID, len(triggerEvents), latestTime, source)
-
+	for _, msg := range messages {
 		buf := p.bufferPool.Get().(*bytes.Buffer)
 		buf.Reset()
 
@@ -199,19 +172,19 @@ func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain
 		copy(msgBytes, buf.Bytes())
 		p.bufferPool.Put(buf)
 
-		// Publish ONE message per trigger (instead of N)
-		triggerChannel := channelTriggerFmt + triggerID.String()
+		// Publish one message per trigger/source group (instead of N events).
+		triggerChannel := channelTriggerFmt + msg.TriggerID.String()
 		pipe.Publish(ctx, triggerChannel, msgBytes)
 	}
 
 	_, err := pipe.Exec(ctx)
 	if err != nil {
-		slog.Error("failed to publish aggregated batch to Redis", "error", err, "triggers", len(byTrigger))
+		slog.Error("failed to publish aggregated batch to Redis", "error", err, "messages", len(messages))
 		p.SetDegraded(true)
 		return err
 	}
 
-	slog.Debug("published aggregated batch to Redis", "events", len(events), "triggers", len(byTrigger))
+	slog.Debug("published aggregated batch to Redis", "events", len(events), "messages", len(messages))
 	return nil
 }
 

@@ -15,8 +15,8 @@ type Broadcaster interface {
 	PublishEvent(ctx context.Context, event *domain.Event) error
 	// PublishBatch publishes a batch of events individually (N messages for N events)
 	PublishBatch(ctx context.Context, events []*domain.Event) error
-	// PublishBatchAggregated publishes one aggregated message per trigger
-	// instead of individual messages for each event (reduces SSE traffic)
+	// PublishBatchAggregated publishes one aggregated message per trigger and
+	// source instead of individual messages for each event (reduces SSE traffic)
 	PublishBatchAggregated(ctx context.Context, events []*domain.Event) error
 }
 

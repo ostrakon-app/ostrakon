@@ -110,7 +110,6 @@ func (w *IngestWorker) workerWithBackoff(id int, restartCount int) {
 		if r := recover(); r != nil {
 			slog.Error("ingest worker panicked", "worker", id, "panic", r, "restart_count", restartCount)
 
-
 			// Do not restart during shutdown — prevents infinite panic loop on closed channel
 			if w.ctx.Err() != nil {
 				slog.Info("not restarting panicked worker, context cancelled", "worker", id)
@@ -166,7 +165,7 @@ func (w *IngestWorker) workerLoop(id int) {
 				telemetry.RecordEventsFlushed(count)
 
 				// Broadcast events to SSE clients after successful insert
-				// Use PublishBatchAggregated to send ONE message per trigger instead of N messages
+				// Use PublishBatchAggregated to send ONE message per trigger/source instead of N messages
 				if w.broadcaster != nil {
 					// Create a copy of batch for async broadcast
 					eventsCopy := make([]*domain.Event, len(batch))
