@@ -67,6 +67,49 @@ func scanTrigger(row interface{ Scan(...any) error }) (*domain.Trigger, error) {
 	return &trigger, nil
 }
 
+// publicOwnerExpr resolves the owner label exposed on public trigger payloads.
+// Tenant-owned triggers report the tenant name, falling back to a short form of
+// the owner id when the tenant row is gone (TenantService.Delete leaves triggers
+// behind when it does not transfer them). System-owned triggers report the
+// product name. Accounts have no display name, so account-owned triggers report
+// a short form of the account id (first 8 characters of the UUID). Kept as a
+// correlated subquery so it composes with triggerColumns without re-qualifying
+// every column in the public queries.
+const publicOwnerExpr = `CASE
+		WHEN owner_type = 'tenant' THEN COALESCE((SELECT name FROM tenants WHERE id = triggers.owner_id), LEFT(owner_id::text, 8))
+		WHEN owner_type = 'system' THEN 'BeCounted'
+		ELSE LEFT(owner_id::text, 8)
+	END`
+
+// scanPublicTrigger scans a public trigger row: triggerColumns plus owner_name.
+func scanPublicTrigger(row interface{ Scan(...any) error }) (*domain.Trigger, error) {
+	var trigger domain.Trigger
+	err := row.Scan(
+		&trigger.ID,
+		&trigger.AccountID,
+		&trigger.OwnerType,
+		&trigger.OwnerID,
+		&trigger.CreatedBy,
+		&trigger.Name,
+		&trigger.Slug,
+		&trigger.Tags,
+		&trigger.Color,
+		&trigger.Description,
+		&trigger.Visibility,
+		&trigger.AllowPublicEvents,
+		&trigger.EventMode,
+		&trigger.MaxBatchSize,
+		&trigger.CreatedAt,
+		&trigger.UpdatedAt,
+		&trigger.GroupID,
+		&trigger.OwnerName,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &trigger, nil
+}
+
 func (r *TriggerRepository) Create(ctx context.Context, trigger *domain.Trigger) error {
 	query := `
 		INSERT INTO triggers (id, account_id, owner_type, owner_id, created_by, name, slug, tags, color, description, visibility, allow_public_events, event_mode, max_batch_size, created_at, updated_at, group_id)
@@ -382,9 +425,9 @@ func (r *TriggerRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 // GetPublicByID returns a trigger by ID only if it has public visibility
 func (r *TriggerRepository) GetPublicByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error) {
-	query := `SELECT ` + triggerColumns + ` FROM triggers WHERE id = $1 AND visibility = 'public'`
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name FROM triggers WHERE id = $1 AND visibility = 'public'`
 
-	trigger, err := scanTrigger(r.db.Pool.QueryRow(ctx, query, id))
+	trigger, err := scanPublicTrigger(r.db.Pool.QueryRow(ctx, query, id))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -397,7 +440,7 @@ func (r *TriggerRepository) GetPublicByID(ctx context.Context, id uuid.UUID) (*d
 
 // ListPublic returns all triggers with public visibility with pagination
 func (r *TriggerRepository) ListPublic(ctx context.Context, limit, offset int) ([]*domain.Trigger, error) {
-	query := `SELECT ` + triggerColumns + ` FROM triggers
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name FROM triggers
 		WHERE visibility = 'public'
 		ORDER BY created_at DESC
 		LIMIT $1 OFFSET $2`
@@ -410,7 +453,7 @@ func (r *TriggerRepository) ListPublic(ctx context.Context, limit, offset int) (
 
 	var triggers []*domain.Trigger
 	for rows.Next() {
-		trigger, err := scanTrigger(rows)
+		trigger, err := scanPublicTrigger(rows)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan trigger: %w", err)
 		}
@@ -439,7 +482,7 @@ func (r *TriggerRepository) CountPublic(ctx context.Context) (int, error) {
 
 // ListPublicFiltered returns triggers with public visibility with advanced filtering
 func (r *TriggerRepository) ListPublicFiltered(ctx context.Context, filters port.PublicTriggerFilters) ([]*domain.Trigger, error) {
-	query := `SELECT ` + triggerColumns + ` FROM triggers WHERE visibility = 'public'`
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name FROM triggers WHERE visibility = 'public'`
 	args := []any{}
 	argIdx := 1
 
@@ -480,7 +523,7 @@ func (r *TriggerRepository) ListPublicFiltered(ctx context.Context, filters port
 
 	var triggers []*domain.Trigger
 	for rows.Next() {
-		trigger, err := scanTrigger(rows)
+		trigger, err := scanPublicTrigger(rows)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan trigger: %w", err)
 		}
@@ -536,7 +579,7 @@ func (r *TriggerRepository) CountPublicFiltered(ctx context.Context, filters por
 
 // ListPublicWithCount returns public triggers and total count in a single query using COUNT(*) OVER()
 func (r *TriggerRepository) ListPublicWithCount(ctx context.Context, limit, offset int) ([]*domain.Trigger, int, error) {
-	query := `SELECT ` + triggerColumns + `, COUNT(*) OVER() as total_count FROM triggers
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name, COUNT(*) OVER() as total_count FROM triggers
 		WHERE visibility = 'public'
 		ORDER BY created_at DESC
 		LIMIT $1 OFFSET $2`
@@ -570,6 +613,7 @@ func (r *TriggerRepository) ListPublicWithCount(ctx context.Context, limit, offs
 			&trigger.CreatedAt,
 			&trigger.UpdatedAt,
 			&trigger.GroupID,
+			&trigger.OwnerName,
 			&totalCount,
 		)
 		if err != nil {
@@ -587,7 +631,7 @@ func (r *TriggerRepository) ListPublicWithCount(ctx context.Context, limit, offs
 
 // ListPublicFilteredWithCount returns filtered public triggers and total count in a single query
 func (r *TriggerRepository) ListPublicFilteredWithCount(ctx context.Context, filters port.PublicTriggerFilters) ([]*domain.Trigger, int, error) {
-	query := `SELECT ` + triggerColumns + `, COUNT(*) OVER() as total_count FROM triggers WHERE visibility = 'public'`
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name, COUNT(*) OVER() as total_count FROM triggers WHERE visibility = 'public'`
 	args := []any{}
 	argIdx := 1
 
@@ -649,6 +693,7 @@ func (r *TriggerRepository) ListPublicFilteredWithCount(ctx context.Context, fil
 			&trigger.CreatedAt,
 			&trigger.UpdatedAt,
 			&trigger.GroupID,
+			&trigger.OwnerName,
 			&totalCount,
 		)
 		if err != nil {
@@ -668,12 +713,12 @@ func (r *TriggerRepository) ListPublicFilteredWithCount(ctx context.Context, fil
 // Global triggers (owner_type = 'system') take precedence over per-owner triggers
 func (r *TriggerRepository) GetPublicBySlug(ctx context.Context, slug string) (*domain.Trigger, error) {
 	// Prioritize global (system) triggers, then fall back to any public trigger with that slug
-	query := `SELECT ` + triggerColumns + ` FROM triggers
+	query := `SELECT ` + triggerColumns + `, ` + publicOwnerExpr + ` AS owner_name FROM triggers
 		WHERE slug = $1 AND visibility = 'public'
 		ORDER BY CASE WHEN owner_type = 'system' THEN 0 ELSE 1 END
 		LIMIT 1`
 
-	trigger, err := scanTrigger(r.db.Pool.QueryRow(ctx, query, slug))
+	trigger, err := scanPublicTrigger(r.db.Pool.QueryRow(ctx, query, slug))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil

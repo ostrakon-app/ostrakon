@@ -129,8 +129,11 @@ type PublicTriggerResponse struct {
 	ID                uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
 	Slug              *string   `json:"slug,omitempty" example:"user-signups"`
 	Name              string    `json:"name" example:"user-signups"`
+	Tags              []string  `json:"tags" example:"analytics,signup"`
 	Description       *string   `json:"description,omitempty" example:"Tracks user signups"`
 	Color             *string   `json:"color,omitempty" example:"#FF5733"`
+	OwnerType         string    `json:"owner_type" example:"tenant"`
+	Owner             string    `json:"owner" example:"Acme Corp"`
 	AllowPublicEvents bool      `json:"allow_public_events" example:"true"`
 	EventMode         string    `json:"event_mode" example:"both"`
 	MaxBatchSize      *int      `json:"max_batch_size,omitempty" example:"50"`
@@ -139,12 +142,19 @@ type PublicTriggerResponse struct {
 
 // NewPublicTriggerResponse creates a public trigger response from domain
 func NewPublicTriggerResponse(trigger *domain.Trigger, totalEvents *int64) *PublicTriggerResponse {
+	tags := trigger.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	return &PublicTriggerResponse{
 		ID:                trigger.ID,
 		Slug:              trigger.Slug,
 		Name:              trigger.Name,
+		Tags:              tags,
 		Description:       trigger.Description,
 		Color:             trigger.Color,
+		OwnerType:         string(trigger.OwnerType),
+		Owner:             trigger.OwnerName,
 		AllowPublicEvents: trigger.AllowPublicEvents,
 		EventMode:         string(trigger.EventMode),
 		MaxBatchSize:      trigger.MaxBatchSize,

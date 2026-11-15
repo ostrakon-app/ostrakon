@@ -527,6 +527,27 @@ func (m *MockTriggerRepository) GetByOwnerAndGroup(ctx context.Context, ownerTyp
 	return result, nil
 }
 
+// publicTrigger mirrors the postgres repository's owner resolution on public
+// reads: account-owned triggers report a short form of the account id and
+// system-owned triggers report the product name. The mock has no tenant table,
+// so tenant-owned triggers without an explicit OwnerName get a deterministic
+// synthetic label instead of the real tenant name.
+func publicTrigger(t *domain.Trigger) *domain.Trigger {
+	if t.OwnerName != "" {
+		return t
+	}
+	clone := *t
+	switch t.OwnerType {
+	case domain.OwnerTypeTenant:
+		clone.OwnerName = "tenant-" + t.OwnerID.String()[:8]
+	case domain.OwnerTypeSystem:
+		clone.OwnerName = "BeCounted"
+	default:
+		clone.OwnerName = t.OwnerID.String()[:8]
+	}
+	return &clone
+}
+
 func (m *MockTriggerRepository) GetPublicByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error) {
 	if m.GetPublicByIDErr != nil {
 		return nil, m.GetPublicByIDErr
@@ -534,7 +555,7 @@ func (m *MockTriggerRepository) GetPublicByID(ctx context.Context, id uuid.UUID)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if trigger, ok := m.triggers[id]; ok && trigger.IsPublic() {
-		return trigger, nil
+		return publicTrigger(trigger), nil
 	}
 	return nil, nil
 }
@@ -548,7 +569,7 @@ func (m *MockTriggerRepository) ListPublic(ctx context.Context, limit, offset in
 	result := make([]*domain.Trigger, 0)
 	for _, trigger := range m.triggers {
 		if trigger.IsPublic() {
-			result = append(result, trigger)
+			result = append(result, publicTrigger(trigger))
 		}
 	}
 	// Apply pagination
@@ -637,14 +658,14 @@ func (m *MockTriggerRepository) GetPublicBySlug(ctx context.Context, slug string
 	for _, t := range m.triggers {
 		if t.Slug != nil && *t.Slug == slug && t.Visibility == domain.VisibilityPublic {
 			if t.OwnerType == domain.OwnerTypeSystem {
-				return t, nil // Global takes precedence
+				return publicTrigger(t), nil // Global takes precedence
 			}
 		}
 	}
 	// If no global found, return any matching public trigger
 	for _, t := range m.triggers {
 		if t.Slug != nil && *t.Slug == slug && t.Visibility == domain.VisibilityPublic {
-			return t, nil
+			return publicTrigger(t), nil
 		}
 	}
 	return nil, nil

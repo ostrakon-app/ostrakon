@@ -525,3 +525,103 @@ func TestTriggerHandler_Delete(t *testing.T) {
 		testutil.AssertErrorResponse(t, resp, "invalid_request")
 	})
 }
+
+func TestTriggerHandler_ListPublic(t *testing.T) {
+	t.Run("exposes tags and owner", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		trigger := factory.NewTriggerBuilder().
+			WithAccountID(account.ID).
+			AsPublic().
+			WithTags([]string{"analytics", "signup"}).
+			Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers", triggerHandler.ListPublic)
+
+		req := testutil.NewGetRequest("/public/triggers")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.PublicTriggerListResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result.Triggers, 1)
+		assert.Equal(t, []string{"analytics", "signup"}, result.Triggers[0].Tags)
+		assert.Equal(t, "account", result.Triggers[0].OwnerType)
+		// Accounts have no display name: the owner is a short form of the id.
+		assert.Equal(t, account.ID.String()[:8], result.Triggers[0].Owner)
+	})
+
+	t.Run("reports the tenant name as owner", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		trigger := factory.NewTriggerBuilder().
+			AsTenantOwned(uuid.New(), uuid.New()).
+			AsPublic().
+			WithOwnerName("Acme Corp").
+			WithTags([]string{"tenant"}).
+			Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers", triggerHandler.ListPublic)
+
+		req := testutil.NewGetRequest("/public/triggers")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.PublicTriggerListResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result.Triggers, 1)
+		assert.Equal(t, "tenant", result.Triggers[0].OwnerType)
+		assert.Equal(t, "Acme Corp", result.Triggers[0].Owner)
+		assert.Equal(t, []string{"tenant"}, result.Triggers[0].Tags)
+	})
+
+	t.Run("resolves a tenant owner label when none is set", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		tenantID := uuid.New()
+		trigger := factory.NewTriggerBuilder().
+			AsTenantOwned(tenantID, uuid.New()).
+			AsPublic().
+			Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers", triggerHandler.ListPublic)
+
+		req := testutil.NewGetRequest("/public/triggers")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result dto.PublicTriggerListResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result.Triggers, 1)
+		assert.Equal(t, "tenant", result.Triggers[0].OwnerType)
+		assert.NotEmpty(t, result.Triggers[0].Owner)
+		assert.Equal(t, "tenant-"+tenantID.String()[:8], result.Triggers[0].Owner)
+	})
+}

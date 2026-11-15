@@ -61,6 +61,11 @@ type Trigger struct {
 	GroupID           *uuid.UUID        `json:"group_id,omitempty"`
 	CreatedAt         time.Time         `json:"created_at"`
 	UpdatedAt         time.Time         `json:"updated_at"`
+
+	// OwnerName is the resolved owner label shown on public payloads: the
+	// tenant name for tenant-owned triggers, otherwise a short form of the
+	// owner account id. Populated by the public trigger queries only.
+	OwnerName string `json:"owner_name,omitempty"`
 }
 
 // IsPublic returns true if the trigger has public visibility

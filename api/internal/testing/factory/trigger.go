@@ -58,6 +58,14 @@ func (b *TriggerBuilder) WithOwnerID(id uuid.UUID) *TriggerBuilder {
 	return b
 }
 
+// WithOwnerName sets the resolved owner label exposed on public payloads.
+// The postgres repository fills it from the tenant name or a short account id;
+// tests set it explicitly when they need a specific label.
+func (b *TriggerBuilder) WithOwnerName(name string) *TriggerBuilder {
+	b.trigger.OwnerName = name
+	return b
+}
+
 func (b *TriggerBuilder) WithCreatedBy(id uuid.UUID) *TriggerBuilder {
 	b.trigger.CreatedBy = id
 	return b
