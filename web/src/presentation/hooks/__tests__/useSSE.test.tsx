@@ -1,14 +1,15 @@
-import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react';
 import React from 'react';
-import { useSSEAllEvents } from '../useSSE';
-import { useAuthStore } from '@/presentation/stores/authStore';
-import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
 import type { Account } from '@/domain/entities/Account';
 import type { SSEBatchEventData } from '@/domain/entities/SSEEvent';
-import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import type { StatsResponse } from '@/domain/entities/Stats';
+import type { PublicTrigger, TriggerWithStats } from '@/domain/entities/Trigger';
+import { useAuthStore } from '@/presentation/stores/authStore';
+import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
+import { useSSEAllEvents, useSSEPublicTriggerEvents } from '../useSSE';
 
-const mocks = vi.hoisted(() => ({ allEvents: vi.fn() }));
+const mocks = vi.hoisted(() => ({ allEvents: vi.fn(), publicTriggerEvents: vi.fn() }));
 
 // Keep the real payload mappers, stub only the network client so the test can
 // drive the SSE callbacks by hand.
@@ -16,7 +17,11 @@ vi.mock('@/infrastructure/api/sseClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/infrastructure/api/sseClient')>();
   return {
     ...actual,
-    createSSEClient: { ...actual.createSSEClient, allEvents: mocks.allEvents },
+    createSSEClient: {
+      ...actual.createSSEClient,
+      allEvents: mocks.allEvents,
+      publicTriggerEvents: mocks.publicTriggerEvents,
+    },
   };
 });
 
@@ -61,6 +66,7 @@ const createWrapper = () => {
 };
 
 const lastClientConfig = () => mocks.allEvents.mock.calls.at(-1)?.[0];
+const lastPublicClientConfig = () => mocks.publicTriggerEvents.mock.calls.at(-1)?.[1];
 
 describe('useSSEAllEvents batch events', () => {
   beforeEach(() => {
@@ -143,5 +149,77 @@ describe('useSSEAllEvents batch events', () => {
     const triggers = queryClient.getQueryData<TriggerWithStats[]>(['triggers']);
     expect(triggers?.[0].count).toBe(6);
     expect(triggers?.[0].totalEvents).toBe(6);
+  });
+});
+
+describe('useSSEPublicTriggerEvents batch events', () => {
+  const publicTrigger = (totalEvents: number): PublicTrigger => ({
+    id: 'trigger-1',
+    name: 'Global Clicker',
+    color: null,
+    tags: [],
+    owner: 'BeCounted',
+    ownerType: 'system',
+    allowPublicEvents: true,
+    eventMode: 'both',
+    maxBatchSize: null,
+    totalEvents,
+  });
+
+  const stats = (total: number): StatsResponse => ({
+    triggerId: 'trigger-1',
+    total,
+    from: 'now-24h',
+    to: '',
+    buckets: [],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.publicTriggerEvents.mockReturnValue(fakeClient);
+    useSSEStatusStore.getState().reset();
+  });
+
+  it('increments the all-time counter and stats once per public batch event', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['publicTrigger', 'trigger-1'], publicTrigger(22));
+    queryClient.setQueryData(['publicTriggerStats', 'trigger-1'], stats(22));
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useSSEPublicTriggerEvents('trigger-1'), { wrapper });
+
+    act(() => lastPublicClientConfig().onBatchEvent(publicBatchPayload()));
+
+    const trigger = queryClient.getQueryData<PublicTrigger>(['publicTrigger', 'trigger-1']);
+    const triggerStats = queryClient.getQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1']);
+    expect(trigger?.totalEvents).toBe(23);
+    expect(triggerStats?.total).toBe(23);
+  });
+
+  it('applies the event_count of an aggregated batch', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['publicTrigger', 'trigger-1'], publicTrigger(10));
+    queryClient.setQueryData(['publicTriggerStats', 'trigger-1'], stats(10));
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useSSEPublicTriggerEvents('trigger-1'), { wrapper });
+
+    act(() =>
+      lastPublicClientConfig().onBatchEvent({
+        id: 'batch-1',
+        type: 'batch_event',
+        trigger_id: 'trigger-1',
+        event_count: 3,
+        event_time: '2026-11-15T13:31:00Z',
+        source: { type: 'public' },
+      })
+    );
+
+    expect(queryClient.getQueryData<PublicTrigger>(['publicTrigger', 'trigger-1'])?.totalEvents).toBe(13);
+    expect(queryClient.getQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1'])?.total).toBe(13);
   });
 });

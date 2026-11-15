@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, InfiniteData, keepPreviousData } from '@tanstack/react-query';
 import { TriggerEventsParams } from '../../domain/entities/Event';
-import { StatsResponse } from '../../domain/entities/Stats';
 import { PublicTriggerListParams, CreateEventRequest, PublicTriggerWithStats } from '../../domain/entities/Trigger';
 import { StatsParams } from '../../domain/repositories/EventRepository';
 import { publicTriggerRepository } from '../../infrastructure/repositories';
@@ -87,24 +86,18 @@ export function useCreatePublicEvent() {
 
     onMutate: async ({ triggerId }) => {
       // Cancel any outgoing refetches to prevent overwriting optimistic update
-      await queryClient.cancelQueries({ queryKey: ['publicTriggerStats', triggerId] });
       await queryClient.cancelQueries({ queryKey: PUBLIC_TRIGGERS_QUERY_KEY });
 
       // Snapshot previous values for rollback
-      const previousStats = queryClient.getQueriesData<StatsResponse>({
-        queryKey: ['publicTriggerStats', triggerId],
-      });
       const previousList = queryClient.getQueriesData<InfiniteData<PublicTriggersWithPagination>>({
         queryKey: PUBLIC_TRIGGERS_QUERY_KEY,
       });
 
-      // Optimistic update: increment stats total
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['publicTriggerStats', triggerId] },
-        (old) => (old ? { ...old, total: old.total + 1 } : old)
-      );
-
-      // Optimistic update: increment count in triggers list
+      // Optimistic update: increment count in triggers list. The stats and the
+      // all-time counter are left to the SSE stream: the public stream reduces
+      // every source to plain "public", so it cannot tell our own Fire from an
+      // anonymous one. Updating the stats optimistically here would double-count
+      // our own event when its batch_event comes back over SSE.
       queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
         { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },
         (old) => {
@@ -121,16 +114,11 @@ export function useCreatePublicEvent() {
         }
       );
 
-      return { previousStats, previousList };
+      return { previousList };
     },
 
     onError: (_err, { triggerId: _triggerId }, context) => {
       // Rollback optimistic updates on error
-      if (context?.previousStats) {
-        context.previousStats.forEach(([key, data]) => {
-          queryClient.setQueryData(key, data);
-        });
-      }
       if (context?.previousList) {
         context.previousList.forEach(([key, data]) => {
           queryClient.setQueryData(key, data);

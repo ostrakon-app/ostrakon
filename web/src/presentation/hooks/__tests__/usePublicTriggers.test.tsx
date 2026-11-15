@@ -1,10 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, InfiniteData } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { TriggerEventsResponse } from '@/domain/entities/Event';
-import type { PublicTriggerListResponse } from '@/domain/entities/Trigger';
+import type { StatsResponse } from '@/domain/entities/Stats';
+import type { PublicTriggerListResponse, PublicTriggerWithStats } from '@/domain/entities/Trigger';
 import { publicTriggerRepository } from '@/infrastructure/repositories';
-import { usePublicTriggerEvents, usePublicTriggers } from '../usePublicTriggers';
+import type { PublicTriggersWithPagination } from '@/shared/useCases/publicTriggers';
+import { useCreatePublicEvent, usePublicTriggerEvents, usePublicTriggers } from '../usePublicTriggers';
 
 vi.mock('@/infrastructure/repositories', () => ({
   publicTriggerRepository: {
@@ -103,5 +105,63 @@ describe('usePublicTriggers', () => {
 
     expect(publicTriggerRepository.getStats).not.toHaveBeenCalled();
     expect(result.current.data?.pages[0].triggers[0].count).toBe(10);
+  });
+});
+
+describe('useCreatePublicEvent', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(publicTriggerRepository.createEvent).mockResolvedValue(undefined);
+  });
+
+  const card = (totalEvents: number): PublicTriggerWithStats => ({
+    id: 'trigger-1',
+    name: 'Global Clicker',
+    color: null,
+    tags: [],
+    owner: 'BeCounted',
+    ownerType: 'system',
+    allowPublicEvents: true,
+    eventMode: 'both',
+    maxBatchSize: null,
+    totalEvents,
+    count: totalEvents,
+    trend: [],
+    buckets: [],
+    colorClass: '',
+    bgClass: '',
+    strokeColor: '#60a5fa',
+  });
+
+  it('updates the list optimistically but leaves stats to the SSE stream', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData<InfiniteData<PublicTriggersWithPagination>>(['publicTriggers'], {
+      pages: [{ triggers: [card(22)], total: 1, limit: 20, offset: 0, hasMore: false }],
+      pageParams: [0],
+    });
+    queryClient.setQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1'], {
+      triggerId: 'trigger-1',
+      total: 22,
+      from: 'now-24h',
+      to: '',
+      buckets: [],
+    });
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useCreatePublicEvent(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ triggerId: 'trigger-1' });
+    });
+
+    // The public stream cannot tell our own Fire from an anonymous one, so the
+    // stats must not be bumped here: the SSE batch_event is the single increment.
+    expect(queryClient.getQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1'])?.total).toBe(22);
+
+    const list = queryClient.getQueryData<InfiniteData<PublicTriggersWithPagination>>(['publicTriggers']);
+    expect(list?.pages[0].triggers[0].totalEvents).toBe(23);
+    expect(list?.pages[0].triggers[0].count).toBe(23);
   });
 });

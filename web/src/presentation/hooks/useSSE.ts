@@ -455,6 +455,7 @@ export function useSSEPublicTriggerEvents(
 ): UseSSEResult {
   const { enabled = true, onEvent, onConnectionChange } = options;
   const queryClient = useQueryClient();
+  const invalidateRecentDebounced = useDebouncedInvalidation(2000);
 
   const handleEvent = useCallback(
     (data: SSEEventData, base: BaseHandlers) => {
@@ -464,7 +465,8 @@ export function useSSEPublicTriggerEvents(
 
       // For public triggers, we can't reliably identify our own events
       // since public events may not have consistent account_id
-      // Apply all events - mutation flow handles our optimistic updates separately
+      // Apply all events - the Fire mutation no longer updates stats
+      // optimistically, so this stream is the single source of truth.
       queryClient.setQueriesData<StatsResponse>(
         { queryKey: ['publicTriggerStats', event.triggerId] },
         (old) => (old ? { ...old, total: old.total + 1 } : old)
@@ -505,6 +507,32 @@ export function useSSEPublicTriggerEvents(
     [queryClient, onEvent]
   );
 
+  const handleBatchEvent = useCallback(
+    (data: SSEBatchEventData) => {
+      const batchEvent = mapBatchEventToDomain(data);
+      useSSEStatusStore.getState().recordEvent(batchEvent.eventCount);
+
+      // The public stream sanitizes every source to plain "public", so a batch
+      // cannot be attributed to an account. Both our own Fire and anonymous
+      // events arrive here: this is the single increment path for the public
+      // trigger counter and its in-range stats.
+      queryClient.setQueriesData<PublicTrigger>(
+        { queryKey: ['publicTrigger', batchEvent.triggerId] },
+        (old) => (old ? { ...old, totalEvents: old.totalEvents + batchEvent.eventCount } : old)
+      );
+
+      queryClient.setQueriesData<StatsResponse>(
+        { queryKey: ['publicTriggerStats', batchEvent.triggerId] },
+        (old) => (old ? { ...old, total: old.total + batchEvent.eventCount } : old)
+      );
+
+      // Batch events carry no metadata, so refresh the recent-events card
+      // instead of prepending a synthetic entry.
+      invalidateRecentDebounced([...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, batchEvent.triggerId]);
+    },
+    [queryClient, invalidateRecentDebounced]
+  );
+
   const createClientFn = useCallback(
     (base: BaseHandlers) => {
       if (!enabled || !triggerId) {
@@ -513,17 +541,18 @@ export function useSSEPublicTriggerEvents(
 
       return createSSEClient.publicTriggerEvents(triggerId, {
         onEvent: (data) => handleEvent(data, base),
+        onBatchEvent: (data) => handleBatchEvent(data),
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
       });
     },
-    [enabled, triggerId, handleEvent]
+    [enabled, triggerId, handleEvent, handleBatchEvent]
   );
 
   return useSSEBase(
     createClientFn,
-    [enabled, triggerId, handleEvent],
+    [enabled, triggerId, handleEvent, handleBatchEvent],
     onConnectionChange,
     false, // no token refresh for public
   );
