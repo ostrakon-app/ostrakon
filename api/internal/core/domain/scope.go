@@ -249,42 +249,24 @@ func ScopeGroupStatsAll() string {
 
 // ValidateScopes checks if all provided scopes are valid
 func ValidateScopes(scopes []string) bool {
-	validResources := map[string]map[string]bool{
-		string(ResourceTrigger): {
-			string(ActionWrite):    true,
-			string(ActionRead):     true,
-			string(ActionManage):   true,
-			string(ActionHit):      true,
-			string(ActionStats):    true,
-			string(ActionShare):    true,
-			string(ActionDelete):   true,
-			string(ActionTransfer): true,
-		},
-		string(ResourceAPIKey): {
-			string(ActionManage): true,
-		},
-		string(ResourceTenant): {
-			string(ActionRead):   true,
-			string(ActionWrite):  true,
-			string(ActionDelete): true,
-			string(ActionAdmin):  true,
-			// Special nested: tenant:member:<action>
-			"member": true,
-		},
-		string(ResourceGroup): {
-			string(ActionRead):   true,
-			string(ActionWrite):  true,
-			string(ActionDelete): true,
-			string(ActionManage): true,
-			string(ActionStats):  true,
-		},
+	// Derive the lookup from the canonical ResourceActions map so there is a
+	// single source of truth for which actions are valid per resource.
+	validActions := make(map[Resource]map[Action]bool, len(ResourceActions))
+	for resource, actions := range ResourceActions {
+		set := make(map[Action]bool, len(actions))
+		for _, action := range actions {
+			set[action] = true
+		}
+		validActions[resource] = set
 	}
 
-	// Valid actions for tenant:member scopes
-	validMemberActions := map[string]bool{
-		string(ActionRead):   true,
-		string(ActionWrite):  true,
-		string(ActionDelete): true,
+	// Valid inner actions for the 4-part tenant:member:<action>:<tenantID>
+	// form. This is a composite action on the tenant resource, not a standalone
+	// resource, so it is handled as an explicit special case.
+	validMemberActions := map[Action]bool{
+		ActionRead:   true,
+		ActionWrite:  true,
+		ActionDelete: true,
 	}
 
 	for _, scope := range scopes {
@@ -307,18 +289,18 @@ func ValidateScopes(scopes []string) bool {
 				return false
 			}
 			memberAction := parts[2]
-			if !validMemberActions[memberAction] {
+			if !validMemberActions[Action(memberAction)] {
 				return false
 			}
 			continue
 		}
 
-		actions, ok := validResources[resource]
+		actions, ok := validActions[Resource(resource)]
 		if !ok {
 			return false
 		}
 
-		if !actions[action] {
+		if !actions[Action(action)] {
 			return false
 		}
 	}

@@ -6,9 +6,7 @@ type Resource string
 const (
 	ResourceTrigger    Resource = "trigger"
 	ResourceTenant     Resource = "tenant"
-	ResourceAccount    Resource = "account"
 	ResourceAPIKey     Resource = "key"
-	ResourceMember     Resource = "member"
 	ResourceInvitation Resource = "invitation"
 	ResourceGroup      Resource = "group"
 )
@@ -47,13 +45,15 @@ var ActionHierarchy = map[Action][]Action{
 	ActionShare:  {ActionRead},
 }
 
-// ResourceActions defines valid actions for each resource type
+// ResourceActions is the single source of truth for which actions are valid
+// per resource in a <resource>:<action>:<target> scope.
+// The 4-part tenant:member:<action>:<tenantID> form is not listed here: it is
+// a composite action on ResourceTenant and is validated as an explicit special
+// case in ValidateScopes.
 var ResourceActions = map[Resource][]Action{
 	ResourceTrigger: {ActionRead, ActionWrite, ActionDelete, ActionManage, ActionHit, ActionStats, ActionShare, ActionTransfer},
 	ResourceTenant:  {ActionRead, ActionWrite, ActionDelete, ActionAdmin},
-	ResourceAccount: {ActionRead, ActionWrite, ActionDelete},
-	ResourceAPIKey:  {ActionRead, ActionWrite, ActionDelete, ActionManage},
-	ResourceMember:  {ActionRead, ActionWrite, ActionDelete},
+	ResourceAPIKey:  {ActionManage},
 	ResourceGroup:   {ActionRead, ActionWrite, ActionDelete, ActionManage, ActionStats},
 }
 
@@ -104,16 +104,6 @@ func NewPermission(resource Resource, action Action, target string) *Permission 
 		Resource: resource,
 		Action:   action,
 		Target:   target,
-	}
-}
-
-// NewPermissionWithContext creates a new Permission with context
-func NewPermissionWithContext(resource Resource, action Action, target, context string) *Permission {
-	return &Permission{
-		Resource: resource,
-		Action:   action,
-		Target:   target,
-		Context:  context,
 	}
 }
 
@@ -200,17 +190,4 @@ func TenantDeletePermission(tenantID string) *Permission {
 
 func TenantAdminPermission(tenantID string) *Permission {
 	return NewPermission(ResourceTenant, ActionAdmin, tenantID)
-}
-
-// Tenant member permissions (using member resource with tenant context)
-func TenantMemberReadPermission(tenantID string) *Permission {
-	return NewPermissionWithContext(ResourceMember, ActionRead, "*", "tenant:"+tenantID)
-}
-
-func TenantMemberWritePermission(tenantID string) *Permission {
-	return NewPermissionWithContext(ResourceMember, ActionWrite, "*", "tenant:"+tenantID)
-}
-
-func TenantMemberDeletePermission(tenantID string) *Permission {
-	return NewPermissionWithContext(ResourceMember, ActionDelete, "*", "tenant:"+tenantID)
 }

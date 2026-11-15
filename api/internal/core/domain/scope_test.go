@@ -479,3 +479,102 @@ func TestImpliesAction(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateScopes(t *testing.T) {
+	tests := []struct {
+		name   string
+		scopes []string
+		want   bool
+	}{
+		// Valid trigger scopes
+		{"trigger read wildcard", []string{"trigger:read:*"}, true},
+		{"trigger read id", []string{"trigger:read:uuid-123"}, true},
+		{"trigger write wildcard", []string{"trigger:write:*"}, true},
+		{"trigger write id", []string{"trigger:write:uuid-123"}, true},
+		{"trigger manage wildcard", []string{"trigger:manage:*"}, true},
+		{"trigger hit wildcard", []string{"trigger:hit:*"}, true},
+		{"trigger stats wildcard", []string{"trigger:stats:*"}, true},
+		{"trigger share wildcard", []string{"trigger:share:*"}, true},
+		{"trigger delete wildcard", []string{"trigger:delete:*"}, true},
+		{"trigger transfer wildcard", []string{"trigger:transfer:*"}, true},
+
+		// Valid key scopes
+		{"key manage wildcard", []string{"key:manage:*"}, true},
+
+		// Valid tenant scopes
+		{"tenant read wildcard", []string{"tenant:read:*"}, true},
+		{"tenant write wildcard", []string{"tenant:write:*"}, true},
+		{"tenant delete wildcard", []string{"tenant:delete:*"}, true},
+		{"tenant admin wildcard", []string{"tenant:admin:*"}, true},
+
+		// Valid tenant member scopes (4-part composite form)
+		{"tenant member read wildcard", []string{"tenant:member:read:*"}, true},
+		{"tenant member write wildcard", []string{"tenant:member:write:*"}, true},
+		{"tenant member delete wildcard", []string{"tenant:member:delete:*"}, true},
+		{"tenant member read id", []string{"tenant:member:read:uuid-123"}, true},
+
+		// Valid group scopes
+		{"group read wildcard", []string{"group:read:*"}, true},
+		{"group write wildcard", []string{"group:write:*"}, true},
+		{"group delete wildcard", []string{"group:delete:*"}, true},
+		{"group manage wildcard", []string{"group:manage:*"}, true},
+		{"group stats wildcard", []string{"group:stats:*"}, true},
+
+		// Multiple valid scopes
+		{"multiple valid scopes", []string{"trigger:read:*", "trigger:write:*", "group:manage:*"}, true},
+
+		// Removed key actions
+		{"key read rejected", []string{"key:read:*"}, false},
+		{"key write rejected", []string{"key:write:*"}, false},
+		{"key delete rejected", []string{"key:delete:*"}, false},
+
+		// Removed account resource
+		{"account read rejected", []string{"account:read:*"}, false},
+		{"account write rejected", []string{"account:write:*"}, false},
+		{"account delete rejected", []string{"account:delete:*"}, false},
+		{"account manage rejected", []string{"account:manage:*"}, false},
+
+		// Never-valid standalone member resource
+		{"member read rejected", []string{"member:read:*"}, false},
+		{"member write rejected", []string{"member:write:*"}, false},
+
+		// Invalid actions on valid resources
+		{"trigger admin rejected", []string{"trigger:admin:*"}, false},
+		{"trigger unknown action rejected", []string{"trigger:foo:*"}, false},
+		{"tenant manage rejected", []string{"tenant:manage:*"}, false},
+		{"group admin rejected", []string{"group:admin:*"}, false},
+		{"tenant member manage rejected", []string{"tenant:member:manage:*"}, false},
+
+		// Malformed scopes
+		{"empty scope rejected", []string{""}, false},
+		{"too few parts rejected", []string{"trigger:read"}, false},
+		{"empty resource rejected", []string{":read:*"}, false},
+		{"empty action rejected", []string{"trigger::*"}, false},
+		{"empty target rejected", []string{"trigger:read:"}, false},
+		{"unknown resource rejected", []string{"unknown:read:*"}, false},
+		{"tenant member too few parts rejected", []string{"tenant:member:read"}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ValidateScopes(tt.scopes); got != tt.want {
+				t.Errorf("ValidateScopes(%v) = %v, want %v", tt.scopes, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestValidateScopesConsistentWithResourceActions pins the single source of
+// truth: every resource/action pair in ResourceActions must be accepted by
+// ValidateScopes. The 4-part tenant:member:* form is a special case and is not
+// covered here.
+func TestValidateScopesConsistentWithResourceActions(t *testing.T) {
+	for resource, actions := range ResourceActions {
+		for _, action := range actions {
+			scope := BuildScope(string(resource), string(action), ScopeWildcard)
+			if !ValidateScopes([]string{scope}) {
+				t.Errorf("ValidateScopes rejected %q, but ResourceActions lists it as valid", scope)
+			}
+		}
+	}
+}

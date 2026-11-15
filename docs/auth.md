@@ -314,6 +314,9 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 | `tenant:write:*` | Modify tenant settings |
 | `tenant:delete:*` | Delete a tenant |
 | `tenant:admin:*` | Full administrative access to a tenant |
+| `tenant:member:read:*` | Read members of a tenant |
+| `tenant:member:write:*` | Invite and modify members of a tenant |
+| `tenant:member:delete:*` | Remove members of a tenant |
 
 ### Scope Matching
 
