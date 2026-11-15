@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/presentation/components/ui';
 import type { ParsedEndpoint, ParsedSchema } from '@/shared/utils/openApiParser';
 import { resolveRef, getTypeString } from '@/shared/utils/openApiParser';
 import { CodeBlock } from './CodeBlock';
@@ -12,12 +13,12 @@ interface EndpointCardProps {
   basePath: string;
 }
 
-const methodColors: Record<string, { bg: string; text: string }> = {
-  get: { bg: 'bg-success/20', text: 'text-success' },
-  post: { bg: 'bg-info/20', text: 'text-info' },
-  put: { bg: 'bg-warning/20', text: 'text-warning' },
-  delete: { bg: 'bg-error/20', text: 'text-error' },
-  patch: { bg: 'bg-purple-500/20', text: 'text-purple-400' },
+const methodColors: Record<string, string> = {
+  get: 'text-success',
+  post: 'text-primary',
+  put: 'text-warning',
+  patch: 'text-warning',
+  delete: 'text-error',
 };
 
 export const EndpointCard: React.FC<EndpointCardProps> = ({
@@ -27,7 +28,13 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
 }) => {
   const { t } = useTranslation('docs');
   const [isExpanded, setIsExpanded] = useState(false);
-  const colors = methodColors[endpoint.method] || methodColors.get;
+  const methodColor = methodColors[endpoint.method] || methodColors.get;
+
+  const authLabel = endpoint.security.includes('BearerAuth')
+    ? t('endpoint.auth.jwt')
+    : endpoint.security.includes('ApiKeyAuth')
+      ? t('endpoint.auth.key')
+      : t('endpoint.auth.none');
 
   // Generate curl example
   const generateCurlExample = (): string => {
@@ -35,10 +42,10 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
 
     if (endpoint.security.length > 0) {
       if (endpoint.security.includes('BearerAuth')) {
-        curl += ` \\\n  -H "Authorization: Bearer YOUR_TOKEN"`;
+        curl += ` \\\n  -H "Authorization: Bearer $TOKEN"`;
       }
       if (endpoint.security.includes('ApiKeyAuth')) {
-        curl += ` \\\n  -H "X-API-Key: YOUR_API_KEY"`;
+        curl += ` \\\n  -H "X-API-Key: $BC_KEY"`;
       }
     }
 
@@ -70,80 +77,50 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
   const successResponse = getSuccessResponseSchema();
 
   return (
-    <div className="rounded-lg border border-border bg-surface overflow-hidden">
-      {/* Header - always visible */}
+    <div className="overflow-hidden rounded-lg border border-border bg-surface">
       <button
+        type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full flex items-center gap-3 p-4 text-left hover:bg-surface-hover transition-colors"
+        aria-expanded={isExpanded}
+        className="flex w-full flex-wrap items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        {/* Method badge */}
-        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${colors.bg} ${colors.text}`}>
+        <span className={`w-12 shrink-0 font-mono text-xs font-semibold uppercase ${methodColor}`}>
           {endpoint.method}
         </span>
-
-        {/* Path */}
-        <span className="font-mono text-sm text-text-primary flex-1">
-          {endpoint.path}
-        </span>
-
-        {/* Security badges */}
-        {endpoint.security.length > 0 && (
-          <div className="flex items-center gap-1">
-            {endpoint.security.includes('BearerAuth') && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-warning/20 text-warning">
-                {t('endpoint.bearer')}
-              </span>
-            )}
-            {endpoint.security.includes('ApiKeyAuth') && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400">
-                {t('endpoint.apiKey')}
-              </span>
-            )}
-          </div>
+        <span className="break-all font-mono text-xs text-text-primary">{endpoint.path}</span>
+        <span className="min-w-[140px] flex-1 text-sm text-text-secondary">{endpoint.summary}</span>
+        <Badge>{authLabel}</Badge>
+        {isExpanded ? (
+          <ChevronUp className="size-4 shrink-0 text-text-muted" />
+        ) : (
+          <ChevronDown className="size-4 shrink-0 text-text-muted" />
         )}
-
-        {/* Expand icon */}
-        {isExpanded
-          ? <ChevronUp className="w-4 h-4 text-text-muted" />
-          : <ChevronDown className="w-4 h-4 text-text-muted" />
-        }
       </button>
 
-      {/* Summary */}
-      <div className="px-4 pb-3 -mt-1">
-        <p className="text-sm text-text-secondary">{endpoint.summary}</p>
-      </div>
-
-      {/* Expanded content */}
       {isExpanded && (
-        <div className="border-t border-border p-4 space-y-6">
-          {/* Description */}
+        <div className="flex flex-col gap-5 border-t border-border bg-background p-4">
           {endpoint.description && endpoint.description !== endpoint.summary && (
             <div>
-              <h4 className="text-sm font-medium text-text-primary mb-2">{t('endpoint.description')}</h4>
+              <h4 className="mb-1.5 text-sm font-medium text-text-primary">{t('endpoint.description')}</h4>
               <p className="text-sm text-text-secondary">{endpoint.description}</p>
             </div>
           )}
 
-          {/* Parameters */}
           {endpoint.parameters.length > 0 && (
             <div>
-              <h4 className="text-sm font-medium text-text-primary mb-2">{t('endpoint.parameters')}</h4>
-              <div className="space-y-2">
+              <h4 className="mb-1.5 text-sm font-medium text-text-primary">{t('endpoint.parameters')}</h4>
+              <div className="flex flex-col gap-1.5">
                 {endpoint.parameters.map((param) => (
-                  <div
-                    key={param.name}
-                    className="flex items-start gap-2 text-sm"
-                  >
+                  <div key={param.name} className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="font-mono text-text-primary">{param.name}</span>
-                    <span className="text-xs px-1 py-0.5 rounded bg-surface-hover text-text-secondary">
+                    <span className="rounded bg-surface-hover px-1 py-0.5 text-xs text-text-secondary">
                       {param.in}
                     </span>
                     <span className="text-text-muted">
                       {param.type || getTypeString(param.schema)}
                     </span>
                     {param.required && (
-                      <span className="text-xs px-1 py-0.5 rounded bg-error/20 text-error">
+                      <span className="rounded bg-error/15 px-1 py-0.5 text-xs text-error">
                         {t('endpoint.required')}
                       </span>
                     )}
@@ -156,57 +133,53 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
             </div>
           )}
 
-          {/* Request Body */}
           {requestSchema && (
             <div>
-              <h4 className="text-sm font-medium text-text-primary mb-2">
+              <h4 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-text-primary">
                 {t('endpoint.requestBody')}
                 {endpoint.requestBody?.required && (
-                  <span className="ml-2 text-xs px-1 py-0.5 rounded bg-error/20 text-error">
+                  <span className="rounded bg-error/15 px-1 py-0.5 text-xs text-error">
                     {t('endpoint.required')}
                   </span>
                 )}
               </h4>
-              <div className="p-3 rounded bg-background border border-border">
+              <div className="rounded-lg border border-border bg-surface p-3">
                 <SchemaViewer schema={requestSchema} schemas={schemas} />
               </div>
             </div>
           )}
 
-          {/* Response */}
           {successResponse && (
             <div>
-              <h4 className="text-sm font-medium text-text-primary mb-2">
+              <h4 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-text-primary">
                 {t('endpoint.response')}
-                <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-success/20 text-success">
+                <span className="rounded bg-success/15 px-1.5 py-0.5 text-xs text-success">
                   {successResponse.code}
                 </span>
               </h4>
-              <div className="p-3 rounded bg-background border border-border">
+              <div className="rounded-lg border border-border bg-surface p-3">
                 <SchemaViewer schema={successResponse.schema} schemas={schemas} />
               </div>
             </div>
           )}
 
-          {/* cURL Example */}
           <div>
-            <h4 className="text-sm font-medium text-text-primary mb-2">{t('endpoint.example')}</h4>
+            <h4 className="mb-1.5 text-sm font-medium text-text-primary">{t('endpoint.example')}</h4>
             <CodeBlock code={generateCurlExample()} language="bash" />
           </div>
 
-          {/* All Responses */}
           <div>
-            <h4 className="text-sm font-medium text-text-primary mb-2">{t('endpoint.responseCodes')}</h4>
-            <div className="space-y-1">
+            <h4 className="mb-1.5 text-sm font-medium text-text-primary">{t('endpoint.responseCodes')}</h4>
+            <div className="flex flex-col gap-1">
               {endpoint.responses.map((response) => (
                 <div key={response.code} className="flex items-center gap-2 text-sm">
                   <span
-                    className={`px-1.5 py-0.5 rounded text-xs font-mono ${
+                    className={`rounded px-1.5 py-0.5 font-mono text-xs ${
                       response.code.startsWith('2')
-                        ? 'bg-success/20 text-success'
+                        ? 'bg-success/15 text-success'
                         : response.code.startsWith('4')
-                        ? 'bg-warning/20 text-warning'
-                        : 'bg-error/20 text-error'
+                          ? 'bg-warning/15 text-warning'
+                          : 'bg-error/15 text-error'
                     }`}
                   >
                     {response.code}

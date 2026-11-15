@@ -1,137 +1,90 @@
-import { Home, ChevronUp, ChevronDown, Braces } from 'lucide-react';
-import React, { useState } from 'react';
+import { Braces, Home } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { GUIDES, API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { API_SECTIONS, GUIDES } from '@/shared/constants/docsNavigation';
 
 interface DocsSidebarProps {
   className?: string;
   onNavigate?: () => void;
 }
 
+const itemClass = (active: boolean): string =>
+  `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+    active
+      ? 'bg-primary/10 text-primary'
+      : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+  }`;
+
+const sectionTitleClass = 'px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-widest text-text-muted';
+
 export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavigate }) => {
+  const { t } = useTranslation('docs');
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation('docs');
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(
-    new Set(['guides', 'api'])
-  );
 
-  const toggleSection = (section: string) => {
-    const newExpanded = new Set(expandedSections);
-    if (newExpanded.has(section)) {
-      newExpanded.delete(section);
-    } else {
-      newExpanded.add(section);
-    }
-    setExpandedSections(newExpanded);
-  };
-
-  const handleNavigation = (path: string) => {
+  const go = (path: string) => {
     navigate(path);
     onNavigate?.();
   };
 
-  const isActive = (path: string) => {
-    return location.pathname === path || location.pathname.startsWith(path + '/');
-  };
+  const isActive = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
-    <nav className={`w-64 flex-shrink-0 overflow-y-auto ${className}`}>
-      <div className="p-4 space-y-6">
-        {/* Overview link */}
+    <nav aria-label={t('sidebar.label')} className={`flex w-full flex-col gap-1 ${className}`}>
+      <button
+        type="button"
+        onClick={() => go('/docs')}
+        className={itemClass(location.pathname === '/docs')}
+      >
+        <Home className="size-4" />
+        {t('sidebar.overview')}
+      </button>
+
+      <div className="mt-3">
+        <p className={sectionTitleClass}>{t('sidebar.guides')}</p>
+        <div className="flex flex-col gap-0.5">
+          {GUIDES.map((guide) => (
+            <button
+              key={guide.slug}
+              type="button"
+              onClick={() => go(`/docs/guides/${guide.slug}`)}
+              className={itemClass(isActive(`/docs/guides/${guide.slug}`))}
+            >
+              <span className="[&>svg]:size-4">{guide.icon}</span>
+              {t(`sidebar.guidesList.${guide.slug}`, guide.title)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3">
+        <p className={sectionTitleClass}>{t('sidebar.apiReference')}</p>
+        <div className="flex flex-col gap-0.5">
+          {API_SECTIONS.map((section) => (
+            <button
+              key={section.tag}
+              type="button"
+              onClick={() => go(`/docs/api/${encodeURIComponent(section.tag)}`)}
+              className={itemClass(isActive(`/docs/api/${encodeURIComponent(section.tag)}`))}
+            >
+              <span className="[&>svg]:size-4">{section.icon}</span>
+              {t(`sidebar.apiSections.${section.tag}`, section.title)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3">
         <button
-          onClick={() => handleNavigation('/docs')}
-          className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-            location.pathname === '/docs'
-              ? 'bg-primary/20 text-primary'
-              : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-          }`}
+          type="button"
+          onClick={() => go('/docs/schemas')}
+          className={itemClass(isActive('/docs/schemas'))}
         >
-          <Home className="w-5 h-5" />
-          {t('sidebar.overview')}
+          <Braces className="size-4" />
+          {t('sidebar.schemas')}
         </button>
-
-        {/* Guides Section */}
-        <div>
-          <button
-            onClick={() => toggleSection('guides')}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-text-muted uppercase tracking-wider hover:text-text-secondary"
-          >
-            <span>{t('sidebar.guides')}</span>
-            {expandedSections.has('guides')
-              ? <ChevronUp className="w-4 h-4" />
-              : <ChevronDown className="w-4 h-4" />
-            }
-          </button>
-
-          {expandedSections.has('guides') && (
-            <div className="mt-1 space-y-1">
-              {GUIDES.map((guide) => (
-                <button
-                  key={guide.slug}
-                  onClick={() => handleNavigation(`/docs/guides/${guide.slug}`)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
-                    isActive(`/docs/guides/${guide.slug}`)
-                      ? 'bg-primary/20 text-primary'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-                  }`}
-                >
-                  {guide.icon}
-                  {guide.title}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* API Reference Section */}
-        <div>
-          <button
-            onClick={() => toggleSection('api')}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-text-muted uppercase tracking-wider hover:text-text-secondary"
-          >
-            <span>{t('sidebar.apiReference')}</span>
-            {expandedSections.has('api')
-              ? <ChevronUp className="w-4 h-4" />
-              : <ChevronDown className="w-4 h-4" />
-            }
-          </button>
-
-          {expandedSections.has('api') && (
-            <div className="mt-1 space-y-1">
-              {API_SECTIONS.map((section) => (
-                <button
-                  key={section.tag}
-                  onClick={() => handleNavigation(`/docs/api/${encodeURIComponent(section.tag)}`)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
-                    isActive(`/docs/api/${encodeURIComponent(section.tag)}`)
-                      ? 'bg-primary/20 text-primary'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-                  }`}
-                >
-                  {section.icon}
-                  {section.title}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Schemas Section */}
-        <div>
-          <button
-            onClick={() => handleNavigation('/docs/schemas')}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              isActive('/docs/schemas')
-                ? 'bg-primary/20 text-primary'
-                : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
-            }`}
-          >
-            <Braces className="w-5 h-5" />
-            {t('sidebar.schemas')}
-          </button>
-        </div>
       </div>
     </nav>
   );

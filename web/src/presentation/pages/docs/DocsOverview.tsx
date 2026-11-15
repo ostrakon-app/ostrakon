@@ -1,123 +1,137 @@
-import { Rocket, BadgeCheck, Waves, Users2 } from 'lucide-react';
-import React from 'react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { GUIDES, API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { CodeBlock } from '@/presentation/components/features/docs';
+import { Tabs } from '@/presentation/components/ui';
+import { API_SECTIONS, GUIDES } from '@/shared/constants/docsNavigation';
+import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
+
+const QUICK_START_STEPS = ['account', 'trigger', 'event'] as const;
 
 export const DocsOverview: React.FC = () => {
-  const navigate = useNavigate();
   const { t } = useTranslation('docs');
+  const navigate = useNavigate();
+  const [language, setLanguage] = useState('curl');
+  const base = getApiBaseUrl();
+
+  const code = {
+    curl: {
+      language: 'bash',
+      value: `curl -X POST "${base}/triggers" \\
+  -H "X-API-Key: $BC_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name": "backup-done"}'`,
+    },
+    javascript: {
+      language: 'javascript',
+      value: `await fetch("${base}/triggers", {
+  method: "POST",
+  headers: { "X-API-Key": process.env.BC_KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "backup-done" }),
+});`,
+    },
+    python: {
+      language: 'python',
+      value: `import os, requests
+
+requests.post(
+    "${base}/triggers",
+    headers={"X-API-Key": os.environ["BC_KEY"]},
+    json={"name": "backup-done"},
+)`,
+    },
+  } as const;
+
+  const languageTabs = (Object.keys(code) as Array<keyof typeof code>).map((id) => ({
+    id,
+    label: id === 'curl' ? 'cURL' : id === 'javascript' ? 'JavaScript' : 'Python',
+    content: <CodeBlock code={code[id].value} language={code[id].language} />,
+  }));
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-text-primary mb-2">
-          {t('overview.title')}
-        </h1>
-        <p className="text-text-secondary text-lg">
-          {t('overview.subtitle')}
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('overview.title')}</h1>
+        <p className="mt-1 text-text-secondary">{t('overview.subtitle')}</p>
+      </header>
 
-      {/* Quick Start */}
-      <div className="p-6 rounded-lg bg-gradient-to-r from-primary/20 to-purple-500/20 border border-primary/30">
-        <h2 className="text-xl font-semibold text-text-primary mb-2">{t('overview.quickStart.title')}</h2>
-        <p className="text-text-secondary mb-4">
-          {t('overview.quickStart.description')}
-        </p>
-        <button
-          onClick={() => navigate('/docs/guides/getting-started')}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-text-primary rounded-lg hover:bg-primary/90 transition-colors"
-        >
-          <Rocket className="w-5 h-5" />
-          {t('overview.quickStart.button')}
-        </button>
-      </div>
+      {/* Quick start */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-text-primary">{t('overview.quickStart.title')}</h2>
+        <ol className="flex flex-col gap-4">
+          {QUICK_START_STEPS.map((step, index) => (
+            <li key={step} className="flex gap-3.5">
+              <span className="flex size-6 flex-none items-center justify-center rounded-full border border-border font-mono text-xs text-primary">
+                {index + 1}
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="text-sm font-semibold text-text-primary">
+                  {t(`overview.quickStart.steps.${step}.title`)}
+                </p>
+                <p className="text-sm text-text-secondary">
+                  {t(`overview.quickStart.steps.${step}.body`)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Tabs items={languageTabs} value={language} onValueChange={setLanguage} />
+      </section>
 
-      {/* Guides Section */}
-      <div>
-        <h2 className="text-xl font-semibold text-text-primary mb-4">{t('overview.guides')}</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Guides */}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold text-text-primary">{t('overview.guides')}</h2>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {GUIDES.map((guide) => (
             <button
               key={guide.slug}
+              type="button"
               onClick={() => navigate(`/docs/guides/${guide.slug}`)}
-              className="flex items-start gap-4 p-4 rounded-lg bg-surface border border-border hover:border-border-hover transition-colors text-left"
+              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <div className="p-2 rounded-lg bg-primary/20 text-primary">
-                {guide.icon}
-              </div>
-              <div>
-                <h3 className="font-medium text-text-primary">{guide.title}</h3>
-                <p className="text-sm text-text-muted mt-1">
+              <span className="text-primary [&>svg]:size-4">{guide.icon}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-text-primary">
+                  {t(`sidebar.guidesList.${guide.slug}`, guide.title)}
+                </span>
+                <span className="block text-xs text-text-secondary">
                   {t(`overview.guideDescriptions.${guide.slug}`, '')}
-                </p>
-              </div>
+                </span>
+              </span>
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* API Reference Section */}
-      <div>
-        <h2 className="text-xl font-semibold text-text-primary mb-4">{t('overview.apiReference')}</h2>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      {/* API reference */}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold text-text-primary">{t('overview.apiReference')}</h2>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {API_SECTIONS.map((section) => (
             <button
               key={section.tag}
+              type="button"
               onClick={() => navigate(`/docs/api/${encodeURIComponent(section.tag)}`)}
-              className="flex items-center gap-3 p-3 rounded-lg bg-surface border border-border hover:border-border-hover transition-colors text-left"
+              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span className="text-text-secondary">
-                {section.icon}
+              <span className="text-primary [&>svg]:size-4">{section.icon}</span>
+              <span className="min-w-0 flex-1 text-sm font-medium text-text-primary">
+                {t(`sidebar.apiSections.${section.tag}`, section.title)}
               </span>
-              <span className="text-sm font-medium text-text-secondary">{section.title}</span>
+              <ArrowRight className="size-4 text-text-muted" />
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Info Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-4 rounded-lg bg-surface border border-border">
-          <div className="flex items-center gap-2 mb-2">
-            <BadgeCheck className="w-4 h-4 text-success" />
-            <h3 className="font-medium text-text-primary">{t('overview.infoCards.authentication.title')}</h3>
-          </div>
-          <p className="text-sm text-text-muted">
-            {t('overview.infoCards.authentication.description')}
-          </p>
-        </div>
-
-        <div className="p-4 rounded-lg bg-surface border border-border">
-          <div className="flex items-center gap-2 mb-2">
-            <Waves className="w-4 h-4 text-info" />
-            <h3 className="font-medium text-text-primary">{t('overview.infoCards.realtime.title')}</h3>
-          </div>
-          <p className="text-sm text-text-muted">
-            {t('overview.infoCards.realtime.description')}
-          </p>
-        </div>
-
-        <div className="p-4 rounded-lg bg-surface border border-border">
-          <div className="flex items-center gap-2 mb-2">
-            <Users2 className="w-4 h-4 text-primary" />
-            <h3 className="font-medium text-text-primary">{t('overview.infoCards.multiTenant.title')}</h3>
-          </div>
-          <p className="text-sm text-text-muted">
-            {t('overview.infoCards.multiTenant.description')}
-          </p>
-        </div>
-      </div>
+      </section>
 
       {/* Base URL */}
-      <div className="p-4 rounded-lg bg-surface border border-border">
-        <h3 className="font-medium text-text-primary mb-2">{t('overview.baseUrl.title')}</h3>
-        <code className="text-sm text-primary bg-surface-hover px-2 py-1 rounded">
-          {t('overview.baseUrl.url')}
+      <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+        <h2 className="text-sm font-semibold text-text-primary">{t('overview.baseUrl.title')}</h2>
+        <code className="w-fit rounded-lg bg-background px-2 py-1 font-mono text-sm text-primary">
+          {base}
         </code>
-      </div>
+      </section>
     </div>
   );
 };

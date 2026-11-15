@@ -28,12 +28,12 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
   };
 
   const getTypeColor = (type: string): string => {
-    if (type.endsWith('[]')) return 'text-purple-400';
+    if (type.endsWith('[]')) return 'text-primary';
     if (type === 'string') return 'text-success';
     if (type === 'number' || type === 'integer') return 'text-warning';
     if (type === 'boolean') return 'text-info';
-    if (type === 'object') return 'text-pink-400';
-    return 'text-cyan-400'; // For referenced types
+    if (type === 'object') return 'text-text-secondary';
+    return 'text-primary'; // For referenced types
   };
 
   if (depth > 3) {
@@ -78,12 +78,19 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
                   {/* Expand button for refs */}
                   {refSchema && (
                     <button
+                      type="button"
                       onClick={() => toggleRef(prop.name)}
-                      className="text-text-muted hover:text-text-secondary transition-colors"
+                      aria-expanded={isExpanded}
+                      aria-label={
+                        isExpanded
+                          ? t('schema.collapseProperty', { name: prop.name })
+                          : t('schema.expandProperty', { name: prop.name })
+                      }
+                      className="text-text-muted transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {isExpanded
-                        ? <ChevronUp className="w-4 h-4" />
-                        : <ChevronDown className="w-4 h-4" />
+                        ? <ChevronUp className="size-4" />
+                        : <ChevronDown className="size-4" />
                       }
                     </button>
                   )}

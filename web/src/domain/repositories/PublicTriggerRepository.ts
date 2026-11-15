@@ -1,3 +1,4 @@
+import { TriggerEventsParams, TriggerEventsResponse } from '../entities/Event';
 import { StatsResponse } from '../entities/Stats';
 import {
   PublicTrigger,
@@ -11,5 +12,6 @@ export interface PublicTriggerRepository {
   getAll(params?: PublicTriggerListParams): Promise<PublicTriggerListResponse>;
   getById(id: string): Promise<PublicTrigger>;
   getStats(id: string, params?: StatsParams): Promise<StatsResponse>;
+  getEvents(id: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse>;
   createEvent(id: string, data?: CreateEventRequest): Promise<void>;
 }

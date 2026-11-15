@@ -1,62 +1,104 @@
-import { X, BookOpen } from 'lucide-react';
-import React, { useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { BookOpen, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Route, Routes } from 'react-router-dom';
 import { DocsSidebar } from '@/presentation/components/features/docs';
 import { ApiReferencePage } from './ApiReferencePage';
 import { DocsOverview } from './DocsOverview';
 import { GuidePage } from './GuidePage';
 import { SchemasPage } from './SchemasPage';
 
+const DESKTOP_QUERY = '(min-width: 768px)';
+
+const useIsDesktop = (): boolean => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : window.matchMedia(DESKTOP_QUERY).matches
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+
+    const mediaQuery = window.matchMedia(DESKTOP_QUERY);
+    const handleChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  return isDesktop;
+};
+
+// Docs content still comes from static guides + swagger.json. BEC-89 tracks the real docs source.
 export const DocsPage: React.FC = () => {
+  const { t } = useTranslation('docs');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const isDesktop = useIsDesktop();
+
+  const closeSidebar = () => setIsMobileSidebarOpen(false);
+
+  // Escape closes the mobile drawer.
+  useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeSidebar();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileSidebarOpen]);
+
+  // Off-canvas drawer: keep its links out of the tab order while hidden.
+  const sidebarHidden = !isDesktop && !isMobileSidebarOpen;
 
   return (
-    <div className="flex h-full overflow-hidden">
-        {/* Mobile sidebar toggle */}
-        <button
-          onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-          className="md:hidden fixed bottom-4 right-4 z-50 p-3 rounded-full bg-primary text-text-primary"
-        >
-          {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
-        </button>
+    <div className="flex min-h-full flex-col gap-6 md:flex-row md:gap-7">
+      {/* Mobile sidebar toggle */}
+      <button
+        type="button"
+        onClick={() => setIsMobileSidebarOpen((open) => !open)}
+        aria-label={isMobileSidebarOpen ? t('sidebar.close') : t('sidebar.open')}
+        aria-expanded={isMobileSidebarOpen}
+        aria-controls="docs-sidebar"
+        className="fixed bottom-4 right-4 z-50 flex size-11 items-center justify-center rounded-full border border-border bg-primary text-primary-fg transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
+      >
+        {isMobileSidebarOpen ? <X className="size-5" /> : <BookOpen className="size-5" />}
+      </button>
 
-        {/* Sidebar - fixed, scrollable independently */}
-        <aside
-          className={`
-            fixed md:sticky md:top-0 inset-y-0 left-0 z-40
-            transform transition-transform duration-200 ease-in-out
-            md:transform-none
-            ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-            bg-background
-            border-r border-border
-            h-full
-            pt-16 md:pt-0
-            overflow-y-auto
-            flex-shrink-0
-          `}
-        >
-          <DocsSidebar onNavigate={() => setIsMobileSidebarOpen(false)} />
-        </aside>
+      {/* Mobile overlay */}
+      {isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-background/80 md:hidden"
+          onClick={closeSidebar}
+          aria-hidden="true"
+        />
+      )}
 
-        {/* Mobile overlay */}
-        {isMobileSidebarOpen && (
-          <div
-            className="md:hidden fixed inset-0 bg-black/50 z-30"
-            onClick={() => setIsMobileSidebarOpen(false)}
-          />
-        )}
+      {/* Sidebar */}
+      <aside
+        id="docs-sidebar"
+        aria-hidden={sidebarHidden || undefined}
+        inert={sidebarHidden}
+        className={`fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto border-r border-border bg-background px-3 pt-16 transition-transform md:sticky md:top-0 md:z-auto md:h-[calc(100vh-4rem)] md:w-48 md:flex-none md:translate-x-0 md:border-r-0 md:bg-transparent md:px-0 md:pt-0 ${
+          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
+        <DocsSidebar onNavigate={closeSidebar} />
+      </aside>
 
-        {/* Main content - scrollable */}
-        <main className="flex-1 overflow-y-auto min-h-0">
-          <div className="max-w-4xl mx-auto p-6">
-            <Routes>
-              <Route index element={<DocsOverview />} />
-              <Route path="api/:tag" element={<ApiReferencePage />} />
-              <Route path="guides/:slug" element={<GuidePage />} />
-              <Route path="schemas" element={<SchemasPage />} />
-            </Routes>
-          </div>
-        </main>
+      {/* Content */}
+      <main className="min-w-0 flex-1 pb-10">
+        <div className="mx-auto w-full max-w-3xl">
+          <Routes>
+            <Route index element={<DocsOverview />} />
+            <Route path="api/:tag" element={<ApiReferencePage />} />
+            <Route path="guides/:slug" element={<GuidePage />} />
+            <Route path="schemas" element={<SchemasPage />} />
+          </Routes>
+        </div>
+      </main>
     </div>
   );
 };

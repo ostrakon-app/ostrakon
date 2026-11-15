@@ -1,0 +1,181 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import '@/shared/i18n';
+import type { TriggerEventsResponse } from '@/domain/entities/Event';
+import type { StatsResponse } from '@/domain/entities/Stats';
+import type { PublicTrigger } from '@/domain/entities/Trigger';
+import { PublicTriggerDetailsPage } from '../PublicTriggerDetailsPage';
+import { summarizeEventMetadata } from '../publicTriggerMetadata';
+
+const mocks = vi.hoisted(() => ({
+  usePublicTrigger: vi.fn(),
+  usePublicTriggerStats: vi.fn(),
+  usePublicTriggerEvents: vi.fn(),
+  mutateAsync: vi.fn(),
+}));
+
+vi.mock('@/presentation/hooks/usePublicTriggers', () => ({
+  usePublicTrigger: mocks.usePublicTrigger,
+  usePublicTriggerStats: mocks.usePublicTriggerStats,
+  usePublicTriggerEvents: mocks.usePublicTriggerEvents,
+  useCreatePublicEvent: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+}));
+
+vi.mock('@/presentation/hooks/useSSE', () => ({
+  useSSEPublicTriggerEvents: () => ({ connectionState: 'disconnected', lastHeartbeat: null }),
+}));
+
+vi.mock('@/presentation/components/ui/charts', () => ({
+  Bars: () => <div data-testid="bar-chart" />,
+  LineChart: () => <div data-testid="line-chart" />,
+}));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const trigger: PublicTrigger = {
+  id: 'trigger-1',
+  name: 'Global Clicker',
+  color: '#3b82f6',
+  description: 'A global counter anyone can increment.',
+  allowPublicEvents: true,
+  eventMode: 'both',
+  maxBatchSize: null,
+  totalEvents: 1234,
+};
+
+const stats: StatsResponse = {
+  triggerId: 'trigger-1',
+  total: 42,
+  from: 'now-24h',
+  to: '',
+  buckets: [
+    { time: '2026-01-01T00:00:00Z', count: 10 },
+    { time: '2026-01-01T01:00:00Z', count: 32 },
+  ],
+};
+
+const events: TriggerEventsResponse = {
+  triggerId: 'trigger-1',
+  events: [
+    {
+      time: '2026-01-01T00:00:00Z',
+      triggerId: 'trigger-1',
+      metadata: { host: 'sekai', _source_ip: '10.0.0.1' },
+    },
+  ],
+  nextCursor: null,
+  hasMore: false,
+};
+
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={['/explore/trigger-1']}>
+      <Routes>
+        <Route path="/explore/:id" element={<PublicTriggerDetailsPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+describe('PublicTriggerDetailsPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.usePublicTrigger.mockReturnValue({
+      data: trigger,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    mocks.usePublicTriggerStats.mockReturnValue({ data: stats, isLoading: false });
+    mocks.usePublicTriggerEvents.mockReturnValue({ data: events });
+  });
+
+  it('renders the public hero, badges, KPIs and recent events', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Global Clicker' })).toBeInTheDocument();
+    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByText('Open')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /fire event/i })).toBeInTheDocument();
+    expect(screen.getByText('Recent events')).toBeInTheDocument();
+    expect(screen.getByText('System metadata is hidden')).toBeInTheDocument();
+    expect(screen.getByText('host=sekai')).toBeInTheDocument();
+    expect(screen.queryByText(/10\.0\.0\.1/)).not.toBeInTheDocument();
+    expect(screen.getByText('No API key needed for public triggers.')).toBeInTheDocument();
+  });
+
+  it('shows the read-only notice when public events are disabled', () => {
+    mocks.usePublicTrigger.mockReturnValue({
+      data: { ...trigger, allowPublicEvents: false },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Read-only')).toBeInTheDocument();
+    expect(screen.getByText('Only the owner can fire events')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /fire event/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the error state and retries the trigger query', () => {
+    const refetch = vi.fn();
+    mocks.usePublicTrigger.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Trigger not found')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the not-found state when the trigger does not exist', () => {
+    mocks.usePublicTrigger.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Trigger not found')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /go back/i })).toBeInTheDocument();
+  });
+
+  it('shows a skeleton while the trigger loads', () => {
+    mocks.usePublicTrigger.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByTestId('public-trigger-skeleton')).toBeInTheDocument();
+  });
+});
+
+describe('summarizeEventMetadata', () => {
+  it('drops system metadata keys prefixed with an underscore', () => {
+    expect(
+      summarizeEventMetadata({
+        host: 'sekai',
+        status: 'ok',
+        _source_ip: '10.0.0.1',
+        _user_agent: 'curl',
+      })
+    ).toBe('host=sekai · status=ok');
+  });
+
+  it('returns a dash when only private metadata is present', () => {
+    expect(summarizeEventMetadata({ _source_ip: '10.0.0.1' })).toBe('—');
+  });
+});

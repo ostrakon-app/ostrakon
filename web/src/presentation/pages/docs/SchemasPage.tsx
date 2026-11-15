@@ -1,11 +1,47 @@
-import { AlertCircle, Search, Braces, Zap, Activity, Building2, KeyRound, ChevronUp, ChevronDown, SearchX } from 'lucide-react';
+import { Activity, Braces, Building2, ChevronDown, ChevronUp, KeyRound, Search, SearchX, Zap } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SchemaViewer } from '@/presentation/components/features/docs';
-import { Spinner } from '@/presentation/components/ui';
-import { loadOpenAPISpec, type ParsedSpec, type ParsedSchema } from '@/shared/utils/openApiParser';
+import { Badge, ErrorState, Skeleton } from '@/presentation/components/ui';
+import { loadOpenAPISpec, type ParsedSchema, type ParsedSpec } from '@/shared/utils/openApiParser';
 
 type SchemaEntry = [string, ParsedSchema];
+type CategoryKey = 'authentication' | 'triggers' | 'events' | 'tenants' | 'apiKeys' | 'other';
+
+const CATEGORY_ORDER: CategoryKey[] = ['authentication', 'triggers', 'events', 'tenants', 'apiKeys', 'other'];
+
+const categorize = (name: string): CategoryKey => {
+  const lower = name.toLowerCase();
+
+  if (
+    lower.includes('login') ||
+    lower.includes('auth') ||
+    lower.includes('account') ||
+    lower.includes('logout') ||
+    lower.includes('register') ||
+    lower.includes('refresh') ||
+    lower.includes('rotate')
+  ) {
+    return 'authentication';
+  }
+  if (lower.includes('trigger') || lower.includes('access')) return 'triggers';
+  if (lower.includes('event') || lower.includes('stats') || lower.includes('bucket')) return 'events';
+  if (lower.includes('tenant') || lower.includes('member') || lower.includes('invitation')) return 'tenants';
+  if (lower.includes('key') || lower.includes('apikey')) return 'apiKeys';
+  return 'other';
+};
+
+const categoryIcon = (category: CategoryKey): React.ReactNode => {
+  const icons: Record<CategoryKey, React.ReactNode> = {
+    authentication: <KeyRound className="size-4 text-text-muted" />,
+    triggers: <Zap className="size-4 text-text-muted" />,
+    events: <Activity className="size-4 text-text-muted" />,
+    tenants: <Building2 className="size-4 text-text-muted" />,
+    apiKeys: <KeyRound className="size-4 text-text-muted" />,
+    other: <Braces className="size-4 text-text-muted" />,
+  };
+  return icons[category];
+};
 
 export const SchemasPage: React.FC = () => {
   const { t } = useTranslation('docs');
@@ -23,31 +59,32 @@ export const SchemasPage: React.FC = () => {
   }, []);
 
   const toggleSchema = (name: string) => {
-    const newExpanded = new Set(expandedSchemas);
-    if (newExpanded.has(name)) {
-      newExpanded.delete(name);
-    } else {
-      newExpanded.add(name);
-    }
-    setExpandedSchemas(newExpanded);
+    setExpandedSchemas((current) => {
+      const next = new Set(current);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next;
+    });
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Spinner size="lg" />
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} className="h-12 w-full rounded-lg" />
+        ))}
       </div>
     );
   }
 
   if (error || !spec) {
-    return (
-      <div className="text-center py-12">
-        <AlertCircle className="w-8 h-8 text-error mb-4" />
-        <h2 className="text-xl font-semibold text-text-primary mb-2">{t('schema.errorLoading')}</h2>
-        <p className="text-text-secondary">{error}</p>
-      </div>
-    );
+    return <ErrorState title={t('schema.errorLoading')} description={error ?? undefined} />;
   }
 
   const schemas: SchemaEntry[] = Array.from(spec.schemas.entries());
@@ -55,142 +92,97 @@ export const SchemasPage: React.FC = () => {
     name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // Group schemas by category
-  const groupedSchemas = groupSchemasByCategory(filteredSchemas, t);
+  const groupedSchemas: Record<CategoryKey, SchemaEntry[]> = {
+    authentication: [],
+    triggers: [],
+    events: [],
+    tenants: [],
+    apiKeys: [],
+    other: [],
+  };
+
+  for (const entry of filteredSchemas) {
+    groupedSchemas[categorize(entry[0])].push(entry);
+  }
+
+  const visibleGroups = CATEGORY_ORDER.filter((category) => groupedSchemas[category].length > 0);
 
   return (
-    <div className="space-y-6">
-      {/* Sticky Header with Search */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-6 px-6 py-4 -mt-6 border-b border-border space-y-4">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-text-primary mb-1">{t('schema.title')}</h1>
-          <p className="text-text-secondary text-sm">
-            {t('schema.subtitle')}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('schema.title')}</h1>
+          <p className="text-text-secondary">{t('schema.subtitle')}</p>
         </div>
 
-        {/* Search */}
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
           <input
-            type="text"
-            placeholder="{t('schema.searchPlaceholder')}"
+            type="search"
+            aria-label={t('schema.searchPlaceholder')}
+            placeholder={t('schema.searchPlaceholder')}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-surface border border-border rounded-lg text-text-primary placeholder-text-muted focus:outline-none focus:border-primary/50"
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
 
-        {/* Stats */}
-        <div className="flex items-center gap-4 text-sm text-text-muted">
-          <span>{t('schema.totalSchemas', { count: schemas.length })}</span>
-          {searchQuery && <span>• {t('schema.matching', { count: filteredSchemas.length })}</span>}
-        </div>
-      </div>
+        <p className="text-xs text-text-muted">
+          {t('schema.totalSchemas', { count: schemas.length })}
+          {searchQuery && ` · ${t('schema.matching', { count: filteredSchemas.length })}`}
+        </p>
+      </header>
 
-      {/* Schema Groups */}
-      <div className="space-y-8">
-        {Object.entries(groupedSchemas).map(([category, categorySchemas]) => (
-          <div key={category}>
-            <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-              {getCategoryIcon(category)}
-              {category}
-              <span className="text-sm font-normal text-text-muted">
-                ({categorySchemas.length})
-              </span>
-            </h2>
+      {visibleGroups.map((category) => (
+        <section key={category} className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-text-primary">
+            {categoryIcon(category)}
+            {t(`schema.categories.${category}`)}
+            <span className="text-xs font-normal text-text-muted">
+              ({groupedSchemas[category].length})
+            </span>
+          </h2>
 
-            <div className="space-y-3">
-              {categorySchemas.map(([name, schema]) => (
-                <div
-                  key={name}
-                  className="rounded-lg border border-border bg-surface overflow-hidden"
-                >
+          <div className="flex flex-col gap-2">
+            {groupedSchemas[category].map(([name, schema]) => {
+              const expanded = expandedSchemas.has(name);
+              return (
+                <div key={name} className="overflow-hidden rounded-lg border border-border bg-surface">
                   <button
+                    type="button"
                     onClick={() => toggleSchema(name)}
-                    className="w-full flex items-center justify-between p-4 text-left hover:bg-surface-hover transition-colors"
+                    aria-expanded={expanded}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm text-primary">{name}</span>
-                      <span className="text-xs px-1.5 py-0.5 rounded bg-surface-hover text-text-secondary">
-                        {t('schema.properties', { count: schema.properties.length })}
-                      </span>
-                    </div>
-                    {expandedSchemas.has(name) ? <ChevronUp className="w-4 h-4 text-text-muted" /> : <ChevronDown className="w-4 h-4 text-text-muted" />}
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="truncate font-mono text-sm text-primary">{name}</span>
+                      <Badge>{t('schema.properties', { count: schema.properties.length })}</Badge>
+                    </span>
+                    {expanded ? (
+                      <ChevronUp className="size-4 shrink-0 text-text-muted" />
+                    ) : (
+                      <ChevronDown className="size-4 shrink-0 text-text-muted" />
+                    )}
                   </button>
 
-                  {expandedSchemas.has(name) && (
-                    <div className="border-t border-border p-4">
+                  {expanded && (
+                    <div className="border-t border-border bg-background p-3">
                       <SchemaViewer schema={schema} schemas={spec.schemas} />
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </section>
+      ))}
 
       {filteredSchemas.length === 0 && (
-        <div className="text-center py-12">
-          <SearchX className="w-8 h-8 text-text-muted mb-4" />
+        <div className="flex flex-col items-center gap-2 py-12 text-center">
+          <SearchX className="size-8 text-text-muted" />
           <p className="text-text-secondary">{t('schema.noMatch', { query: searchQuery })}</p>
         </div>
       )}
     </div>
   );
 };
-
-function groupSchemasByCategory(schemas: SchemaEntry[], t: (key: string) => string): Record<string, SchemaEntry[]> {
-  const catAuth = t('schema.categories.authentication');
-  const catTriggers = t('schema.categories.triggers');
-  const catEvents = t('schema.categories.events');
-  const catTenants = t('schema.categories.tenants');
-  const catApiKeys = t('schema.categories.apiKeys');
-  const catOther = t('schema.categories.other');
-
-  const groups: Record<string, SchemaEntry[]> = {
-    [catAuth]: [],
-    [catTriggers]: [],
-    [catEvents]: [],
-    [catTenants]: [],
-    [catApiKeys]: [],
-    [catOther]: [],
-  };
-
-  for (const entry of schemas) {
-    const [name] = entry;
-    const lowerName = name.toLowerCase();
-
-    if (lowerName.includes('login') || lowerName.includes('auth') || lowerName.includes('account') || lowerName.includes('logout') || lowerName.includes('register') || lowerName.includes('refresh') || lowerName.includes('rotate')) {
-      groups[catAuth].push(entry);
-    } else if (lowerName.includes('trigger') || lowerName.includes('access')) {
-      groups[catTriggers].push(entry);
-    } else if (lowerName.includes('event') || lowerName.includes('stats') || lowerName.includes('bucket')) {
-      groups[catEvents].push(entry);
-    } else if (lowerName.includes('tenant') || lowerName.includes('member') || lowerName.includes('invitation')) {
-      groups[catTenants].push(entry);
-    } else if (lowerName.includes('key') || lowerName.includes('apikey')) {
-      groups[catApiKeys].push(entry);
-    } else {
-      groups[catOther].push(entry);
-    }
-  }
-
-  // Remove empty groups
-  return Object.fromEntries(
-    Object.entries(groups).filter(([, items]) => items.length > 0)
-  );
-}
-
-function getCategoryIcon(category: string): React.ReactNode {
-  const icons: Record<string, React.ReactNode> = {
-    'Authentication': <KeyRound className="w-4 h-4 text-text-muted" />,
-    'Triggers': <Zap className="w-4 h-4 text-text-muted" />,
-    'Events': <Activity className="w-4 h-4 text-text-muted" />,
-    'Tenants': <Building2 className="w-4 h-4 text-text-muted" />,
-    'API Keys': <KeyRound className="w-4 h-4 text-text-muted" />,
-    'Other': <Braces className="w-4 h-4 text-text-muted" />,
-  };
-  return icons[category] || <Braces className="w-4 h-4 text-text-muted" />;
-}

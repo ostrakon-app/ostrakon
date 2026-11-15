@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, InfiniteData } from '@tanstack/react-query';
+import { TriggerEventsParams } from '../../domain/entities/Event';
 import { StatsResponse } from '../../domain/entities/Stats';
 import { PublicTriggerListParams, CreateEventRequest, PublicTriggerWithStats } from '../../domain/entities/Trigger';
 import { StatsParams } from '../../domain/repositories/EventRepository';
@@ -10,6 +11,7 @@ import { PublicTriggersWithPagination,
   createPublicEventUseCase } from '../../shared/useCases/publicTriggers';
 
 export const PUBLIC_TRIGGERS_QUERY_KEY = ['publicTriggers'];
+export const PUBLIC_TRIGGER_EVENTS_QUERY_KEY = ['publicTriggerEvents'];
 
 const DEFAULT_LIMIT = 20;
 
@@ -57,6 +59,14 @@ export function usePublicTriggerStats(id: string, params?: StatsParams) {
   return useQuery({
     queryKey: ['publicTriggerStats', id, params],
     queryFn: () => getStats(id, params),
+    enabled: !!id,
+  });
+}
+
+export function usePublicTriggerEvents(id: string, params?: TriggerEventsParams) {
+  return useQuery({
+    queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, id, params],
+    queryFn: () => publicTriggerRepository.getEvents(id, params),
     enabled: !!id,
   });
 }
@@ -122,6 +132,9 @@ export function useCreatePublicEvent() {
       }
     },
 
-    // No onSuccess needed - optimistic update is already applied
+    // The SSE stream may be disconnected: refetch the authoritative recent list.
+    onSuccess: (_data, { triggerId }) => {
+      queryClient.invalidateQueries({ queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, triggerId] });
+    },
   });
 }

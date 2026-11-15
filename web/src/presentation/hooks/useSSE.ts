@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, useCallback, useId } from 'react';
-
-const debug = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
 import { useQueryClient, InfiniteData } from '@tanstack/react-query';
+import { useEffect, useRef, useState, useCallback, useId } from 'react';
+import { TriggerEventsResponse } from '../../domain/entities/Event';
+import { Group } from '../../domain/entities/Group';
 import {
   SSEConnectionState,
   SSEEventData,
@@ -10,7 +10,6 @@ import {
   SSEConnectedData,
   TriggerEvent,
 } from '../../domain/entities/SSEEvent';
-import { Group } from '../../domain/entities/Group';
 import { StatsResponse } from '../../domain/entities/Stats';
 import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
@@ -18,8 +17,10 @@ import { useAuthStore } from '../stores/authStore';
 import { useSSEStatusStore } from '../stores/sseStatusStore';
 import { useDebouncedInvalidation } from './useDebouncedInvalidation';
 import { GROUPS_QUERY_KEY } from './useGroups';
-import { PUBLIC_TRIGGERS_QUERY_KEY } from './usePublicTriggers';
+import { PUBLIC_TRIGGERS_QUERY_KEY, PUBLIC_TRIGGER_EVENTS_QUERY_KEY } from './usePublicTriggers';
 import { TRIGGERS_QUERY_KEY } from './useTriggers';
+
+const debug = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
 
 // Define the type locally if not available elsewhere
 interface PublicTriggersWithPagination {
@@ -461,6 +462,20 @@ export function useSSEPublicTriggerEvents(
       queryClient.setQueriesData<StatsResponse>(
         { queryKey: ['publicTriggerStats', event.triggerId] },
         (old) => (old ? { ...old, total: old.total + 1 } : old)
+      );
+
+      // Keep the recent-events card live: prepend the streamed event.
+      queryClient.setQueriesData<TriggerEventsResponse>(
+        { queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, event.triggerId] },
+        (old) => {
+          if (!old) return old;
+          const nextEvent = {
+            time: event.eventTime,
+            triggerId: event.triggerId,
+            metadata: event.metadata,
+          };
+          return { ...old, events: [nextEvent, ...old.events].slice(0, 50) };
+        }
       );
 
       queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(

@@ -1,6 +1,7 @@
 import { Copy, Check } from 'lucide-react';
 import { Highlight, themes } from 'prism-react-renderer';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useThemeStore } from '@/presentation/stores/themeStore';
 
 interface CodeBlockProps {
@@ -19,13 +20,28 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   showLineNumbers = false,
 }) => {
   const [copied, setCopied] = useState(false);
+  const { t } = useTranslation('docs');
   const themeId = useThemeStore((state) => state.themeId);
   const prismTheme = themeId === 'light' ? themes.github : themes.nightOwl;
+  const resetTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (resetTimer.current !== null) {
+      window.clearTimeout(resetTimer.current);
+    }
+  }, []);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      if (resetTimer.current !== null) {
+        window.clearTimeout(resetTimer.current);
+      }
+      resetTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard can be unavailable (insecure context) or denied by the user.
+    }
   };
 
   // Map common language aliases
@@ -40,23 +56,25 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   const normalizedLanguage = languageMap[language] || language;
 
   return (
-    <div className="bg-surface border border-border rounded-xl overflow-hidden">
+    <div className="overflow-hidden rounded-lg border border-border bg-surface">
       {(title || showCopy) && (
-        <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface-hover">
-          <span className="text-xs font-mono text-text-muted truncate">
+        <div className="flex items-center justify-between border-b border-border bg-surface-hover px-4 py-2">
+          <span className="truncate font-mono text-xs text-text-muted">
             {title ?? normalizedLanguage}
           </span>
           {showCopy && (
             <button
               onClick={handleCopy}
-              aria-label={copied ? 'Copied' : 'Copy code'}
-              className="flex items-center gap-1.5 text-xs text-text-secondary hover:text-text-primary transition-colors ml-4"
+              aria-label={copied ? t('code.copied') : t('code.copyAria')}
+              className="ml-4 flex items-center gap-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {copied
-                ? <Check className="w-4 h-4" />
-                : <Copy className="w-4 h-4" />
+                ? <Check className="size-4" />
+                : <Copy className="size-4" />
               }
-              <span className={copied ? 'text-success' : ''}>{copied ? 'Copied' : 'Copy'}</span>
+              <span className={copied ? 'text-success' : ''}>
+                {copied ? t('code.copied') : t('code.copy')}
+              </span>
             </button>
           )}
         </div>

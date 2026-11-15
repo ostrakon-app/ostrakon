@@ -1,11 +1,10 @@
-import { AlertCircle, SearchX } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { EndpointCard } from '@/presentation/components/features/docs';
-import { Spinner } from '@/presentation/components/ui';
+import { Badge, ErrorState, NotFound, Skeleton } from '@/presentation/components/ui';
 import { API_SECTIONS } from '@/shared/constants/docsNavigation';
-import { loadOpenAPISpec, type ParsedSpec, type ParsedEndpoint } from '@/shared/utils/openApiParser';
+import { loadOpenAPISpec, type ParsedSpec } from '@/shared/utils/openApiParser';
 
 export const ApiReferencePage: React.FC = () => {
   const { tag } = useParams<{ tag: string }>();
@@ -24,114 +23,71 @@ export const ApiReferencePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Spinner size="lg" />
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-80" />
+        {Array.from({ length: 5 }).map((_, index) => (
+          <Skeleton key={index} className="h-12 w-full rounded-lg" />
+        ))}
       </div>
     );
   }
 
   if (error) {
-    return (
-      <div className="text-center py-12">
-        <AlertCircle className="w-8 h-8 text-error mb-4" />
-        <h2 className="text-xl font-semibold text-text-primary mb-2">{t('api.errorLoading')}</h2>
-        <p className="text-text-secondary">{error}</p>
-      </div>
-    );
+    return <ErrorState title={t('api.errorLoading')} description={error} />;
   }
 
   if (!spec || !tag) {
     return (
-      <div className="text-center py-12">
-        <h2 className="text-xl font-semibold text-text-primary">{t('api.selectSection')}</h2>
-      </div>
+      <NotFound
+        title={t('api.selectSection')}
+        onBack={() => navigate('/docs')}
+        backLabel={t('api.noEndpoints.backLink')}
+      />
     );
   }
 
   const decodedTag = decodeURIComponent(tag);
   const endpoints = spec.endpointsByTag.get(decodedTag) || [];
-  const section = API_SECTIONS.find((s) => s.tag === decodedTag);
+  const section = API_SECTIONS.find((entry) => entry.tag === decodedTag);
 
   if (endpoints.length === 0) {
     return (
-      <div className="text-center py-12">
-        <SearchX className="w-8 h-8 text-text-muted mb-4" />
-        <h2 className="text-xl font-semibold text-text-primary mb-2">{t('api.noEndpoints.title')}</h2>
-        <p className="text-text-secondary">{t('api.noEndpoints.description', { tag: decodedTag })}</p>
-        <button
-          onClick={() => navigate('/docs')}
-          className="mt-4 text-primary hover:underline"
-        >
-          {t('api.noEndpoints.backLink')}
-        </button>
-      </div>
+      <NotFound
+        title={t('api.noEndpoints.title')}
+        description={t('api.noEndpoints.description', { tag: decodedTag })}
+        onBack={() => navigate('/docs')}
+        backLabel={t('api.noEndpoints.backLink')}
+      />
     );
   }
 
-  // Group endpoints by path prefix for better organization
-  const groupedEndpoints = groupEndpointsByPath(endpoints);
-
   return (
-    <div className="space-y-6">
-      {/* Sticky Header */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-6 px-6 py-4 -mt-6 border-b border-border">
-        <div className="flex items-center gap-3 mb-1">
-          {section && (
-            <span className="text-primary">
-              {section.icon}
-            </span>
-          )}
-          <h1 className="text-2xl font-bold text-text-primary">
-            {section?.title || decodedTag}
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+            {section ? t(`sidebar.apiSections.${section.tag}`, section.title) : decodedTag}
           </h1>
-          <span className="text-sm px-2 py-0.5 rounded bg-surface-hover text-text-secondary">
-            {t('api.endpointCount', { count: endpoints.length })}
-          </span>
+          <Badge>{t('api.endpointCount', { count: endpoints.length })}</Badge>
         </div>
-        <p className="text-text-secondary text-sm">
-          {t(`api.tagDescriptions.${decodedTag}`, { defaultValue: t('api.endpointsFor', { tag: decodedTag }) })}
+        <p className="text-text-secondary">
+          {t(`api.tagDescriptions.${decodedTag}`, {
+            defaultValue: t('api.endpointsFor', { tag: decodedTag }),
+          })}
         </p>
-      </div>
+      </header>
 
-      {/* Endpoints */}
-      <div className="space-y-4">
-        {Object.entries(groupedEndpoints).map(([group, groupEndpoints]) => (
-          <div key={group}>
-            {Object.keys(groupedEndpoints).length > 1 && (
-              <h2 className="text-sm font-medium text-text-muted uppercase tracking-wider mb-3">
-                {group}
-              </h2>
-            )}
-            <div className="space-y-3">
-              {groupEndpoints.map((endpoint) => (
-                <EndpointCard
-                  key={endpoint.id}
-                  endpoint={endpoint}
-                  schemas={spec.schemas}
-                  basePath={spec.basePath}
-                />
-              ))}
-            </div>
-          </div>
+      <div className="flex flex-col gap-2">
+        {endpoints.map((endpoint) => (
+          <EndpointCard
+            key={endpoint.id}
+            endpoint={endpoint}
+            schemas={spec.schemas}
+            basePath={spec.basePath}
+          />
         ))}
       </div>
     </div>
   );
 };
-
-function groupEndpointsByPath(endpoints: ParsedEndpoint[]): Record<string, ParsedEndpoint[]> {
-  const groups: Record<string, ParsedEndpoint[]> = {};
-
-  for (const endpoint of endpoints) {
-    // Extract the first two path segments as the group
-    const pathParts = endpoint.path.split('/').filter(Boolean);
-    const group = pathParts.slice(0, 2).join('/');
-
-    if (!groups[group]) {
-      groups[group] = [];
-    }
-    groups[group].push(endpoint);
-  }
-
-  return groups;
-}

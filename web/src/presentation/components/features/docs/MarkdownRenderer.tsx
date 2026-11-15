@@ -14,46 +14,46 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
       components={{
         // Headings
         h1: ({ children }) => (
-          <h1 className="text-3xl font-bold text-text-primary mt-8 mb-4 first:mt-0">
+          <h1 className="mb-3 mt-0 text-2xl font-bold tracking-tight text-text-primary">
             {children}
           </h1>
         ),
         h2: ({ children }) => (
-          <h2 className="text-2xl font-bold text-text-primary mt-8 mb-3 pb-2 border-b border-border">
+          <h2 className="mb-2 mt-6 text-base font-semibold text-text-primary">
             {children}
           </h2>
         ),
         h3: ({ children }) => (
-          <h3 className="text-xl font-semibold text-text-primary mt-6 mb-2">
+          <h3 className="mb-1.5 mt-4 text-sm font-semibold text-text-primary">
             {children}
           </h3>
         ),
         h4: ({ children }) => (
-          <h4 className="text-lg font-semibold text-text-primary mt-4 mb-2">
+          <h4 className="mb-1 mt-3 text-sm font-medium text-text-primary">
             {children}
           </h4>
         ),
 
         // Paragraphs
         p: ({ children }) => (
-          <p className="text-text-secondary leading-relaxed mb-4">
+          <p className="mb-3 text-sm leading-relaxed text-text-secondary">
             {children}
           </p>
         ),
 
         // Lists
         ul: ({ children }) => (
-          <ul className="list-disc list-outside text-text-secondary mb-4 space-y-1 ml-6">
+          <ul className="mb-3 ml-5 list-disc space-y-1 text-sm text-text-secondary">
             {children}
           </ul>
         ),
         ol: ({ children }) => (
-          <ol className="list-decimal list-outside text-text-secondary mb-4 space-y-1 ml-6">
+          <ol className="mb-3 ml-5 list-decimal space-y-1 text-sm text-text-secondary">
             {children}
           </ol>
         ),
         li: ({ children }) => (
-          <li className="text-text-secondary pl-1">
+          <li className="pl-1">
             {children}
           </li>
         ),
@@ -78,7 +78,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           if (isInline) {
             return (
               <code
-                className="bg-primary/15 text-primary px-1.5 py-0.5 rounded text-sm font-mono font-medium"
+                className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs text-primary"
                 {...props}
               >
                 {children}
@@ -96,27 +96,27 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
 
         // Block elements
         pre: ({ children }) => (
-          <div className="mb-4">
+          <div className="mb-3">
             {children}
           </div>
         ),
 
         blockquote: ({ children }) => (
-          <blockquote className="border-l-4 border-primary/50 pl-4 py-1 my-4 bg-primary/5 rounded-r">
+          <blockquote className="mb-3 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 [&_p]:mb-0 [&_p]:text-warning">
             {children}
           </blockquote>
         ),
 
         // Tables
         table: ({ children }) => (
-          <div className="overflow-x-auto mb-4">
+          <div className="mb-3 overflow-x-auto rounded-lg border border-border">
             <table className="w-full border-collapse">
               {children}
             </table>
           </div>
         ),
         thead: ({ children }) => (
-          <thead className="bg-surface-hover border-b border-border">
+          <thead className="bg-surface-hover">
             {children}
           </thead>
         ),
@@ -126,24 +126,24 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </tbody>
         ),
         tr: ({ children }) => (
-          <tr className="hover:bg-surface-hover">
+          <tr className="transition-colors hover:bg-surface-hover">
             {children}
           </tr>
         ),
         th: ({ children }) => (
-          <th className="px-4 py-2 text-left text-sm font-semibold text-text-primary">
+          <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-text-muted">
             {children}
           </th>
         ),
         td: ({ children }) => (
-          <td className="px-4 py-2 text-sm text-text-secondary">
+          <td className="px-3 py-2 text-sm text-text-secondary">
             {children}
           </td>
         ),
 
         // Horizontal rule
         hr: () => (
-          <hr className="border-border my-8" />
+          <hr className="my-6 border-border" />
         ),
 
         // Strong and emphasis
@@ -153,7 +153,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </strong>
         ),
         em: ({ children }) => (
-          <em className="italic text-text-primary">
+          <em className="italic">
             {children}
           </em>
         ),
@@ -163,7 +163,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           <img
             src={src}
             alt={alt}
-            className="max-w-full h-auto rounded-lg my-4"
+            className="my-3 h-auto max-w-full rounded-lg"
             loading="lazy"
           />
         ),

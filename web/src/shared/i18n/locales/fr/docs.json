@@ -1,45 +1,69 @@
 {
-  "overview": {
-    "title": "Documentation BeCounted",
-    "subtitle": "Service de tracking d'événements avec authentification OSP (One Single Password)",
-    "quickStart": {
-      "title": "Démarrage rapide",
-      "description": "Commencez à tracker vos événements en quelques minutes.",
-      "button": "Commencer"
-    },
-    "guides": "Guides",
-    "apiReference": "Référence API",
-    "infoCards": {
-      "authentication": {
-        "title": "Authentification",
-        "description": "OSP (One Single Password) ou clés API pour l'authentification"
-      },
-      "realtime": {
-        "title": "Temps réel",
-        "description": "Server-Sent Events (SSE) pour les mises à jour en temps réel"
-      },
-      "multiTenant": {
-        "title": "Multi-tenant",
-        "description": "Organisations et équipes avec contrôle d'accès par rôles"
-      }
-    },
-    "baseUrl": {
-      "title": "URL de base",
-      "url": "/api/v1"
-    },
-    "guideDescriptions": {
-      "getting-started": "Créez votre premier trigger et commencez à tracker",
-      "authentication": "Comprendre le système OSP et les tokens JWT",
-      "api-keys": "Gérer les clés API pour l'accès programmatique",
-      "triggers": "Créer et gérer vos triggers d'événements",
-      "events": "Streaming en temps réel avec SSE"
-    }
-  },
   "sidebar": {
+    "label": "Documentation",
     "overview": "Vue d'ensemble",
     "guides": "Guides",
     "apiReference": "Référence API",
-    "schemas": "Schemas"
+    "schemas": "Schemas",
+    "open": "Ouvrir la navigation de la documentation",
+    "close": "Fermer la navigation de la documentation",
+    "guidesList": {
+      "getting-started": "Démarrage",
+      "authentication": "Authentification",
+      "api-keys": "Clés API",
+      "triggers": "Triggers et événements",
+      "events": "Événements en temps réel",
+      "groups": "Groupes",
+      "troubleshooting": "Dépannage"
+    },
+    "apiSections": {
+      "Auth": "Authentification",
+      "API Keys": "Clés API",
+      "Triggers": "Triggers",
+      "Events": "Événements",
+      "Tenants": "Organisations",
+      "Tenant Members": "Membres de l'équipe",
+      "Tenant Invitations": "Invitations",
+      "Sharing": "Partage et accès",
+      "Public": "API publique",
+      "SSE": "Streaming en temps réel",
+      "System": "Système"
+    }
+  },
+  "overview": {
+    "title": "Documentation BeCounted",
+    "subtitle": "Comptage d'événements en HTTP simple, avec authentification OSP (One Single Password).",
+    "quickStart": {
+      "title": "Démarrage rapide",
+      "steps": {
+        "account": {
+          "title": "Créer un compte",
+          "body": "Inscrivez-vous avec votre email. Votre premier OSP est envoyé à cette adresse."
+        },
+        "trigger": {
+          "title": "Créer un trigger",
+          "body": "Un trigger est un compteur nommé qui contient vos événements."
+        },
+        "event": {
+          "title": "Envoyer un événement",
+          "body": "Joignez n'importe quel JSON en métadonnées. Chaque clé devient filtrable dans le dashboard."
+        }
+      }
+    },
+    "guides": "Guides",
+    "apiReference": "Référence API",
+    "baseUrl": {
+      "title": "URL de base"
+    },
+    "guideDescriptions": {
+      "getting-started": "Créez votre premier trigger et commencez à compter",
+      "authentication": "Le système OSP et les tokens JWT",
+      "api-keys": "Accès programmatique et scopes",
+      "triggers": "Créer des triggers, envoyer des événements",
+      "events": "Streaming avec SSE",
+      "groups": "Organiser les triggers en dossiers",
+      "troubleshooting": "Résoudre les problèmes courants"
+    }
   },
   "guide": {
     "notFound": {
@@ -85,8 +109,11 @@
     "example": "Exemple",
     "responseCodes": "Codes de réponse",
     "required": "requis",
-    "bearer": "Bearer",
-    "apiKey": "Clé API"
+    "auth": {
+      "key": "Clé API",
+      "jwt": "JWT",
+      "none": "Sans auth"
+    }
   },
   "schema": {
     "errorLoading": "Erreur lors du chargement des schemas",
@@ -99,6 +126,8 @@
     "noMatch": "Aucun schema ne correspond à \"{{query}}\"",
     "maxDepthReached": "(profondeur max atteinte)",
     "noProperties": "Aucune propriété",
+    "expandProperty": "Développer {{name}}",
+    "collapseProperty": "Réduire {{name}}",
     "categories": {
       "authentication": "Authentification",
       "triggers": "Triggers",
@@ -107,5 +136,10 @@
       "apiKeys": "Clés API",
       "other": "Autres"
     }
+  },
+  "code": {
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyAria": "Copier le code"
   }
 }

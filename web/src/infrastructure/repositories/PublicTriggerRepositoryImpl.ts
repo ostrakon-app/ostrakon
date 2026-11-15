@@ -1,3 +1,4 @@
+import { TriggerEventsParams, TriggerEventsResponse } from '../../domain/entities/Event';
 import { StatsResponse } from '../../domain/entities/Stats';
 import {
   PublicTrigger,
@@ -20,6 +21,10 @@ export class PublicTriggerRepositoryImpl implements PublicTriggerRepository {
 
   async getStats(id: string, params?: StatsParams): Promise<StatsResponse> {
     return publicTriggerApi.getStats(id, params);
+  }
+
+  async getEvents(id: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {
+    return publicTriggerApi.getEvents(id, params);
   }
 
   async createEvent(id: string, data?: CreateEventRequest): Promise<void> {

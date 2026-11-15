@@ -1,22 +1,25 @@
-import { FileText, ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
+import { useNavigate, useParams } from 'react-router-dom';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
-import { Spinner } from '@/presentation/components/ui';
+import { NotFound, Spinner } from '@/presentation/components/ui';
 import { GUIDES } from '@/shared/constants/docsNavigation';
+import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
+
+interface GuideResult {
+  slug: string | null;
+  content: string | null;
+  error: string | null;
+}
 
 export const GuidePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation('docs');
-  const [content, setContent] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<GuideResult>({ slug: null, content: null, error: null });
 
-  const guide = GUIDES.find((g) => g.slug === slug);
-
+  const guide = GUIDES.find((entry) => entry.slug === slug);
   const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
   useEffect(() => {
@@ -24,7 +27,7 @@ export const GuidePage: React.FC = () => {
       setBreadcrumbs([
         { label: t('guide.breadcrumb.docs'), path: '/docs' },
         { label: t('guide.breadcrumb.guides') },
-        { label: guide.title || slug },
+        { label: t(`sidebar.guidesList.${guide.slug}`, guide.title) },
       ]);
     }
   }, [slug, guide, setBreadcrumbs, t]);
@@ -32,8 +35,7 @@ export const GuidePage: React.FC = () => {
   useEffect(() => {
     if (!slug) return;
 
-    setLoading(true);
-    setError(null);
+    let cancelled = false;
 
     fetch(`/docs/guides/${slug}.md`)
       .then((res) => {
@@ -42,14 +44,25 @@ export const GuidePage: React.FC = () => {
         }
         return res.text();
       })
-      .then(setContent)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((text) => {
+        if (!cancelled) setResult({ slug, content: text, error: null });
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setResult({ slug, content: null, error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
+
+  const loading = result.slug !== slug;
+  const content = result.slug === slug ? result.content : null;
+  const error = result.slug === slug ? result.error : null;
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center py-16">
         <Spinner size="lg" />
       </div>
     );
@@ -57,57 +70,53 @@ export const GuidePage: React.FC = () => {
 
   if (error || !content) {
     return (
-      <div className="text-center py-12">
-        <FileText className="w-8 h-8 text-text-muted mb-4" />
-        <h2 className="text-xl font-semibold text-text-primary mb-2">
-          {t('guide.notFound.title')}
-        </h2>
-        <p className="text-text-secondary mb-4">
-          {t('guide.notFound.description', { slug })}
-        </p>
-        <button
-          onClick={() => navigate('/docs')}
-          className="text-primary hover:underline"
-        >
-          {t('guide.notFound.backLink')}
-        </button>
-      </div>
+      <NotFound
+        title={t('guide.notFound.title')}
+        description={t('guide.notFound.description', { slug })}
+        onBack={() => navigate('/docs')}
+        backLabel={t('guide.notFound.backLink')}
+      />
     );
   }
 
   return (
-    <div>
-      {/* Sticky Header */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm -mx-6 px-6 py-4 mb-4 border-b border-border" />
-
-      {/* Content */}
-      <article className="prose prose-invert max-w-none">
+    <div className="flex flex-col gap-8">
+      <article className="min-w-0">
         <MarkdownRenderer content={content} />
       </article>
 
-      {/* Navigation */}
-      <div className="mt-12 pt-6 border-t border-border">
-        {slug && <GuideNavigation currentSlug={slug} />}
-      </div>
+      {slug && (
+        <nav className="border-t border-border pt-4">
+          <GuideNavigation currentSlug={slug} />
+        </nav>
+      )}
     </div>
   );
 };
 
 const GuideNavigation: React.FC<{ currentSlug: string }> = ({ currentSlug }) => {
   const navigate = useNavigate();
-  const currentIndex = GUIDES.findIndex((g) => g.slug === currentSlug);
+  const { t } = useTranslation('docs');
+  const currentIndex = GUIDES.findIndex((guide) => guide.slug === currentSlug);
   const prevGuide = currentIndex > 0 ? GUIDES[currentIndex - 1] : null;
   const nextGuide = currentIndex < GUIDES.length - 1 ? GUIDES[currentIndex + 1] : null;
 
+  const label = (guide: (typeof GUIDES)[number]) =>
+    t(`sidebar.guidesList.${guide.slug}`, guide.title);
+
+  const linkClass =
+    'flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-4">
       {prevGuide ? (
         <button
+          type="button"
           onClick={() => navigate(`/docs/guides/${prevGuide.slug}`)}
-          className="flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors"
+          className={linkClass}
         >
-          <ArrowLeft className="w-5 h-5" />
-          <span>{prevGuide.title}</span>
+          <ArrowLeft className="size-4" />
+          <span>{label(prevGuide)}</span>
         </button>
       ) : (
         <div />
@@ -115,11 +124,12 @@ const GuideNavigation: React.FC<{ currentSlug: string }> = ({ currentSlug }) => 
 
       {nextGuide ? (
         <button
+          type="button"
           onClick={() => navigate(`/docs/guides/${nextGuide.slug}`)}
-          className="flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors"
+          className={linkClass}
         >
-          <span>{nextGuide.title}</span>
-          <ArrowRight className="w-5 h-5" />
+          <span>{label(nextGuide)}</span>
+          <ArrowRight className="size-4" />
         </button>
       ) : (
         <div />

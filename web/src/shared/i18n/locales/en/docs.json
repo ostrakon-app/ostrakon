@@ -1,45 +1,69 @@
 {
-  "overview": {
-    "title": "BeCounted Documentation",
-    "subtitle": "Event tracking service with OSP (One Single Password) authentication",
-    "quickStart": {
-      "title": "Quick Start",
-      "description": "Start tracking your events in minutes.",
-      "button": "Getting Started"
-    },
-    "guides": "Guides",
-    "apiReference": "API Reference",
-    "infoCards": {
-      "authentication": {
-        "title": "Authentication",
-        "description": "OSP (One Single Password) or API Keys for authentication"
-      },
-      "realtime": {
-        "title": "Real-time",
-        "description": "Server-Sent Events (SSE) for real-time updates"
-      },
-      "multiTenant": {
-        "title": "Multi-tenant",
-        "description": "Organizations and teams with role-based access control"
-      }
-    },
-    "baseUrl": {
-      "title": "Base URL",
-      "url": "/api/v1"
-    },
-    "guideDescriptions": {
-      "getting-started": "Create your first trigger and start tracking",
-      "authentication": "Understand the OSP system and JWT tokens",
-      "api-keys": "Manage API keys for programmatic access",
-      "triggers": "Create and manage your event triggers",
-      "events": "Real-time streaming with SSE"
-    }
-  },
   "sidebar": {
+    "label": "Documentation",
     "overview": "Overview",
     "guides": "Guides",
-    "apiReference": "API Reference",
-    "schemas": "Schemas"
+    "apiReference": "API reference",
+    "schemas": "Schemas",
+    "open": "Open documentation navigation",
+    "close": "Close documentation navigation",
+    "guidesList": {
+      "getting-started": "Getting started",
+      "authentication": "Authentication",
+      "api-keys": "API keys",
+      "triggers": "Triggers & events",
+      "events": "Real-time events",
+      "groups": "Groups",
+      "troubleshooting": "Troubleshooting"
+    },
+    "apiSections": {
+      "Auth": "Authentication",
+      "API Keys": "API keys",
+      "Triggers": "Triggers",
+      "Events": "Events",
+      "Tenants": "Organizations",
+      "Tenant Members": "Team members",
+      "Tenant Invitations": "Invitations",
+      "Sharing": "Sharing & access",
+      "Public": "Public API",
+      "SSE": "Real-time streaming",
+      "System": "System"
+    }
+  },
+  "overview": {
+    "title": "BeCounted documentation",
+    "subtitle": "Event counting over plain HTTP, with OSP (One Single Password) authentication.",
+    "quickStart": {
+      "title": "Quick start",
+      "steps": {
+        "account": {
+          "title": "Create an account",
+          "body": "Register with your email. Your first OSP is sent to that address."
+        },
+        "trigger": {
+          "title": "Create a trigger",
+          "body": "A trigger is a named counter that holds your events."
+        },
+        "event": {
+          "title": "Send an event",
+          "body": "Attach any JSON as metadata. Every key becomes filterable in the dashboard."
+        }
+      }
+    },
+    "guides": "Guides",
+    "apiReference": "API reference",
+    "baseUrl": {
+      "title": "Base URL"
+    },
+    "guideDescriptions": {
+      "getting-started": "Create your first trigger and start counting",
+      "authentication": "The OSP system and JWT tokens",
+      "api-keys": "Programmatic access and scopes",
+      "triggers": "Create triggers, send events",
+      "events": "Streaming with SSE",
+      "groups": "Organize triggers into folders",
+      "troubleshooting": "Fix the common problems"
+    }
   },
   "guide": {
     "notFound": {
@@ -85,8 +109,11 @@
     "example": "Example",
     "responseCodes": "Response Codes",
     "required": "required",
-    "bearer": "Bearer",
-    "apiKey": "API Key"
+    "auth": {
+      "key": "API key",
+      "jwt": "JWT",
+      "none": "No auth"
+    }
   },
   "schema": {
     "errorLoading": "Error loading schemas",
@@ -99,6 +126,8 @@
     "noMatch": "No schemas match \"{{query}}\"",
     "maxDepthReached": "(max depth reached)",
     "noProperties": "No properties",
+    "expandProperty": "Expand {{name}}",
+    "collapseProperty": "Collapse {{name}}",
     "categories": {
       "authentication": "Authentication",
       "triggers": "Triggers",
@@ -107,5 +136,10 @@
       "apiKeys": "API Keys",
       "other": "Other"
     }
+  },
+  "code": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyAria": "Copy code"
   }
 }
