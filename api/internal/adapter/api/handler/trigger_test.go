@@ -204,6 +204,60 @@ func TestTriggerHandler_ListOwnerFilter(t *testing.T) {
 	})
 }
 
+func TestTriggerHandler_ListOwnerFilter_APIScope(t *testing.T) {
+	setup := func(t *testing.T) (*handler.TriggerHandler, *domain.Account, uuid.UUID) {
+		t.Helper()
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+		tenantTrigger := factory.TenantTrigger(tenantID, account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), tenantTrigger))
+
+		return triggerHandler, account, tenantID
+	}
+
+	t.Run("api key without tenant scope gets 403", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeTriggerReadAll()})
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=tenant:" + tenantID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key with tenant scope gets the tenant triggers", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeTriggerReadAll(), domain.ScopeTenantRead(tenantID.String())})
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=tenant:" + tenantID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result []*dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		require.Len(t, result, 1)
+	})
+}
+
 func TestTriggerHandler_Get(t *testing.T) {
 	t.Run("returns trigger by ID for owner", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()

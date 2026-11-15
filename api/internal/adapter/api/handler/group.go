@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/gofiber/fiber/v2"
@@ -58,6 +59,19 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
 		})
+	}
+
+	// Tenant-scoped lists require the credential's tenant:read:<id> scope in
+	// addition to the service-level membership check. JWTs have full access, so
+	// the dashboard path is unchanged.
+	if ownerFilter != nil && ownerFilter.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantRead(ownerFilter.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
 	}
 
 	var groups []*domain.Group

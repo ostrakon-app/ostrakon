@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -80,7 +81,7 @@ func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        tags   query     string               false  "Filtrer par tags (comma-separated)"
-// @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'"
+// @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'. Takes precedence over tags when both are set."
 // @Success      200    {array}   dto.TriggerResponse  "Liste des triggers"
 // @Failure      400    {object}  dto.ErrorResponse    "Filtre owner invalide"
 // @Failure      401    {object}  dto.ErrorResponse    "Non autorisé"
@@ -101,6 +102,19 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
 		})
+	}
+
+	// Tenant-scoped lists require the credential's tenant:read:<id> scope in
+	// addition to the service-level membership check. JWTs have full access, so
+	// the dashboard path is unchanged.
+	if ownerFilter != nil && ownerFilter.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantRead(ownerFilter.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
 	}
 
 	var triggers []*domain.Trigger

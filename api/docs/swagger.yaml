@@ -3419,7 +3419,8 @@ paths:
         in: query
         name: tags
         type: string
-      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>'''
+      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>''.
+          Takes precedence over tags when both are set.'
         in: query
         name: owner
         type: string

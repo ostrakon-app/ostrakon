@@ -3588,7 +3588,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'. Takes precedence over tags when both are set.",
                         "name": "owner",
                         "in": "query"
                     }

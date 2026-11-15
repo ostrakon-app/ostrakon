@@ -155,3 +155,55 @@ func TestGroupHandler_ListOwnerFilter(t *testing.T) {
 		testutil.AssertErrorResponse(t, resp, "invalid_request")
 	})
 }
+
+func TestGroupHandler_ListOwnerFilter_APIScope(t *testing.T) {
+	setup := func(t *testing.T) (*handler.GroupHandler, *domain.Account, uuid.UUID) {
+		t.Helper()
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+		groupHandler := newGroupHandler(groupService, eventRepo)
+
+		account := factory.ValidAccount()
+
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(tenantID, account.ID, "tenant", "#00ff00", "folder")))
+
+		return groupHandler, account, tenantID
+	}
+
+	t.Run("api key without tenant scope gets 403", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupReadAll()})
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups", groupHandler.List)
+
+		req := testutil.NewGetRequest("/groups?owner=tenant:" + tenantID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key with tenant scope gets the tenant groups", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupReadAll(), domain.ScopeTenantRead(tenantID.String())})
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups", groupHandler.List)
+
+		req := testutil.NewGetRequest("/groups?owner=tenant:" + tenantID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result []*dto.GroupResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		require.Len(t, result, 1)
+	})
+}
