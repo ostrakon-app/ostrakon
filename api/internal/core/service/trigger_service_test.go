@@ -305,6 +305,95 @@ func TestTriggerService_List(t *testing.T) {
 	})
 }
 
+// --- ListByOwner ---
+
+func TestTriggerService_ListByOwner(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("personal returns only account-owned triggers", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenantID := uuid.New()
+
+		personal := factory.ValidTrigger(account.ID)
+		personal.Name = "personal"
+		require.NoError(t, triggerRepo.Create(ctx, personal))
+
+		tenantTrigger := factory.TenantTrigger(tenantID, account.ID)
+		tenantTrigger.Name = "tenant"
+		require.NoError(t, triggerRepo.Create(ctx, tenantTrigger))
+
+		got, err := svc.ListByOwner(ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeAccount, OwnerID: account.ID})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, personal.ID, got[0].ID)
+	})
+
+	t.Run("tenant returns only that tenant's triggers", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenantA := uuid.New()
+		tenantB := uuid.New()
+
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantA, account.ID, domain.TenantRoleMember)))
+
+		personal := factory.ValidTrigger(account.ID)
+		personal.Name = "personal"
+		require.NoError(t, triggerRepo.Create(ctx, personal))
+
+		tenantA1 := factory.TenantTrigger(tenantA, account.ID)
+		tenantA1.Name = "tenant-a-1"
+		require.NoError(t, triggerRepo.Create(ctx, tenantA1))
+		tenantA2 := factory.TenantTrigger(tenantA, account.ID)
+		tenantA2.Name = "tenant-a-2"
+		require.NoError(t, triggerRepo.Create(ctx, tenantA2))
+
+		tenantB1 := factory.TenantTrigger(tenantB, account.ID)
+		tenantB1.Name = "tenant-b-1"
+		require.NoError(t, triggerRepo.Create(ctx, tenantB1))
+
+		got, err := svc.ListByOwner(ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantA})
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		for _, trigger := range got {
+			assert.Equal(t, tenantA, trigger.OwnerID)
+		}
+	})
+
+	t.Run("non-member gets forbidden", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenantID := uuid.New()
+
+		got, err := svc.ListByOwner(ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID})
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+
+	t.Run("tenant filter fails closed without member repo", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		got, err := svc.ListByOwner(ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()})
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+}
+
 // --- GetByID ---
 
 func TestTriggerService_GetByID(t *testing.T) {

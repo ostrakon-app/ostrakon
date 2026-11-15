@@ -742,6 +742,14 @@ const docTemplate = `{
                     "Groups"
                 ],
                 "summary": "List groups",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "name": "owner",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "List of groups",
@@ -752,8 +760,20 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "400": {
+                        "description": "Invalid owner filter",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3548,7 +3568,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags.",
+                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3565,6 +3585,12 @@ const docTemplate = `{
                         "description": "Filtrer par tags (comma-separated)",
                         "name": "tags",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "name": "owner",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3577,8 +3603,20 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "400": {
+                        "description": "Filtre owner invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Non membre du tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

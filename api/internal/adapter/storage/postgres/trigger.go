@@ -182,10 +182,10 @@ func (r *TriggerRepository) GetByIDs(ctx context.Context, ids []uuid.UUID) ([]*d
 }
 
 func (r *TriggerRepository) GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.Trigger, error) {
-	// Query triggers owned by account (owner_type = 'account' AND owner_id = accountID)
-	// Also include legacy triggers where account_id matches
+	// Owner-only: the deprecated account_id mirror is not read here. Legacy rows
+	// without an owner are backfilled by 030_backfill_trigger_owner.
 	query := `SELECT ` + triggerColumns + ` FROM triggers
-		WHERE (owner_type = 'account' AND owner_id = $1) OR account_id = $1
+		WHERE owner_type = 'account' AND owner_id = $1
 		ORDER BY created_at DESC`
 
 	rows, err := r.db.Pool.Query(ctx, query, accountID)
@@ -215,7 +215,7 @@ func (r *TriggerRepository) GetByAccountIDWithQuotas(ctx context.Context, accoun
 		q.trigger_id, q.hourly_limit, q.daily_limit, q.current_hourly, q.current_daily, q.last_hourly_reset, q.last_daily_reset
 		FROM triggers t
 		LEFT JOIN public_event_quotas q ON t.id = q.trigger_id
-		WHERE (t.owner_type = 'account' AND t.owner_id = $1) OR t.account_id = $1
+		WHERE t.owner_type = 'account' AND t.owner_id = $1
 		ORDER BY t.created_at DESC`
 
 	rows, err := r.db.Pool.Query(ctx, query, accountID)
@@ -287,7 +287,7 @@ func (r *TriggerRepository) GetByAccountIDWithQuotas(ctx context.Context, accoun
 
 func (r *TriggerRepository) GetByAccountIDWithTags(ctx context.Context, accountID uuid.UUID, tags []string) ([]*domain.Trigger, error) {
 	query := `SELECT ` + triggerColumns + ` FROM triggers
-		WHERE ((owner_type = 'account' AND owner_id = $1) OR account_id = $1) AND tags && $2
+		WHERE owner_type = 'account' AND owner_id = $1 AND tags && $2
 		ORDER BY created_at DESC`
 
 	rows, err := r.db.Pool.Query(ctx, query, accountID, tags)
@@ -314,7 +314,7 @@ func (r *TriggerRepository) GetByAccountIDWithTags(ctx context.Context, accountI
 
 func (r *TriggerRepository) GetByAccountIDAndName(ctx context.Context, accountID uuid.UUID, name string) (*domain.Trigger, error) {
 	query := `SELECT ` + triggerColumns + ` FROM triggers
-		WHERE ((owner_type = 'account' AND owner_id = $1) OR account_id = $1) AND name = $2`
+		WHERE owner_type = 'account' AND owner_id = $1 AND name = $2`
 
 	trigger, err := scanTrigger(r.db.Pool.QueryRow(ctx, query, accountID, name))
 	if err != nil {
@@ -328,7 +328,7 @@ func (r *TriggerRepository) GetByAccountIDAndName(ctx context.Context, accountID
 }
 
 func (r *TriggerRepository) CountByAccountID(ctx context.Context, accountID uuid.UUID) (int, error) {
-	query := `SELECT COUNT(*) FROM triggers WHERE (owner_type = 'account' AND owner_id = $1) OR account_id = $1`
+	query := `SELECT COUNT(*) FROM triggers WHERE owner_type = 'account' AND owner_id = $1`
 
 	var count int
 	err := r.db.Pool.QueryRow(ctx, query, accountID).Scan(&count)

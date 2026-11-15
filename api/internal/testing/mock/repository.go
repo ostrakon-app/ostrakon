@@ -410,7 +410,7 @@ func (m *MockTriggerRepository) GetByAccountID(ctx context.Context, accountID uu
 	defer m.mu.RUnlock()
 	result := make([]*domain.Trigger, 0)
 	for _, trigger := range m.triggers {
-		if trigger.AccountID == accountID || (trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID) {
+		if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID {
 			result = append(result, trigger)
 		}
 	}
@@ -459,7 +459,7 @@ func (m *MockTriggerRepository) GetByAccountIDAndName(ctx context.Context, accou
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, trigger := range m.triggers {
-		if (trigger.AccountID == accountID || (trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID)) && trigger.Name == name {
+		if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID && trigger.Name == name {
 			return trigger, nil
 		}
 	}

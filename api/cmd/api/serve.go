@@ -134,6 +134,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	triggerService.WithTriggerAccessRepo(triggerAccessRepo)
 	triggerService.WithQuotaRepo(quotaRepo)
 	triggerService.WithGroupRepo(groupRepo)
+	triggerService.WithTenantMemberRepo(tenantMemberRepo)
 	eventService := service.NewEventService(ingestWorker, triggerRepo, accountRepo, eventRepo, quotaRepo)
 	eventService.WithTriggerAccessRepo(triggerAccessRepo)
 	eventService.WithTenantRepo(tenantRepo)
@@ -144,6 +145,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	tenantService.WithTriggerRepo(triggerRepo)
 
 	groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo)
+	groupService.WithTenantMemberRepo(tenantMemberRepo)
 
 	// Initialize authorization service
 	authorizationService := service.NewAuthorizationService(triggerRepo, triggerAccessRepo)

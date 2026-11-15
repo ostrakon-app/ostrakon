@@ -1,0 +1,123 @@
+package service
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+func setupGroupService(groupRepo *mock.MockGroupRepository, triggerRepo *mock.MockTriggerRepository, eventRepo *mock.MockEventRepository) *GroupService {
+	return NewGroupService(groupRepo, triggerRepo, eventRepo)
+}
+
+func TestGroupService_ListByOwner(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("personal returns only account-owned groups", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+
+		personal := domain.NewGroup(accountID, "personal", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(ctx, personal))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, accountID, "tenant", "#00ff00", "folder")))
+
+		got, err := svc.ListByOwner(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeAccount, OwnerID: accountID})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, personal.ID, got[0].ID)
+	})
+
+	t.Run("tenant returns only that tenant's groups", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		accountID := uuid.New()
+		tenantA := uuid.New()
+		tenantB := uuid.New()
+
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantA, accountID, domain.TenantRoleMember)))
+
+		require.NoError(t, groupRepo.Create(ctx, domain.NewGroup(accountID, "personal", "#ff0000", "server")))
+		tenantAGroup := domain.NewTenantGroup(tenantA, accountID, "tenant-a", "#00ff00", "folder")
+		require.NoError(t, groupRepo.Create(ctx, tenantAGroup))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB, accountID, "tenant-b", "#0000ff", "folder")))
+
+		got, err := svc.ListByOwner(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantA})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, tenantAGroup.ID, got[0].ID)
+	})
+
+	t.Run("non-member gets forbidden", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+
+		got, err := svc.ListByOwner(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID})
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+}
+
+func TestGroupService_GetTriggersForOwner(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("returns triggers of a tenant-owned group", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+
+		group := domain.NewTenantGroup(tenantID, accountID, "tenant-group", "#00ff00", "folder")
+		require.NoError(t, groupRepo.Create(ctx, group))
+
+		trigger := factory.TenantTrigger(tenantID, accountID)
+		trigger.GroupID = &group.ID
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+
+		got, err := svc.GetTriggersForOwner(ctx, group.ID, domain.OwnerTypeTenant, tenantID)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, trigger.ID, got[0].ID)
+	})
+
+	t.Run("returns not found for a mismatched owner", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+
+		group := domain.NewTenantGroup(tenantID, accountID, "tenant-group", "#00ff00", "folder")
+		require.NoError(t, groupRepo.Create(ctx, group))
+
+		got, err := svc.GetTriggersForOwner(ctx, group.ID, domain.OwnerTypeAccount, accountID)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+}

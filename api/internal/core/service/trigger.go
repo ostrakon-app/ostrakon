@@ -47,6 +47,7 @@ type TriggerService struct {
 	quotaRepo         port.PublicEventQuotaRepository
 	authzService      *AuthorizationService
 	groupRepo         port.GroupRepository
+	tenantMemberRepo  port.TenantMemberRepository
 }
 
 // NewTriggerService creates a new trigger service
@@ -106,6 +107,12 @@ func (s *TriggerService) WithAuthorizationService(authz *AuthorizationService) *
 // WithGroupRepo sets the group repository for group assignment validation
 func (s *TriggerService) WithGroupRepo(repo port.GroupRepository) *TriggerService {
 	s.groupRepo = repo
+	return s
+}
+
+// WithTenantMemberRepo sets the tenant member repository for owner-scoped lists.
+func (s *TriggerService) WithTenantMemberRepo(repo port.TenantMemberRepository) *TriggerService {
+	s.tenantMemberRepo = repo
 	return s
 }
 
@@ -305,6 +312,29 @@ func (s *TriggerService) ListWithTags(ctx context.Context, accountID uuid.UUID, 
 	triggers, err := s.triggerRepo.GetByAccountIDWithTags(ctx, accountID, tags)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list triggers by tags: %w", err)
+	}
+	return triggers, nil
+}
+
+// ListByOwner returns the triggers owned by a single workspace, without shared
+// triggers. A tenant filter requires the caller to be a member of that tenant.
+func (s *TriggerService) ListByOwner(ctx context.Context, accountID uuid.UUID, filter *OwnerFilter) ([]*domain.Trigger, error) {
+	if filter == nil {
+		return nil, fmt.Errorf("list triggers by owner: %w", ErrInvalidOwnerFilter)
+	}
+
+	if filter.OwnerType == domain.OwnerTypeTenant {
+		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, filter.OwnerID); err != nil {
+			return nil, err
+		}
+	}
+
+	triggers, err := s.triggerRepo.GetByOwner(ctx, string(filter.OwnerType), filter.OwnerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list triggers by owner: %w", err)
+	}
+	if triggers == nil {
+		return []*domain.Trigger{}, nil
 	}
 	return triggers, nil
 }

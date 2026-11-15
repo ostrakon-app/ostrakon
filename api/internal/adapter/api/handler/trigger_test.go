@@ -84,6 +84,126 @@ func TestTriggerHandler_List(t *testing.T) {
 	})
 }
 
+func TestTriggerHandler_ListOwnerFilter(t *testing.T) {
+	t.Run("personal returns only the caller's triggers", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		personal := factory.ValidTrigger(account.ID)
+		personal.Name = "personal"
+		require.NoError(t, triggerRepo.Create(context.Background(), personal))
+
+		tenantTrigger := factory.TenantTrigger(uuid.New(), account.ID)
+		tenantTrigger.Name = "tenant"
+		require.NoError(t, triggerRepo.Create(context.Background(), tenantTrigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=personal")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result []*dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result, 1)
+		assert.Equal(t, personal.ID, result[0].ID)
+	})
+
+	t.Run("tenant returns tenant triggers for a member", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+
+		personal := factory.ValidTrigger(account.ID)
+		personal.Name = "personal"
+		require.NoError(t, triggerRepo.Create(context.Background(), personal))
+
+		tenantTrigger := factory.TenantTrigger(tenantID, account.ID)
+		tenantTrigger.Name = "tenant"
+		require.NoError(t, triggerRepo.Create(context.Background(), tenantTrigger))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=tenant:" + tenantID.String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var result []*dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.Len(t, result, 1)
+		assert.Equal(t, tenantTrigger.ID, result[0].ID)
+	})
+
+	t.Run("returns 403 for a non-member", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=tenant:" + uuid.New().String())
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("returns 400 for a malformed owner", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/triggers", triggerHandler.List)
+
+		req := testutil.NewGetRequest("/triggers?owner=org:acme")
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
+}
+
 func TestTriggerHandler_Get(t *testing.T) {
 	t.Run("returns trigger by ID for owner", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()

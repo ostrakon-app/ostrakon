@@ -10,6 +10,7 @@ import (
 
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 )
@@ -36,9 +37,12 @@ func NewGroupHandler(groupService *service.GroupService, eventRepo port.EventRep
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Success      200  {array}   dto.GroupResponse  "List of groups"
-// @Failure      401  {object}  dto.ErrorResponse  "Unauthorized"
-// @Failure      500  {object}  dto.ErrorResponse  "Internal error"
+// @Param        owner  query     string              false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'"
+// @Success      200    {array}   dto.GroupResponse   "List of groups"
+// @Failure      400    {object}  dto.ErrorResponse   "Invalid owner filter"
+// @Failure      401    {object}  dto.ErrorResponse   "Unauthorized"
+// @Failure      403    {object}  dto.ErrorResponse   "Not a member of this tenant"
+// @Failure      500    {object}  dto.ErrorResponse   "Internal error"
 // @Router       /groups [get]
 func (h *GroupHandler) List(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -48,8 +52,28 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 		})
 	}
 
-	groups, err := h.groupService.List(c.Context(), auth.AccountID)
+	ownerFilter, err := service.ParseOwnerFilter(c.Query("owner"), auth.AccountID)
 	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
+		})
+	}
+
+	var groups []*domain.Group
+	if ownerFilter != nil {
+		groups, err = h.groupService.ListByOwner(c.Context(), auth.AccountID, ownerFilter)
+	} else {
+		groups, err = h.groupService.List(c.Context(), auth.AccountID)
+	}
+
+	if err != nil {
+		if errors.Is(err, service.ErrTenantForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "not a member of this tenant",
+			})
+		}
 		slog.Error("list groups failed", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "fetch_failed",
@@ -60,9 +84,15 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 	// Batch fetch triggers per group to get trigger counts and event counts
 	response := make([]*dto.GroupResponse, len(groups))
 	for i, group := range groups {
-		triggers, err := h.groupService.GetTriggers(c.Context(), auth.AccountID, group.ID)
-		if err != nil {
-			slog.Error("get triggers for group failed", "error", err, "group_id", group.ID)
+		var triggers []*domain.Trigger
+		var groupErr error
+		if ownerFilter != nil {
+			triggers, groupErr = h.groupService.GetTriggersForOwner(c.Context(), group.ID, ownerFilter.OwnerType, ownerFilter.OwnerID)
+		} else {
+			triggers, groupErr = h.groupService.GetTriggers(c.Context(), auth.AccountID, group.ID)
+		}
+		if groupErr != nil {
+			slog.Error("get triggers for group failed", "error", groupErr, "group_id", group.ID)
 			triggers = nil
 		}
 

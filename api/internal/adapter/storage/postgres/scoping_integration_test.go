@@ -39,8 +39,9 @@ func newIntegrationPane(t *testing.T, repo *postgres.PaneRepository, accountID, 
 
 // TestTriggerRepository_AccountScoping covers the account-owned trigger list
 // boundary: an account's triggers are selected with
-// (owner_type = 'account' AND owner_id = $1) OR account_id = $1, so neither
-// another account's triggers nor a tenant's triggers leak into the list.
+// (owner_type = 'account' AND owner_id = $1) only — the deprecated account_id
+// mirror is no longer read — so neither another account's triggers nor a
+// tenant's triggers leak into the list.
 func TestTriggerRepository_AccountScoping(t *testing.T) {
 	db := testhelpers.NewTestDB(t)
 	ctx := context.Background()
@@ -166,6 +167,39 @@ func TestGroupRepository_AccountScoping(t *testing.T) {
 		got, err := groupRepo.GetByOwnerAndName(ctx, string(domain.OwnerTypeAccount), accountA.ID, groupB.Name)
 		require.NoError(t, err)
 		assert.Nil(t, got)
+	})
+}
+
+// TestGroupRepository_OwnerScoping covers the tenant-owned group list boundary:
+// GetByOwner on a tenant returns only that tenant's groups, so neither another
+// tenant's groups nor a personal group leak into the owner-scoped list.
+func TestGroupRepository_OwnerScoping(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	groupRepo := postgres.NewGroupRepository(db.DB)
+	tenantRepo := postgres.NewTenantRepository(db.DB)
+
+	accountA := newIntegrationAccount(t, accountRepo, "group-owner-a")
+	accountB := newIntegrationAccount(t, accountRepo, "group-owner-b")
+
+	tenantA := domain.NewTenant(accountA.ID, "A tenant", "group-owner-a-"+uuid.NewString()[:8], nil)
+	require.NoError(t, tenantRepo.Create(ctx, tenantA))
+	tenantB := domain.NewTenant(accountB.ID, "B tenant", "group-owner-b-"+uuid.NewString()[:8], nil)
+	require.NoError(t, tenantRepo.Create(ctx, tenantB))
+
+	newIntegrationGroup(t, groupRepo, accountA.ID, "a-personal")
+	tenantGroupA := domain.NewTenantGroup(tenantA.ID, accountA.ID, "a-tenant", "#6366F1", "folder")
+	require.NoError(t, groupRepo.Create(ctx, tenantGroupA))
+	require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB.ID, accountB.ID, "b-tenant", "#6366F1", "folder")))
+
+	t.Run("tenant owner returns only that tenant's groups", func(t *testing.T) {
+		got, err := groupRepo.GetByOwner(ctx, string(domain.OwnerTypeTenant), tenantA.ID)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, tenantA.ID, got[0].OwnerID)
+		assert.Equal(t, domain.OwnerTypeTenant, got[0].OwnerType)
 	})
 }
 

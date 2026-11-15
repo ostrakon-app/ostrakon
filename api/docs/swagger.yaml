@@ -1572,6 +1572,11 @@ paths:
       - application/json
       description: Returns all groups for the authenticated account with trigger and
         event counts
+      parameters:
+      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>'''
+        in: query
+        name: owner
+        type: string
       produces:
       - application/json
       responses:
@@ -1581,8 +1586,16 @@ paths:
             items:
               $ref: '#/definitions/dto.GroupResponse'
             type: array
+        "400":
+          description: Invalid owner filter
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not a member of this tenant
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
@@ -3400,11 +3413,15 @@ paths:
       consumes:
       - application/json
       description: Retourne tous les triggers du compte authentifié. Optionnellement
-        filtrer par tags.
+        filtrer par tags ou par owner.
       parameters:
       - description: Filtrer par tags (comma-separated)
         in: query
         name: tags
+        type: string
+      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>'''
+        in: query
+        name: owner
         type: string
       produces:
       - application/json
@@ -3415,8 +3432,16 @@ paths:
             items:
               $ref: '#/definitions/dto.TriggerResponse'
             type: array
+        "400":
+          description: Filtre owner invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Non membre du tenant
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":

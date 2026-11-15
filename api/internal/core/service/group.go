@@ -25,13 +25,20 @@ var (
 var hexColorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type GroupService struct {
-	groupRepo   port.GroupRepository
-	triggerRepo port.TriggerRepository
-	eventRepo   port.EventRepository
+	groupRepo        port.GroupRepository
+	triggerRepo      port.TriggerRepository
+	eventRepo        port.EventRepository
+	tenantMemberRepo port.TenantMemberRepository
 }
 
 func NewGroupService(groupRepo port.GroupRepository, triggerRepo port.TriggerRepository, eventRepo port.EventRepository) *GroupService {
 	return &GroupService{groupRepo: groupRepo, triggerRepo: triggerRepo, eventRepo: eventRepo}
+}
+
+// WithTenantMemberRepo sets the tenant member repository for owner-scoped lists.
+func (s *GroupService) WithTenantMemberRepo(repo port.TenantMemberRepository) *GroupService {
+	s.tenantMemberRepo = repo
+	return s
 }
 
 // Create creates a new group owned by an account
@@ -92,6 +99,29 @@ func (s *GroupService) List(ctx context.Context, accountID uuid.UUID) ([]*domain
 	groups, err := s.groupRepo.GetByOwner(ctx, string(domain.OwnerTypeAccount), accountID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list groups: %w", err)
+	}
+	if groups == nil {
+		return []*domain.Group{}, nil
+	}
+	return groups, nil
+}
+
+// ListByOwner returns the groups owned by a single workspace. A tenant filter
+// requires the caller to be a member of that tenant.
+func (s *GroupService) ListByOwner(ctx context.Context, accountID uuid.UUID, filter *OwnerFilter) ([]*domain.Group, error) {
+	if filter == nil {
+		return nil, fmt.Errorf("list groups by owner: %w", ErrInvalidOwnerFilter)
+	}
+
+	if filter.OwnerType == domain.OwnerTypeTenant {
+		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, filter.OwnerID); err != nil {
+			return nil, err
+		}
+	}
+
+	groups, err := s.groupRepo.GetByOwner(ctx, string(filter.OwnerType), filter.OwnerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list groups by owner: %w", err)
 	}
 	if groups == nil {
 		return []*domain.Group{}, nil
@@ -169,6 +199,29 @@ func (s *GroupService) GetTriggers(ctx context.Context, accountID uuid.UUID, gro
 		return []*domain.Trigger{}, nil
 	}
 
+	return triggers, nil
+}
+
+// GetTriggersForOwner returns the triggers belonging to a group owned by the
+// given owner, without the account-only check of GetTriggers. It is used to
+// compute trigger/event counts for owner-scoped group lists, where the owner
+// has already been resolved and its membership validated.
+func (s *GroupService) GetTriggersForOwner(ctx context.Context, groupID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) ([]*domain.Trigger, error) {
+	group, err := s.groupRepo.GetByID(ctx, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get group: %w", err)
+	}
+	if group == nil || group.OwnerType != ownerType || group.OwnerID != ownerID {
+		return nil, ErrGroupNotFound
+	}
+
+	triggers, err := s.triggerRepo.GetByOwnerAndGroup(ctx, string(ownerType), ownerID, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get triggers for group: %w", err)
+	}
+	if triggers == nil {
+		return []*domain.Trigger{}, nil
+	}
 	return triggers, nil
 }
 

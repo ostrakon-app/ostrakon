@@ -73,16 +73,19 @@ func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
 
 // List handles GET /api/v1/triggers
 // @Summary      Lister les triggers
-// @Description  Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags.
+// @Description  Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        tags  query     string               false  "Filtrer par tags (comma-separated)"
-// @Success      200   {array}   dto.TriggerResponse  "Liste des triggers"
-// @Failure      401   {object}  dto.ErrorResponse    "Non autorisé"
-// @Failure      500   {object}  dto.ErrorResponse    "Erreur interne"
+// @Param        tags   query     string               false  "Filtrer par tags (comma-separated)"
+// @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'"
+// @Success      200    {array}   dto.TriggerResponse  "Liste des triggers"
+// @Failure      400    {object}  dto.ErrorResponse    "Filtre owner invalide"
+// @Failure      401    {object}  dto.ErrorResponse    "Non autorisé"
+// @Failure      403    {object}  dto.ErrorResponse    "Non membre du tenant"
+// @Failure      500    {object}  dto.ErrorResponse    "Erreur interne"
 // @Router       /triggers [get]
 func (h *TriggerHandler) List(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -92,14 +95,29 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 		})
 	}
 
-	// Parse tags filter from query params
+	ownerFilter, err := service.ParseOwnerFilter(c.Query("owner"), auth.AccountID)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
+		})
+	}
+
 	var triggers []*domain.Trigger
 	var quotas map[uuid.UUID]*domain.PublicEventQuota
-	var err error
 
-	tagsParam := c.Query("tags")
-	if tagsParam != "" {
-		tags := strings.Split(tagsParam, ",")
+	switch {
+	case ownerFilter != nil:
+		triggers, err = h.triggerService.ListByOwner(c.Context(), auth.AccountID, ownerFilter)
+		if err == nil {
+			triggerIDs := make([]uuid.UUID, len(triggers))
+			for i, trigger := range triggers {
+				triggerIDs[i] = trigger.ID
+			}
+			quotas, _ = h.triggerService.GetQuotasBatch(c.Context(), triggerIDs)
+		}
+	case c.Query("tags") != "":
+		tags := strings.Split(c.Query("tags"), ",")
 		// Trim whitespace from each tag
 		for i := range tags {
 			tags[i] = strings.TrimSpace(tags[i])
@@ -113,12 +131,18 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 			}
 			quotas, _ = h.triggerService.GetQuotasBatch(c.Context(), triggerIDs)
 		}
-	} else {
+	default:
 		// Use optimized single-query method for unfiltered list
 		triggers, quotas, err = h.triggerService.ListWithQuotas(c.Context(), auth.AccountID)
 	}
 
 	if err != nil {
+		if errors.Is(err, service.ErrTenantForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "not a member of this tenant",
+			})
+		}
 		slog.Error("list triggers failed", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "fetch_failed",
