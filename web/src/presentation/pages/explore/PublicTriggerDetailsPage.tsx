@@ -22,6 +22,7 @@ import {
   TimeRangeSelector,
 } from '../../components/ui';
 import { Bars, LineChart } from '../../components/ui/charts';
+import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import {
   useCreatePublicEvent,
   usePublicTrigger,
@@ -29,7 +30,6 @@ import {
   usePublicTriggerStats,
 } from '../../hooks/usePublicTriggers';
 import { useSSEPublicTriggerEvents } from '../../hooks/useSSE';
-import { useAuthStore } from '../../stores/authStore';
 import { summarizeEventMetadata } from './publicTriggerMetadata';
 
 const RECENT_EVENTS_LIMIT = 6;
@@ -39,7 +39,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('common');
   const { format: formatDate } = useDateFormatter();
-  const isInAppShell = useAuthStore((state) => state.isAuthenticated);
+  const isInAppShell = useIsAuthenticated();
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
   const [chartType, setChartType] = useState<ChartType>('bar');
   const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);

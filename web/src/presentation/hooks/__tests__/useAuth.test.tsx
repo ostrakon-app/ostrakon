@@ -54,7 +54,6 @@ describe('useLogin', () => {
       accessToken: null,
       tokenExpiry: null,
       account: null,
-      isAuthenticated: false,
       _hasHydrated: false,
     });
   });
@@ -75,7 +74,7 @@ describe('useLogin', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(useAuthStore.getState().accessToken).toBe('access-123');
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().tokenExpiry).not.toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
   });
 
@@ -93,7 +92,7 @@ describe('useLogin', () => {
     result.current.mutate('bad-osp');
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().accessToken).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
@@ -151,7 +150,6 @@ describe('useMe', () => {
       accessToken: null,
       tokenExpiry: null,
       account: null,
-      isAuthenticated: false,
       _hasHydrated: false,
     });
   });

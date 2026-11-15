@@ -101,7 +101,6 @@ describe('useHasManagePermission', () => {
       accessToken: null,
       tokenExpiry: null,
       account: null,
-      isAuthenticated: false,
       _hasHydrated: false,
     });
   });
@@ -179,7 +178,6 @@ describe('useUserPermissions', () => {
       accessToken: null,
       tokenExpiry: null,
       account: null,
-      isAuthenticated: false,
       _hasHydrated: false,
     });
   });

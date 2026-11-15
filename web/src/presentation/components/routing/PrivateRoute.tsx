@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { useAuthStore } from '../../stores/authStore';
 
 interface PrivateRouteProps {
@@ -8,14 +9,11 @@ interface PrivateRouteProps {
 
 export const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   const hasHydrated = useAuthStore((state) => state._hasHydrated);
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const tokenExpiry = useAuthStore((state) => state.tokenExpiry);
   const account = useAuthStore((state) => state.account);
   const isRefreshing = useAuthStore((state) => state.isRefreshing);
   const attemptRefresh = useAuthStore((state) => state.attemptRefresh);
+  const isAuthenticated = useIsAuthenticated();
   const [refreshStatus, setRefreshStatus] = useState<'idle' | 'refreshing' | 'done'>('idle');
-
-  const isAuthenticated = !!accessToken && !!tokenExpiry && Date.now() < tokenExpiry;
 
   useEffect(() => {
     if (!hasHydrated) return;

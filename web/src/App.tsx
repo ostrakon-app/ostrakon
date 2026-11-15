@@ -6,6 +6,7 @@ import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
 import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary } from './presentation/components/ui';
 import { useAuthListener } from './presentation/hooks/useAuth';
+import { useIsAuthenticated } from './presentation/hooks/useIsAuthenticated';
 import {
   LandingPage,
   AuthPage,
@@ -26,7 +27,6 @@ import {
   DocsPage,
 } from './presentation/pages';
 import { QueryProvider } from './presentation/providers/QueryProvider';
-import { useAuthStore } from './presentation/stores/authStore';
 import { useLanguageStore } from './presentation/stores/languageStore';
 import { useThemeStore } from './presentation/stores/themeStore';
 
@@ -44,9 +44,7 @@ function RouterErrorBoundary({ children }: { children: React.ReactNode }) {
 
 // Public pages that need AppShell for authenticated users, MarketingShell for guests
 function PublicShell({ children }: { children: React.ReactNode }) {
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const tokenExpiry = useAuthStore((state) => state.tokenExpiry);
-  const isAuthenticated = !!accessToken && !!tokenExpiry && Date.now() < tokenExpiry;
+  const isAuthenticated = useIsAuthenticated();
   if (isAuthenticated) return <AppShell>{children}</AppShell>;
   return <MarketingShell>{children}</MarketingShell>;
 }

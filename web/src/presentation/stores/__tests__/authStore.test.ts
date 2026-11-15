@@ -5,7 +5,6 @@ beforeEach(() => {
     accessToken: null,
     tokenExpiry: null,
     account: null,
-    isAuthenticated: false,
     _hasHydrated: false,
     isRefreshing: false,
   });
@@ -23,7 +22,6 @@ describe('useAuthStore', () => {
 
       expect(state.accessToken).toBe('access-123');
       expect(state.tokenExpiry).toBe(now + 900_000);
-      expect(state.isAuthenticated).toBe(true);
       expect(state.isRefreshing).toBe(false);
 
       vi.useRealTimers();
@@ -45,7 +43,6 @@ describe('useAuthStore', () => {
       expect(state.accessToken).toBeNull();
       expect(state.tokenExpiry).toBeNull();
       expect(state.account).toBeNull();
-      expect(state.isAuthenticated).toBe(false);
       expect(state.isRefreshing).toBe(false);
     });
   });

@@ -6,8 +6,8 @@ import { PublicTriggerCard } from '../../components/features/PublicTriggerCard';
 import { Button } from '../../components/ui/Button';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Toggle } from '../../components/ui/Toggle';
+import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { usePublicTriggers } from '../../hooks/usePublicTriggers';
-import { useAuthStore } from '../../stores/authStore';
 
 type SortBy = 'active' | 'total' | 'new' | 'name';
 
@@ -48,12 +48,9 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export const ExplorePage: React.FC = () => {
   const { t } = useTranslation('common');
-  // Mirrors the shell decision in PublicShell (App.tsx:42). The store's
-  // `isAuthenticated` flag is not cleared when the access token expires, so it
-  // cannot be used to tell which shell wraps this page.
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const tokenExpiry = useAuthStore((state) => state.tokenExpiry);
-  const isInsideAppShell = !!accessToken && !!tokenExpiry && Date.now() < tokenExpiry;
+  // Same decision as PublicShell (App.tsx): the shared hook is the single
+  // source of truth, so this page always matches the shell wrapping it.
+  const isInsideAppShell = useIsAuthenticated();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
   const [allowPublicEventsOnly, setAllowPublicEventsOnly] = useState(false);

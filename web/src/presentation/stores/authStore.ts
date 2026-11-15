@@ -7,7 +7,6 @@ interface AuthState {
   accessToken: string | null;
   tokenExpiry: number | null;
   account: Account | null;
-  isAuthenticated: boolean;
   _hasHydrated: boolean;
   isRefreshing: boolean;
 
@@ -25,7 +24,6 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       tokenExpiry: null,
       account: null,
-      isAuthenticated: false,
       _hasHydrated: false,
       isRefreshing: false,
 
@@ -38,7 +36,6 @@ export const useAuthStore = create<AuthState>()(
         set({
           accessToken,
           tokenExpiry: expiry,
-          isAuthenticated: true,
           isRefreshing: false,
         });
       },
@@ -52,7 +49,6 @@ export const useAuthStore = create<AuthState>()(
           accessToken: null,
           tokenExpiry: null,
           account: null,
-          isAuthenticated: false,
           isRefreshing: false,
         });
       },

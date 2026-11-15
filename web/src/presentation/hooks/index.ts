@@ -23,6 +23,7 @@ export {
   useAuthListener,
 } from './useAuth';
 export { useConfirm } from './useConfirm';
+export { useIsAuthenticated } from './useIsAuthenticated';
 export { useCreateTriggerModal } from './useCreateTriggerModal';
 export {
   useTenants,
