@@ -16,21 +16,32 @@
 --   * tenant/system  -> account_id = the reserved zero account
 -- Deleting the zero account would still cascade, but that is the reserved
 -- system account and AuthService.DeleteAccount refuses uuid.Nil. The FK stays
--- CASCADE rather than RESTRICT: RESTRICT would also block the explicit trigger
--- cleanup in AccountRepository.DeleteAccount and the 019 rollback.
+-- CASCADE: with the invariant in place it only reaches the account's own
+-- triggers, and RESTRICT would break AccountRepository.Delete, which deletes
+-- the account row without removing its triggers first.
 --
--- NOT VALID then VALIDATE: adding the constraint takes ACCESS EXCLUSIVE only for
--- the catalog update, VALIDATE scans under SHARE UPDATE EXCLUSIVE without
--- blocking writes.
+-- Lock: golang-migrate sends the whole file as one Exec, which pgx runs through
+-- the simple protocol, so all statements share one implicit transaction and the
+-- ACCESS EXCLUSIVE lock taken by ADD CONSTRAINT is held until the validating
+-- scan finishes. Acceptable here: triggers holds one row per trigger (same
+-- reasoning as 024/026). Split the constraint into its own migration if the
+-- table ever grows large.
 
 -- Normalize rows written before the invariant existed. owner_id is
--- authoritative; account_id is its mirror. The EXISTS guard keeps the update
--- from pointing account_id at a dangling owner_id (which would break the FK).
+-- authoritative; account_id is its mirror.
+
+-- A dangling owner_id (no accounts row) cannot be mirrored into account_id
+-- without breaking the FK. Fall back to account_id: the FK guarantees it is a
+-- live account, and it is the only remaining reference for the row.
+UPDATE triggers
+SET owner_id = account_id
+WHERE owner_type = 'account'
+  AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = triggers.owner_id);
+
 UPDATE triggers
 SET account_id = owner_id
 WHERE owner_type = 'account'
-  AND account_id <> owner_id
-  AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = triggers.owner_id);
+  AND account_id <> owner_id;
 
 UPDATE triggers
 SET account_id = '00000000-0000-0000-0000-000000000000'::uuid
@@ -48,6 +59,4 @@ CHECK (
         owner_type IN ('tenant', 'system')
         AND account_id = '00000000-0000-0000-0000-000000000000'::uuid
     )
-) NOT VALID;
-
-ALTER TABLE triggers VALIDATE CONSTRAINT chk_triggers_account_id_ownership;
+);

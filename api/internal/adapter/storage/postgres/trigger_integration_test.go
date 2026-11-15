@@ -89,9 +89,13 @@ func TestTriggerSchema_AccountIDOwnershipCheck(t *testing.T) {
 	assert.Contains(t, err.Error(), "chk_triggers_account_id_ownership")
 
 	// The supported shape stores the trigger on the reserved account, so
-	// deleting the creator leaves it untouched.
-	trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, creator.ID, "kept", domain.VisibilityTenant)
+	// deleting the creator leaves it untouched. An account-owned trigger still
+	// goes with its account: the invariant narrows the cascade, it does not
+	// remove it.
+	tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, creator.ID, "kept", domain.VisibilityTenant)
+	accountTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, creator.ID, creator.ID, creator.ID, "owned", domain.VisibilityPrivate)
 	_, err = db.Pool.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, creator.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, trigger.ID))
+	assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, accountTrigger.ID))
+	assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, tenantTrigger.ID))
 }
