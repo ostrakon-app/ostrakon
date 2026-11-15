@@ -385,13 +385,13 @@ func (m *MockTenantInvitationRepository) MarkUsed(ctx context.Context, id uuid.U
 	return nil
 }
 
-func (m *MockTenantInvitationRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (m *MockTenantInvitationRepository) Delete(ctx context.Context, tenantID, id uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if invitation, ok := m.invitations[id]; ok {
+	if invitation, ok := m.invitations[id]; ok && invitation.TenantID == tenantID {
 		delete(m.byToken, invitation.Token)
 		delete(m.invitations, id)
 	}

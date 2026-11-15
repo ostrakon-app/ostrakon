@@ -262,8 +262,8 @@ type TenantInvitationRepository interface {
 	GetByTenantID(ctx context.Context, tenantID uuid.UUID) ([]*domain.TenantInvitation, error)
 	// MarkUsed marks an invitation as used
 	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
-	// Delete deletes an invitation
-	Delete(ctx context.Context, id uuid.UUID) error
+	// Delete deletes an invitation scoped to its tenant
+	Delete(ctx context.Context, tenantID, id uuid.UUID) error
 	// DeleteExpired removes all expired unused invitations
 	DeleteExpired(ctx context.Context) (int64, error)
 }

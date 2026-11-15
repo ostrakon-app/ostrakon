@@ -133,16 +133,11 @@ func (r *TenantInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID,
 	return nil
 }
 
-func (r *TenantInvitationRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	query := `DELETE FROM tenant_invitations WHERE id = $1`
+func (r *TenantInvitationRepository) Delete(ctx context.Context, tenantID, id uuid.UUID) error {
+	query := `DELETE FROM tenant_invitations WHERE id = $1 AND tenant_id = $2`
 
-	result, err := r.db.Pool.Exec(ctx, query, id)
-	if err != nil {
+	if _, err := r.db.Pool.Exec(ctx, query, id, tenantID); err != nil {
 		return fmt.Errorf("failed to delete tenant invitation: %w", err)
-	}
-
-	if result.RowsAffected() == 0 {
-		return nil
 	}
 
 	return nil

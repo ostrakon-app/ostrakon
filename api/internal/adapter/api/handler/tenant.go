@@ -797,6 +797,12 @@ func (h *TenantHandler) RevokeInvitation(c *fiber.Ctx) error {
 				Message: "insufficient permissions",
 			})
 		}
+		if errors.Is(err, service.ErrInvitationNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "invitation not found",
+			})
+		}
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "revoke_failed",
 			Message: "failed to revoke invitation",

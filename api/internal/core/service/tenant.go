@@ -344,8 +344,9 @@ func (s *TenantService) UpdateMemberRole(ctx context.Context, accountID uuid.UUI
 		return nil, ErrCannotChangeOwnerRole
 	}
 
-	// Verify requestor can manage the target role based on hierarchy
-	if !domain.CanManageRole(requestor.Role, role) {
+	// Verify requestor can manage both the target's current role and the new
+	// role based on hierarchy (an admin cannot demote a peer admin)
+	if !domain.CanManageRole(requestor.Role, member.Role) || !domain.CanManageRole(requestor.Role, role) {
 		return nil, ErrTenantForbidden
 	}
 
@@ -380,6 +381,12 @@ func (s *TenantService) RemoveMember(ctx context.Context, accountID uuid.UUID, t
 	// Cannot remove owner
 	if member.Role == domain.TenantRoleOwner {
 		return ErrCannotRemoveOwner
+	}
+
+	// Verify requestor can manage the target's role based on hierarchy
+	// (an admin cannot remove a peer admin)
+	if !domain.CanManageRole(requestor.Role, member.Role) {
+		return ErrTenantForbidden
 	}
 
 	if err := s.memberRepo.Delete(ctx, memberID); err != nil {
@@ -425,6 +432,12 @@ func (s *TenantService) CreateInvitation(ctx context.Context, accountID uuid.UUI
 	// Cannot create invitation for owner role
 	if role == domain.TenantRoleOwner {
 		return nil, ErrCannotChangeOwnerRole
+	}
+
+	// Verify requestor can grant the invited role based on hierarchy
+	// (an admin cannot invite another admin)
+	if !domain.CanManageRole(requestor.Role, role) {
+		return nil, ErrTenantForbidden
 	}
 
 	// Default expiration: 7 days
@@ -496,6 +509,17 @@ func (s *TenantService) AcceptInvitation(ctx context.Context, accountID uuid.UUI
 		return nil, err
 	}
 
+	// Re-check the inviter's current role: an invitation created before the
+	// hierarchy fix, or by an inviter since demoted or removed, must not grant
+	// a role the inviter can no longer manage. Fail closed as not found.
+	inviter, err := s.memberRepo.GetMembership(ctx, invitation.TenantID, invitation.CreatedBy)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check inviter membership: %w", err)
+	}
+	if inviter == nil || !domain.CanManageRole(inviter.Role, invitation.Role) {
+		return nil, ErrInvitationNotFound
+	}
+
 	// Check if already a member
 	existing, err := s.memberRepo.GetMembership(ctx, invitation.TenantID, accountID)
 	if err != nil {
@@ -531,7 +555,23 @@ func (s *TenantService) RevokeInvitation(ctx context.Context, accountID uuid.UUI
 		return ErrTenantForbidden
 	}
 
-	if err := s.invitationRepo.Delete(ctx, invitationID); err != nil {
+	// Scope the lookup to the tenant: an admin of another tenant must not be
+	// able to revoke an invitation by guessing its ID
+	invitation, err := s.invitationRepo.GetByID(ctx, invitationID)
+	if err != nil {
+		return fmt.Errorf("failed to get invitation: %w", err)
+	}
+	if invitation == nil || invitation.TenantID != tenantID {
+		return ErrInvitationNotFound
+	}
+
+	// Verify requestor can manage the invited role based on hierarchy
+	// (an admin cannot revoke an admin invitation created by the owner)
+	if !domain.CanManageRole(requestor.Role, invitation.Role) {
+		return ErrTenantForbidden
+	}
+
+	if err := s.invitationRepo.Delete(ctx, tenantID, invitationID); err != nil {
 		return fmt.Errorf("failed to revoke invitation: %w", err)
 	}
 
