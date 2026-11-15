@@ -2,9 +2,119 @@ package domain
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 )
+
+func TestStripSystemMetadata(t *testing.T) {
+	tests := []struct {
+		name  string
+		input map[string]interface{}
+		want  map[string]interface{}
+	}{
+		{
+			name: "removes server-generated keys",
+			input: map[string]interface{}{
+				"_source_ip":   "203.0.113.7",
+				"_user_agent":  "curl/8.0",
+				"_geo_country": "FR",
+				"_geo_city":    "Rennes",
+				"_timestamp":   "2026-01-01T00:00:00Z",
+				"page":         "/home",
+			},
+			want: map[string]interface{}{"page": "/home"},
+		},
+		{
+			name: "removes arbitrary underscore-prefixed keys",
+			input: map[string]interface{}{
+				"_custom_internal": "secret",
+				"count":            42,
+			},
+			want: map[string]interface{}{"count": 42},
+		},
+		{
+			name:  "keeps metadata without system keys",
+			input: map[string]interface{}{"page": "/home", "referrer": "google.com"},
+			want:  map[string]interface{}{"page": "/home", "referrer": "google.com"},
+		},
+		{
+			name:  "empty metadata",
+			input: map[string]interface{}{},
+			want:  map[string]interface{}{},
+		},
+		{
+			name:  "nil metadata",
+			input: nil,
+			want:  map[string]interface{}{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := StripSystemMetadata(tt.input)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("StripSystemMetadata() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStripSystemMetadata_DoesNotMutateInput(t *testing.T) {
+	input := map[string]interface{}{
+		"_source_ip": "203.0.113.7",
+		"page":       "/home",
+	}
+
+	StripSystemMetadata(input)
+
+	if _, ok := input["_source_ip"]; !ok {
+		t.Error("StripSystemMetadata() mutated its input map")
+	}
+}
+
+func TestStripSystemMetadataJSON(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "strips system keys",
+			input: `{"_source_ip":"203.0.113.7","_user_agent":"curl/8.0","page":"/home"}`,
+			want:  `{"page":"/home"}`,
+		},
+		{
+			name:  "keeps user keys only",
+			input: `{"page":"/home"}`,
+			want:  `{"page":"/home"}`,
+		},
+		{
+			name:  "non-object JSON fails closed",
+			input: `["_source_ip"]`,
+			want:  `{}`,
+		},
+		{
+			name:  "invalid JSON fails closed",
+			input: `{"_source_ip":`,
+			want:  `{}`,
+		},
+		{
+			name:  "empty payload fails closed",
+			input: ``,
+			want:  `{}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := StripSystemMetadataJSON(json.RawMessage(tt.input))
+			if string(got) != tt.want {
+				t.Errorf("StripSystemMetadataJSON() = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestMergeMetadata(t *testing.T) {
 	ts := time.Now()

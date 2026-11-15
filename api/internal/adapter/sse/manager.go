@@ -2,6 +2,7 @@ package sse
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"sync"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
 )
 
 var (
@@ -144,39 +146,36 @@ func (m *Manager) unsubscribeFromTrigger(clientID string, triggerID uuid.UUID) {
 	}
 }
 
-// Distribute sends a message to all clients subscribed to the given trigger
+// Distribute sends a message to all clients subscribed to the given trigger.
+// Anonymous (public) clients receive a sanitized copy without server-generated
+// metadata (_source_ip, _user_agent, _geo_*).
 func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 	sent := 0
 	dropped := 0
 
+	// Sanitize lazily: only computed when at least one anonymous client is subscribed
+	var publicMessage []byte
+	publicMessageReady := false
+	sanitizedForPublic := func() []byte {
+		if !publicMessageReady {
+			publicMessage = sanitizePublicBroadcast(message)
+			publicMessageReady = true
+		}
+		return publicMessage
+	}
+
 	// Send to clients subscribed to this specific trigger
 	if subscribers, ok := m.triggers.Load(triggerID); ok {
-		subscribers.(*sync.Map).Range(func(clientID, _ interface{}) bool {
-			if clientVal, ok := m.clients.Load(clientID); ok {
-				client := clientVal.(*Client)
-				if client.Send(message) {
-					sent++
-				} else {
-					dropped++
-				}
-			}
-			return true
-		})
+		s, d := m.distributeTo(subscribers.(*sync.Map), message, sanitizedForPublic)
+		sent += s
+		dropped += d
 	}
 
 	// Send to clients subscribed to all triggers (uuid.Nil)
 	if subscribers, ok := m.triggers.Load(uuid.Nil); ok {
-		subscribers.(*sync.Map).Range(func(clientID, _ interface{}) bool {
-			if clientVal, ok := m.clients.Load(clientID); ok {
-				client := clientVal.(*Client)
-				if client.Send(message) {
-					sent++
-				} else {
-					dropped++
-				}
-			}
-			return true
-		})
+		s, d := m.distributeTo(subscribers.(*sync.Map), message, sanitizedForPublic)
+		sent += s
+		dropped += d
 	}
 
 	slog.Debug("SSE distribute completed",
@@ -185,6 +184,72 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 		"dropped", dropped,
 		"total_clients", m.totalCount.Load(),
 	)
+}
+
+// distributeTo sends message to every subscriber in the set, using the sanitized
+// payload for anonymous clients. A nil sanitized payload drops the message for
+// anonymous clients instead of falling back to the raw one.
+func (m *Manager) distributeTo(subscribers *sync.Map, message []byte, sanitizedForPublic func() []byte) (sent, dropped int) {
+	subscribers.Range(func(clientID, _ interface{}) bool {
+		clientVal, ok := m.clients.Load(clientID)
+		if !ok {
+			return true
+		}
+		client := clientVal.(*Client)
+
+		payload := message
+		if client.AccountID() == nil {
+			payload = sanitizedForPublic()
+			if payload == nil {
+				dropped++
+				return true
+			}
+		}
+
+		if client.Send(payload) {
+			sent++
+		} else {
+			dropped++
+		}
+		return true
+	})
+	return sent, dropped
+}
+
+// Broadcast message types, as produced by domain.NewBroadcastMessage and
+// domain.NewBatchBroadcastMessage.
+const (
+	broadcastTypeEvent      = "event"
+	broadcastTypeBatchEvent = "batch_event"
+)
+
+// sanitizePublicBroadcast removes server-generated metadata keys from a serialized
+// BroadcastMessage. Returns nil when the payload cannot be sanitized or has an
+// unknown shape, so callers never fall back to the raw message for anonymous clients.
+func sanitizePublicBroadcast(message []byte) []byte {
+	var msg domain.BroadcastMessage
+	if err := json.Unmarshal(message, &msg); err != nil {
+		return nil
+	}
+
+	switch msg.Type {
+	case broadcastTypeEvent:
+		msg.Metadata = domain.StripSystemMetadataJSON(msg.Metadata)
+
+		sanitized, err := json.Marshal(&msg)
+		if err != nil {
+			return nil
+		}
+		return sanitized
+
+	case broadcastTypeBatchEvent:
+		// Aggregated batch notifications carry no metadata
+		return message
+
+	default:
+		// Unknown shape: never forward it to anonymous clients
+		return nil
+	}
 }
 
 // ClientCount returns the total number of connected clients

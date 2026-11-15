@@ -36,6 +36,39 @@ type DefaultMetadata struct {
 	Timestamp  time.Time `json:"_timestamp"`
 }
 
+// IsSystemMetadataKey reports whether a metadata key is reserved for server-generated fields.
+// Keys starting with "_" (e.g. _source_ip, _user_agent, _geo_*) are internal.
+func IsSystemMetadataKey(key string) bool {
+	return len(key) > 0 && key[0] == '_'
+}
+
+// StripSystemMetadata returns a copy of meta without server-generated ("_"-prefixed) keys.
+// Used to sanitize metadata before exposing events to anonymous callers.
+func StripSystemMetadata(meta map[string]interface{}) map[string]interface{} {
+	stripped := make(map[string]interface{}, len(meta))
+	for k, v := range meta {
+		if IsSystemMetadataKey(k) {
+			continue
+		}
+		stripped[k] = v
+	}
+	return stripped
+}
+
+// StripSystemMetadataJSON removes server-generated ("_"-prefixed) keys from raw JSON metadata.
+// Invalid or non-object JSON is replaced with an empty object so public responses fail closed.
+func StripSystemMetadataJSON(raw json.RawMessage) json.RawMessage {
+	var meta map[string]interface{}
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		return json.RawMessage("{}")
+	}
+	stripped, err := json.Marshal(StripSystemMetadata(meta))
+	if err != nil {
+		return json.RawMessage("{}")
+	}
+	return stripped
+}
+
 // MergeMetadata combines default metadata with user-provided metadata.
 // Keys starting with "_" are reserved for server-generated fields and are
 // stripped from user metadata to prevent source attribution spoofing.
@@ -62,7 +95,7 @@ func MergeMetadata(defaults DefaultMetadata, userMetadata json.RawMessage) (json
 		}
 		for k, v := range userData {
 			// Strip user keys that start with "_" — these are reserved for internal fields
-			if len(k) > 0 && k[0] == '_' {
+			if IsSystemMetadataKey(k) {
 				continue
 			}
 			result[k] = v

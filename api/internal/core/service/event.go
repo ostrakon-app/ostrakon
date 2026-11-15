@@ -383,7 +383,21 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 		return nil, fmt.Errorf("failed to get events: %w", err)
 	}
 
-	return result, nil
+	// Anonymous callers must never see server-generated metadata (_source_ip, _user_agent, _geo_*).
+	// Build a sanitized copy so the repository-owned result stays untouched.
+	sanitizedEvents := make([]*domain.Event, len(result.Events))
+	for i, event := range result.Events {
+		sanitized := *event
+		sanitized.Metadata = domain.StripSystemMetadataJSON(event.Metadata)
+		sanitizedEvents[i] = &sanitized
+	}
+
+	return &port.EventsResult{
+		TriggerID:  result.TriggerID,
+		Events:     sanitizedEvents,
+		NextCursor: result.NextCursor,
+		HasMore:    result.HasMore,
+	}, nil
 }
 
 // IngestBatch adds multiple events to the buffer for an authenticated request
