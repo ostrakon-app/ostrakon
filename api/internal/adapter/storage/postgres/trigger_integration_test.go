@@ -61,3 +61,37 @@ func TestTriggerRepository_CreateAndGetByID(t *testing.T) {
 	assert.Equal(t, domain.VisibilityPrivate, got.Visibility)
 	assert.Equal(t, domain.EventModeBoth, got.EventMode)
 }
+
+// TestTriggerSchema_AccountIDOwnershipCheck covers 027: account_id mirrors the
+// trigger owner, so the ON DELETE CASCADE on it can only remove the deleted
+// account's own triggers.
+func TestTriggerSchema_AccountIDOwnershipCheck(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	triggerRepo := postgres.NewTriggerRepository(db.DB)
+	tenantRepo := postgres.NewTenantRepository(db.DB)
+
+	creator := newIntegrationAccount(t, accountRepo, "creator")
+	tenantOwner := newIntegrationAccount(t, accountRepo, "tenant-owner")
+	tenant := domain.NewTenant(tenantOwner.ID, "Keeps", "keeps-"+uuid.NewString()[:8], nil)
+	require.NoError(t, tenantRepo.Create(ctx, tenant))
+
+	// A tenant-owned trigger that kept its creator's account_id is exactly the
+	// row the cascade used to destroy together with the account. The constraint
+	// rejects the write.
+	_, err := db.Pool.Exec(ctx, `
+		INSERT INTO triggers (id, account_id, owner_type, owner_id, created_by, name, tags, visibility, event_mode, created_at, updated_at)
+		VALUES ($1, $2, 'tenant', $3, $2, $4, '{}', 'tenant', 'both', NOW(), NOW())`,
+		uuid.New(), creator.ID, tenant.ID, "bad-"+uuid.NewString()[:8])
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "chk_triggers_account_id_ownership")
+
+	// The supported shape stores the trigger on the reserved account, so
+	// deleting the creator leaves it untouched.
+	trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, creator.ID, "kept", domain.VisibilityTenant)
+	_, err = db.Pool.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, creator.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, trigger.ID))
+}
