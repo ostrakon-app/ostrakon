@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Group } from '../../domain/entities/Group';
-import { TriggerEvent } from '../../domain/entities/SSEEvent';
+import { TriggerBatchEvent, TriggerEvent } from '../../domain/entities/SSEEvent';
 import { EventMode, TriggerWithStats } from '../../domain/entities/Trigger';
 import {
   buildChart,
@@ -104,7 +104,26 @@ export function useDashboardViewModel() {
     setLastSeenByTrigger((prev) => ({ ...prev, [event.triggerId]: event.eventTime }));
   }, []);
 
-  useSSEAllEvents({ onEvent: handleSSEEvent });
+  // The ingest worker aggregates events per trigger, so the all-events stream
+  // only carries `batch_event` messages. A batch still means "this trigger just
+  // fired": surface it in the feed and move its LAST timestamp.
+  const handleSSEBatchEvent = useCallback(
+    (batch: TriggerBatchEvent) => {
+      handleSSEEvent({
+        triggerId: batch.triggerId,
+        eventTime: batch.eventTime,
+        metadata: {},
+        source: {
+          type: batch.source.type,
+          accountId: batch.source.accountId ?? '',
+          authType: batch.source.authType,
+        },
+      });
+    },
+    [handleSSEEvent],
+  );
+
+  useSSEAllEvents({ onEvent: handleSSEEvent, onBatchEvent: handleSSEBatchEvent });
 
   const triggerList = triggers ?? NO_TRIGGERS;
   const groupList = groups ?? NO_GROUPS;

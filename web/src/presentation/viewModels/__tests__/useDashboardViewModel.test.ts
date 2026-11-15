@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import type { Group } from '@/domain/entities/Group';
+import type { TriggerBatchEvent } from '@/domain/entities/SSEEvent';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
 import { useDashboardViewModel } from '../useDashboardViewModel';
 
@@ -186,5 +187,51 @@ describe('useDashboardViewModel chart window', () => {
     act(() => result.current.setChartType('line'));
 
     expect(result.current.chartType).toBe('line');
+  });
+});
+
+describe('useDashboardViewModel live stream', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.useTriggers.mockReturnValue({
+      data: [trigger],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mocks.useGroups.mockReturnValue({
+      data: [group],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mocks.useBatchedTriggerEvent.mockReturnValue({ trigger: vi.fn() });
+  });
+
+  it('feeds the stream and the LAST timestamp from SSE batch events', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    const options = mocks.useSSEAllEvents.mock.calls.at(-1)?.[0] as {
+      onBatchEvent?: (event: TriggerBatchEvent) => void;
+    };
+    expect(options.onBatchEvent).toBeTypeOf('function');
+
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-1',
+        triggerId: 't1',
+        eventCount: 2,
+        eventTime: '2026-11-15T13:31:00Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+
+    expect(result.current.feed).toHaveLength(1);
+    expect(result.current.feed[0]).toMatchObject({
+      triggerId: 't1',
+      eventTime: '2026-11-15T13:31:00Z',
+    });
+    // Beats the hourly bucket fallback, so the table shows "now" instead of "25m".
+    expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00Z');
   });
 });

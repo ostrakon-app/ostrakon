@@ -8,6 +8,7 @@ import {
   SSEBatchEventData,
   SSEHeartbeatData,
   SSEConnectedData,
+  TriggerBatchEvent,
   TriggerEvent,
 } from '../../domain/entities/SSEEvent';
 import { StatsResponse } from '../../domain/entities/Stats';
@@ -31,6 +32,8 @@ interface PublicTriggersWithPagination {
 interface UseSSEOptions {
   enabled?: boolean;
   onEvent?: (event: TriggerEvent) => void;
+  /** Aggregated notifications: the ingest worker emits one `batch_event` per trigger per flush. */
+  onBatchEvent?: (event: TriggerBatchEvent) => void;
   onConnectionChange?: (state: SSEConnectionState) => void;
 }
 
@@ -158,7 +161,7 @@ function useSSEBase(
  * Updates React Query cache for all triggers in real-time
  */
 export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
-  const { enabled = true, onEvent, onConnectionChange } = options;
+  const { enabled = true, onEvent, onBatchEvent, onConnectionChange } = options;
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => !!s.accessToken && !!(s.tokenExpiry && Date.now() < s.tokenExpiry - 60000));
 
@@ -247,6 +250,7 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
 
       if (isOurJwtEvent) {
         debug('[SSE] Ignoring our own JWT batch event');
+        onBatchEvent?.(batchEvent);
         return;
       }
 
@@ -278,8 +282,10 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
             )
         );
       }
+
+      onBatchEvent?.(batchEvent);
     },
-    [queryClient]
+    [queryClient, onBatchEvent]
   );
 
   const createClientFn = useCallback(
