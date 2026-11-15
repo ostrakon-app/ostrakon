@@ -6,3 +6,4 @@ node_modules/
 bin/
 .claude/worktrees/
 .claude/workflows/
+.worktrees/
