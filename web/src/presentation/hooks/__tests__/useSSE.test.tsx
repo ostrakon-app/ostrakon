@@ -61,7 +61,6 @@ describe('useSSEAllEvents batch events', () => {
       accessToken: 'token',
       tokenExpiry: Date.now() + 3_600_000,
       account,
-      isAuthenticated: true,
       _hasHydrated: true,
     });
   });
