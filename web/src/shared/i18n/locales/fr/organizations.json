@@ -13,6 +13,7 @@
     "organization": "Organisation",
     "role": "Votre rôle",
     "members": "Membres",
+    "triggers": "Triggers",
     "created": "Créée"
   },
   "roles": {
@@ -24,6 +25,10 @@
   "detail": {
     "membersCount_one": "{{count}} membre",
     "membersCount_other": "{{count}} membres",
+    "triggersCount_one": "{{count}} trigger",
+    "triggersCount_other": "{{count}} triggers",
+    "switchWorkspace": "Basculer sur cet espace de travail",
+    "currentWorkspace": "Espace de travail actuel",
     "tabs": {
       "members": "Membres",
       "invitations": "Invitations",
@@ -59,6 +64,8 @@
     "createError": "Échec de la création du lien d'invitation",
     "createdTitle": "Lien d'invitation créé",
     "copy": "Copier le lien",
+    "copyLink": "Copier le lien d'invitation",
+    "copyUnavailable": "Le lien complet n'est disponible qu'à la création de l'invitation.",
     "copied": "Lien copié",
     "notice": "Toute personne disposant de ce lien peut l'accepter jusqu'à son expiration. Partagez-le via un canal de confiance.",
     "columns": {
@@ -80,9 +87,18 @@
     "empty": "Aucun lien d'invitation."
   },
   "settings": {
+    "navLabel": "Paramètres de l'organisation",
     "general": "Général",
     "name": "Nom",
     "description": "Description",
+    "color": "Couleur",
+    "colors": {
+      "red": "Rouge",
+      "blue": "Bleu",
+      "green": "Vert",
+      "purple": "Violet",
+      "amber": "Ambre"
+    },
     "tenantId": "ID du tenant",
     "slug": "Slug",
     "save": "Enregistrer",

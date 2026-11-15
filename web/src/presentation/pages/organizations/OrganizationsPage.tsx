@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -41,14 +41,21 @@ export const OrganizationsPage: React.FC = () => {
     { id: 'organization', label: t('list.organization') },
     { id: 'role', label: t('list.role') },
     { id: 'members', label: t('list.members'), align: 'right' },
+    { id: 'triggers', label: t('list.triggers'), align: 'right' },
     { id: 'created', label: t('list.created') },
+    { id: 'actions', label: '', align: 'right' },
   ];
 
-  const rows: TableRow[] = overview.map(({ tenant, role, memberCount }) => ({
+  const rows: TableRow[] = overview.map(({ tenant, role, memberCount, triggerCount }) => ({
     tenantId: tenant.id,
     organization: (
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex size-8 flex-none items-center justify-center rounded-md bg-primary font-mono text-xs font-semibold text-primary-fg">
+        <span
+          className={`flex size-7 flex-none items-center justify-center rounded-md font-mono text-base font-semibold ${
+            tenant.color ? 'text-white' : 'bg-primary text-primary-fg'
+          }`}
+          style={tenant.color ? { backgroundColor: tenant.color } : undefined}
+        >
           {initialOf(tenant.name)}
         </span>
         <div className="min-w-0">
@@ -59,7 +66,9 @@ export const OrganizationsPage: React.FC = () => {
     ),
     role: role ? <RoleBadge role={role} /> : '—',
     members: memberCount ?? '—',
+    triggers: triggerCount ?? '—',
     created: <span className="whitespace-nowrap">{formatDate(tenant.createdAt)}</span>,
+    actions: <ChevronRight className="ml-auto size-4 text-text-muted" />,
   }));
 
   return (
@@ -93,14 +102,11 @@ export const OrganizationsPage: React.FC = () => {
         <div className="flex justify-center py-16 text-text-muted">
           <Spinner />
         </div>
-      ) : overview.length === 0 ? (
-        <div className="rounded-lg border border-border bg-surface px-6 py-16 text-center text-text-secondary">
-          {t('empty')}
-        </div>
       ) : (
         <DataTable
           columns={columns}
           rows={rows}
+          emptyMessage={t('empty')}
           rowKey={(row) => String(row.tenantId)}
           onRowClick={(row) => {
             const tenantId = row.tenantId;

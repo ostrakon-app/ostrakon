@@ -7,7 +7,6 @@ import type { TableColumn, TableRow } from '@/presentation/components/ui';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { TenantInvitation, TenantRole } from '../../../domain/entities/Tenant';
 import { useCreateTenantInvitation, useRevokeTenantInvitation, useTenantInvitations } from '../../hooks/useTenants';
-import { RoleBadge } from './RoleBadge';
 import { assignableRoles } from './roles';
 
 interface InvitationsTabProps {
@@ -67,6 +66,17 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
     toast.success(t('invitations.copied'));
   };
 
+  // The list endpoint only returns a token preview and never the full token
+  // (`resp.Token = ""` server-side), so a row link can only be copied when the
+  // full token is known. The button stays visible but disabled otherwise.
+  const copyLinkOf = async (invitation: TenantInvitation) => {
+    if (!invitation.token) return;
+    await navigator.clipboard.writeText(
+      `${window.location.origin}/#/invitations/${invitation.token}`,
+    );
+    toast.success(t('invitations.copied'));
+  };
+
   const handleRevoke = async () => {
     if (!invitationToRevoke) return;
     try {
@@ -101,22 +111,34 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
           </span>
         </div>
       ),
-      role: <RoleBadge role={invitation.role} />,
+      role: <span className="capitalize text-text-secondary">{t(`roles.${invitation.role}`)}</span>,
       status: <Badge variant={STATUS_VARIANT[status]}>{t(`invitations.status.${status}`)}</Badge>,
       expires: <span className="whitespace-nowrap">{formatDate(invitation.expiresAt)}</span>,
-      actions: canRevoke ? (
-        <div className="flex justify-end">
+      actions: (
+        <div className="flex justify-end gap-2.5">
           <button
             type="button"
-            onClick={() => setInvitationToRevoke(invitation)}
-            aria-label={t('invitations.revoke')}
-            title={t('invitations.revoke')}
-            className="rounded-sm p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => void copyLinkOf(invitation)}
+            disabled={!invitation.token}
+            aria-label={t('invitations.copyLink')}
+            title={invitation.token ? t('invitations.copyLink') : t('invitations.copyUnavailable')}
+            className="rounded-sm p-1.5 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Trash2 className="h-4 w-4" />
+            <Copy className="h-4 w-4" />
           </button>
+          {canRevoke && (
+            <button
+              type="button"
+              onClick={() => setInvitationToRevoke(invitation)}
+              aria-label={t('invitations.revoke')}
+              title={t('invitations.revoke')}
+              className="rounded-sm p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </div>
-      ) : null,
+      ),
     };
   });
 

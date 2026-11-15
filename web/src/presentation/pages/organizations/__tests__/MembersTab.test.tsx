@@ -1,0 +1,62 @@
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+import '@/shared/i18n';
+import type { TenantMember } from '@/domain/entities/Tenant';
+import { MembersTab } from '../MembersTab';
+
+const mocks = vi.hoisted(() => ({
+  useTenantMembers: vi.fn(),
+  removeMember: vi.fn(),
+  updateRole: vi.fn(),
+}));
+
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useTenantMembers: mocks.useTenantMembers,
+  useRemoveTenantMember: () => ({ mutateAsync: mocks.removeMember, isPending: false }),
+  useUpdateMemberRole: () => ({ mutateAsync: mocks.updateRole, isPending: false }),
+}));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const renderTab = () =>
+  render(<MembersTab tenantId="tenant-1" role="owner" onInvite={() => undefined} />);
+
+describe('MembersTab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows the member name and email instead of the raw account id', () => {
+    const member: TenantMember = {
+      id: 'member-1',
+      tenantId: 'tenant-1',
+      accountId: 'account-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      role: 'member',
+      joinedAt: '2026-01-01T00:00:00Z',
+    };
+    mocks.useTenantMembers.mockReturnValue({ data: [member], isLoading: false });
+
+    renderTab();
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('account-1')).not.toBeInTheDocument();
+  });
+
+  it('falls back to the account id when the payload has no name', () => {
+    const member: TenantMember = {
+      id: 'member-1',
+      tenantId: 'tenant-1',
+      accountId: 'account-1',
+      role: 'member',
+      joinedAt: '2026-01-01T00:00:00Z',
+    };
+    mocks.useTenantMembers.mockReturnValue({ data: [member], isLoading: false });
+
+    renderTab();
+
+    expect(screen.getByText('account-1')).toBeInTheDocument();
+  });
+});

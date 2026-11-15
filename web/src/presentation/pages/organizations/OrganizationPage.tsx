@@ -1,9 +1,11 @@
+import { ArrowLeftRight, Check } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { NotFound, Spinner, Tabs } from '@/presentation/components/ui';
+import { Button, NotFound, Spinner, Tabs } from '@/presentation/components/ui';
 import type { TabItem } from '@/presentation/components/ui';
-import { useTenant, useTenantMembers } from '../../hooks/useTenants';
+import { useTenant, useTenantInvitations, useTenantMembers } from '../../hooks/useTenants';
+import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { InvitationsTab } from './InvitationsTab';
 import { MembersTab } from './MembersTab';
 import { RoleBadge } from './RoleBadge';
@@ -18,6 +20,13 @@ export const OrganizationPage: React.FC = () => {
 
   const { data: tenant, isLoading } = useTenant(tenantId);
   const { data: members = [] } = useTenantMembers(tenantId);
+  // Invitations are only listable by owners/admins, so the query stays off for
+  // everyone else (the tab is not rendered for them either).
+  const canManage = tenant ? isAdmin(tenant.role) : false;
+  const { data: invitations = [] } = useTenantInvitations(canManage ? tenantId : '');
+
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+  const setActiveWorkspace = useWorkspaceStore((state) => state.setActiveWorkspace);
 
   const [activeTab, setActiveTab] = useState('members');
 
@@ -34,7 +43,8 @@ export const OrganizationPage: React.FC = () => {
   }
 
   const role = tenant.role;
-  const canManage = isAdmin(role);
+  const isCurrentWorkspace = activeWorkspaceId === tenantId;
+  const triggerCount = tenant.triggerCount ?? 0;
 
   const tabs: TabItem[] = [
     {
@@ -55,7 +65,14 @@ export const OrganizationPage: React.FC = () => {
   if (canManage) {
     tabs.push({
       id: 'invitations',
-      label: t('detail.tabs.invitations'),
+      label: (
+        <span className="flex items-center gap-1.5">
+          {t('detail.tabs.invitations')}
+          <span className="rounded-full bg-surface-hover px-1.5 font-mono text-xs text-text-secondary">
+            {invitations.length}
+          </span>
+        </span>
+      ),
       content: <InvitationsTab tenantId={tenantId} role={role} />,
     });
   }
@@ -68,7 +85,12 @@ export const OrganizationPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 flex-none items-center justify-center rounded-lg bg-primary font-mono text-lg font-semibold text-primary-fg">
+        <span
+          className={`flex size-10 flex-none items-center justify-center rounded-lg font-mono text-xl font-semibold ${
+            tenant.color ? 'text-white' : 'bg-primary text-primary-fg'
+          }`}
+          style={tenant.color ? { backgroundColor: tenant.color } : undefined}
+        >
           {initialOf(tenant.name)}
         </span>
         <div className="min-w-[220px] flex-1">
@@ -77,11 +99,27 @@ export const OrganizationPage: React.FC = () => {
             <RoleBadge role={role} />
           </div>
           <div className="text-sm text-text-secondary">
-            <span className="font-mono text-xs">{tenant.slug}</span>
+            <span className="font-mono">{tenant.slug}</span>
             <span className="mx-1.5 text-text-muted">·</span>
-            {t('detail.membersCount', { count: members.length })}
+            <span>{t('detail.membersCount', { count: members.length })}</span>
+            <span className="mx-1.5 text-text-muted">·</span>
+            <span>{t('detail.triggersCount', { count: triggerCount })}</span>
           </div>
         </div>
+        {isCurrentWorkspace ? (
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-accent-live">
+            <Check className="size-3.5" />
+            {t('detail.currentWorkspace')}
+          </span>
+        ) : (
+          <Button
+            variant="outline"
+            icon={<ArrowLeftRight className="size-4" />}
+            onClick={() => setActiveWorkspace(tenantId)}
+          >
+            {t('detail.switchWorkspace')}
+          </Button>
+        )}
       </div>
 
       <Tabs items={tabs} value={activeTab} onValueChange={setActiveTab} />

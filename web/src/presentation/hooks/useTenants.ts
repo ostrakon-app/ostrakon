@@ -25,6 +25,7 @@ export interface TenantOverview {
   tenant: Tenant;
   role?: TenantRole;
   memberCount?: number;
+  triggerCount?: number;
 }
 
 // Enriches the tenant list with the caller's role and member count. The list
@@ -54,6 +55,9 @@ export function useTenantsOverview() {
     tenant,
     role: roleQueries[index]?.data?.role,
     memberCount: memberQueries[index]?.data?.length,
+    // `trigger_count` ships on the tenant payload itself (BEC-130); the
+    // per-tenant `get` call above would return the same value.
+    triggerCount: tenant.triggerCount,
   }));
 
   return {

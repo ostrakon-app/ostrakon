@@ -20,6 +20,7 @@ interface APITenantResponse {
   slug: string;
   description?: string;
   color?: string;
+  trigger_count?: number;
   owner_id: string;
   plan: string;
   created_at: string;
@@ -34,6 +35,8 @@ interface APITenantMemberResponse {
   id: string;
   tenant_id: string;
   account_id: string;
+  name?: string;
+  email?: string;
   role: TenantRole;
   joined_at: string;
   invited_by?: string;
@@ -67,6 +70,7 @@ const mapTenantToDomain = (api: APITenantResponse): Tenant => ({
   slug: api.slug,
   description: api.description,
   color: api.color || undefined,
+  triggerCount: api.trigger_count,
   ownerId: api.owner_id,
   plan: api.plan,
   createdAt: api.created_at,
@@ -82,6 +86,8 @@ const mapMemberToDomain = (api: APITenantMemberResponse): TenantMember => ({
   id: api.id,
   tenantId: api.tenant_id,
   accountId: api.account_id,
+  name: api.name,
+  email: api.email,
   role: api.role,
   joinedAt: api.joined_at,
   invitedBy: api.invited_by,

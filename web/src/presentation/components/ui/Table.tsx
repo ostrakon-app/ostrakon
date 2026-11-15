@@ -20,6 +20,9 @@ interface DataTableProps {
   initialSort?: SortState;
   rowKey?: (row: TableRow, index: number) => string;
   onRowClick?: (row: TableRow) => void;
+  // Rendered as a full-width row inside the table when there are no rows, so
+  // empty states keep the table frame instead of becoming a separate card.
+  emptyMessage?: React.ReactNode;
   className?: string;
 }
 
@@ -29,6 +32,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   initialSort = null,
   rowKey,
   onRowClick,
+  emptyMessage,
   className = '',
 }) => {
   const [sort, setSort] = useState<SortState>(initialSort);
@@ -98,6 +102,16 @@ export const DataTable: React.FC<DataTableProps> = ({
           </tr>
         </thead>
         <tbody>
+          {sortedRows.length === 0 && emptyMessage !== undefined ? (
+            <tr>
+              <td
+                colSpan={columns.length}
+                className="border-t border-border px-6 py-6 text-center text-text-secondary"
+              >
+                {emptyMessage}
+              </td>
+            </tr>
+          ) : null}
           {sortedRows.map((row, index) => (
             <tr
               key={rowKey ? rowKey(row, index) : index}

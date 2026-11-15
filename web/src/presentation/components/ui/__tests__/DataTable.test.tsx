@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { DataTable } from '../Table';
 
@@ -37,5 +37,12 @@ describe('DataTable', () => {
     fireEvent.click(screen.getByRole('button', { name: /count/i }));
 
     expect(screen.getAllByRole('cell')[1]).toHaveTextContent('1');
+  });
+
+  it('renders the empty message as a row inside the table', () => {
+    render(<DataTable columns={columns} rows={[]} emptyMessage="Nothing here" />);
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Nothing here')).toBeInTheDocument();
   });
 });

@@ -6,6 +6,9 @@ export interface Tenant {
   slug: string;
   description?: string;
   color?: string;
+  // Derived server-side from the triggers the tenant owns. Optional so older
+  // payloads (and test fixtures) without the field still type-check.
+  triggerCount?: number;
   ownerId: string;
   plan: string;
   createdAt: string;
@@ -22,6 +25,10 @@ export interface TenantMember {
   id: string;
   tenantId: string;
   accountId: string;
+  // Display identity, when the API resolves it. The member list currently only
+  // returns account ids, so the UI falls back to `accountId`.
+  name?: string;
+  email?: string;
   role: TenantRole;
   joinedAt: string;
   invitedBy?: string;
@@ -58,6 +65,8 @@ export interface CreateTenantRequest {
 export interface UpdateTenantRequest {
   name?: string;
   description?: string;
+  // Hex value. Omitted leaves the colour untouched; an empty string clears it.
+  color?: string;
 }
 
 export interface DeleteTenantRequest {
