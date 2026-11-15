@@ -20,6 +20,7 @@ export { Tabs } from './Tabs';
 export type { TabItem } from './Tabs';
 export { Skeleton } from './Skeleton';
 export { ErrorState } from './ErrorState';
+export { ErrorBoundary } from './ErrorBoundary';
 export { NotFound } from './NotFound';
 export { KpiCard } from './KpiCard';
 export { ColorPicker } from './ColorPicker';

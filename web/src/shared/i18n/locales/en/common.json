@@ -3,6 +3,11 @@
   "errorState": {
     "retry": "Retry"
   },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "This page could not be displayed. Try again, or head back to the dashboard.",
+    "backToDashboard": "Go to dashboard"
+  },
   "notFound": {
     "code": "404",
     "title": "Not found",

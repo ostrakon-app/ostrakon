@@ -33,6 +33,7 @@ import { useThemeStore } from '../../stores/themeStore';
 import { useUIStore } from '../../stores/uiStore';
 import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Logo } from '../ui/Logo';
 
 interface AppShellProps {
@@ -457,6 +458,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
+  const location = useLocation();
   const themeId = useThemeStore((state) => state.themeId);
   const setTheme = useThemeStore((state) => state.setTheme);
   const openCreateTrigger = useCreateTriggerModalStore((s) => s.open);
@@ -557,8 +559,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6">
-            <Breadcrumbs />
-            {children}
+            {/* Page-level safety net: a throw here keeps the sidebar and topbar
+                mounted, and the boundary remounts on navigation. */}
+            <ErrorBoundary key={location.pathname}>
+              <Breadcrumbs />
+              {children}
+            </ErrorBoundary>
           </div>
         </main>
       </div>

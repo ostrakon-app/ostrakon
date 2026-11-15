@@ -72,6 +72,10 @@ const renderShell = (path = '/dashboard') =>
     </MemoryRouter>,
   );
 
+const ThrowingPage: React.FC = () => {
+  throw new Error('page exploded');
+};
+
 describe('AppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,6 +88,7 @@ describe('AppShell', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     useAuthStore.setState({ account: null });
     useSSEStatusStore.getState().reset();
   });
@@ -177,6 +182,29 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: /Manage organizations/i }));
 
     expect(screen.getByTestId('location')).toHaveTextContent('/orgs');
+  });
+
+  it('keeps the sidebar mounted when the page throws', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AppShell>
+          <ThrowingPage />
+        </AppShell>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
+  });
+
+  it('keeps the shell mounted on a malformed docs api tag', () => {
+    renderShell('/docs/api/%');
+
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('%')).toBeInTheDocument();
   });
 
   it.each([
