@@ -130,7 +130,7 @@ describe('DashboardPage', () => {
 
     expect(screen.getByLabelText('Range')).toBeInTheDocument();
     expect(screen.getByLabelText('Interval')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Chart type' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Chart type' })).toBeInTheDocument();
     expect(screen.getByText('Events per hour')).toBeInTheDocument();
     expect(screen.getByText('Last 24 hours · hourly')).toBeInTheDocument();
   });
@@ -147,7 +147,7 @@ describe('DashboardPage', () => {
     renderPage();
 
     expect(screen.getByTestId('stacked-bars')).toHaveAttribute('data-chart-type', 'bar');
-    fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Line' }));
 
     expect(mocks.setChartType).toHaveBeenCalledWith('line');
   });

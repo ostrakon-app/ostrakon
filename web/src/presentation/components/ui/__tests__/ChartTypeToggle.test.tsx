@@ -14,11 +14,11 @@ describe('ChartTypeToggle', () => {
       </I18nextProvider>,
     );
 
-    expect(screen.getAllByRole('button')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Bar' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Line' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('radiogroup', { name: 'Chart type' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Bar' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Line' })).toHaveAttribute('aria-checked', 'false');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Area' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Area' }));
 
     expect(onChange).toHaveBeenCalledWith('area');
   });
@@ -32,7 +32,7 @@ describe('ChartTypeToggle', () => {
       </I18nextProvider>,
     );
 
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Area' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: 'Area' })).not.toBeInTheDocument();
   });
 });
