@@ -1,4 +1,4 @@
-.PHONY: build build-cli run test test-coverage clean \
+.PHONY: build build-cli run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
         swagger help
 
@@ -14,6 +14,7 @@ help: ## Show this help
 	@echo "  build-cli        Build bctl CLI"
 	@echo "  run              Run server locally"
 	@echo "  test             Run all tests"
+	@echo "  test-integration Run integration tests (requires Docker)"
 	@echo "  test-coverage    Tests + coverage HTML"
 	@echo "  clean            Remove build artifacts"
 	@echo ""
@@ -35,6 +36,9 @@ run: swagger ## Run the API server locally
 
 test: ## Run all tests
 	@go test -v ./...
+
+test-integration: ## Run integration tests (requires Docker)
+	@go test -tags integration ./...
 
 test-coverage: ## Run tests with coverage
 	@go test -v -coverprofile=coverage.out ./...
