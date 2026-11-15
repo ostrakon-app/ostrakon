@@ -79,6 +79,7 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 	memberRepo := postgres.NewTenantMemberRepository(db.DB)
 	accessRepo := postgres.NewTriggerAccessRepository(db.DB)
 	invitationRepo := postgres.NewTriggerInvitationRepository(db.DB)
+	tenantInvitationRepo := postgres.NewTenantInvitationRepository(db.DB)
 
 	t.Run("erases the account and everything it owns, leaving other accounts intact", func(t *testing.T) {
 		accountA := newIntegrationAccount(t, accountRepo, "owner")
@@ -140,6 +141,20 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, invitationRepo.Create(ctx, invitation))
 
+		// Tenant invitations: A-created rows go with the account via the
+		// created_by cascade; an invitation A accepted in B's tenant survives
+		// with used_by nulled by the accounts FK.
+		soloTenantInvitation, err := domain.NewTenantInvitation(soloTenant.ID, domain.TenantRoleMember, accountA.ID, time.Hour)
+		require.NoError(t, err)
+		require.NoError(t, tenantInvitationRepo.Create(ctx, soloTenantInvitation))
+		foreignInvitationByA, err := domain.NewTenantInvitation(foreignTenant.ID, domain.TenantRoleMember, accountA.ID, time.Hour)
+		require.NoError(t, err)
+		require.NoError(t, tenantInvitationRepo.Create(ctx, foreignInvitationByA))
+		usedByA, err := domain.NewTenantInvitation(foreignTenant.ID, domain.TenantRoleMember, accountB.ID, time.Hour)
+		require.NoError(t, err)
+		require.NoError(t, tenantInvitationRepo.Create(ctx, usedByA))
+		require.NoError(t, tenantInvitationRepo.MarkUsed(ctx, usedByA.ID, accountA.ID))
+
 		require.NoError(t, accountRepo.DeleteAccount(ctx, accountA.ID))
 
 		// Everything A owned is gone.
@@ -158,6 +173,15 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE account_id = $1`, accountA.ID))
 		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM trigger_access WHERE trigger_id = $1`, foreignTrigger.ID))
 		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM trigger_invitations WHERE trigger_id = $1`, foreignTrigger.ID))
+
+		// A-created tenant invitations are gone, even the one inside B's tenant.
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_invitations WHERE id = ANY($1)`,
+			[]uuid.UUID{soloTenantInvitation.ID, foreignInvitationByA.ID}))
+		// The invitation A accepted in B's tenant survives with used_by nulled.
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_invitations WHERE id = $1`, usedByA.ID))
+		var usedBy *uuid.UUID
+		require.NoError(t, db.Pool.QueryRow(ctx, `SELECT used_by FROM tenant_invitations WHERE id = $1`, usedByA.ID).Scan(&usedBy))
+		assert.Nil(t, usedBy)
 
 		// The other account and its data survive.
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, accountB.ID))
