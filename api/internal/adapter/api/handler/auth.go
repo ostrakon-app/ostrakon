@@ -9,6 +9,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
 	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/service"
 )
 
@@ -48,7 +49,7 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 // @Failure      500  {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
-	result, err := h.authService.Register(c.Context())
+	result, err := h.authService.Register(c.Context(), clientInfo(c))
 	if err != nil {
 		slog.Error("registration failed", "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
@@ -91,7 +92,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		})
 	}
 
-	result, err := h.authService.Login(c.Context(), req.OSP)
+	result, err := h.authService.Login(c.Context(), req.OSP, clientInfo(c))
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidOSP) {
 			slog.Debug("login failed: invalid OSP")
@@ -210,7 +211,7 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 		})
 	}
 
-	if err := h.authService.Logout(c.Context(), refreshToken); err != nil {
+	if err := h.authService.Logout(c.Context(), refreshToken, clientInfo(c)); err != nil {
 		slog.Error("logout failed", "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "logout_failed",
@@ -246,7 +247,7 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 		})
 	}
 
-	if err := h.authService.LogoutAll(c.Context(), auth.AccountID); err != nil {
+	if err := h.authService.LogoutAll(c.Context(), auth.AccountID, clientInfo(c)); err != nil {
 		slog.Error("logout all failed", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "logout_failed",
@@ -313,7 +314,7 @@ func (h *AuthHandler) Rotate(c *fiber.Ctx) error {
 		})
 	}
 
-	osp, err := h.authService.RotateOSP(c.Context(), auth.AccountID)
+	osp, err := h.authService.RotateOSP(c.Context(), auth.AccountID, clientInfo(c))
 	if err != nil {
 		slog.Error("rotate OSP failed", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
@@ -393,4 +394,13 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// clientInfo extracts the request metadata recorded on sessions and login
+// events. The service layer never touches the HTTP framework.
+func clientInfo(c *fiber.Ctx) domain.ClientInfo {
+	return domain.ClientInfo{
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
 }

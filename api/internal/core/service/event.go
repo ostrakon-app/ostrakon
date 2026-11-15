@@ -24,6 +24,8 @@ var (
 	// ("_"-prefixed) for public endpoints: they would turn stats/events into an
 	// attribution oracle.
 	ErrReservedMetadataFilter = errors.New("filter on reserved metadata fields is not allowed")
+	// ErrInvalidTimeRange maps an unparseable from/to query to a client error.
+	ErrInvalidTimeRange = errors.New("invalid time range")
 )
 
 // MaxBatchSize is the global maximum batch size
@@ -133,9 +135,27 @@ func (s *EventService) WithAuthorizationService(authz *AuthorizationService) *Ev
 type IngestOptions struct {
 	SourceIP  string
 	UserAgent string
-	// GeoIP fields would be populated by middleware if enabled
+	// Geo fields are populated by the GeoIP enrichment middleware when enabled.
+	// Coordinates are nil when the lookup produced no location.
 	GeoCountry string
 	GeoCity    string
+	GeoLat     *float64
+	GeoLon     *float64
+}
+
+// defaultMetadata builds the server-injected metadata for an event.
+// Geo coordinates are only attached when the lookup actually resolved a
+// location, so a country-only lookup never records a bogus (0, 0) position.
+func defaultMetadata(opts IngestOptions) domain.DefaultMetadata {
+	return domain.DefaultMetadata{
+		SourceIP:   opts.SourceIP,
+		UserAgent:  opts.UserAgent,
+		GeoCountry: opts.GeoCountry,
+		GeoCity:    opts.GeoCity,
+		GeoLat:     opts.GeoLat,
+		GeoLon:     opts.GeoLon,
+		Timestamp:  time.Now(),
+	}
 }
 
 // Ingest adds an event to the buffer
@@ -161,13 +181,7 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 	}
 
 	// Merge default metadata with user metadata
-	defaults := domain.DefaultMetadata{
-		SourceIP:   opts.SourceIP,
-		UserAgent:  opts.UserAgent,
-		GeoCountry: opts.GeoCountry,
-		GeoCity:    opts.GeoCity,
-		Timestamp:  time.Now(),
-	}
+	defaults := defaultMetadata(opts)
 
 	mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
 	if err != nil {
@@ -264,13 +278,7 @@ func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, me
 	}
 
 	// Merge default metadata with user metadata
-	defaults := domain.DefaultMetadata{
-		SourceIP:   opts.SourceIP,
-		UserAgent:  opts.UserAgent,
-		GeoCountry: opts.GeoCountry,
-		GeoCity:    opts.GeoCity,
-		Timestamp:  time.Now(),
-	}
+	defaults := defaultMetadata(opts)
 
 	mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
 	if err != nil {
@@ -334,6 +342,69 @@ func (s *EventService) GetStatsPublic(ctx context.Context, triggerID uuid.UUID, 
 	result, err := s.eventRepo.GetStats(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get stats: %w", err)
+	}
+
+	return result, nil
+}
+
+// GetGeo returns event counts grouped by country and city for a trigger (authenticated)
+func (s *EventService) GetGeo(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}) (*port.GeoStatsResult, error) {
+	// Verify trigger exists
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "stats" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, ErrTriggerForbidden
+	}
+
+	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Filter:    filter,
+	})
+	if err != nil {
+		if errors.Is(err, port.ErrInvalidTimeRange) {
+			return nil, ErrInvalidTimeRange
+		}
+		return nil, fmt.Errorf("failed to get geo stats: %w", err)
+	}
+
+	return result, nil
+}
+
+// GetGeoPublic returns event counts grouped by country and city for a public trigger
+func (s *EventService) GetGeoPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}) (*port.GeoStatsResult, error) {
+	if err := validatePublicFilter(filter); err != nil {
+		return nil, err
+	}
+
+	// Verify trigger exists and is public
+	trigger, err := s.triggerRepo.GetPublicByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
+		TriggerID: triggerID,
+		From:      from,
+		To:        to,
+		Filter:    filter,
+	})
+	if err != nil {
+		if errors.Is(err, port.ErrInvalidTimeRange) {
+			return nil, ErrInvalidTimeRange
+		}
+		return nil, fmt.Errorf("failed to get geo stats: %w", err)
 	}
 
 	return result, nil
@@ -466,13 +537,7 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 	accepted := 0
 	for _, metadata := range events {
 		// Merge default metadata with user metadata
-		defaults := domain.DefaultMetadata{
-			SourceIP:   opts.SourceIP,
-			UserAgent:  opts.UserAgent,
-			GeoCountry: opts.GeoCountry,
-			GeoCity:    opts.GeoCity,
-			Timestamp:  time.Now(),
-		}
+		defaults := defaultMetadata(opts)
 
 		mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
 		if err != nil {
@@ -564,13 +629,7 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 		}
 
 		// Merge default metadata with user metadata
-		defaults := domain.DefaultMetadata{
-			SourceIP:   opts.SourceIP,
-			UserAgent:  opts.UserAgent,
-			GeoCountry: opts.GeoCountry,
-			GeoCity:    opts.GeoCity,
-			Timestamp:  time.Now(),
-		}
+		defaults := defaultMetadata(opts)
 
 		mergedMetadata, err := domain.MergeMetadata(defaults, metadata)
 		if err != nil {

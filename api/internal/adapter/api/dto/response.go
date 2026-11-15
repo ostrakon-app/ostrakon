@@ -295,6 +295,45 @@ type MetadataSchemaResponse struct {
 	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
 }
 
+// GeoStatsResponse represents event counts grouped by country and by city
+type GeoStatsResponse struct {
+	TriggerID uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Countries map[string]int64  `json:"countries" example:"FR:120,US:45"`
+	Cities    []GeoCityResponse `json:"cities"`
+}
+
+// GeoCityResponse represents a single city aggregation bucket
+type GeoCityResponse struct {
+	Name  string  `json:"name" example:"Rennes"`
+	Lat   float64 `json:"lat" example:"48.1173"`
+	Lon   float64 `json:"lon" example:"-1.6778"`
+	Count int64   `json:"count" example:"42"`
+}
+
+// NewGeoStatsResponse creates a geo stats response from the repository result
+func NewGeoStatsResponse(triggerID uuid.UUID, result *port.GeoStatsResult) *GeoStatsResponse {
+	cities := make([]GeoCityResponse, len(result.Cities))
+	for i, c := range result.Cities {
+		cities[i] = GeoCityResponse{
+			Name:  c.Name,
+			Lat:   c.Lat,
+			Lon:   c.Lon,
+			Count: c.Count,
+		}
+	}
+
+	countries := result.Countries
+	if countries == nil {
+		countries = map[string]int64{}
+	}
+
+	return &GeoStatsResponse{
+		TriggerID: triggerID,
+		Countries: countries,
+		Cities:    cities,
+	}
+}
+
 // NewMetadataSchemaResponse creates a metadata schema response from repository fields
 func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField, total int64) *MetadataSchemaResponse {
 	fieldMap := make(map[string]string, len(fields))

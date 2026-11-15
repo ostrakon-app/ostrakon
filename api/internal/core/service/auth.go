@@ -36,6 +36,10 @@ type AuthService struct {
 	// Optional dependencies for usage tracking
 	triggerRepo port.TriggerRepository
 	eventRepo   port.EventRepository
+	// Optional dependencies for session tracking and the login audit log.
+	// Both are best-effort: a tracking failure never blocks authentication.
+	sessions    *SessionService
+	loginEvents *LoginEventService
 }
 
 // NewAuthService creates a new auth service
@@ -60,7 +64,7 @@ type RegisterResult struct {
 }
 
 // Register creates a new account and returns the OSP
-func (s *AuthService) Register(ctx context.Context) (*RegisterResult, error) {
+func (s *AuthService) Register(ctx context.Context, client domain.ClientInfo) (*RegisterResult, error) {
 	// Generate OSP
 	osp, err := GenerateOSP(s.cfg.OSPLength)
 	if err != nil {
@@ -83,6 +87,8 @@ func (s *AuthService) Register(ctx context.Context) (*RegisterResult, error) {
 		return nil, fmt.Errorf("failed to create account: %w", err)
 	}
 
+	s.recordLoginEvent(ctx, account.ID, domain.LoginEventRegister, true, client)
+
 	return &RegisterResult{
 		OSP:       osp,
 		AccountID: account.ID,
@@ -97,7 +103,7 @@ type LoginResult struct {
 }
 
 // Login authenticates an account with OSP and returns tokens
-func (s *AuthService) Login(ctx context.Context, osp string) (*LoginResult, error) {
+func (s *AuthService) Login(ctx context.Context, osp string, client domain.ClientInfo) (*LoginResult, error) {
 	// Primary lookup: HMAC-SHA256 blind index (peppered).
 	hmacIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
 	account, err := s.accountRepo.GetByBlindIndex(ctx, hmacIndex)
@@ -171,6 +177,9 @@ func (s *AuthService) Login(ctx context.Context, osp string) (*LoginResult, erro
 		return nil, fmt.Errorf("failed to store refresh token: %w", err)
 	}
 
+	s.trackLogin(ctx, matchedAccount.ID, rt.FamilyID, refreshHash, client, rt.ExpiresAt)
+	s.recordLoginEvent(ctx, matchedAccount.ID, domain.LoginEventLogin, true, client)
+
 	return &LoginResult{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
@@ -201,6 +210,9 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 			if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
 				return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
 			}
+			// The session of the token family is compromised too: the replayed
+			// hash was already rotated away, so revoke by the stable family.
+			s.revokeSessionFamily(ctx, rt.FamilyID)
 			return nil, ErrRefreshTokenReuse
 		}
 
@@ -211,6 +223,17 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 
 		// Token is expired - cleanup
 		_ = s.refreshTokenRepo.DeleteByID(ctx, rt.ID)
+		return nil, ErrInvalidRefreshToken
+	}
+
+	// A session revoked concurrently may still leave the token row readable
+	// (revoke deletes it, but this request already loaded it). Reject before
+	// issuing a new token so a revoked device cannot keep refreshing.
+	revoked, err := s.isSessionFamilyRevoked(ctx, rt.FamilyID)
+	if err != nil {
+		return nil, err
+	}
+	if revoked {
 		return nil, ErrInvalidRefreshToken
 	}
 
@@ -252,6 +275,9 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		// Non-fatal - new token is still valid
 	}
 
+	// Move the session onto the new token and refresh its last-seen time.
+	s.trackRefresh(ctx, hash, newHash, newRT.ExpiresAt)
+
 	return &LoginResult{
 		AccessToken:  accessToken,
 		RefreshToken: newToken, // Return NEW token
@@ -260,7 +286,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 }
 
 // Logout invalidates a refresh token
-func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
+func (s *AuthService) Logout(ctx context.Context, refreshToken string, client domain.ClientInfo) error {
 	hash := HashSHA256(refreshToken)
 
 	rt, err := s.refreshTokenRepo.GetByHash(ctx, hash)
@@ -271,12 +297,24 @@ func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
 		return nil // Token doesn't exist, nothing to do
 	}
 
-	return s.refreshTokenRepo.DeleteByID(ctx, rt.ID)
+	if err := s.refreshTokenRepo.DeleteByID(ctx, rt.ID); err != nil {
+		return err
+	}
+
+	s.revokeSessionByToken(ctx, hash)
+	s.recordLoginEvent(ctx, rt.AccountID, domain.LoginEventLogout, true, client)
+	return nil
 }
 
 // LogoutAll invalidates all refresh tokens for an account
-func (s *AuthService) LogoutAll(ctx context.Context, accountID uuid.UUID) error {
-	return s.refreshTokenRepo.DeleteByAccountID(ctx, accountID)
+func (s *AuthService) LogoutAll(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) error {
+	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+		return err
+	}
+
+	s.revokeAllSessions(ctx, accountID)
+	s.recordLoginEvent(ctx, accountID, domain.LoginEventLogout, true, client)
+	return nil
 }
 
 // GetAccount returns account information
@@ -292,7 +330,7 @@ func (s *AuthService) GetAccount(ctx context.Context, accountID uuid.UUID) (*dom
 }
 
 // RotateOSP generates a new OSP for an account
-func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID) (string, error) {
+func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) (string, error) {
 	// Verify account exists
 	account, err := s.accountRepo.GetByID(ctx, accountID)
 	if err != nil {
@@ -327,6 +365,9 @@ func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID) (strin
 		return "", fmt.Errorf("failed to delete refresh tokens: %w", err)
 	}
 
+	s.revokeAllSessions(ctx, accountID)
+	s.recordLoginEvent(ctx, accountID, domain.LoginEventRotate, true, client)
+
 	return osp, nil
 }
 
@@ -335,6 +376,81 @@ func (s *AuthService) WithUsageRepos(triggerRepo port.TriggerRepository, eventRe
 	s.triggerRepo = triggerRepo
 	s.eventRepo = eventRepo
 	return s
+}
+
+// WithSessionService enables active session tracking on login, refresh and logout.
+func (s *AuthService) WithSessionService(sessions *SessionService) *AuthService {
+	s.sessions = sessions
+	return s
+}
+
+// WithLoginEventService enables login history recording.
+func (s *AuthService) WithLoginEventService(events *LoginEventService) *AuthService {
+	s.loginEvents = events
+	return s
+}
+
+// trackLogin creates the session bound to a freshly issued refresh token.
+// Failures are ignored on purpose: the user is authenticated either way.
+func (s *AuthService) trackLogin(ctx context.Context, accountID, familyID uuid.UUID, refreshTokenHash string, client domain.ClientInfo, expiresAt time.Time) {
+	if s.sessions == nil {
+		return
+	}
+	_ = s.sessions.TrackLogin(ctx, accountID, familyID, refreshTokenHash, client, expiresAt)
+}
+
+// isSessionFamilyRevoked reports whether the session of a token family was
+// revoked. Without a session service, sessions are not tracked and nothing is
+// considered revoked.
+func (s *AuthService) isSessionFamilyRevoked(ctx context.Context, familyID uuid.UUID) (bool, error) {
+	if s.sessions == nil {
+		return false, nil
+	}
+	revoked, err := s.sessions.IsFamilyRevoked(ctx, familyID)
+	if err != nil {
+		return false, fmt.Errorf("failed to check session revocation: %w", err)
+	}
+	return revoked, nil
+}
+
+// trackRefresh rotates the session onto the new refresh token hash.
+func (s *AuthService) trackRefresh(ctx context.Context, oldHash, newHash string, expiresAt time.Time) {
+	if s.sessions == nil {
+		return
+	}
+	_ = s.sessions.TrackRefresh(ctx, oldHash, newHash, expiresAt)
+}
+
+// revokeSessionByToken revokes the session owning a refresh token hash.
+func (s *AuthService) revokeSessionByToken(ctx context.Context, hash string) {
+	if s.sessions == nil {
+		return
+	}
+	_ = s.sessions.RevokeByRefreshToken(ctx, hash)
+}
+
+// revokeSessionFamily revokes the session of a refresh token family.
+func (s *AuthService) revokeSessionFamily(ctx context.Context, familyID uuid.UUID) {
+	if s.sessions == nil {
+		return
+	}
+	_ = s.sessions.RevokeByFamily(ctx, familyID)
+}
+
+// revokeAllSessions revokes every session of an account.
+func (s *AuthService) revokeAllSessions(ctx context.Context, accountID uuid.UUID) {
+	if s.sessions == nil {
+		return
+	}
+	_ = s.sessions.RevokeAll(ctx, accountID)
+}
+
+// recordLoginEvent appends an audit entry. The OSP is never passed here.
+func (s *AuthService) recordLoginEvent(ctx context.Context, accountID uuid.UUID, eventType domain.LoginEventType, success bool, client domain.ClientInfo) {
+	if s.loginEvents == nil {
+		return
+	}
+	_ = s.loginEvents.Record(ctx, accountID, eventType, success, client)
 }
 
 // UsageStats represents account usage statistics

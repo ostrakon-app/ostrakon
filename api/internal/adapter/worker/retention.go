@@ -12,6 +12,7 @@ import (
 type RetentionWorker struct {
 	eventRepo             port.EventRepository
 	refreshTokenRepo      port.RefreshTokenRepository
+	sessionRepo           port.SessionRepository
 	tenantInvitationRepo  port.TenantInvitationRepository
 	triggerInvitationRepo port.TriggerInvitationRepository
 	interval              time.Duration
@@ -44,6 +45,12 @@ func (w *RetentionWorker) WithTenantInvitationRepo(repo port.TenantInvitationRep
 // WithTriggerInvitationRepo adds trigger invitation cleanup
 func (w *RetentionWorker) WithTriggerInvitationRepo(repo port.TriggerInvitationRepository) *RetentionWorker {
 	w.triggerInvitationRepo = repo
+	return w
+}
+
+// WithSessionRepo adds expired/revoked session cleanup
+func (w *RetentionWorker) WithSessionRepo(repo port.SessionRepository) *RetentionWorker {
+	w.sessionRepo = repo
 	return w
 }
 
@@ -153,6 +160,16 @@ func (w *RetentionWorker) cleanup() {
 			slog.Error("failed to delete expired trigger invitations", "error", err)
 		} else if triggerInvitationsDeleted > 0 {
 			slog.Info("deleted expired trigger invitations", "count", triggerInvitationsDeleted)
+		}
+	}
+
+	// Delete expired and long-revoked sessions
+	if w.sessionRepo != nil {
+		sessionsDeleted, err := w.sessionRepo.DeleteExpired(ctx)
+		if err != nil {
+			slog.Error("failed to delete expired sessions", "error", err)
+		} else if sessionsDeleted > 0 {
+			slog.Info("deleted expired sessions", "count", sessionsDeleted)
 		}
 	}
 }

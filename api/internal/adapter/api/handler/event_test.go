@@ -13,6 +13,8 @@ import (
 
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/handler"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/adapter/geoip"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
@@ -188,4 +190,193 @@ func TestEventHandler_GetEvents_KeepsSystemMetadata(t *testing.T) {
 	assert.Equal(t, "curl/8.0", metadata["_user_agent"])
 	assert.Equal(t, "FR", metadata["_geo_country"])
 	assert.Equal(t, "/home", metadata["page"])
+}
+
+// --- Geo aggregation ---
+
+func TestEventHandler_GetGeo_ReturnsAggregates(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	account := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), account))
+
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.EventRepo.GeoResult = &port.GeoStatsResult{
+		Countries: map[string]int64{"FR": 12, "US": 3},
+		Cities: []port.GeoCityCount{
+			{Name: "Rennes", Lat: 48.1173, Lon: -1.6778, Count: 9},
+		},
+	}
+
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id/geo", eventHandler.GetGeo)
+
+	resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/triggers/" + trigger.ID.String() + "/geo"))
+	testutil.AssertStatus(t, http.StatusOK, resp)
+
+	var body dto.GeoStatsResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+
+	assert.Equal(t, trigger.ID, body.TriggerID)
+	assert.Equal(t, int64(12), body.Countries["FR"])
+	require.Len(t, body.Cities, 1)
+	assert.Equal(t, "Rennes", body.Cities[0].Name)
+	assert.Equal(t, 48.1173, body.Cities[0].Lat)
+	assert.Equal(t, int64(9), body.Cities[0].Count)
+	assert.Equal(t, trigger.ID, testApp.EventRepo.LastGeoQuery.TriggerID)
+}
+
+func TestEventHandler_GetGeo_ForbiddenForNonOwner(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	owner := factory.ValidAccount()
+	other := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), owner))
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), other))
+
+	trigger := factory.ValidTrigger(owner.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.SetJWTAuth(other.ID)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id/geo", eventHandler.GetGeo)
+
+	resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/triggers/" + trigger.ID.String() + "/geo"))
+	testutil.AssertStatus(t, http.StatusForbidden, resp)
+}
+
+func TestEventHandler_GetGeoPublic_NotFoundForPrivateTrigger(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	trigger := factory.ValidTrigger(uuid.New())
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers/:id/geo", eventHandler.GetGeoPublic)
+
+	resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/public/triggers/" + trigger.ID.String() + "/geo"))
+	testutil.AssertStatus(t, http.StatusNotFound, resp)
+	testutil.AssertErrorResponse(t, resp, "not_found")
+}
+
+func TestEventHandler_GetGeoPublic_RejectsSystemMetadataFilter(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	trigger := factory.PublicTrigger(uuid.New())
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers/:id/geo", eventHandler.GetGeoPublic)
+
+	req := testutil.NewGetRequest("/public/triggers/" + trigger.ID.String() + "/geo" +
+		"?filter=" + url.QueryEscape(`{"_geo_country":"FR"}`))
+	resp := testApp.PerformRequestNoError(req)
+
+	testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	testutil.AssertErrorResponse(t, resp, "invalid_request")
+}
+
+// --- Ingest geo enrichment through the middleware ---
+
+type handlerTestBuffer struct {
+	events []*domain.Event
+}
+
+func (b *handlerTestBuffer) Push(event *domain.Event) bool {
+	b.events = append(b.events, event)
+	return true
+}
+
+func (b *handlerTestBuffer) BufferLen() int {
+	return len(b.events)
+}
+
+type fakeGeoResolver struct {
+	info geoip.Info
+}
+
+func (f fakeGeoResolver) Lookup(ip string) geoip.Info {
+	return f.info
+}
+
+func TestEventHandler_Create_AttachesGeoMetadataFromMiddleware(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	buffer := &handlerTestBuffer{}
+	eventService := service.NewEventService(buffer, testApp.TriggerRepo, testApp.AccountRepo, testApp.EventRepo, nil)
+	eventHandler := handler.NewEventHandler(eventService)
+
+	account := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), account))
+
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	lat, lon := 48.1173, -1.6778
+	resolver := fakeGeoResolver{info: geoip.Info{
+		CountryCode: "FR",
+		City:        "Rennes",
+		Latitude:    &lat,
+		Longitude:   &lon,
+	}}
+
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterRoute(http.MethodPost, "/triggers/:id/events",
+		testApp.MockAuthRequired(), middleware.GeoIP(resolver), eventHandler.Create)
+
+	req := testutil.NewPostRequest(t, "/triggers/"+trigger.ID.String()+"/events", dto.CreateEventRequest{
+		Metadata: json.RawMessage(`{"page":"/home"}`),
+	})
+	resp := testApp.PerformRequestNoError(req)
+	testutil.AssertStatus(t, http.StatusAccepted, resp)
+
+	require.Len(t, buffer.events, 1)
+	var metadata map[string]interface{}
+	require.NoError(t, json.Unmarshal(buffer.events[0].Metadata, &metadata))
+
+	assert.Equal(t, "FR", metadata["_geo_country"])
+	assert.Equal(t, "Rennes", metadata["_geo_city"])
+	assert.Equal(t, 48.1173, metadata["_geo_lat"])
+	assert.Equal(t, -1.6778, metadata["_geo_lon"])
+	assert.Equal(t, "/home", metadata["page"])
+}
+
+func TestEventHandler_GetGeo_InvalidTimeRangeReturns400(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	account := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), account))
+
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.EventRepo.GetGeoStatsErr = port.ErrInvalidTimeRange
+
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id/geo", eventHandler.GetGeo)
+
+	resp := testApp.PerformRequestNoError(
+		testutil.NewGetRequest("/triggers/" + trigger.ID.String() + "/geo?from=garbage"))
+	testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	testutil.AssertErrorResponse(t, resp, "invalid_request")
+}
+
+func TestEventHandler_GetGeoPublic_InvalidTimeRangeReturns400(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	trigger := factory.PublicTrigger(uuid.New())
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.EventRepo.GetGeoStatsErr = port.ErrInvalidTimeRange
+
+	testApp.RegisterPublicRoute(http.MethodGet, "/public/triggers/:id/geo", eventHandler.GetGeoPublic)
+
+	resp := testApp.PerformRequestNoError(
+		testutil.NewGetRequest("/public/triggers/" + trigger.ID.String() + "/geo?to=garbage"))
+	testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	testutil.AssertErrorResponse(t, resp, "invalid_request")
 }

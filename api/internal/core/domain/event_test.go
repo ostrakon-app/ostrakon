@@ -5,6 +5,9 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestStripSystemMetadata(t *testing.T) {
@@ -290,4 +293,69 @@ func TestMergeMetadata(t *testing.T) {
 			}
 		})
 	}
+}
+
+// --- Geo coordinates ---
+
+func TestMergeMetadata_IncludesGeoCoordinates(t *testing.T) {
+	lat, lon := 48.1173, -1.6778
+
+	merged, err := MergeMetadata(DefaultMetadata{
+		SourceIP:   "203.0.113.7",
+		GeoCountry: "FR",
+		GeoCity:    "Rennes",
+		GeoLat:     &lat,
+		GeoLon:     &lon,
+		Timestamp:  time.Now(),
+	}, nil)
+	require.NoError(t, err)
+
+	var metadata map[string]interface{}
+	require.NoError(t, json.Unmarshal(merged, &metadata))
+
+	assert.Equal(t, "FR", metadata["_geo_country"])
+	assert.Equal(t, "Rennes", metadata["_geo_city"])
+	assert.Equal(t, lat, metadata["_geo_lat"])
+	assert.Equal(t, lon, metadata["_geo_lon"])
+}
+
+func TestMergeMetadata_OmitsGeoCoordinatesWhenAbsent(t *testing.T) {
+	merged, err := MergeMetadata(DefaultMetadata{
+		SourceIP:  "203.0.113.7",
+		Timestamp: time.Now(),
+	}, nil)
+	require.NoError(t, err)
+
+	var metadata map[string]interface{}
+	require.NoError(t, json.Unmarshal(merged, &metadata))
+
+	assert.NotContains(t, metadata, "_geo_lat")
+	assert.NotContains(t, metadata, "_geo_lon")
+	assert.NotContains(t, metadata, "_geo_country")
+	assert.NotContains(t, metadata, "_geo_city")
+}
+
+func TestMergeMetadata_StripsUserGeoKeys(t *testing.T) {
+	userMetadata := json.RawMessage(`{
+		"_geo_country": "XX",
+		"_geo_city": "Spoofville",
+		"_geo_lat": 0.0,
+		"_geo_lon": 0.0,
+		"page": "/home"
+	}`)
+
+	merged, err := MergeMetadata(DefaultMetadata{
+		SourceIP:  "203.0.113.7",
+		Timestamp: time.Now(),
+	}, userMetadata)
+	require.NoError(t, err)
+
+	var metadata map[string]interface{}
+	require.NoError(t, json.Unmarshal(merged, &metadata))
+
+	assert.NotContains(t, metadata, "_geo_country")
+	assert.NotContains(t, metadata, "_geo_city")
+	assert.NotContains(t, metadata, "_geo_lat")
+	assert.NotContains(t, metadata, "_geo_lon")
+	assert.Equal(t, "/home", metadata["page"])
 }

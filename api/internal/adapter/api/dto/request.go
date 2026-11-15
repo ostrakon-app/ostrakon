@@ -85,6 +85,13 @@ type EventsRequest struct {
 	Cursor string `query:"cursor" example:"2024-01-15T10:30:00Z"` // RFC3339 timestamp
 }
 
+// GeoRequest represents the geo aggregation query parameters
+type GeoRequest struct {
+	From   string `query:"from" example:"now-24h"`
+	To     string `query:"to" example:"now"`
+	Filter string `query:"filter" example:"{\"source\":\"web\"}"` // JSON string
+}
+
 // CreateBatchEventRequest represents a batch event submission request
 type CreateBatchEventRequest struct {
 	Events []CreateEventRequest `json:"events"`

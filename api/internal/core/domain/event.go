@@ -33,6 +33,8 @@ type DefaultMetadata struct {
 	UserAgent  string    `json:"_user_agent,omitempty"`
 	GeoCountry string    `json:"_geo_country,omitempty"`
 	GeoCity    string    `json:"_geo_city,omitempty"`
+	GeoLat     *float64  `json:"_geo_lat,omitempty"`
+	GeoLon     *float64  `json:"_geo_lon,omitempty"`
 	Timestamp  time.Time `json:"_timestamp"`
 }
 
@@ -85,6 +87,12 @@ func MergeMetadata(defaults DefaultMetadata, userMetadata json.RawMessage) (json
 	}
 	if defaults.GeoCity != "" {
 		result["_geo_city"] = defaults.GeoCity
+	}
+	// Coordinates are only meaningful alongside a resolved city. A country-only
+	// GeoIP database yields no coordinates, so both pointers stay nil.
+	if defaults.GeoLat != nil && defaults.GeoLon != nil {
+		result["_geo_lat"] = *defaults.GeoLat
+		result["_geo_lon"] = *defaults.GeoLon
 	}
 
 	// Parse and merge user metadata, stripping reserved "_" keys

@@ -350,12 +350,12 @@ func parseTimeRange(from, to string) (time.Time, time.Time, error) {
 
 	fromTime, err := parseTimeString(from, now)
 	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid 'from': %w", err)
+		return time.Time{}, time.Time{}, fmt.Errorf("%w: invalid 'from': %v", port.ErrInvalidTimeRange, err)
 	}
 
 	toTime, err := parseTimeString(to, now)
 	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid 'to': %w", err)
+		return time.Time{}, time.Time{}, fmt.Errorf("%w: invalid 'to': %v", port.ErrInvalidTimeRange, err)
 	}
 
 	return fromTime, toTime, nil
@@ -489,6 +489,119 @@ func (r *EventRepository) GetMetadataSchema(ctx context.Context, triggerID uuid.
 	}
 
 	return fields, total, nil
+}
+
+// GetGeoStats returns event counts grouped by country and by city for a trigger.
+// Only events carrying server-injected _geo_* metadata are counted.
+func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) (*port.GeoStatsResult, error) {
+	from, to, err := parseTimeRange(query.From, query.To)
+	if err != nil {
+		return nil, fmt.Errorf("invalid time range: %w", err)
+	}
+
+	// Geo aggregation scans JSONB keys across the whole range; bound the
+	// lookback so an unbounded `from` (e.g. 1970) cannot force a full-table scan.
+	const maxGeoLookback = 30 * 24 * time.Hour
+	if to.Sub(from) > maxGeoLookback {
+		from = to.Add(-maxGeoLookback)
+	}
+
+	// Cap the number of distinct buckets so a pathological trigger cannot make
+	// the response unbounded.
+	const maxBuckets = 1000
+
+	filterClause := ""
+	args := []interface{}{query.TriggerID, from, to}
+	if len(query.Filter) > 0 {
+		filterJSON, err := encodeFilter(query.Filter)
+		if err != nil {
+			return nil, fmt.Errorf("invalid filter: %w", err)
+		}
+		filterClause = " AND metadata @> $4"
+		args = append(args, filterJSON)
+	}
+
+	countriesQuery := `
+		SELECT metadata->>'_geo_country' AS country, COUNT(*) AS count
+		FROM events
+		WHERE trigger_id = $1
+		  AND time >= $2
+		  AND time <= $3
+		  AND metadata ? '_geo_country'
+	` + filterClause + fmt.Sprintf(`
+		GROUP BY country
+		ORDER BY count DESC
+		LIMIT %d
+	`, maxBuckets)
+
+	countryRows, err := r.db.Pool.Query(ctx, countriesQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query geo countries: %w", err)
+	}
+	defer countryRows.Close()
+
+	countries := make(map[string]int64)
+	for countryRows.Next() {
+		var country string
+		var count int64
+		if err := countryRows.Scan(&country, &count); err != nil {
+			return nil, fmt.Errorf("failed to scan geo country row: %w", err)
+		}
+		countries[country] = count
+	}
+	if err := countryRows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating geo countries: %w", err)
+	}
+	// Release the connection before running the cities query.
+	countryRows.Close()
+
+	// jsonb_typeof guards the cast: a malformed _geo_lat (non-number) would
+	// otherwise abort the whole query. The numeric bounds reject out-of-range
+	// values before they reach float8 (which would error or yield Infinity).
+	// Grouping by city name (not coordinates) keeps one bubble per city even
+	// when its recorded coordinates vary slightly between events.
+	citiesQuery := `
+		SELECT metadata->>'_geo_city' AS name,
+		       AVG((metadata->>'_geo_lat')::float8) AS lat,
+		       AVG((metadata->>'_geo_lon')::float8) AS lon,
+		       COUNT(*) AS count
+		FROM events
+		WHERE trigger_id = $1
+		  AND time >= $2
+		  AND time <= $3
+		  AND metadata ? '_geo_city'
+		  AND jsonb_typeof(metadata->'_geo_lat') = 'number'
+		  AND jsonb_typeof(metadata->'_geo_lon') = 'number'
+		  AND (metadata->>'_geo_lat')::numeric BETWEEN -90 AND 90
+		  AND (metadata->>'_geo_lon')::numeric BETWEEN -180 AND 180
+	` + filterClause + fmt.Sprintf(`
+		GROUP BY name
+		ORDER BY count DESC
+		LIMIT %d
+	`, maxBuckets)
+
+	cityRows, err := r.db.Pool.Query(ctx, citiesQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query geo cities: %w", err)
+	}
+	defer cityRows.Close()
+
+	cities := make([]port.GeoCityCount, 0, 64)
+	for cityRows.Next() {
+		var city port.GeoCityCount
+		if err := cityRows.Scan(&city.Name, &city.Lat, &city.Lon, &city.Count); err != nil {
+			return nil, fmt.Errorf("failed to scan geo city row: %w", err)
+		}
+		cities = append(cities, city)
+	}
+	if err := cityRows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating geo cities: %w", err)
+	}
+
+	return &port.GeoStatsResult{
+		Countries: countries,
+		Cities:    cities,
+	}, nil
 }
 
 // GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query

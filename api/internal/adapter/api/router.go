@@ -25,46 +25,52 @@ import (
 
 // Router configures all API routes
 type Router struct {
-	app               *fiber.App
-	authMiddleware    *middleware.AuthMiddleware
-	rateLimiter       *middleware.RateLimiter
-	publicRateLimiter *middleware.PublicRateLimiter
-	metrics           *telemetry.Metrics
-	metricsSecret     string
-	authHandler       *handler.AuthHandler
-	apiKeyHandler     *handler.APIKeyHandler
-	triggerHandler    *handler.TriggerHandler
-	eventHandler      *handler.EventHandler
-	sharingHandler    *handler.SharingHandler
-	tenantHandler     *handler.TenantHandler
-	sseHandler        *handler.SSEHandler
-	groupHandler      *handler.GroupHandler
-	paneHandler       *handler.PaneHandler
-	corsOrigins       string
-	cookieConfig      config.CookieConfig
-	failsafeStopCh    chan struct{}
+	app                 *fiber.App
+	authMiddleware      *middleware.AuthMiddleware
+	rateLimiter         *middleware.RateLimiter
+	publicRateLimiter   *middleware.PublicRateLimiter
+	metrics             *telemetry.Metrics
+	metricsSecret       string
+	authHandler         *handler.AuthHandler
+	apiKeyHandler       *handler.APIKeyHandler
+	triggerHandler      *handler.TriggerHandler
+	eventHandler        *handler.EventHandler
+	sharingHandler      *handler.SharingHandler
+	tenantHandler       *handler.TenantHandler
+	sseHandler          *handler.SSEHandler
+	groupHandler        *handler.GroupHandler
+	paneHandler         *handler.PaneHandler
+	geoIPResolver       middleware.GeoIPResolver
+	sessionHandler      *handler.SessionHandler
+	loginHistoryHandler *handler.LoginHistoryHandler
+	corsOrigins         string
+	cookieConfig        config.CookieConfig
+	failsafeStopCh      chan struct{}
 }
 
 // RouterConfig holds router dependencies
 type RouterConfig struct {
-	AuthMiddleware    *middleware.AuthMiddleware
-	RateLimiter       *middleware.RateLimiter
-	PublicRateLimiter *middleware.PublicRateLimiter
-	Metrics           *telemetry.Metrics
-	MetricsSecret     string // Bearer token for /metrics. Empty = no auth.
-	AuthHandler       *handler.AuthHandler
-	APIKeyHandler     *handler.APIKeyHandler
-	TriggerHandler    *handler.TriggerHandler
-	EventHandler      *handler.EventHandler
-	SharingHandler    *handler.SharingHandler
-	TenantHandler     *handler.TenantHandler
-	SSEHandler        *handler.SSEHandler
-	GroupHandler      *handler.GroupHandler
-	PaneHandler       *handler.PaneHandler
-	CORSOrigins       string   // Comma-separated list of allowed origins
-	SwaggerHost       string   // Host for Swagger UI (e.g., "api.example.com")
-	TrustedProxies    []string // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
-	CookieConfig      config.CookieConfig
+	AuthMiddleware      *middleware.AuthMiddleware
+	RateLimiter         *middleware.RateLimiter
+	PublicRateLimiter   *middleware.PublicRateLimiter
+	Metrics             *telemetry.Metrics
+	MetricsSecret       string // Bearer token for /metrics. Empty = no auth.
+	AuthHandler         *handler.AuthHandler
+	APIKeyHandler       *handler.APIKeyHandler
+	TriggerHandler      *handler.TriggerHandler
+	EventHandler        *handler.EventHandler
+	SharingHandler      *handler.SharingHandler
+	TenantHandler       *handler.TenantHandler
+	SSEHandler          *handler.SSEHandler
+	GroupHandler        *handler.GroupHandler
+	PaneHandler         *handler.PaneHandler
+	SessionHandler      *handler.SessionHandler
+	LoginHistoryHandler *handler.LoginHistoryHandler
+	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata
+	CORSOrigins         string                   // Comma-separated list of allowed origins
+	SwaggerHost         string                   // Host for Swagger UI (e.g., "api.example.com")
+	TrustedProxies      []string                 // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
+	CookieConfig        config.CookieConfig
 }
 
 // NewRouter creates a new router with all routes configured
@@ -90,24 +96,27 @@ func NewRouter(cfg RouterConfig) *Router {
 	})
 
 	r := &Router{
-		app:               app,
-		authMiddleware:    cfg.AuthMiddleware,
-		rateLimiter:       cfg.RateLimiter,
-		publicRateLimiter: cfg.PublicRateLimiter,
-		metrics:           cfg.Metrics,
-		metricsSecret:     cfg.MetricsSecret,
-		authHandler:       cfg.AuthHandler,
-		apiKeyHandler:     cfg.APIKeyHandler,
-		triggerHandler:    cfg.TriggerHandler,
-		eventHandler:      cfg.EventHandler,
-		sharingHandler:    cfg.SharingHandler,
-		tenantHandler:     cfg.TenantHandler,
-		sseHandler:        cfg.SSEHandler,
-		groupHandler:      cfg.GroupHandler,
-		paneHandler:       cfg.PaneHandler,
-		corsOrigins:       cfg.CORSOrigins,
-		cookieConfig:      cfg.CookieConfig,
-		failsafeStopCh:    make(chan struct{}),
+		app:                 app,
+		authMiddleware:      cfg.AuthMiddleware,
+		rateLimiter:         cfg.RateLimiter,
+		publicRateLimiter:   cfg.PublicRateLimiter,
+		metrics:             cfg.Metrics,
+		metricsSecret:       cfg.MetricsSecret,
+		authHandler:         cfg.AuthHandler,
+		apiKeyHandler:       cfg.APIKeyHandler,
+		triggerHandler:      cfg.TriggerHandler,
+		eventHandler:        cfg.EventHandler,
+		sharingHandler:      cfg.SharingHandler,
+		tenantHandler:       cfg.TenantHandler,
+		sseHandler:          cfg.SSEHandler,
+		groupHandler:        cfg.GroupHandler,
+		paneHandler:         cfg.PaneHandler,
+		geoIPResolver:       cfg.GeoIPResolver,
+		sessionHandler:      cfg.SessionHandler,
+		loginHistoryHandler: cfg.LoginHistoryHandler,
+		corsOrigins:         cfg.CORSOrigins,
+		cookieConfig:        cfg.CookieConfig,
+		failsafeStopCh:      make(chan struct{}),
 	}
 
 	r.setupMiddleware()
@@ -211,6 +220,15 @@ func (r *Router) setupRoutes() {
 	authJWTOnly := auth.Group("", r.authMiddleware.RequireJWTOnly())
 	authJWTOnly.Post("/rotate", r.authHandler.Rotate)
 
+	// Active sessions and login history (JWT only - API Keys have no sessions)
+	if r.sessionHandler != nil {
+		authJWTOnly.Get("/sessions", r.sessionHandler.List)
+		authJWTOnly.Delete("/sessions/:id", r.sessionHandler.Revoke)
+	}
+	if r.loginHistoryHandler != nil {
+		authJWTOnly.Get("/login-history", r.loginHistoryHandler.List)
+	}
+
 	// Account routes (auth required) - usage statistics
 	account := v1.Group("/account", r.authMiddleware.Required(), r.rateLimiter.Middleware())
 	account.Get("/usage", r.authHandler.Usage)
@@ -230,11 +248,14 @@ func (r *Router) setupRoutes() {
 	triggers.Delete("/:id", r.rateLimiter.Middleware(), middleware.RequireScopeForTrigger("manage"), r.triggerHandler.Delete)
 
 	// Events routes (JWT or API Key auth with specific scopes) - use specialized rate limiters
-	triggers.Post("/:id/events", r.rateLimiter.IngestMiddleware(), middleware.RequireScopeForTrigger("hit"), r.eventHandler.Create)
-	triggers.Post("/:id/events/batch", r.rateLimiter.IngestMiddleware(), middleware.RequireScopeForTrigger("hit"), r.eventHandler.CreateBatch)
+	// GeoIP enrichment is fail-open and only attached to ingest routes.
+	geo := middleware.GeoIP(r.geoIPResolver)
+	triggers.Post("/:id/events", r.rateLimiter.IngestMiddleware(), geo, middleware.RequireScopeForTrigger("hit"), r.eventHandler.Create)
+	triggers.Post("/:id/events/batch", r.rateLimiter.IngestMiddleware(), geo, middleware.RequireScopeForTrigger("hit"), r.eventHandler.CreateBatch)
 	triggers.Get("/:id/stats", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetStats)
 	triggers.Get("/:id/events", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetEvents)
 	triggers.Get("/:id/metadata", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetMetadataSchema)
+	triggers.Get("/:id/geo", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetGeo)
 
 	// SSE routes (JWT or API Key auth with scopes)
 	if r.sseHandler != nil {
@@ -331,13 +352,14 @@ func (r *Router) setupRoutes() {
 	public.Get("/triggers/:id/stats", plmStats, r.eventHandler.GetStatsPublic)
 	public.Get("/triggers/:id/events", plmStats, r.eventHandler.GetEventsPublic)
 	public.Get("/triggers/:id/metadata", plmStats, r.eventHandler.GetMetadataSchemaPublic)
-	public.Post("/triggers/:id/events", plm, r.eventHandler.CreatePublic)
-	public.Post("/triggers/:id/events/batch", plm, r.eventHandler.CreatePublicBatch)
+	public.Get("/triggers/:id/geo", plmStats, r.eventHandler.GetGeoPublic)
+	public.Post("/triggers/:id/events", plm, geo, r.eventHandler.CreatePublic)
+	public.Post("/triggers/:id/events/batch", plm, geo, r.eventHandler.CreatePublicBatch)
 
 	// Slug-based public trigger access
 	public.Get("/trigger/:slug", plm, r.triggerHandler.GetPublicBySlug)
-	public.Post("/trigger/:slug", plm, r.eventHandler.CreatePublicBySlug)
-	public.Post("/trigger/:slug/batch", plm, r.eventHandler.CreatePublicBatchBySlug)
+	public.Post("/trigger/:slug", plm, geo, r.eventHandler.CreatePublicBySlug)
+	public.Post("/trigger/:slug/batch", plm, geo, r.eventHandler.CreatePublicBatchBySlug)
 
 	// Public SSE routes
 	if r.sseHandler != nil {

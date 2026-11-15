@@ -15,6 +15,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/api"
 	"github.com/hoka/becounted/internal/adapter/api/handler"
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/adapter/geoip"
 	"github.com/hoka/becounted/internal/adapter/sse"
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 	redisAdapter "github.com/hoka/becounted/internal/adapter/storage/redis"
@@ -63,6 +64,19 @@ func runServe(cmd *cobra.Command, args []string) error {
 		"server.port", cfg.Server.Port,
 	)
 
+	// Initialize GeoIP resolver. Fail-open: a missing or unreadable database
+	// disables enrichment without blocking ingestion or startup.
+	geoResolver, err := geoip.NewResolver(cfg.GeoIP.Enabled, cfg.GeoIP.Database)
+	if err != nil {
+		slog.Warn("geoip enrichment disabled: failed to open database", "error", err)
+	}
+	var geoIPResolver middleware.GeoIPResolver
+	if geoResolver != nil {
+		defer geoResolver.Close()
+		geoIPResolver = geoResolver
+		slog.Info("geoip enrichment enabled", "database", cfg.GeoIP.Database)
+	}
+
 	ctx := context.Background()
 
 	// Initialize database connection
@@ -95,6 +109,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	groupRepo := postgres.NewGroupRepository(db)
 	paneRepo := postgres.NewPaneRepository(db)
+	sessionRepo := postgres.NewSessionRepository(db)
+	loginEventRepo := postgres.NewLoginEventRepository(db)
 
 	// Initialize tenant repositories
 	tenantRepo := postgres.NewTenantRepository(db)
@@ -108,6 +124,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 	jwtService := service.NewJWTService(cfg.Auth)
 	authService := service.NewAuthService(accountRepo, refreshTokenRepo, jwtService, cfg.Auth)
 	authService.WithUsageRepos(triggerRepo, eventRepo) // Enable usage tracking
+	sessionService := service.NewSessionService(sessionRepo)
+	loginEventService := service.NewLoginEventService(loginEventRepo)
+	sessionService.WithLoginEventService(loginEventService) // Audit session revocations
+	authService.WithSessionService(sessionService)          // Track active sessions
+	authService.WithLoginEventService(loginEventService)    // Record login history
 	apiKeyService := service.NewAPIKeyService(apiKeyRepo, triggerRepo)
 	triggerService := service.NewTriggerService(triggerRepo, accountRepo)
 	triggerService.WithTriggerAccessRepo(triggerAccessRepo)
@@ -208,6 +229,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	retentionWorker := worker.NewRetentionWorker(eventRepo, refreshTokenRepo, 1*time.Hour)
 	retentionWorker.WithTenantInvitationRepo(tenantInvitationRepo)
 	retentionWorker.WithTriggerInvitationRepo(triggerInvitationRepo)
+	retentionWorker.WithSessionRepo(sessionRepo)
 	retentionWorker.Start()
 
 	// Initialize handlers
@@ -221,27 +243,33 @@ func runServe(cmd *cobra.Command, args []string) error {
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
 	paneHandler := handler.NewPaneHandler(paneService)
+	sessionHandler := handler.NewSessionHandler(sessionService)
+	sessionHandler.WithCookieConfig(cfg.Cookie)
+	loginHistoryHandler := handler.NewLoginHistoryHandler(loginEventService)
 
 	// Initialize router
 	router := api.NewRouter(api.RouterConfig{
-		AuthMiddleware:    authMiddleware,
-		RateLimiter:       rateLimiter,
-		PublicRateLimiter: publicRateLimiter,
-		Metrics:           metrics,
-		MetricsSecret:     cfg.Server.MetricsSecret,
-		AuthHandler:       authHandler,
-		APIKeyHandler:     apiKeyHandler,
-		TriggerHandler:    triggerHandler,
-		EventHandler:      eventHandler,
-		SharingHandler:    sharingHandler,
-		TenantHandler:     tenantHandler,
-		SSEHandler:        sseHandler,
-		GroupHandler:      groupHandler,
-		PaneHandler:       paneHandler,
-		CORSOrigins:       cfg.CORS.Origins,
-		SwaggerHost:       cfg.Server.SwaggerHost,
-		TrustedProxies:    cfg.Server.TrustedProxies,
-		CookieConfig:      cfg.Cookie,
+		AuthMiddleware:      authMiddleware,
+		RateLimiter:         rateLimiter,
+		PublicRateLimiter:   publicRateLimiter,
+		Metrics:             metrics,
+		MetricsSecret:       cfg.Server.MetricsSecret,
+		AuthHandler:         authHandler,
+		APIKeyHandler:       apiKeyHandler,
+		TriggerHandler:      triggerHandler,
+		EventHandler:        eventHandler,
+		SharingHandler:      sharingHandler,
+		TenantHandler:       tenantHandler,
+		SSEHandler:          sseHandler,
+		GroupHandler:        groupHandler,
+		PaneHandler:         paneHandler,
+		SessionHandler:      sessionHandler,
+		LoginHistoryHandler: loginHistoryHandler,
+		GeoIPResolver:       geoIPResolver,
+		CORSOrigins:         cfg.CORS.Origins,
+		SwaggerHost:         cfg.Server.SwaggerHost,
+		TrustedProxies:      cfg.Server.TrustedProxies,
+		CookieConfig:        cfg.Cookie,
 	})
 
 	// Security warnings

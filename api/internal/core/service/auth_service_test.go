@@ -45,7 +45,7 @@ func TestAuthService_Register(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		result, err := svc.Register(context.Background())
+		result, err := svc.Register(context.Background(), domain.ClientInfo{})
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, result.OSP, "OSP should not be empty")
@@ -66,7 +66,7 @@ func TestAuthService_Register(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		result, err := svc.Register(context.Background())
+		result, err := svc.Register(context.Background(), domain.ClientInfo{})
 
 		assert.Nil(t, result)
 		assert.Error(t, err)
@@ -78,7 +78,7 @@ func TestAuthService_Register(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		result, err := svc.Register(context.Background())
+		result, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// Anti-downgrade: a freshly registered account must only be resolvable via
@@ -103,11 +103,11 @@ func TestAuthService_Login(t *testing.T) {
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
 		// Register first to get a valid OSP
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// Login with the OSP
-		loginResult, err := svc.Login(context.Background(), regResult.OSP)
+		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, loginResult.AccessToken, "access token should not be empty")
@@ -120,13 +120,13 @@ func TestAuthService_Login(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// Clear lookups recorded during Register to observe Login lookups only.
 		accountRepo.BlindIndexLookups = nil
 
-		_, err = svc.Login(context.Background(), regResult.OSP)
+		_, err = svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		require.Len(t, accountRepo.BlindIndexLookups, 1,
@@ -147,7 +147,7 @@ func TestAuthService_Login(t *testing.T) {
 		account := domain.NewAccount(hash, &legacyIndex)
 		require.NoError(t, accountRepo.Create(context.Background(), account))
 
-		_, err = svc.Login(context.Background(), osp)
+		_, err = svc.Login(context.Background(), osp, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// First HMAC, then legacy fallback.
@@ -163,7 +163,7 @@ func TestAuthService_Login(t *testing.T) {
 
 		// A second login hits the HMAC path directly.
 		accountRepo.BlindIndexLookups = nil
-		_, err = svc.Login(context.Background(), osp)
+		_, err = svc.Login(context.Background(), osp, domain.ClientInfo{})
 		require.NoError(t, err)
 		require.Len(t, accountRepo.BlindIndexLookups, 1)
 		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
@@ -174,7 +174,7 @@ func TestAuthService_Login(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		loginResult, err := svc.Login(context.Background(), "nonexistent-osp-value")
+		loginResult, err := svc.Login(context.Background(), "nonexistent-osp-value", domain.ClientInfo{})
 
 		assert.Nil(t, loginResult)
 		assert.ErrorIs(t, err, ErrInvalidOSP)
@@ -197,7 +197,7 @@ func TestAuthService_Login(t *testing.T) {
 		account := domain.NewAccount(realHash, &legacyIndex)
 		require.NoError(t, accountRepo.Create(context.Background(), account))
 
-		loginResult, err := svc.Login(context.Background(), suppliedOSP)
+		loginResult, err := svc.Login(context.Background(), suppliedOSP, domain.ClientInfo{})
 
 		assert.Nil(t, loginResult)
 		assert.ErrorIs(t, err, ErrInvalidOSP)
@@ -220,7 +220,7 @@ func TestAuthService_Login(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		loginResult, err := svc.Login(context.Background(), "some-osp")
+		loginResult, err := svc.Login(context.Background(), "some-osp", domain.ClientInfo{})
 
 		assert.Nil(t, loginResult)
 		assert.Error(t, err)
@@ -237,9 +237,9 @@ func TestAuthService_Refresh(t *testing.T) {
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
 		// Register + login to get a refresh token
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP)
+		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// Refresh the token
@@ -315,9 +315,9 @@ func TestAuthService_Refresh(t *testing.T) {
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
 		// Register + login
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP)
+		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// First refresh succeeds and rotates
@@ -347,13 +347,13 @@ func TestAuthService_Logout(t *testing.T) {
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
 		// Register + login
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP)
+		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// Logout
-		err = svc.Logout(context.Background(), loginResult.RefreshToken)
+		err = svc.Logout(context.Background(), loginResult.RefreshToken, domain.ClientInfo{})
 		assert.NoError(t, err)
 
 		// Token should be gone
@@ -368,7 +368,7 @@ func TestAuthService_Logout(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		err := svc.Logout(context.Background(), "nonexistent-token")
+		err := svc.Logout(context.Background(), "nonexistent-token", domain.ClientInfo{})
 		assert.NoError(t, err)
 	})
 }
@@ -412,14 +412,14 @@ func TestAuthService_RotateOSP(t *testing.T) {
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
 		// Register + login
-		regResult, err := svc.Register(context.Background())
+		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP)
+		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 		require.NotEmpty(t, loginResult.RefreshToken)
 
 		// Rotate OSP
-		newOSP, err := svc.RotateOSP(context.Background(), regResult.AccountID)
+		newOSP, err := svc.RotateOSP(context.Background(), regResult.AccountID, domain.ClientInfo{})
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, newOSP, "new OSP should be returned")
@@ -437,7 +437,7 @@ func TestAuthService_RotateOSP(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		newOSP, err := svc.RotateOSP(context.Background(), uuid.New())
+		newOSP, err := svc.RotateOSP(context.Background(), uuid.New(), domain.ClientInfo{})
 
 		assert.Empty(t, newOSP)
 		assert.ErrorIs(t, err, ErrAccountNotFound)

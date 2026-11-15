@@ -248,11 +248,13 @@ type MockEventRepository struct {
 	BulkInsertErr    error
 	GetStatsErr      error
 	GetEventsErr     error
+	GetGeoStatsErr   error
 	DeleteExpiredErr error
 
 	// For stats mocking
 	StatsResult  *port.StatsResult
 	EventsResult *port.EventsResult
+	GeoResult    *port.GeoStatsResult
 
 	// For metadata schema mocking
 	MetadataSchema []port.MetadataField
@@ -261,6 +263,7 @@ type MockEventRepository struct {
 	// Last queries received, for filter forwarding assertions
 	LastStatsQuery  port.StatsQuery
 	LastEventsQuery port.EventsQuery
+	LastGeoQuery    port.GeoQuery
 }
 
 func NewMockEventRepository() *MockEventRepository {
@@ -380,9 +383,11 @@ func (m *MockEventRepository) Reset() {
 	m.BulkInsertErr = nil
 	m.GetStatsErr = nil
 	m.GetEventsErr = nil
+	m.GetGeoStatsErr = nil
 	m.DeleteExpiredErr = nil
 	m.StatsResult = nil
 	m.EventsResult = nil
+	m.GeoResult = nil
 }
 
 func (m *MockEventRepository) GetAllEvents() []*domain.Event {
@@ -397,6 +402,20 @@ func (m *MockEventRepository) GetMetadataSchema(ctx context.Context, triggerID u
 	}
 	// Return empty schema by default for tests
 	return []port.MetadataField{}, 0, nil
+}
+
+func (m *MockEventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) (*port.GeoStatsResult, error) {
+	m.LastGeoQuery = query
+	if m.GetGeoStatsErr != nil {
+		return nil, m.GetGeoStatsErr
+	}
+	if m.GeoResult != nil {
+		return m.GeoResult, nil
+	}
+	return &port.GeoStatsResult{
+		Countries: map[string]int64{},
+		Cities:    []port.GeoCityCount{},
+	}, nil
 }
 
 func (m *MockEventRepository) GetStatsByTriggerIDs(ctx context.Context, query port.GroupStatsQuery) (*port.GroupStatsResult, error) {

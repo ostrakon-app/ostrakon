@@ -343,6 +343,39 @@ definitions:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
     type: object
+  dto.GeoCityResponse:
+    properties:
+      count:
+        example: 42
+        type: integer
+      lat:
+        example: 48.1173
+        type: number
+      lon:
+        example: -1.6778
+        type: number
+      name:
+        example: Rennes
+        type: string
+    type: object
+  dto.GeoStatsResponse:
+    properties:
+      cities:
+        items:
+          $ref: '#/definitions/dto.GeoCityResponse'
+        type: array
+      countries:
+        additionalProperties:
+          format: int64
+          type: integer
+        example:
+          FR: 120
+          US: 45
+        type: object
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
   dto.GrantAccessRequest:
     properties:
       account_id:
@@ -461,6 +494,40 @@ definitions:
       rpm:
         example: 600
         type: integer
+    type: object
+  dto.LoginEventResponse:
+    properties:
+      created_at:
+        example: "2026-11-15T10:30:00Z"
+        type: string
+      device:
+        example: Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0
+        type: string
+      event_type:
+        example: login
+        type: string
+      id:
+        example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        type: string
+      ip:
+        example: 203.0.113.7
+        type: string
+      success:
+        example: true
+        type: boolean
+    type: object
+  dto.LoginHistoryResponse:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/dto.LoginEventResponse'
+        type: array
+      has_more:
+        example: true
+        type: boolean
+      next_cursor:
+        example: 2026-11-14T09:12:00Z|3fa85f64-5717-4562-b3fc-2c963f66afa6
+        type: string
     type: object
   dto.LoginRequest:
     properties:
@@ -628,6 +695,30 @@ definitions:
         type: string
       osp:
         example: 9x8y7z6w5v4u3t2s
+        type: string
+    type: object
+  dto.SessionResponse:
+    properties:
+      created_at:
+        example: "2026-11-15T10:30:00Z"
+        type: string
+      current:
+        example: true
+        type: boolean
+      device:
+        example: Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0
+        type: string
+      expires_at:
+        example: "2026-11-22T10:30:00Z"
+        type: string
+      id:
+        example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        type: string
+      ip:
+        example: 203.0.113.7
+        type: string
+      last_seen_at:
+        example: "2026-11-15T11:02:00Z"
         type: string
     type: object
   dto.StatsResponse:
@@ -1036,6 +1127,43 @@ paths:
       summary: Connexion avec OSP
       tags:
       - Auth
+  /auth/login-history:
+    get:
+      description: Returns the authenticated account's authentication events, newest
+        first. The history is capped at the 100 most recent events per account.
+      parameters:
+      - description: 'Page size (default: 20, max: 100)'
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque cursor from next_cursor (<RFC3339>|<uuid>)
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Login history page
+          schema:
+            $ref: '#/definitions/dto.LoginHistoryResponse'
+        "400":
+          description: Invalid limit or cursor
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Login history
+      tags:
+      - Auth
   /auth/logout:
     post:
       consumes:
@@ -1198,6 +1326,68 @@ paths:
       security:
       - BearerAuth: []
       summary: Rotation de l'OSP
+      tags:
+      - Auth
+  /auth/sessions:
+    get:
+      description: Returns the authenticated account's active sessions, most recently
+        seen first. The session making the request is flagged with current=true.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Active sessions
+          schema:
+            items:
+              $ref: '#/definitions/dto.SessionResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List active sessions
+      tags:
+      - Auth
+  /auth/sessions/{id}:
+    delete:
+      description: Revokes one of the authenticated account's sessions and invalidates
+        its refresh token.
+      parameters:
+      - description: Session ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Session revoked
+        "400":
+          description: Invalid session ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Session not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Revoke a session
       tags:
       - Auth
   /events/stream:
@@ -2359,6 +2549,52 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Create batch public events
+      tags:
+      - Public
+  /public/triggers/{id}/geo:
+    get:
+      consumes:
+      - application/json
+      description: Retourne le nombre d'événements par pays et par ville d'un trigger
+        public (sans authentification)
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-24h)'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now)'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées (clés réservées _* refusées)
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Répartition géographique des événements
+          schema:
+            $ref: '#/definitions/dto.GeoStatsResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé ou non public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Obtenir la répartition géographique publique
       tags:
       - Public
   /public/triggers/{id}/metadata:
@@ -3562,6 +3798,63 @@ paths:
       - BearerAuth: []
       - ApiKeyAuth: []
       summary: Create batch events
+      tags:
+      - Events
+  /triggers/{id}/geo:
+    get:
+      consumes:
+      - application/json
+      description: Retourne le nombre d'événements par pays et par ville. Nécessite
+        trigger:stats:{id} ou trigger:stats:*
+      parameters:
+      - description: ID du trigger (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Début (défaut: now-24h). Supporte temps relatif: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now). Supporte temps relatif'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Répartition géographique des événements
+          schema:
+            $ref: '#/definitions/dto.GeoStatsResponse'
+        "400":
+          description: Requête ou format de filtre invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Permissions insuffisantes
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger non trouvé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Obtenir la répartition géographique
       tags:
       - Events
   /triggers/{id}/invitations:

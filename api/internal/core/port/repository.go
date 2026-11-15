@@ -2,12 +2,16 @@ package port
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/core/domain"
 )
+
+// ErrInvalidTimeRange is returned when a from/to query value cannot be parsed.
+var ErrInvalidTimeRange = errors.New("invalid time range")
 
 // AccountRepository defines the interface for account persistence
 type AccountRepository interface {
@@ -32,6 +36,44 @@ type RefreshTokenRepository interface {
 	MarkRotated(ctx context.Context, id uuid.UUID) error
 	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
 	DeleteOldRotated(ctx context.Context) (int64, error)
+}
+
+// SessionRepository defines the interface for active session persistence
+type SessionRepository interface {
+	Create(ctx context.Context, session *domain.Session) error
+	// GetByFamilyID returns the session of a refresh token family, or nil. The
+	// family is stable across rotations, so this finds a session even when the
+	// presented token hash has already moved on.
+	GetByFamilyID(ctx context.Context, familyID uuid.UUID) (*domain.Session, error)
+	// ListActiveByAccountID returns non-revoked, non-expired sessions, most
+	// recently seen first.
+	ListActiveByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.Session, error)
+	// RotateRefreshToken moves the active session owning oldHash onto newHash
+	// and refreshes its last_seen_at and expires_at. It reports whether a
+	// session matched.
+	RotateRefreshToken(ctx context.Context, oldHash, newHash string, expiresAt, lastSeenAt time.Time) (bool, error)
+	// Revoke revokes a session owned by accountID and deletes its refresh token
+	// in the same transaction, so a revoked device cannot keep rotating. It
+	// returns the session, or nil when it does not exist or belongs to another
+	// account.
+	Revoke(ctx context.Context, id, accountID uuid.UUID) (*domain.Session, error)
+	RevokeByRefreshTokenHash(ctx context.Context, hash string) error
+	RevokeByFamilyID(ctx context.Context, familyID uuid.UUID) error
+	RevokeByAccountID(ctx context.Context, accountID uuid.UUID) error
+	// DeleteExpired removes expired sessions and sessions revoked more than a
+	// grace period ago, returning the number of deleted rows.
+	DeleteExpired(ctx context.Context) (int64, error)
+}
+
+// LoginEventRepository defines the interface for the authentication audit log
+type LoginEventRepository interface {
+	Create(ctx context.Context, event *domain.LoginEvent) error
+	// ListByAccountID returns events newest first. A non-nil cursor restricts
+	// the result to events strictly before it in (created_at, id) order.
+	ListByAccountID(ctx context.Context, accountID uuid.UUID, limit int, cursor *domain.LoginEventCursor) ([]*domain.LoginEvent, error)
+	// PruneByAccountID deletes all but the newest keep events for an account
+	// and returns the number of deleted rows.
+	PruneByAccountID(ctx context.Context, accountID uuid.UUID, keep int) (int64, error)
 }
 
 // PublicTriggerFilters for advanced filtering of public triggers
@@ -120,6 +162,8 @@ type EventRepository interface {
 	CountByTriggerIDs(ctx context.Context, triggerIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 	// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events
 	GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]MetadataField, int64, error)
+	// GetGeoStats returns event counts grouped by country and by city for a trigger
+	GetGeoStats(ctx context.Context, query GeoQuery) (*GeoStatsResult, error)
 	// GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query
 	GetStatsByTriggerIDs(ctx context.Context, query GroupStatsQuery) (*GroupStatsResult, error)
 }
@@ -165,6 +209,30 @@ type EventsResult struct {
 	Events     []*domain.Event `json:"events"`
 	NextCursor *time.Time      `json:"next_cursor,omitempty"`
 	HasMore    bool            `json:"has_more"`
+}
+
+// GeoQuery represents parameters for geo aggregation
+type GeoQuery struct {
+	TriggerID uuid.UUID
+	From      string                 // ISO date or relative (now-1h)
+	To        string                 // ISO date or relative (now)
+	Filter    map[string]interface{} // JSONB filter
+}
+
+// GeoStatsResult represents event counts grouped by country and by city.
+// Countries is keyed by ISO country code so it serializes as the
+// {"countries": {"FR": 12}} shape the map consumes.
+type GeoStatsResult struct {
+	Countries map[string]int64 `json:"countries"`
+	Cities    []GeoCityCount   `json:"cities"`
+}
+
+// GeoCityCount is a single city aggregation bucket.
+type GeoCityCount struct {
+	Name  string  `json:"name"`
+	Lat   float64 `json:"lat"`
+	Lon   float64 `json:"lon"`
+	Count int64   `json:"count"`
 }
 
 // APIKeyCache defines the interface for API key caching

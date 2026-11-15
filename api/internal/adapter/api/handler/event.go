@@ -28,6 +28,23 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 	return &EventHandler{eventService: eventService}
 }
 
+// ingestOptions extracts client info (source IP, user agent, geo) from the
+// request. Geo fields are only present when the GeoIP middleware resolved the
+// client IP.
+func ingestOptions(c *fiber.Ctx) service.IngestOptions {
+	opts := service.IngestOptions{
+		SourceIP:  c.IP(),
+		UserAgent: c.Get("User-Agent"),
+	}
+	if info, ok := middleware.GetGeoIPInfo(c); ok {
+		opts.GeoCountry = info.CountryCode
+		opts.GeoCity = info.City
+		opts.GeoLat = info.Latitude
+		opts.GeoLon = info.Longitude
+	}
+	return opts
+}
+
 // Create handles POST /api/v1/triggers/:id/events
 // @Summary      Créer un événement
 // @Description  Ingère un nouvel événement pour le trigger spécifié. Nécessite trigger:hit:{id} ou trigger:hit:*
@@ -84,11 +101,7 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-		// GeoIP would be populated by middleware if enabled
-	}
+	opts := ingestOptions(c)
 
 	// Ingest event with auth type for SSE broadcast
 	err = h.eventService.Ingest(c.Context(), auth.AccountID, triggerID, req.Metadata, auth.AuthType, opts)
@@ -203,10 +216,7 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-	}
+	opts := ingestOptions(c)
 
 	// Ingest batch with auth type for SSE broadcast
 	accepted, err := h.eventService.IngestBatch(c.Context(), auth.AccountID, triggerID, events, auth.AuthType, opts)
@@ -403,10 +413,7 @@ func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-	}
+	opts := ingestOptions(c)
 
 	// Ingest event using public method
 	err = h.eventService.IngestPublic(c.Context(), triggerID, req.Metadata, opts)
@@ -513,10 +520,7 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-	}
+	opts := ingestOptions(c)
 
 	// Ingest batch using public method
 	accepted, err := h.eventService.IngestPublicBatch(c.Context(), triggerID, events, opts)
@@ -661,6 +665,183 @@ func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 	})
 }
 
+// GetGeo handles GET /api/v1/triggers/:id/geo
+// @Summary      Obtenir la répartition géographique
+// @Description  Retourne le nombre d'événements par pays et par ville. Nécessite trigger:stats:{id} ou trigger:stats:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id      path      string             true   "ID du trigger (UUID)"
+// @Param        from    query     string             false  "Début (défaut: now-24h). Supporte temps relatif: now-1h, now-24h"
+// @Param        to      query     string             false  "Fin (défaut: now). Supporte temps relatif"
+// @Param        filter  query     string             false  "Filtre JSON sur les métadonnées"
+// @Success      200     {object}  dto.GeoStatsResponse  "Répartition géographique des événements"
+// @Failure      400     {object}  dto.ErrorResponse     "Requête ou format de filtre invalide"
+// @Failure      401     {object}  dto.ErrorResponse     "Non autorisé"
+// @Failure      403     {object}  dto.ErrorResponse     "Permissions insuffisantes"
+// @Failure      404     {object}  dto.ErrorResponse     "Trigger non trouvé"
+// @Failure      500     {object}  dto.ErrorResponse     "Erreur interne"
+// @Router       /triggers/{id}/geo [get]
+func (h *EventHandler) GetGeo(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.GeoRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	if req.From == "" {
+		req.From = "now-24h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	result, err := h.eventService.GetGeo(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter)
+	if err != nil {
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		}
+		slog.Error("get geo stats failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "geo_failed",
+			Message: "failed to get geo stats",
+		})
+	}
+
+	return c.JSON(dto.NewGeoStatsResponse(triggerID, result))
+}
+
+// GetGeoPublic handles GET /api/v1/public/triggers/:id/geo
+// @Summary      Obtenir la répartition géographique publique
+// @Description  Retourne le nombre d'événements par pays et par ville d'un trigger public (sans authentification)
+// @Tags         Public
+// @Accept       json
+// @Produce      json
+// @Param        id      path      string                true   "ID du trigger (UUID)"
+// @Param        from    query     string                false  "Début (défaut: now-24h)"
+// @Param        to      query     string                false  "Fin (défaut: now)"
+// @Param        filter  query     string                false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
+// @Success      200     {object}  dto.GeoStatsResponse  "Répartition géographique des événements"
+// @Failure      400     {object}  dto.ErrorResponse     "Requête invalide"
+// @Failure      404     {object}  dto.ErrorResponse     "Trigger non trouvé ou non public"
+// @Failure      500     {object}  dto.ErrorResponse     "Erreur interne"
+// @Router       /public/triggers/{id}/geo [get]
+func (h *EventHandler) GetGeoPublic(c *fiber.Ctx) error {
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.GeoRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	if req.From == "" {
+		req.From = "now-24h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	result, err := h.eventService.GetGeoPublic(c.Context(), triggerID, req.From, req.To, filter)
+	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found or not public",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		}
+		slog.Error("get public geo stats failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "geo_failed",
+			Message: "failed to get geo stats",
+		})
+	}
+
+	return c.JSON(dto.NewGeoStatsResponse(triggerID, result))
+}
+
 // CreatePublicBySlug handles POST /api/v1/public/trigger/:slug
 // @Summary Create event by public trigger slug
 // @Description Create a single event on a public trigger using its slug
@@ -704,10 +885,7 @@ func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-	}
+	opts := ingestOptions(c)
 
 	if err := h.eventService.IngestPublicBySlug(c.Context(), slug, req.Metadata, opts); err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) {
@@ -809,10 +987,7 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 	}
 
 	// Extract client info for default metadata
-	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
-		UserAgent: c.Get("User-Agent"),
-	}
+	opts := ingestOptions(c)
 
 	accepted, err := h.eventService.IngestPublicBatchBySlug(c.Context(), slug, events, opts)
 	if err != nil {
