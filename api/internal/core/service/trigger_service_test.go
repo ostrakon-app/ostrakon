@@ -39,7 +39,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, "my-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil,
+			false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -71,7 +71,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, "one-too-many",
 			nil, nil, nil, nil,
-			false, nil, nil, nil,
+			false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -94,7 +94,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, "unique-name",
 			nil, nil, nil, nil,
-			false, nil, nil, nil,
+			false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -112,7 +112,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, "trigger",
 			nil, nil, nil, nil,
-			false, nil, &invalidMode, nil,
+			false, nil, &invalidMode, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -127,7 +127,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), uuid.New(), "trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil,
+			false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -144,7 +144,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, "public-trigger",
 			nil, []string{"public"}, nil, nil,
-			false, nil, nil, nil,
+			false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -163,12 +163,110 @@ func TestTriggerService_Create(t *testing.T) {
 			trigger, err := svc.Create(
 				context.Background(), account.ID, fmt.Sprintf("trigger-%s", mode),
 				nil, nil, nil, nil,
-				false, nil, &m, nil,
+				false, nil, &m, nil, nil,
 			)
 
 			require.NoError(t, err)
 			assert.Equal(t, domain.EventMode(mode), trigger.EventMode)
 		}
+	})
+}
+
+func TestTriggerService_Create_WithGroup(t *testing.T) {
+	t.Run("assigns group when owned by the account", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		groupRepo := mock.NewMockGroupRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "grouped-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, &group.ID,
+		)
+
+		require.NoError(t, err)
+		require.NotNil(t, trigger.GroupID)
+		assert.Equal(t, group.ID, *trigger.GroupID)
+	})
+
+	t.Run("rejects group owned by another account", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		groupRepo := mock.NewMockGroupRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		foreignGroup := domain.NewGroup(uuid.New(), "foreign", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), foreignGroup))
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "grouped-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, &foreignGroup.ID,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrGroupOwnerMismatch)
+	})
+
+	t.Run("rejects non-existent group", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		groupRepo := mock.NewMockGroupRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		groupID := uuid.New()
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "grouped-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, &groupID,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+
+	t.Run("creates without group", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		groupRepo := mock.NewMockGroupRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "ungrouped-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Nil(t, trigger.GroupID)
+	})
+
+	t.Run("rejects group assignment when group repo is not configured", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		groupID := uuid.New()
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, "grouped-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, &groupID,
+		)
+
+		assert.Nil(t, trigger)
+		assert.Error(t, err)
 	})
 }
 

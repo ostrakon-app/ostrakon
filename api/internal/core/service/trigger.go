@@ -68,6 +68,23 @@ func ValidateGroupAssignment(trigger *domain.Trigger, group *domain.Group) error
 	return nil
 }
 
+// validateGroupOwnership fetches the group and verifies it is owned by the trigger owner.
+// It requires groupRepo to be configured; callers that want to skip validation (e.g. Update
+// on a legacy wiring) must guard the call themselves.
+func (s *TriggerService) validateGroupOwnership(ctx context.Context, trigger *domain.Trigger, groupID uuid.UUID) error {
+	if s.groupRepo == nil {
+		return fmt.Errorf("group repository not configured")
+	}
+	group, err := s.groupRepo.GetByID(ctx, groupID)
+	if err != nil {
+		return fmt.Errorf("failed to get group: %w", err)
+	}
+	if group == nil {
+		return ErrGroupNotFound
+	}
+	return ValidateGroupAssignment(trigger, group)
+}
+
 // WithTriggerAccessRepo sets the trigger access repository for collaboration features
 func (s *TriggerService) WithTriggerAccessRepo(repo port.TriggerAccessRepository) *TriggerService {
 	s.triggerAccessRepo = repo
@@ -93,7 +110,7 @@ func (s *TriggerService) WithGroupRepo(repo port.GroupRepository) *TriggerServic
 }
 
 // Create creates a new trigger for an account
-func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name string, slug *string, tags []string, color *string, description *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int) (*domain.Trigger, error) {
+func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name string, slug *string, tags []string, color *string, description *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
 	// Get account to check plan limits
 	account, err := s.accountRepo.GetByID(ctx, accountID)
 	if err != nil {
@@ -170,6 +187,14 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name s
 	// Set allowPublicEvents if trigger is public
 	if allowPublicEvents && trigger.IsPublic() {
 		trigger.AllowPublicEvents = true
+	}
+
+	// Assign to a group if requested, validating existence and ownership
+	if groupID != nil {
+		if err := s.validateGroupOwnership(ctx, trigger, *groupID); err != nil {
+			return nil, err
+		}
+		trigger.GroupID = groupID
 	}
 
 	if err := s.triggerRepo.Create(ctx, trigger); err != nil {
@@ -435,15 +460,10 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 		if *groupID == nil {
 			trigger.GroupID = nil
 		} else {
+			// Keep the legacy behavior: skip validation when groupRepo is not wired,
+			// so an existing assignment is never silently dropped.
 			if s.groupRepo != nil {
-				group, err := s.groupRepo.GetByID(ctx, **groupID)
-				if err != nil {
-					return nil, err
-				}
-				if group == nil {
-					return nil, ErrGroupNotFound
-				}
-				if err := ValidateGroupAssignment(trigger, group); err != nil {
+				if err := s.validateGroupOwnership(ctx, trigger, **groupID); err != nil {
 					return nil, err
 				}
 			}

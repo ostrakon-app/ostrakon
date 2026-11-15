@@ -32,7 +32,7 @@ type CreateTriggerRequest struct {
 	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
 	EventMode         *string             `json:"event_mode,omitempty" example:"both" enums:"click,batch,both"`
 	MaxBatchSize      *int                `json:"max_batch_size,omitempty" example:"50"`
-	GroupID           *uuid.UUID          `json:"group_id,omitempty"`
+	GroupID           *uuid.UUID          `json:"group_id,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
 }
 
 // UpdateTriggerRequest represents the update trigger request body

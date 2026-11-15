@@ -236,6 +236,99 @@ func TestTriggerHandler_Create(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusConflict, resp)
 		testutil.AssertErrorResponse(t, resp, "name_exists")
 	})
+
+	t.Run("creates trigger with group", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		groupRepo := mock.NewMockGroupRepository()
+
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:    "grouped-trigger",
+			GroupID: &group.ID,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		require.NotNil(t, result.GroupID)
+		assert.Equal(t, group.ID, *result.GroupID)
+	})
+
+	t.Run("returns 400 for foreign group", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		groupRepo := mock.NewMockGroupRepository()
+
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		foreignGroup := domain.NewGroup(uuid.New(), "foreign", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), foreignGroup))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:    "grouped-trigger",
+			GroupID: &foreignGroup.ID,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
+
+	t.Run("returns 400 for non-existent group", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		groupRepo := mock.NewMockGroupRepository()
+
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithGroupRepo(groupRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		groupID := uuid.New()
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:    "grouped-trigger",
+			GroupID: &groupID,
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+	})
 }
 
 func TestTriggerHandler_Update(t *testing.T) {

@@ -163,7 +163,7 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 		allowPublicEvents = *req.AllowPublicEvents
 	}
 
-	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, req.Name, req.Slug, tags, req.Color, req.Description, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize)
+	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, req.Name, req.Slug, tags, req.Color, req.Description, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, req.GroupID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerLimitReached) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
@@ -199,6 +199,18 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "max_batch_size must be positive and <= 100",
+			})
+		}
+		if errors.Is(err, service.ErrGroupNotFound) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "group not found",
+			})
+		}
+		if errors.Is(err, service.ErrGroupOwnerMismatch) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "trigger and group must have the same owner",
 			})
 		}
 		slog.Error("create trigger failed", "error", err, "account_id", auth.AccountID)
