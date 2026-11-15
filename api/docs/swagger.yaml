@@ -119,6 +119,18 @@ definitions:
         description: Metadata contains custom event data as a JSON object
         type: object
     type: object
+  dto.CreateGroupRequest:
+    properties:
+      color:
+        example: '#a855f7'
+        type: string
+      icon:
+        example: bot
+        type: string
+      name:
+        example: Claude Code
+        type: string
+    type: object
   dto.CreateInvitationRequest:
     properties:
       expires_in_hours:
@@ -176,6 +188,7 @@ definitions:
         example: both
         type: string
       group_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
         type: string
       max_batch_size:
         example: 50
@@ -251,6 +264,44 @@ definitions:
     required:
     - account_id
     - permissions
+    type: object
+  dto.GroupResponse:
+    properties:
+      color:
+        type: string
+      created_at:
+        type: string
+      icon:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      owner_id:
+        type: string
+      owner_type:
+        type: string
+      total_events:
+        type: integer
+      trigger_count:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  dto.GroupStatsResponse:
+    properties:
+      buckets:
+        items:
+          $ref: '#/definitions/port.StatsBucket'
+        type: array
+      from:
+        type: string
+      group_id:
+        type: string
+      to:
+        type: string
+      total:
+        type: integer
     type: object
   dto.InvitationListResponse:
     properties:
@@ -667,6 +718,15 @@ definitions:
         example: 15234
         type: integer
     type: object
+  dto.UpdateGroupRequest:
+    properties:
+      color:
+        type: string
+      icon:
+        type: string
+      name:
+        type: string
+    type: object
   dto.UpdateMemberRoleRequest:
     properties:
       role:
@@ -741,6 +801,13 @@ definitions:
         type: string
       triggers:
         $ref: '#/definitions/dto.UsageMetric'
+    type: object
+  port.StatsBucket:
+    properties:
+      count:
+        type: integer
+      time:
+        type: string
     type: object
 host: localhost:3000
 info:
@@ -1057,6 +1124,297 @@ paths:
       summary: Stream événements d'un trigger
       tags:
       - SSE
+  /groups:
+    get:
+      consumes:
+      - application/json
+      description: Returns all groups for the authenticated account with trigger and
+        event counts
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of groups
+          schema:
+            items:
+              $ref: '#/definitions/dto.GroupResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: List groups
+      tags:
+      - Groups
+    post:
+      consumes:
+      - application/json
+      description: Creates a new group for organizing triggers
+      parameters:
+      - description: Group details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateGroupRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Group created
+          schema:
+            $ref: '#/definitions/dto.GroupResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Name already exists
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Create a group
+      tags:
+      - Groups
+  /groups/{id}:
+    delete:
+      description: Deletes a group (triggers are ungrouped, not deleted)
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Invalid group ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Delete a group
+      tags:
+      - Groups
+    get:
+      consumes:
+      - application/json
+      description: Returns details of a specific group with trigger and event counts
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Group details
+          schema:
+            $ref: '#/definitions/dto.GroupResponse'
+        "400":
+          description: Invalid group ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get a group
+      tags:
+      - Groups
+    patch:
+      consumes:
+      - application/json
+      description: Updates a group's name, color, or icon
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Group fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateGroupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Group updated
+          schema:
+            $ref: '#/definitions/dto.GroupResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Name already exists
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Update a group
+      tags:
+      - Groups
+  /groups/{id}/stats:
+    get:
+      consumes:
+      - application/json
+      description: Returns aggregated event statistics for all triggers in a group
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Start time (default: now-1h)'
+        in: query
+        name: from
+        type: string
+      - description: 'End time (default: now)'
+        in: query
+        name: to
+        type: string
+      - description: 'Bucket interval (default: 1m)'
+        in: query
+        name: interval
+        type: string
+      - description: JSON metadata filter
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Group statistics
+          schema:
+            $ref: '#/definitions/dto.GroupStatsResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get group stats
+      tags:
+      - Groups
+  /groups/{id}/triggers:
+    get:
+      consumes:
+      - application/json
+      description: Returns all triggers in a group with event counts
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of triggers in group
+          schema:
+            items:
+              $ref: '#/definitions/dto.TriggerResponse'
+            type: array
+        "400":
+          description: Invalid group ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get group triggers
+      tags:
+      - Groups
   /health:
     get:
       description: Retourne le statut de santé du service
@@ -1189,10 +1547,8 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: Clé révoquée
-          schema:
-            $ref: '#/definitions/dto.SuccessResponse'
+        "204":
+          description: No Content
         "400":
           description: Requête invalide
           schema:
@@ -1350,6 +1706,10 @@ paths:
           description: Too Many Requests
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Create event by public trigger slug
       tags:
       - Public
@@ -1391,6 +1751,10 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
         "429":
           description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal server error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Create batch events by public trigger slug
@@ -1780,10 +2144,8 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: Tenant deleted
-          schema:
-            $ref: '#/definitions/dto.SuccessResponse'
+        "204":
+          description: No Content
         "400":
           description: Invalid request
           schema:
@@ -2011,10 +2373,8 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: Invitation revoked
-          schema:
-            $ref: '#/definitions/dto.SuccessResponse'
+        "204":
+          description: No Content
         "400":
           description: Invalid ID
           schema:
@@ -2408,10 +2768,8 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: Trigger supprimé
-          schema:
-            $ref: '#/definitions/dto.SuccessResponse'
+        "204":
+          description: No Content
         "400":
           description: ID invalide
           schema:
@@ -3111,3 +3469,19 @@ tags:
   name: Events
 - description: Health check et métriques
   name: System
+- description: Trigger groups management
+  name: Groups
+- description: Account information and settings
+  name: Account
+- description: Public endpoints (no authentication)
+  name: Public
+- description: Trigger sharing and permissions
+  name: Sharing
+- description: Server-Sent Events for real-time updates
+  name: SSE
+- description: Tenant (organization) management
+  name: Tenants
+- description: Tenant member management
+  name: Tenant Members
+- description: Tenant invitation management
+  name: Tenant Invitations
