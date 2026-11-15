@@ -130,7 +130,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
       <div className={containerClass} aria-busy="true" data-testid="public-trigger-skeleton">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-12 w-40" />
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
           {Array.from({ length: 4 }).map((_, index) => (
             <Skeleton key={index} className="h-20 w-full rounded-lg" />
           ))}
@@ -162,13 +162,19 @@ export const PublicTriggerDetailsPage: React.FC = () => {
               {trigger.allowPublicEvents ? t('explore.open') : t('explore.readOnly')}
             </Badge>
           </div>
-          {trigger.description && (
-            <p className="text-text-secondary">{trigger.description}</p>
+          {(trigger.description || trigger.owner) && (
+            <p className="text-text-secondary">
+              {trigger.description}
+              {trigger.owner && (
+                <span className="ml-1.5 font-mono text-xs text-text-muted">
+                  {t('explore.byOwner', { owner: trigger.owner })}
+                </span>
+              )}
+            </p>
           )}
-          <p className="mt-1 text-5xl font-bold leading-none tracking-tight text-text-primary tabular-nums">
+          <p className="mt-1 text-display font-bold leading-none tracking-tight text-text-primary tabular-nums">
             {trigger.totalEvents.toLocaleString()}
           </p>
-          <p className="text-xs text-text-muted">{t('explore.totalEvents')}</p>
         </div>
 
         {trigger.allowPublicEvents ? (
@@ -189,15 +195,16 @@ export const PublicTriggerDetailsPage: React.FC = () => {
       </section>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard label={rangeLabel} value={statsLoading ? '—' : totalCount.toLocaleString()} />
-        <KpiCard label={t('explore.peak')} value={statsLoading ? '—' : peakCount.toLocaleString()} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+        <KpiCard size="md" label={rangeLabel} value={statsLoading ? '—' : totalCount.toLocaleString()} />
+        <KpiCard size="md" label={t('explore.peak')} value={statsLoading ? '—' : peakCount.toLocaleString()} />
         <KpiCard
+          size="md"
           label={t('explore.average')}
           value={statsLoading ? '—' : averageCount.toLocaleString()}
           sub={t('explore.perBucket')}
         />
-        <KpiCard label={t('explore.live')} value={isLive ? t('explore.on') : t('explore.off')} />
+        <KpiCard size="md" label={t('explore.live')} value={isLive ? t('explore.on') : t('explore.off')} />
       </div>
 
       {/* Chart */}
@@ -221,9 +228,9 @@ export const PublicTriggerDetailsPage: React.FC = () => {
         {statsLoading ? (
           <Skeleton className="h-48 w-full rounded-md" />
         ) : chartType === 'bar' ? (
-          <Bars data={chartData} color={triggerColor} height={200} />
+          <Bars data={chartData} color={triggerColor} height={150} />
         ) : (
-          <LineChart data={chartData} color={triggerColor} height={200} />
+          <LineChart data={chartData} color={triggerColor} height={150} />
         )}
       </section>
 

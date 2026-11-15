@@ -1,14 +1,33 @@
-import { Search, ListFilter, Users, SearchX, Loader2 } from 'lucide-react';
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { events, track } from '../../../lib/umami';
+import { Loader2, Search, SearchX } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TIME_RANGES, TimeRange } from '../../../shared/constants/config';
+import { events, track } from '../../../lib/umami';
 import { PublicTriggerCard } from '../../components/features/PublicTriggerCard';
+import { Button } from '../../components/ui/Button';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { Toggle } from '../../components/ui/Toggle';
 import { usePublicTriggers } from '../../hooks/usePublicTriggers';
 import { useAuthStore } from '../../stores/authStore';
 
-type SortBy = 'events_desc' | 'events_asc' | 'default';
+type SortBy = 'active' | 'total' | 'new' | 'name';
+
+// The design offers four windows; "all" means no lower bound, so the stats
+// request drops its `from` parameter.
+type ExploreRange = '24h' | '7d' | '30d' | 'all';
+
+const SORT_OPTIONS: { value: SortBy; labelKey: string }[] = [
+  { value: 'active', labelKey: 'explore.sortOptions.mostActive' },
+  { value: 'total', labelKey: 'explore.sortOptions.mostEvents' },
+  { value: 'new', labelKey: 'explore.sortOptions.newest' },
+  { value: 'name', labelKey: 'explore.sortOptions.nameAsc' },
+];
+
+const RANGE_OPTIONS: { value: ExploreRange; labelKey: string }[] = [
+  { value: '24h', labelKey: 'explore.rangeOptions.last24h' },
+  { value: '7d', labelKey: 'explore.rangeOptions.last7d' },
+  { value: '30d', labelKey: 'explore.rangeOptions.last30d' },
+  { value: 'all', labelKey: 'explore.rangeOptions.allTime' },
+];
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -36,36 +55,34 @@ export const ExplorePage: React.FC = () => {
   const tokenExpiry = useAuthStore((state) => state.tokenExpiry);
   const isInsideAppShell = !!accessToken && !!tokenExpiry && Date.now() < tokenExpiry;
   const [searchQuery, setSearchQuery] = useState('');
-  const [tagFilter, setTagFilter] = useState('');
+  const [selectedTag, setSelectedTag] = useState('');
   const [allowPublicEventsOnly, setAllowPublicEventsOnly] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
-  const [timeRange, setTimeRange] = useState<TimeRange>('7d');
-  const [sortBy, setSortBy] = useState<SortBy>('default');
-
-  const SORT_OPTIONS: { value: SortBy; label: string }[] = [
-    { value: 'default', label: t('explore.sortOptions.default') },
-    { value: 'events_desc', label: t('explore.sortOptions.mostActive') },
-    { value: 'events_asc', label: t('explore.sortOptions.leastActive') },
-  ];
+  const [range, setRange] = useState<ExploreRange>('24h');
+  const [sortBy, setSortBy] = useState<SortBy>('active');
 
   const debouncedSearch = useDebounce(searchQuery, 300);
-  const debouncedTags = useDebounce(tagFilter, 300);
 
   useEffect(() => {
     if (debouncedSearch) track(events.exploreSearch);
   }, [debouncedSearch]);
 
+  // "All time" has no bounded window: the payload already carries the total,
+  // so skip the per-card stats aggregation instead of asking for a decade.
+  const statsWindow = range === 'all' ? { skipStats: true } : { timeRange: range };
+
   const {
     data,
     isLoading,
+    isError,
+    refetch,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
   } = usePublicTriggers({
     search: debouncedSearch || undefined,
-    tags: debouncedTags || undefined,
+    tags: selectedTag || undefined,
     allowPublicEvents: allowPublicEventsOnly || undefined,
-    timeRange,
+    ...statsWindow,
   });
 
   // Infinite scroll observer
@@ -89,171 +106,169 @@ export const ExplorePage: React.FC = () => {
   }, [isLoading, isFetchingNextPage, hasNextPage, fetchNextPage]);
 
   // Flatten pages into single array
-  const triggers = data?.pages.flatMap((page) => page.triggers) ?? [];
+  const triggers = useMemo(
+    () => data?.pages.flatMap((page) => page.triggers) ?? [],
+    [data]
+  );
   const total = data?.pages[0]?.total ?? 0;
 
-  // Sort triggers based on sortBy (using totalEvents for all-time count)
+  // The API exposes no tag vocabulary; chips are the union of the tags on the
+  // loaded triggers. The selected tag is kept in the list so it stays clickable
+  // when the filter narrows the results to nothing.
+  const tagOptions = useMemo(() => {
+    const tags = new Set<string>();
+    triggers.forEach((trigger) => trigger.tags.forEach((tag) => tags.add(tag)));
+    if (selectedTag) tags.add(selectedTag);
+    return Array.from(tags).sort((a, b) => a.localeCompare(b));
+  }, [triggers, selectedTag]);
+
   const sortedTriggers = useMemo(() => {
     const list = [...triggers];
-    if (sortBy === 'events_desc') {
-      return list.sort((a, b) => b.totalEvents - a.totalEvents);
-    } else if (sortBy === 'events_asc') {
-      return list.sort((a, b) => a.totalEvents - b.totalEvents);
+    switch (sortBy) {
+      case 'active':
+        return list.sort((a, b) => b.count - a.count);
+      case 'total':
+        return list.sort((a, b) => b.totalEvents - a.totalEvents);
+      case 'name':
+        return list.sort((a, b) => a.name.localeCompare(b.name));
+      case 'new':
+      default:
+        // The API already returns triggers ordered by created_at DESC.
+        return list;
     }
-    return list;
   }, [triggers, sortBy]);
 
-  // Check if any filter is active (excluding default timeRange)
-  const hasActiveFilters = tagFilter || allowPublicEventsOnly || timeRange !== '7d' || sortBy !== 'default';
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelectedTag('');
+    setAllowPublicEventsOnly(false);
+    setRange('24h');
+    setSortBy('active');
+  };
 
   return (
-    <div className={isInsideAppShell ? 'flex flex-col gap-6' : 'flex flex-col gap-6 p-4 max-w-7xl mx-auto w-full'}>
-        {/* Search & Filter */}
-        <section className="flex flex-col gap-4">
-          <div className="relative">
-            <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-            <input
-              className="w-full rounded-md border border-border bg-surface py-3 pl-10 pr-4 text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-2 focus:ring-primary outline-none"
-              placeholder={t('explore.searchPlaceholder')}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
-                showFilters
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border bg-surface text-text-primary hover:bg-surface-hover'
-              }`}
-            >
-              <ListFilter className="w-5 h-5" />
-              <span>{t('explore.filters')}</span>
-              {hasActiveFilters && (
-                <span className="ml-1 px-1.5 py-0.5 bg-primary text-text-primary text-xs rounded-full">
-                  {[tagFilter, allowPublicEventsOnly, timeRange !== '7d', sortBy !== 'default'].filter(Boolean).length}
-                </span>
-              )}
-            </button>
-            <div className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text-secondary">
-              <Users className="w-5 h-5" />
-              <span>{t('explore.triggerCount', { count: total })}</span>
-            </div>
-          </div>
-
-          {/* Filter Panel */}
-          {showFilters && (
-            <div className="rounded-lg border border-border bg-surface p-4 space-y-4">
-              <div>
-                <label className="text-text-secondary text-sm font-medium block mb-2">
-                  {t('explore.filterByTags')}
-                </label>
-                <input
-                  className="w-full rounded-md border border-border bg-background py-2 px-3 text-text-primary placeholder:text-text-muted text-sm focus:border-primary focus:ring-2 focus:ring-primary outline-none"
-                  placeholder={t('explore.tagPlaceholder')}
-                  type="text"
-                  value={tagFilter}
-                  onChange={(e) => setTagFilter(e.target.value)}
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-text-primary text-sm">{t('explore.onlyOpenTriggers')}</p>
-                  <p className="text-text-muted text-xs">{t('explore.onlyOpenTriggersDesc')}</p>
-                </div>
-                <Toggle
-                  checked={allowPublicEventsOnly}
-                  onChange={setAllowPublicEventsOnly}
-                />
-              </div>
-
-              {/* Time Period Selector */}
-              <div>
-                <label className="text-text-secondary text-sm font-medium block mb-2">
-                  {t('explore.timePeriod')}
-                </label>
-                <div className="flex gap-2">
-                  {TIME_RANGES.map((range) => (
-                    <button
-                      key={range}
-                      onClick={() => setTimeRange(range)}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                        timeRange === range
-                          ? 'bg-primary text-text-primary'
-                          : 'bg-surface-hover text-text-secondary hover:text-text-primary hover:bg-surface-hover/80'
-                      }`}
-                    >
-                      {range}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Sort Selector */}
-              <div>
-                <label className="text-text-secondary text-sm font-medium block mb-2">
-                  {t('explore.sortBy')}
-                </label>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="w-full rounded-md border border-border bg-background py-2 px-3 text-text-primary text-sm focus:border-primary focus:ring-primary outline-none"
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {hasActiveFilters && (
-                <button
-                  onClick={() => {
-                    setTagFilter('');
-                    setAllowPublicEventsOnly(false);
-                    setTimeRange('7d');
-                    setSortBy('default');
-                  }}
-                  className="text-sm text-text-secondary hover:text-text-primary underline"
-                >
-                  {t('explore.resetFilters')}
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-
-        <h2 className="text-text-primary text-lg font-bold">{t('explore.publicTriggers')}</h2>
-
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {isLoading && sortedTriggers.length === 0 && (
-            <p className="text-text-secondary col-span-full text-center py-10">{t('explore.loadingTriggers')}</p>
-          )}
-
-          {!isLoading && sortedTriggers.length === 0 && (
-            <div className="col-span-full text-center py-10">
-              <SearchX className="w-8 h-8 text-text-muted mb-2" />
-              <p className="text-text-secondary">{t('explore.noTriggersFound')}</p>
-              {(searchQuery || tagFilter || allowPublicEventsOnly) && (
-                <p className="text-text-muted text-sm mt-1">{t('explore.tryAdjusting')}</p>
-              )}
-            </div>
-          )}
-
-          {sortedTriggers.map((trigger) => (
-            <PublicTriggerCard key={trigger.id} trigger={trigger} />
-          ))}
-        </section>
-
-        {/* Infinite scroll trigger */}
-        <div ref={loadMoreRef} className="h-10 flex items-center justify-center">
-          {isFetchingNextPage && (
-            <Loader2 className="w-5 h-5 animate-spin text-text-secondary" />
-          )}
+    <div className={isInsideAppShell ? 'flex flex-col gap-6' : 'flex w-full flex-col gap-6 p-4'}>
+      {/* Header */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[200px] flex-1">
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+            {t('explore.title')}
+          </h1>
+          <p className="text-sm text-text-secondary">
+            {t('explore.subtitle')}
+            {total > 0 && (
+              <span className="text-text-muted"> · {t('explore.triggerCount', { count: total })}</span>
+            )}
+          </p>
         </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted" />
+          <input
+            className="h-[34px] w-full rounded-md border border-border bg-surface pr-3 pl-8 text-sm text-text-primary placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            placeholder={t('explore.searchPlaceholder')}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-[240px] flex-1 flex-wrap gap-1.5">
+          {tagOptions.map((tag) => {
+            const selected = selectedTag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setSelectedTag(selected ? '' : tag)}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
+                  selected
+                    ? 'border-primary text-primary'
+                    : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
+                }`}
+              >
+                #{tag}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-text-secondary">
+          <Toggle checked={allowPublicEventsOnly} onChange={setAllowPublicEventsOnly} />
+          <span>{t('explore.onlyOpenTriggers')}</span>
+        </label>
+
+        <select
+          aria-label={t('explore.timePeriod')}
+          value={range}
+          onChange={(e) => setRange(e.target.value as ExploreRange)}
+          className="cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          {RANGE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={t('explore.sortBy')}
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortBy)}
+          className="cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <section className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+        {isError && (
+          <ErrorState
+            className="col-span-full"
+            title={t('explore.loadError')}
+            onRetry={() => refetch()}
+          />
+        )}
+
+        {!isError && isLoading && sortedTriggers.length === 0 && (
+          <p className="col-span-full py-10 text-center text-text-secondary">
+            {t('explore.loadingTriggers')}
+          </p>
+        )}
+
+        {!isError && !isLoading && sortedTriggers.length === 0 && (
+          <div className="col-span-full flex flex-col items-center gap-2 rounded-xl border border-border bg-surface px-5 py-10 text-center">
+            <SearchX className="size-6 text-text-secondary" />
+            <p className="font-semibold text-text-primary">{t('explore.noTriggersFound')}</p>
+            <p className="text-text-secondary">{t('explore.tryAdjusting')}</p>
+            <Button variant="outline" className="mt-1.5" onClick={clearFilters}>
+              {t('explore.clearFilters')}
+            </Button>
+          </div>
+        )}
+
+        {!isError && sortedTriggers.map((trigger) => (
+          <PublicTriggerCard
+            key={trigger.id}
+            trigger={trigger}
+            showInRange={range !== 'all'}
+          />
+        ))}
+      </section>
+
+      {/* Infinite scroll trigger */}
+      <div ref={loadMoreRef} className="flex h-10 items-center justify-center">
+        {isFetchingNextPage && (
+          <Loader2 className="size-5 animate-spin text-text-secondary" />
+        )}
+      </div>
     </div>
   );
 };

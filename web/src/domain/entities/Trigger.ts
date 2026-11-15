@@ -86,6 +86,10 @@ export interface PublicTrigger {
   name: string;
   color: string | null;
   description?: string;
+  tags: string[];
+  /** Display label resolved by the API: tenant name, "BeCounted" or a short account id. */
+  owner: string;
+  ownerType: TriggerOwnerType;
   allowPublicEvents: boolean;
   eventMode: EventMode;
   maxBatchSize: number | null;

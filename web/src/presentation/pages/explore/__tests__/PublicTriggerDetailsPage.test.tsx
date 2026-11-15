@@ -38,6 +38,9 @@ const trigger: PublicTrigger = {
   name: 'Global Clicker',
   color: '#3b82f6',
   description: 'A global counter anyone can increment.',
+  tags: ['analytics'],
+  owner: 'Acme Corp',
+  ownerType: 'tenant',
   allowPublicEvents: true,
   eventMode: 'both',
   maxBatchSize: null,
@@ -102,6 +105,14 @@ describe('PublicTriggerDetailsPage', () => {
     expect(screen.getByText('host=sekai')).toBeInTheDocument();
     expect(screen.queryByText(/10\.0\.0\.1/)).not.toBeInTheDocument();
     expect(screen.getByText('No API key needed for public triggers.')).toBeInTheDocument();
+  });
+
+  it('shows the owner beside the description and no caption under the total', () => {
+    renderPage();
+
+    expect(screen.getByText('by Acme Corp')).toBeInTheDocument();
+    expect(screen.getByText((1234).toLocaleString())).toBeInTheDocument();
+    expect(screen.queryByText('Total events')).not.toBeInTheDocument();
   });
 
   it('shows the read-only notice when public events are disabled', () => {

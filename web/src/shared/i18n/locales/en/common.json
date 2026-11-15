@@ -72,9 +72,12 @@
     }
   },
   "explore": {
+    "title": "Explore",
+    "subtitle": "Public triggers from the community.",
     "searchPlaceholder": "Search public triggers...",
     "filters": "Filters",
-    "triggerCount": "{{count}} triggers",
+    "triggerCount_one": "{{count}} trigger",
+    "triggerCount_other": "{{count}} triggers",
     "filterByTags": "Filter by tags (comma-separated)",
     "tagPlaceholder": "e.g. production, important",
     "onlyOpenTriggers": "Only open triggers",
@@ -82,13 +85,22 @@
     "timePeriod": "Time Period",
     "sortBy": "Sort by",
     "sortOptions": {
-      "default": "Default",
       "mostActive": "Most active",
-      "leastActive": "Least active"
+      "mostEvents": "Most events",
+      "newest": "Newest",
+      "nameAsc": "Name A–Z"
+    },
+    "rangeOptions": {
+      "last24h": "Last 24h",
+      "last7d": "Last 7d",
+      "last30d": "Last 30d",
+      "allTime": "All time"
     },
     "resetFilters": "Reset filters",
+    "clearFilters": "Clear filters",
     "publicTriggers": "Public Triggers",
     "loadingTriggers": "Loading triggers...",
+    "loadError": "Could not load public triggers",
     "noTriggersFound": "No public triggers found",
     "tryAdjusting": "Try adjusting your filters",
     "open": "Open",
@@ -108,6 +120,7 @@
     "eventsWithRange": "Events ({{range}})",
     "publicBadge": "Public",
     "readOnly": "Read-only",
+    "byOwner": "by {{owner}}",
     "ownerOnly": "Only the owner can fire events",
     "totalEvents": "Total events",
     "eventsPer": "Events per {{range}}",

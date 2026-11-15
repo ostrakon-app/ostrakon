@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient, InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient, InfiniteData, keepPreviousData } from '@tanstack/react-query';
 import { TriggerEventsParams } from '../../domain/entities/Event';
 import { StatsResponse } from '../../domain/entities/Stats';
 import { PublicTriggerListParams, CreateEventRequest, PublicTriggerWithStats } from '../../domain/entities/Trigger';
@@ -17,11 +17,13 @@ const DEFAULT_LIMIT = 20;
 
 export interface UsePublicTriggersParams extends Omit<PublicTriggerListParams, 'offset'> {
   timeRange?: TimeRange;
+  /** Skip the per-trigger stats call (the "all time" window: the count is `totalEvents`). */
+  skipStats?: boolean;
 }
 
 export function usePublicTriggers(params?: UsePublicTriggersParams) {
   const getPublicTriggers = getPublicTriggersUseCase(publicTriggerRepository);
-  const { timeRange, ...listParams } = params || {};
+  const { timeRange, skipStats, ...listParams } = params || {};
 
   return useInfiniteQuery({
     queryKey: [...PUBLIC_TRIGGERS_QUERY_KEY, params],
@@ -33,8 +35,12 @@ export function usePublicTriggers(params?: UsePublicTriggersParams) {
           offset: pageParam,
         },
         timeRange,
+        skipStats,
       });
     },
+    // Keep the previous page while a filter change is in flight, so the tag
+    // vocabulary does not collapse to the selected tag.
+    placeholderData: keepPreviousData,
     initialPageParam: 0,
     getNextPageParam: (lastPage) => {
       if (lastPage.hasMore) {

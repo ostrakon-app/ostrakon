@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { TriggerEventsResponse } from '@/domain/entities/Event';
+import type { PublicTriggerListResponse } from '@/domain/entities/Trigger';
 import { publicTriggerRepository } from '@/infrastructure/repositories';
-import { usePublicTriggerEvents } from '../usePublicTriggers';
+import { usePublicTriggerEvents, usePublicTriggers } from '../usePublicTriggers';
 
 vi.mock('@/infrastructure/repositories', () => ({
   publicTriggerRepository: {
@@ -63,5 +64,44 @@ describe('usePublicTriggerEvents', () => {
     renderHook(() => usePublicTriggerEvents(''), { wrapper: createWrapper() });
 
     await waitFor(() => expect(publicTriggerRepository.getEvents).not.toHaveBeenCalled());
+  });
+});
+
+describe('usePublicTriggers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('skips the stats call and uses the payload total when stats are skipped', async () => {
+    const list: PublicTriggerListResponse = {
+      triggers: [
+        {
+          id: 'trigger-1',
+          name: 'Global Clicker',
+          color: null,
+          tags: [],
+          owner: 'BeCounted',
+          ownerType: 'system',
+          allowPublicEvents: true,
+          eventMode: 'both',
+          maxBatchSize: null,
+          totalEvents: 10,
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    };
+    vi.mocked(publicTriggerRepository.getAll).mockResolvedValue(list);
+
+    const { result } = renderHook(
+      () => usePublicTriggers({ skipStats: true }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(publicTriggerRepository.getStats).not.toHaveBeenCalled();
+    expect(result.current.data?.pages[0].triggers[0].count).toBe(10);
   });
 });

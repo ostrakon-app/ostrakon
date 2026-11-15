@@ -17,6 +17,8 @@ export interface PublicTriggersWithPagination {
 export interface GetPublicTriggersOptions {
   params?: PublicTriggerListParams;
   timeRange?: TimeRange;
+  /** Skip the per-trigger stats call (the "all time" window: the count is `totalEvents`). */
+  skipStats?: boolean;
 }
 
 export const getPublicTriggersUseCase = (
@@ -29,11 +31,13 @@ export const getPublicTriggersUseCase = (
     // Support both old signature (params, statsInterval) and new signature (options)
     let params: PublicTriggerListParams | undefined;
     let timeRange: TimeRange | undefined;
+    let skipStats = false;
 
     if (options && 'params' in options) {
       // New signature with options object
       params = options.params;
       timeRange = options.timeRange;
+      skipStats = options.skipStats ?? false;
     } else {
       // Legacy signature
       params = options as PublicTriggerListParams | undefined;
@@ -47,6 +51,11 @@ export const getPublicTriggersUseCase = (
 
     const triggersWithStats = await Promise.all(
       response.triggers.map(async (trigger) => {
+        // Unbounded window: the payload already carries the all-time count, so
+        // skip one stats aggregation per card.
+        if (skipStats) {
+          return { ...enrichPublicTriggerWithStats(trigger, []), count: trigger.totalEvents };
+        }
         try {
           const stats = await publicTriggerRepository.getStats(trigger.id, {
             interval,

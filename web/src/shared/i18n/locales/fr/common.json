@@ -72,9 +72,12 @@
     }
   },
   "explore": {
+    "title": "Explorer",
+    "subtitle": "Les triggers publics de la communauté.",
     "searchPlaceholder": "Rechercher des triggers publics...",
     "filters": "Filtres",
-    "triggerCount": "{{count}} triggers",
+    "triggerCount_one": "{{count}} trigger",
+    "triggerCount_other": "{{count}} triggers",
     "filterByTags": "Filtrer par tags (séparés par des virgules)",
     "tagPlaceholder": "ex. production, important",
     "onlyOpenTriggers": "Triggers ouverts uniquement",
@@ -82,13 +85,22 @@
     "timePeriod": "Période",
     "sortBy": "Trier par",
     "sortOptions": {
-      "default": "Par défaut",
       "mostActive": "Plus actifs",
-      "leastActive": "Moins actifs"
+      "mostEvents": "Plus d'événements",
+      "newest": "Plus récents",
+      "nameAsc": "Nom A–Z"
+    },
+    "rangeOptions": {
+      "last24h": "24 dernières heures",
+      "last7d": "7 derniers jours",
+      "last30d": "30 derniers jours",
+      "allTime": "Tout l'historique"
     },
     "resetFilters": "Réinitialiser les filtres",
+    "clearFilters": "Effacer les filtres",
     "publicTriggers": "Triggers publics",
     "loadingTriggers": "Chargement des triggers...",
+    "loadError": "Impossible de charger les triggers publics",
     "noTriggersFound": "Aucun trigger public trouvé",
     "tryAdjusting": "Essayez d'ajuster vos filtres",
     "open": "Ouvert",
@@ -108,6 +120,7 @@
     "eventsWithRange": "Events ({{range}})",
     "publicBadge": "Public",
     "readOnly": "Lecture seule",
+    "byOwner": "par {{owner}}",
     "ownerOnly": "Seul le propriétaire peut déclencher des événements",
     "totalEvents": "Événements au total",
     "eventsPer": "Événements par {{range}}",

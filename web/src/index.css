@@ -28,6 +28,10 @@
   --text-4xl:  36px;
   --text-4xl--line-height: 1.1;
 
+  /* Display counter — trigger header and public trigger page total (design: 44px) */
+  --text-display: 44px;
+  --text-display--line-height: 1.1;
+
   /* KPI counters — the design uses 20px on trigger/public cards, 26px on the dashboard */
   --text-kpi:    20px;
   --text-kpi--line-height: 1.2;

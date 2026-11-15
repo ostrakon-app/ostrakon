@@ -22,6 +22,9 @@ interface APIPublicTriggerResponse {
   name: string;
   color: string | null;
   description?: string;
+  tags: string[];
+  owner: string;
+  owner_type: 'account' | 'tenant' | 'system';
   allow_public_events: boolean;
   event_mode: 'click' | 'batch' | 'both';
   max_batch_size: number | null;
@@ -71,6 +74,9 @@ const mapApiPublicTriggerToDomain = (api: APIPublicTriggerResponse): PublicTrigg
   name: api.name,
   color: api.color ?? null,
   description: api.description,
+  tags: api.tags ?? [],
+  owner: api.owner,
+  ownerType: api.owner_type,
   allowPublicEvents: api.allow_public_events,
   eventMode: api.event_mode ?? 'both',
   maxBatchSize: api.max_batch_size ?? null,
