@@ -23,6 +23,18 @@
     "openExplorer": "Ouvrir l'explorateur",
     "empty": "En attente d'événements…"
   },
+  "pinned": {
+    "title": "Panes épinglés",
+    "subtitle": "{{dimension}} · {{range}}",
+    "emptyTitle": "Aucun pane épinglé",
+    "emptyDescription": "Épinglez un pane depuis l'onglet Explorer d'un trigger pour le voir ici.",
+    "loading": "Chargement des panes épinglés…",
+    "error": "Impossible de charger les panes épinglés.",
+    "scopeTrigger": "Trigger",
+    "scopeGroup": "Groupe",
+    "sampled": "Échantillonné",
+    "open": "Ouvrir"
+  },
   "table": {
     "trigger": "Trigger",
     "trend12h": "Tendance 12h",

@@ -1,0 +1,112 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import type { Pane } from '@/domain/entities/Pane';
+import { PinnedPanes } from '../PinnedPanes';
+
+const mocks = vi.hoisted(() => ({
+  usePinnedPanes: vi.fn(),
+  usePaneEvents: vi.fn(),
+  navigate: vi.fn(),
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mocks.navigate,
+}));
+
+vi.mock('@/presentation/hooks/usePanes', () => ({
+  usePinnedPanes: mocks.usePinnedPanes,
+  usePaneEvents: mocks.usePaneEvents,
+}));
+
+vi.mock('@/presentation/components/features/PaneChart', () => ({
+  PaneChart: () => <div data-testid="pane-chart" />,
+}));
+
+vi.mock('@/presentation/components/ui', () => ({
+  Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Skeleton: () => <div data-testid="skeleton" />,
+}));
+
+const triggerPane: Pane = {
+  id: 'pane-1',
+  accountId: 'acc-1',
+  scopeType: 'trigger',
+  scopeId: 'trigger-1',
+  name: 'Hourly activity',
+  config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
+  pinned: true,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+};
+
+const groupPane: Pane = {
+  ...triggerPane,
+  id: 'pane-2',
+  scopeType: 'group',
+  scopeId: 'group-1',
+  name: 'Group activity',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: false });
+});
+
+describe('PinnedPanes', () => {
+  it('renders skeletons while loading', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: true, data: undefined });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getAllByTestId('skeleton')).toHaveLength(2);
+  });
+
+  it('renders the error message', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, isError: true });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('pinned.error')).toBeInTheDocument();
+  });
+
+  it('renders the empty state when nothing is pinned', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('pinned.emptyTitle')).toBeInTheDocument();
+  });
+
+  it('renders a pinned trigger pane with an open link', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('Hourly activity')).toBeInTheDocument();
+    expect(screen.getByTestId('pane-chart')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /pinned.open/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore');
+  });
+
+  it('does not show a dead-end open link for a group pane', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('Group activity')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pinned.open/ })).not.toBeInTheDocument();
+  });
+
+  it('flags a sampled group pane', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
+    mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: true });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('pinned.sampled')).toBeInTheDocument();
+  });
+});

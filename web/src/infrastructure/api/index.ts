@@ -8,3 +8,9 @@ export { SSEClient, createSSEClient, mapEventToDomain } from './sseClient';
 export { invitationApi } from './invitationApi';
 export { publicTriggerApi } from './publicTriggerApi';
 export { triggerAccessApi } from './triggerAccessApi';
+export {
+  paneApi,
+  mapApiPaneToDomain,
+  mapApiPaneConfigToDomain,
+  mapPaneConfigToApi,
+} from './paneApi';

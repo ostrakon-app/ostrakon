@@ -58,3 +58,14 @@ export { usePublicTriggers, usePublicTrigger, usePublicTriggerStats, useCreatePu
 export { useTheme } from './useTheme';
 export { useTriggerAccess, useGrantAccess, useRevokeAccess, TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 export { useTriggerEvents, TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
+export {
+  usePanes,
+  usePinnedPanes,
+  usePaneEvents,
+  useCreatePane,
+  useUpdatePane,
+  useDeletePane,
+  usePinPane,
+  PANES_QUERY_KEY,
+  PINNED_PANES_QUERY_KEY,
+} from './usePanes';

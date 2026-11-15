@@ -23,6 +23,18 @@
     "openExplorer": "Open explorer",
     "empty": "Waiting for events…"
   },
+  "pinned": {
+    "title": "Pinned panes",
+    "subtitle": "{{dimension}} · {{range}}",
+    "emptyTitle": "No pinned panes",
+    "emptyDescription": "Pin a pane from a trigger's Explore tab to see it here.",
+    "loading": "Loading pinned panes…",
+    "error": "Could not load pinned panes.",
+    "scopeTrigger": "Trigger",
+    "scopeGroup": "Group",
+    "sampled": "Sampled",
+    "open": "Open"
+  },
   "table": {
     "trigger": "Trigger",
     "trend12h": "12h trend",

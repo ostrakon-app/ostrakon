@@ -1,0 +1,201 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../httpClient', () => ({
+  httpClient: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    patch: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
+
+import { httpClient } from '../httpClient';
+import { paneApi } from '../paneApi';
+
+const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
+const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
+const mockPatch = httpClient.patch as ReturnType<typeof vi.fn>;
+const mockDelete = httpClient.delete as ReturnType<typeof vi.fn>;
+
+const apiPane = {
+  id: 'pane-1',
+  account_id: 'acc-1',
+  scope_type: 'trigger' as const,
+  scope_id: 'trig-1',
+  name: 'Hourly activity',
+  config: {
+    viz: 'bars' as const,
+    dimension: 'hour',
+    range: '24h' as const,
+    interval: '1h' as const,
+  },
+  pinned: true,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-02T00:00:00Z',
+};
+
+const domainPane = {
+  id: 'pane-1',
+  accountId: 'acc-1',
+  scopeType: 'trigger',
+  scopeId: 'trig-1',
+  name: 'Hourly activity',
+  config: {
+    viz: 'bars',
+    dimension: 'hour',
+    cross: undefined,
+    filters: undefined,
+    range: '24h',
+    interval: '1h',
+  },
+  pinned: true,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-02T00:00:00Z',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('paneApi', () => {
+  it('lists trigger panes and maps snake_case to camelCase', async () => {
+    mockGet.mockResolvedValue([apiPane]);
+
+    const result = await paneApi.listByTrigger('trig-1');
+
+    expect(mockGet).toHaveBeenCalledWith('/triggers/trig-1/panes');
+    expect(result).toEqual([domainPane]);
+  });
+
+  it('lists group panes', async () => {
+    mockGet.mockResolvedValue([{ ...apiPane, scope_type: 'group', scope_id: 'group-1' }]);
+
+    const result = await paneApi.listByGroup('group-1');
+
+    expect(mockGet).toHaveBeenCalledWith('/groups/group-1/panes');
+    expect(result[0].scopeType).toBe('group');
+    expect(result[0].scopeId).toBe('group-1');
+  });
+
+  it('lists pinned panes', async () => {
+    mockGet.mockResolvedValue([apiPane]);
+
+    const result = await paneApi.listPinned();
+
+    expect(mockGet).toHaveBeenCalledWith('/panes/pinned');
+    expect(result[0].pinned).toBe(true);
+  });
+
+  it('creates a pane with a snake_case body', async () => {
+    mockPost.mockResolvedValue(apiPane);
+
+    await paneApi.create({
+      scopeType: 'trigger',
+      scopeId: 'trig-1',
+      name: 'Hourly activity',
+      config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
+      pinned: true,
+    });
+
+    expect(mockPost).toHaveBeenCalledWith('/panes', {
+      scope_type: 'trigger',
+      scope_id: 'trig-1',
+      name: 'Hourly activity',
+      config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
+      pinned: true,
+    });
+  });
+
+  it('omits cross and filters from the config when absent', async () => {
+    mockPost.mockResolvedValue(apiPane);
+
+    await paneApi.create({
+      scopeType: 'trigger',
+      scopeId: 'trig-1',
+      name: 'x',
+      config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
+    });
+
+    const config = mockPost.mock.calls[0][1].config;
+    // `toEqual` ignores undefined properties, so assert the keys explicitly:
+    // the API must not receive `cross`/`filters` keys at all.
+    expect(Object.keys(config).sort()).toEqual(['dimension', 'interval', 'range', 'viz']);
+    expect('cross' in config).toBe(false);
+    expect('filters' in config).toBe(false);
+  });
+
+  it('includes cross and filters when present', async () => {
+    mockPost.mockResolvedValue(apiPane);
+
+    await paneApi.create({
+      scopeType: 'group',
+      scopeId: 'group-1',
+      name: 'x',
+      config: {
+        viz: 'heatmap',
+        dimension: 'hour',
+        cross: 'weekday',
+        filters: { env: 'prod' },
+        range: '7d',
+        interval: '1d',
+      },
+    });
+
+    expect(mockPost.mock.calls[0][1].config).toEqual({
+      viz: 'heatmap',
+      dimension: 'hour',
+      cross: 'weekday',
+      filters: { env: 'prod' },
+      range: '7d',
+      interval: '1d',
+    });
+  });
+
+  it('updates only the provided fields', async () => {
+    mockPatch.mockResolvedValue(apiPane);
+
+    await paneApi.update('pane-1', { pinned: false });
+
+    expect(mockPatch).toHaveBeenCalledWith('/panes/pane-1', { pinned: false });
+  });
+
+  it('maps the update config to snake_case', async () => {
+    mockPatch.mockResolvedValue(apiPane);
+
+    await paneApi.update('pane-1', {
+      name: 'Renamed',
+      config: { viz: 'donut', dimension: 'weekday', range: '30d', interval: '1d' },
+    });
+
+    expect(mockPatch).toHaveBeenCalledWith('/panes/pane-1', {
+      name: 'Renamed',
+      config: { viz: 'donut', dimension: 'weekday', range: '30d', interval: '1d' },
+    });
+  });
+
+  it('deletes a pane', async () => {
+    mockDelete.mockResolvedValue(undefined);
+
+    await paneApi.delete('pane-1');
+
+    expect(mockDelete).toHaveBeenCalledWith('/panes/pane-1');
+  });
+
+  it('pins a pane with an explicit state', async () => {
+    mockPost.mockResolvedValue({ ...apiPane, pinned: false });
+
+    const result = await paneApi.pin('pane-1', false);
+
+    expect(mockPost).toHaveBeenCalledWith('/panes/pane-1/pin', { pinned: false });
+    expect(result.pinned).toBe(false);
+  });
+
+  it('toggles a pane when no state is given', async () => {
+    mockPost.mockResolvedValue(apiPane);
+
+    await paneApi.pin('pane-1');
+
+    expect(mockPost).toHaveBeenCalledWith('/panes/pane-1/pin', {});
+  });
+});

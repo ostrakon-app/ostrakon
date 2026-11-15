@@ -165,6 +165,7 @@ export const TriggerDetailsPage: React.FC = () => {
           metadataSchema={metadataSchema}
           color={trigger.color ?? 'var(--color-primary)'}
           isLoading={isLoadingEvents}
+          timeRange={timeRange}
         />
       ),
     },

@@ -13,6 +13,7 @@ import { EmptyState } from '../../components/features/EmptyState';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
 import { useCreateTriggerModal } from '../../hooks';
 import { useDashboardViewModel } from '../../viewModels/useDashboardViewModel';
+import { PinnedPanes } from './PinnedPanes';
 
 type DashboardView = 'overview' | 'wall';
 
@@ -507,6 +508,8 @@ export const DashboardPage: React.FC = () => {
                   onOpenTrigger={(triggerId) => navigate(`/trigger/${triggerId}`)}
                 />
               </div>
+
+              <PinnedPanes />
 
               <OverviewTable
                 rows={groupRows}
