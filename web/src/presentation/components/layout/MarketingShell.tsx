@@ -1,9 +1,10 @@
-import { Hash, Sun, Moon } from 'lucide-react';
+import { Sun, Moon } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { events, track } from '../../../lib/umami';
 import { useThemeStore } from '../../stores/themeStore';
+import { Logo } from '../ui/Logo';
 
 interface MarketingShellProps {
   children: React.ReactNode;
@@ -46,9 +47,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
           className="flex items-center gap-2 cursor-pointer mr-8 outline-none"
         >
-          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center shrink-0">
-            <Hash className="w-4 h-4 text-text-primary" />
-          </div>
+          <Logo className="size-7 flex-none text-primary" />
           <span className="font-bold text-text-primary text-lg">{t('brand')}</span>
         </div>
 

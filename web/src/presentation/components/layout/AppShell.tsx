@@ -6,7 +6,6 @@ import {
   ChevronsUpDown,
   Code2,
   Compass,
-  Hash,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -34,6 +33,7 @@ import { useThemeStore } from '../../stores/themeStore';
 import { useUIStore } from '../../stores/uiStore';
 import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
+import { Logo } from '../ui/Logo';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -337,9 +337,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         onClick={() => go('/dashboard')}
         className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
       >
-        <span className="flex size-6 flex-none items-center justify-center rounded-md bg-primary">
-          <Hash className="size-3.5 text-primary-fg" />
-        </span>
+        <Logo className="size-6 flex-none text-primary" />
         <span className="text-sm font-bold tracking-tight text-text-primary">{t('brand')}</span>
       </button>
 

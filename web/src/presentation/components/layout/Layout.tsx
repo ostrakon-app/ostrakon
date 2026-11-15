@@ -1,10 +1,11 @@
-import { Menu, Hash, Plus } from 'lucide-react';
+import { Menu, Plus } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
 import { useUIStore } from '../../stores/uiStore';
 import { Button } from '../ui/Button';
+import { Logo } from '../ui/Logo';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -43,9 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               onClick={() => navigate('/')}
               className="flex items-center gap-2 cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-md bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center">
-                <Hash className="w-5 h-5 text-text-primary" />
-              </div>
+              <Logo className="size-8 flex-none text-primary" />
               <span className="font-hero text-xl font-bold text-text-primary">
                 {t('brand')}
               </span>
