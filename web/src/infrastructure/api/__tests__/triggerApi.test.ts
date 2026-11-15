@@ -26,6 +26,9 @@ const apiTrigger = {
   description: 'desc',
   tags: ['public'],
   account_id: 'acc-1',
+  owner_type: 'account' as const,
+  owner_id: 'acc-1',
+  visibility: 'public' as const,
   created_at: '2024-01-01T00:00:00Z',
   allow_public_events: true,
   event_mode: 'both' as const,
@@ -53,6 +56,9 @@ describe('triggerApi', () => {
         description: 'desc',
         tags: ['public'],
         accountId: 'acc-1',
+        ownerType: 'account',
+        ownerId: 'acc-1',
+        visibility: 'public',
         createdAt: '2024-01-01T00:00:00Z',
         allowPublicEvents: true,
         eventMode: 'both',
@@ -79,6 +85,47 @@ describe('triggerApi', () => {
       expect(mockGet).toHaveBeenCalledWith('/triggers/trig-1');
       expect(result.id).toBe('trig-1');
     });
+
+    it('maps owner_type, owner_id and visibility', async () => {
+      mockGet.mockResolvedValue({
+        ...apiTrigger,
+        owner_type: 'tenant',
+        owner_id: 'tenant-42',
+        visibility: 'tenant',
+      });
+      const result = await triggerApi.get('trig-1');
+
+      expect(result.ownerType).toBe('tenant');
+      expect(result.ownerId).toBe('tenant-42');
+      expect(result.visibility).toBe('tenant');
+    });
+
+    it('normalizes an unknown owner_type and empty owner_id', async () => {
+      mockGet.mockResolvedValue({
+        ...apiTrigger,
+        owner_type: '',
+        owner_id: '',
+        visibility: '',
+      });
+      const result = await triggerApi.get('trig-1');
+
+      expect(result.ownerType).toBe('account');
+      expect(result.ownerId).toBe('acc-1');
+      // The "public" tag wins when visibility is missing, matching the server.
+      expect(result.visibility).toBe('public');
+    });
+
+    it('defaults tenant-owned visibility to tenant without the public tag', async () => {
+      mockGet.mockResolvedValue({
+        ...apiTrigger,
+        owner_type: 'tenant',
+        tags: [],
+        visibility: undefined,
+      });
+      const result = await triggerApi.get('trig-1');
+
+      expect(result.visibility).toBe('tenant');
+    });
   });
 
   describe('create', () => {
@@ -93,7 +140,13 @@ describe('triggerApi', () => {
       expect(mockPost).toHaveBeenCalledWith('/triggers', {
         name: 'New',
         color: '#00FF00',
+        description: undefined,
         tags: [],
+        allow_public_events: undefined,
+        public_quota: undefined,
+        event_mode: undefined,
+        max_batch_size: undefined,
+        group_id: null,
       });
       expect(result.id).toBe('trig-1');
     });
@@ -111,7 +164,10 @@ describe('triggerApi', () => {
       mockPatch.mockResolvedValue(apiTrigger);
       await triggerApi.update('trig-1', { group_id: 'group-1' });
 
-      expect(mockPatch).toHaveBeenCalledWith('/triggers/trig-1', expect.objectContaining({ group_id: 'group-1' }));
+      expect(mockPatch).toHaveBeenCalledWith(
+        '/triggers/trig-1',
+        expect.objectContaining({ group_id: 'group-1' }),
+      );
     });
   });
 

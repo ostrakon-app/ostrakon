@@ -1,6 +1,8 @@
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
 import {
   Trigger,
+  TriggerOwnerType,
+  TriggerVisibility,
   CreateTriggerRequest,
   UpdateTriggerRequest,
 } from '../../domain/entities/Trigger';
@@ -15,6 +17,9 @@ export interface APITriggerResponse {
   description?: string;
   tags: string[];
   account_id: string;
+  owner_type: TriggerOwnerType;
+  owner_id: string;
+  visibility: TriggerVisibility;
   created_at: string;
   allow_public_events: boolean;
   event_mode: 'click' | 'batch' | 'both';
@@ -29,23 +34,49 @@ export interface APITriggerResponse {
   };
 }
 
+const OWNER_TYPES: readonly TriggerOwnerType[] = ['account', 'tenant', 'system'];
+const VISIBILITIES: readonly TriggerVisibility[] = ['private', 'tenant', 'public'];
+
+// The API always sends these, but a stale cache or a proxy can hand back an
+// empty value; normalize so the UI never renders an unknown variant or a raw
+// i18n key.
+const normalizeOwnerType = (value: string | undefined): TriggerOwnerType =>
+  OWNER_TYPES.includes(value as TriggerOwnerType) ? (value as TriggerOwnerType) : 'account';
+
+// Mirrors the server: the public tag wins, then tenant ownership, then private.
+const normalizeVisibility = (
+  value: string | undefined,
+  ownerType: TriggerOwnerType,
+  tags: string[] | undefined,
+): TriggerVisibility => {
+  if (VISIBILITIES.includes(value as TriggerVisibility)) return value as TriggerVisibility;
+  if (tags?.includes('public')) return 'public';
+  return ownerType === 'tenant' ? 'tenant' : 'private';
+};
+
 // Mapper
-export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => ({
-  id: api.id,
-  name: api.name,
-  slug: api.slug ?? null,
-  color: api.color ?? null,
-  description: api.description,
-  tags: api.tags || [],
-  accountId: api.account_id,
-  createdAt: api.created_at,
-  allowPublicEvents: api.allow_public_events ?? false,
-  eventMode: api.event_mode ?? 'both',
-  maxBatchSize: api.max_batch_size ?? null,
-  totalEvents: api.total_events ?? 0,
-  groupId: api.group_id ?? null,
-  publicQuota: api.public_quota ?? undefined,
-});
+export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => {
+  const ownerType = normalizeOwnerType(api.owner_type);
+  return {
+    id: api.id,
+    name: api.name,
+    slug: api.slug ?? null,
+    color: api.color ?? null,
+    description: api.description,
+    tags: api.tags || [],
+    accountId: api.account_id,
+    ownerType,
+    ownerId: api.owner_id || api.account_id,
+    visibility: normalizeVisibility(api.visibility, ownerType, api.tags),
+    createdAt: api.created_at,
+    allowPublicEvents: api.allow_public_events ?? false,
+    eventMode: api.event_mode ?? 'both',
+    maxBatchSize: api.max_batch_size ?? null,
+    totalEvents: api.total_events ?? 0,
+    groupId: api.group_id ?? null,
+    publicQuota: api.public_quota ?? undefined,
+  };
+};
 
 // API request type (snake_case for backend)
 interface APICreateTriggerRequest {

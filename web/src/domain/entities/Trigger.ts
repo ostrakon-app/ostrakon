@@ -2,6 +2,12 @@
 
 export type EventMode = 'click' | 'batch' | 'both';
 
+// Owner and visibility are returned by the API since BEC-97. They stay optional
+// here so hand-built fixtures predating them keep type-checking; the mapper
+// always populates them.
+export type TriggerOwnerType = 'account' | 'tenant' | 'system';
+export type TriggerVisibility = 'private' | 'tenant' | 'public';
+
 export interface PublicQuotaResponse {
   hourly_limit?: number;
   daily_limit?: number;
@@ -17,6 +23,9 @@ export interface Trigger {
   description?: string;
   tags: string[];
   accountId: string;
+  ownerType?: TriggerOwnerType;
+  ownerId?: string;
+  visibility?: TriggerVisibility;
   createdAt: string;
   allowPublicEvents: boolean;
   eventMode: EventMode;

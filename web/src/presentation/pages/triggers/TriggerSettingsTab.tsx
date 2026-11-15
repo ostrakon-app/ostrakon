@@ -1,14 +1,16 @@
 import {
   AlertTriangle,
   ArrowRightLeft,
+  Building2,
   Check,
   Copy,
   Eye,
+  Globe,
   Link2,
+  Lock,
   Settings,
   Sliders,
   Trash2,
-  User,
   Users,
   X,
 } from 'lucide-react';
@@ -17,10 +19,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Invitation } from '@/domain/entities/Invitation';
-import { TriggerWithStats } from '@/domain/entities/Trigger';
+import { TriggerVisibility, TriggerWithStats } from '@/domain/entities/Trigger';
 import { TriggerAccess } from '@/domain/entities/TriggerAccess';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { TriggerGroupSelector } from '@/presentation/components/features/TriggerGroupSelector';
+import { TriggerOwnerBadge } from '@/presentation/components/features/TriggerOwnerBadge';
 import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
@@ -56,6 +59,18 @@ const EXPIRATION_OPTIONS = [
 const GRANTABLE_PERMISSIONS = SHARING_PERMISSIONS.filter((permission) =>
   ['read', 'stats', 'hit', 'manage'].includes(permission.key)
 );
+
+const VISIBILITY_VARIANTS: Record<TriggerVisibility, 'neutral' | 'info' | 'success'> = {
+  private: 'neutral',
+  tenant: 'info',
+  public: 'success',
+};
+
+const VISIBILITY_ICONS: Record<TriggerVisibility, React.ReactNode> = {
+  private: <Lock className="size-3" />,
+  tenant: <Building2 className="size-3" />,
+  public: <Globe className="size-3" />,
+};
 
 const invitationStatus = (invitation: Invitation): 'used' | 'expired' | 'active' => {
   if (invitation.used) return 'used';
@@ -217,6 +232,14 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
     transferType === 'tenant'
       ? (tenants.find((tenant) => tenant.id === transferTenantId)?.name ?? '')
       : transferAccountId.trim();
+
+  const ownerType = trigger.ownerType ?? 'account';
+  // The API is authoritative; fall back to the same precedence the server uses
+  // (public tag, then tenant ownership, then private) for payloads that predate
+  // the visibility field.
+  const visibility: TriggerVisibility =
+    trigger.visibility ??
+    (trigger.tags.includes('public') ? 'public' : ownerType === 'tenant' ? 'tenant' : 'private');
 
   const togglePermission = (list: string[], permission: string): string[] =>
     list.includes(permission) ? list.filter((entry) => entry !== permission) : [...list, permission];
@@ -526,14 +549,21 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
           <div id="trigger-settings-visibility" className="scroll-mt-20">
             <SettingsSection title={t('settings.visibility.title')} description={t('settings.visibility.subtitle')}>
               <div className="flex flex-col gap-4">
-                {/* TODO(BEC-97): render the owner_type/owner_id badge once the backend exposes them. */}
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-[200px] flex-1">
                     <p className="text-sm font-medium text-text-primary">{t('settings.visibility.owner')}</p>
                     <p className="text-xs text-text-secondary">{t('settings.visibility.ownerNote')}</p>
                   </div>
-                  <Badge variant="neutral" icon={<User className="size-3" />}>
-                    <span className="font-mono">{trigger.accountId.slice(0, 8)}…</span>
+                  <TriggerOwnerBadge trigger={trigger} />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-[200px] flex-1">
+                    <p className="text-sm font-medium text-text-primary">{t('settings.visibility.level')}</p>
+                    <p className="text-xs text-text-secondary">{t('settings.visibility.levelNote')}</p>
+                  </div>
+                  <Badge variant={VISIBILITY_VARIANTS[visibility]} icon={VISIBILITY_ICONS[visibility]}>
+                    {t(`settings.visibility.levels.${visibility}`)}
                   </Badge>
                 </div>
 
@@ -848,9 +878,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                   <span className="text-sm text-text-secondary">
                     {t('settings.ownership.currentOwner')}
                   </span>
-                  <Badge variant="neutral" icon={<User className="size-3" />}>
-                    <span className="font-mono">{trigger.accountId.slice(0, 8)}…</span>
-                  </Badge>
+                  <TriggerOwnerBadge trigger={trigger} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

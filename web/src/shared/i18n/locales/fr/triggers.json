@@ -415,6 +415,22 @@
       "subtitle": "Contrôlez qui peut voir et déclencher ce trigger.",
       "owner": "Propriétaire",
       "ownerNote": "Compte ou organisation propriétaire de ce trigger.",
+      "ownerTypes": {
+        "accountWith": "Compte · {{id}}",
+        "accountAria": "Propriété du compte {{id}}",
+        "tenant": "Organisation",
+        "tenantWith": "Organisation · {{name}}",
+        "tenantAria": "Propriété de l'organisation {{name}}",
+        "system": "Système",
+        "systemAria": "Propriété du système"
+      },
+      "level": "Niveau de visibilité",
+      "levelNote": "Défini par la propriété et le tag public.",
+      "levels": {
+        "private": "Privé",
+        "tenant": "Organisation",
+        "public": "Public"
+      },
       "makePublic": "Rendre ce trigger public",
       "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
       "allowPublicEvents": "Autoriser les événements publics",

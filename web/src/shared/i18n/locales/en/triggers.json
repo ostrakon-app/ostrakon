@@ -415,6 +415,22 @@
       "subtitle": "Control who can see and hit this trigger.",
       "owner": "Owner",
       "ownerNote": "Account or organization that owns this trigger.",
+      "ownerTypes": {
+        "accountWith": "Account · {{id}}",
+        "accountAria": "Owned by account {{id}}",
+        "tenant": "Organization",
+        "tenantWith": "Organization · {{name}}",
+        "tenantAria": "Owned by organization {{name}}",
+        "system": "System",
+        "systemAria": "Owned by the system"
+      },
+      "level": "Visibility level",
+      "levelNote": "Derived from ownership and the public tag.",
+      "levels": {
+        "private": "Private",
+        "tenant": "Organization",
+        "public": "Public"
+      },
       "makePublic": "Make this trigger public",
       "makePublicDesc": "Anyone can view this trigger in Explore",
       "allowPublicEvents": "Allow public events",

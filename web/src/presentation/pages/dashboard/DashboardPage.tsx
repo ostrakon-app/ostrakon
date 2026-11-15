@@ -10,6 +10,7 @@ import { DashboardGroupRow } from '../../../domain/models/dashboardModel';
 import { GROUP_ICONS } from '../../../shared/constants/config';
 import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { EmptyState } from '../../components/features/EmptyState';
+import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
 import { useCreateTriggerModal } from '../../hooks';
 import { useDashboardViewModel } from '../../viewModels/useDashboardViewModel';
 
@@ -22,6 +23,11 @@ const VIEWS: { value: DashboardView; labelKey: string }[] = [
 
 const iconForGroup = (icon: string | null): React.ReactNode =>
   GROUP_ICONS.find((entry) => entry.value === icon)?.icon ?? <Folder className="size-4" />;
+
+// Account-owned triggers are the default, so only surface a badge when the
+// owner is something else (organization or system).
+const hasNonAccountOwner = (trigger: TriggerWithStats): boolean =>
+  trigger.ownerType === 'tenant' || trigger.ownerType === 'system';
 
 function formatClock(iso: string, locale: string): string {
   const date = new Date(iso);
@@ -194,14 +200,20 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                     key={triggerRow.trigger.id}
                     className={`${gridCols} border-t border-border px-4 py-1.5 pl-11 hover:bg-surface-hover`}
                   >
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => onOpenTrigger(triggerRow.trigger.id)}
-                        className="block max-w-full truncate rounded text-left font-mono text-xs text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+                        className="min-w-0 truncate rounded text-left font-mono text-xs text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         {triggerRow.trigger.name}
                       </button>
+                      {hasNonAccountOwner(triggerRow.trigger) && (
+                        <TriggerOwnerBadge
+                          trigger={triggerRow.trigger}
+                          className="max-w-[10rem] shrink-0"
+                        />
+                      )}
                     </div>
                     <SparklineCell
                       data={triggerRow.trend12h}
@@ -280,13 +292,21 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
                   className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
                   style={{ borderTop: `2px solid ${triggerRow.trigger.strokeColor || 'var(--color-primary)'}` }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenTrigger(triggerRow.trigger.id)}
-                    className="block max-w-full truncate rounded text-left font-mono text-xs text-text-secondary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {triggerRow.trigger.name}
-                  </button>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenTrigger(triggerRow.trigger.id)}
+                      className="min-w-0 truncate rounded text-left font-mono text-xs text-text-secondary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {triggerRow.trigger.name}
+                    </button>
+                    {hasNonAccountOwner(triggerRow.trigger) && (
+                      <TriggerOwnerBadge
+                        trigger={triggerRow.trigger}
+                        className="max-w-[10rem] shrink-0"
+                      />
+                    )}
+                  </div>
                   <div className="flex items-end justify-between gap-2">
                     <span className="text-2xl font-bold leading-none tracking-tight text-text-primary tabular-nums">
                       {triggerRow.trigger.totalEvents.toLocaleString()}
