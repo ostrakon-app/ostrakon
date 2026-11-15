@@ -3,6 +3,37 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-11-15
+
+### Bug Fixes
+- Make CLI CSV output deliberate (146885b)
+- Require JWT for trigger transfer route (3beed89)
+- Restrict trigger transfer to admin/owner and validate target (9d6c634)
+- Normalize legacy trigger fields on single-trigger transfer (8a2220a)
+- Wire group_id through trigger creation (2606f1e)
+- Name required scope in 403 messages (220312a)
+
+### Chores
+- Conform Claude Code config to Anthropic recommendations (4de4a17)
+- Port Claude workflow patterns from tensai-app (fd1fc66)
+- Add Dependabot alert/PR triage to deps skill (9ce76da)
+
+### Documentation
+- Rewrite bctl.md to match real CLI code (2eab679)
+- Add version section, drop fixed divergences (22901b4)
+- Register only displays the OSP, never stores it (7afb7f3)
+- Regen swagger (sync /groups + annotation drift) (38787ef)
+
+### Features
+- Add bctl CLI (227237f)
+- Auto-refresh bctl access token (b452d67)
+- Guard JWT-only CLI commands against API key auth (1aff689)
+- Use HMAC-SHA256 blind index for OSP lookup (80330d0)
+- Expose group:* scopes in API key UI (cd85ace)
+
+### Tests
+- Expect 204 No Content on delete handlers (2b11387)
+
 ## [0.2.0] - 2026-11-14
 
 ### Bug Fixes
