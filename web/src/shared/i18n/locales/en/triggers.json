@@ -107,9 +107,13 @@
   "header": {
     "live": "Live",
     "offline": "Offline",
-    "mode": "mode {{mode}}",
     "fire": "Fire event",
-    "fireTimes": "×{{count}}"
+    "fireTimes": "×{{count}}",
+    "tenant": "tenant · {{name}}",
+    "context": "in {{group}} · mode {{mode}}",
+    "noGroup": "no group",
+    "clickOnlyHint": "Click-only trigger: one event per call.",
+    "batchOnlyHint": "Batch-only trigger: send events through the batch endpoint."
   },
   "overview": {
     "kpi": {
@@ -123,8 +127,16 @@
       "copyId": "Copy trigger ID"
     },
     "chart": {
-      "title": "Events over time",
-      "subtitle": "Bucketed over the last {{range}}"
+      "titleRange": "Events per {{range}}",
+      "params": "{{from}} · {{interval}}",
+      "range": "Range",
+      "interval": "Interval"
+    },
+    "panes": {
+      "title": "Panes",
+      "subtitle": "Charts you pinned from Explore",
+      "new": "+ New pane in Explore",
+      "empty": "No panes yet. Build a chart in Explore and add it here."
     }
   },
   "events": {
@@ -136,8 +148,12 @@
   "explore": {
     "title": "Explore",
     "subtitle": "Based on the {{count}} most recent events loaded · group them by any metadata key.",
-    "dimension": "Group by",
-    "visualization": "Visualization",
+    "show": "Show",
+    "crossWith": "Cross with",
+    "crossNone": "None",
+    "as": "As",
+    "name": "Name",
+    "nameHint": "optional · shown as the pane title",
     "dimensions": {
       "hour": "Hour of day",
       "weekday": "Weekday"
@@ -152,11 +168,20 @@
       "sun": "Sun"
     },
     "hourLabel": "{{hour}}h",
+    "autoTitle": {
+      "punch": "When it happens",
+      "by": "Events by {{dimension}}",
+      "cross": "{{x}} × {{y}}"
+    },
     "visualizations": {
       "bars": "Bars",
       "donut": "Donut",
       "punch": "Punch card",
-      "table": "Table"
+      "table": "Table",
+      "line": "Line",
+      "heatmap": "Heatmap",
+      "stack": "Stacked bars",
+      "map": "Map"
     },
     "table": {
       "value": "Value",
@@ -173,19 +198,10 @@
     "panes": {
       "title": "Saved panes",
       "save": "Save pane",
-      "saveTitle": "Save pane",
-      "saveDescription": "Name this chart to reuse it later or pin it to the dashboard.",
       "update": "Update pane",
-      "updateTitle": "Update pane",
-      "updateDescription": "Save the current chart to this pane.",
       "customRange": "Saving is unavailable for a custom range.",
-      "nameLabel": "Pane name",
-      "namePlaceholder": "Hourly activity",
-      "pinOnSave": "Pin to dashboard",
       "pin": "Pin",
       "unpin": "Unpin",
-      "pinned": "Pinned",
-      "active": "Applied: {{name}}",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "loading": "Loading panes…",
       "empty": "No saved panes yet. Configure a chart and save it.",
@@ -194,6 +210,7 @@
       "updateSuccess": "Pane updated",
       "updateError": "Could not update the pane",
       "delete": "Delete",
+      "edit": "Edit in Explore",
       "deleteTitle": "Delete pane",
       "deleteMessage": "Delete \"{{name}}\"? This cannot be undone.",
       "deleteSuccess": "Pane deleted",
@@ -223,7 +240,6 @@
       "maxBatch": "Max batch size",
       "public": "public",
       "private": "private",
-      "publicBadge": "Listed in Explore",
       "notApplicable": "n/a · click only",
       "none": "not set"
     },
@@ -232,6 +248,7 @@
       "description": "Paste this prompt into Claude Code, Cursor or any coding agent. It explains the API, instruments your code, and asks the agent to suggest what else is worth counting.",
       "copy": "Copy prompt",
       "caseLabel": "What are you counting?",
+      "keysLabel": "Metadata to attach",
       "cases": {
         "script": {
           "label": "Scripts & cron",

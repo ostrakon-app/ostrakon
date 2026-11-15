@@ -164,6 +164,29 @@ describe('useTrigger', () => {
     expect(result.current.fetchStatus).toBe('idle');
     expect(triggerRepository.getById).not.toHaveBeenCalled();
   });
+
+  it('shares one cache entry between callers that omit the interval', async () => {
+    vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+    vi.mocked(eventRepository.getStats).mockResolvedValue({
+      triggerId: 'trigger-1',
+      total: 0,
+      from: '',
+      to: '',
+      buckets: [],
+    });
+
+    const { result } = renderHook(
+      () => ({
+        plain: useTrigger('trigger-1'),
+        withInterval: useTrigger('trigger-1', '24h', null, '1h'),
+      }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.plain.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.withInterval.isSuccess).toBe(true));
+    expect(triggerRepository.getById).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useCreateTrigger', () => {

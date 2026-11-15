@@ -32,9 +32,20 @@ export function useTriggers(tags?: string, statsParams?: StatsParams) {
 export function useTrigger(
   triggerId: string,
   timeRange: TimeRange = '24h',
-  customRange?: CustomDateRange | null
+  customRange?: CustomDateRange | null,
+  intervalOverride?: string
 ) {
   const getTriggerDetails = getTriggerDetailsUseCase(triggerRepository, eventRepository);
+
+  // Resolve the interval for every caller, including the ones that only pass a
+  // range, so the cache key is stable across `useTrigger` call sites.
+  const interval =
+    intervalOverride ??
+    (timeRange === 'custom'
+      ? customRange
+        ? calculateCustomInterval(customRange.from, customRange.to)
+        : undefined
+      : TIME_RANGE_TO_INTERVAL[timeRange]);
 
   return useQuery({
     queryKey: [
@@ -43,18 +54,13 @@ export function useTrigger(
       timeRange,
       customRange?.from?.toISOString(),
       customRange?.to?.toISOString(),
+      interval,
     ],
     queryFn: () => {
-      let from: string;
-      let interval: string;
-
-      if (timeRange === 'custom' && customRange) {
-        from = formatDateForApi(customRange.from);
-        interval = calculateCustomInterval(customRange.from, customRange.to);
-      } else {
-        from = TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
-        interval = TIME_RANGE_TO_INTERVAL[timeRange as Exclude<TimeRange, 'custom'>];
-      }
+      const from =
+        timeRange === 'custom' && customRange
+          ? formatDateForApi(customRange.from)
+          : TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
 
       return getTriggerDetails(triggerId, { from, interval });
     },

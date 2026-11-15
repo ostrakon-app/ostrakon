@@ -1,12 +1,11 @@
-import { Zap } from 'lucide-react';
-import React, { useState } from 'react';
+import { Building2, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { MetadataFilters } from '@/domain/entities/Event';
 import { SSEConnectionState } from '@/domain/entities/SSEEvent';
 import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
-import { LiveStatusBubble } from '@/presentation/components/ui/LiveStatusBubble';
 import { NotFound } from '@/presentation/components/ui/NotFound';
 import { Skeleton } from '@/presentation/components/ui/Skeleton';
 import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
@@ -15,6 +14,7 @@ import { useGroups } from '@/presentation/hooks/useGroups';
 import { useMetadataSchema } from '@/presentation/hooks/useMetadataSchema';
 import { useHasManagePermission } from '@/presentation/hooks/usePermissions';
 import { useSSETriggerEvents } from '@/presentation/hooks/useSSE';
+import { useTenants } from '@/presentation/hooks/useTenants';
 import { useTriggerEvents } from '@/presentation/hooks/useTriggerEvents';
 import { useTriggerDetailsViewModel } from '@/presentation/viewModels/useTriggerDetailsViewModel';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
@@ -26,6 +26,8 @@ import { TriggerSettingsTab } from './TriggerSettingsTab';
 
 const BASE_TABS = ['overview', 'events', 'explore', 'integrate'] as const;
 
+const FLASH_DURATION_MS = 700;
+
 export const TriggerDetailsPage: React.FC = () => {
   const { t } = useTranslation('triggers');
   const { id } = useParams<{ id: string }>();
@@ -33,10 +35,15 @@ export const TriggerDetailsPage: React.FC = () => {
   const { hasManagePermission } = useHasManagePermission(id || '');
   const { format: formatDate } = useDateFormatter();
   const { data: groups } = useGroups();
+  const { data: tenants = [] } = useTenants();
   const {
     trigger,
     timeRange,
     setTimeRange,
+    chartFrom,
+    chartInterval,
+    setChartInterval,
+    intervalOptions,
     chartType,
     setChartType,
     customDateRange,
@@ -45,10 +52,13 @@ export const TriggerDetailsPage: React.FC = () => {
     totalCount,
     formatBucket,
   } = useTriggerDetailsViewModel(id);
-  const { connectionState, lastHeartbeat } = useSSETriggerEvents(id);
+  const { connectionState } = useSSETriggerEvents(id);
   const { trigger: triggerEvent, isSending } = useBatchedTriggerEvent(250);
   const [metadataFilters, setMetadataFilters] = useState<MetadataFilters>({});
+  const [isFlashing, setIsFlashing] = useState(false);
+  const flashTimer = useRef<number | null>(null);
   const { data: metadataSchema, isLoading: isLoadingSchema } = useMetadataSchema(id);
+
   const {
     data: eventsData,
     isLoading: isLoadingEvents,
@@ -63,6 +73,18 @@ export const TriggerDetailsPage: React.FC = () => {
   });
 
   const group = groups?.find((entry) => entry.id === trigger?.groupId);
+  const tenant =
+    trigger?.ownerType === 'tenant' && trigger.ownerId
+      ? tenants.find((entry) => entry.id === trigger.ownerId)
+      : undefined;
+  const tenantLabel = tenant?.name ?? trigger?.ownerId?.slice(0, 8);
+
+  useEffect(
+    () => () => {
+      if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   const allowedTabs = hasManagePermission
     ? [...BASE_TABS, 'settings']
@@ -86,6 +108,9 @@ export const TriggerDetailsPage: React.FC = () => {
     Array.from({ length: count }).forEach(() =>
       triggerEvent(id, undefined, trigger.eventMode)
     );
+    setIsFlashing(true);
+    if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setIsFlashing(false), FLASH_DURATION_MS);
   };
 
   if (!trigger && !isLoading) {
@@ -118,6 +143,10 @@ export const TriggerDetailsPage: React.FC = () => {
           totalCount={totalCount}
           timeRange={timeRange}
           onTimeRangeChange={setTimeRange}
+          chartFrom={chartFrom}
+          interval={chartInterval}
+          intervalOptions={intervalOptions}
+          onIntervalChange={setChartInterval}
           chartType={chartType}
           onChartTypeChange={setChartType}
           customDateRange={customDateRange}
@@ -192,42 +221,72 @@ export const TriggerDetailsPage: React.FC = () => {
               />
               {isLive ? t('header.live') : t('header.offline')}
             </Badge>
-            {group && <Badge variant="neutral">{group.name}</Badge>}
+            {trigger.ownerType === 'tenant' && trigger.ownerId && (
+              <Link
+                to={`/orgs/${trigger.ownerId}`}
+                className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Badge
+                  variant="neutral"
+                  icon={<Building2 className="size-3" aria-hidden="true" />}
+                  title={tenant?.name ?? trigger.ownerId}
+                >
+                  {t('header.tenant', { name: tenantLabel })}
+                </Badge>
+              </Link>
+            )}
             <span className="text-xs text-text-muted">
-              {t('header.mode', { mode: t(`create.eventMode.${trigger.eventMode}`) })}
+              {t('header.context', {
+                group: group?.name ?? t('header.noGroup'),
+                mode: t(`create.eventMode.${trigger.eventMode}`),
+              })}
             </span>
           </div>
-          <p className="text-4xl font-bold leading-tight tracking-tight text-primary tabular-nums">
+          <p
+            className={`text-display font-bold tracking-tight tabular-nums transition-colors ${
+              isFlashing ? 'text-success' : 'text-primary'
+            }`}
+          >
             {isLoading ? '…' : trigger.totalEvents.toLocaleString()}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {trigger.eventMode !== 'batch' && (
-            <Button
-              onClick={() => handleFire(1)}
-              disabled={isSending}
-              icon={<Zap className="size-4" />}
-            >
-              {t('header.fire')}
-            </Button>
-          )}
-          {trigger.eventMode !== 'click' && (
-            <>
-              <Button variant="outline" onClick={() => handleFire(5)} disabled={isSending}>
-                {t('header.fireTimes', { count: 5 })}
-              </Button>
-              <Button variant="outline" onClick={() => handleFire(10)} disabled={isSending}>
-                {t('header.fireTimes', { count: 10 })}
-              </Button>
-            </>
+          <Button
+            onClick={() => handleFire(1)}
+            disabled={isSending || trigger.eventMode === 'batch'}
+            title={trigger.eventMode === 'batch' ? t('header.batchOnlyHint') : undefined}
+            icon={<Zap className="size-4" />}
+          >
+            {t('header.fire')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => handleFire(5)}
+            disabled={isSending || trigger.eventMode === 'click'}
+            title={trigger.eventMode === 'click' ? t('header.clickOnlyHint') : undefined}
+          >
+            {t('header.fireTimes', { count: 5 })}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => handleFire(10)}
+            disabled={isSending || trigger.eventMode === 'click'}
+            title={trigger.eventMode === 'click' ? t('header.clickOnlyHint') : undefined}
+          >
+            {t('header.fireTimes', { count: 10 })}
+          </Button>
+          {(trigger.eventMode === 'click' || trigger.eventMode === 'batch') && (
+            <span className="w-full text-right text-xs text-text-muted">
+              {trigger.eventMode === 'click'
+                ? t('header.clickOnlyHint')
+                : t('header.batchOnlyHint')}
+            </span>
           )}
         </div>
       </div>
 
       <Tabs items={tabs} value={activeTab} onValueChange={handleTabChange} />
-
-      <LiveStatusBubble state={connectionState} lastHeartbeat={lastHeartbeat} />
     </div>
   );
 };

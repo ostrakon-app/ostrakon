@@ -1,5 +1,5 @@
-import { Pin, PinOff, Save, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import { Pencil, Pin, PinOff, Save, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { MetadataSchemaResponse, TriggerEvent } from '@/domain/entities/Event';
@@ -12,39 +12,52 @@ import type {
 } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
-import { Badge, Button, Modal, toast } from '@/presentation/components/ui';
+import { Button, toast } from '@/presentation/components/ui';
 import { useConfirm } from '@/presentation/hooks/useConfirm';
 import {
   useCreatePane,
   useDeletePane,
+  usePaneEvents,
   usePanes,
   usePinPane,
   useUpdatePane,
 } from '@/presentation/hooks/usePanes';
 import { TimeRange } from '@/shared/constants/config';
 
-type ExploreVisualization = 'bars' | 'donut' | 'punch' | 'table';
+type ExploreVisualization =
+  | 'bars'
+  | 'donut'
+  | 'punch'
+  | 'table'
+  | 'line'
+  | 'heatmap'
+  | 'stack';
 
-const VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', 'table'];
+// A second dimension unlocks the cross-tabulated views.
+const BASE_VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', 'table', 'line'];
+const CROSS_VISUALIZATIONS: ExploreVisualization[] = ['heatmap', 'stack'];
 
 const VISUALIZATION_TO_VIZ: Record<ExploreVisualization, PaneViz> = {
   bars: 'bars',
   donut: 'donut',
   punch: 'punchcard',
   table: 'table',
+  line: 'line',
+  heatmap: 'heatmap',
+  stack: 'stack',
 };
 
-// The builder only exposes four visualizations. Anything else is rendered from
-// the pane's full config and left untouched when re-saving.
+// `cols` is rendered as bars; `map` has no builder control and is preserved
+// from the pane's own config when re-saving.
 const VIZ_TO_VISUALIZATION: Record<PaneViz, ExploreVisualization | null> = {
   bars: 'bars',
   cols: 'bars',
   donut: 'donut',
   punchcard: 'punch',
   table: 'table',
-  heatmap: null,
-  line: null,
-  stack: null,
+  line: 'line',
+  heatmap: 'heatmap',
+  stack: 'stack',
   map: null,
 };
 
@@ -74,6 +87,129 @@ const PANE_INTERVAL_BY_TIME_RANGE: Record<Exclude<TimeRange, 'custom'>, PaneInte
   '1y': '1d',
 };
 
+const chipClassName = (active: boolean): string =>
+  `rounded-full border px-2.5 py-1 font-mono text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+    active
+      ? 'border-primary bg-primary/10 text-primary'
+      : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
+  }`;
+
+const ChipRow: React.FC<{ label: string; children: React.ReactNode }> = ({
+  label,
+  children,
+}) => (
+  <div className="flex flex-wrap items-center gap-1.5">
+    <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-muted">
+      {label}
+    </span>
+    {children}
+  </div>
+);
+
+const Chip: React.FC<{
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  title?: string;
+}> = ({ active, onClick, children, title }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={active}
+    title={title}
+    className={chipClassName(active)}
+  >
+    {children}
+  </button>
+);
+
+interface SavedPaneCardProps {
+  pane: Pane;
+  color: string;
+  isActive: boolean;
+  onEdit: () => void;
+  onPin: () => void;
+  onRemove: () => void;
+}
+
+const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
+  pane,
+  color,
+  isActive,
+  onEdit,
+  onPin,
+  onRemove,
+}) => {
+  const { t } = useTranslation('triggers');
+  const { events, isLoading } = usePaneEvents(pane);
+
+  const dimensionLabel = (key: string) =>
+    key === 'hour' || key === 'weekday' ? t(`explore.dimensions.${key}`) : key;
+
+  const vizLabel = (viz: PaneViz): string => {
+    const builderViz = VIZ_TO_VISUALIZATION[viz];
+    return builderViz ? t(`explore.visualizations.${builderViz}`) : t(`explore.visualizations.${viz}`);
+  };
+
+  return (
+    <article
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-4 ${
+        isActive ? 'border-primary' : 'border-border'
+      }`}
+    >
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
+          <p className="font-mono text-xs text-text-muted">
+            {t('explore.panes.summary', {
+              dimension: dimensionLabel(pane.config.dimension),
+              viz: vizLabel(pane.config.viz),
+              range: pane.config.range,
+            })}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onPin}
+            title={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
+            aria-label={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
+            aria-pressed={pane.pinned}
+            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {pane.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            title={t('explore.panes.edit')}
+            aria-label={t('explore.panes.edit')}
+            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            title={t('explore.panes.delete')}
+            aria-label={t('explore.panes.delete')}
+            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </div>
+      </div>
+      <PaneChart
+        events={events}
+        config={pane.config}
+        color={color}
+        isLoading={isLoading}
+        height={200}
+      />
+    </article>
+  );
+};
+
 interface TriggerExploreTabProps {
   events: TriggerEvent[];
   metadataSchema?: MetadataSchemaResponse;
@@ -95,12 +231,14 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const baseDimensions = ['hour', 'weekday', ...metadataKeys];
 
   const [dimension, setDimension] = useState('hour');
+  const [cross, setCross] = useState<string | null>(null);
   const [visualization, setVisualization] = useState<ExploreVisualization>('bars');
+  const [preservedViz, setPreservedViz] = useState<PaneViz | null>(null);
+  const [paneName, setPaneName] = useState('');
   const [activePaneId, setActivePaneId] = useState<string | null>(null);
   const [appliedConfig, setAppliedConfig] = useState<PaneConfig | null>(null);
-  const [isSaveOpen, setIsSaveOpen] = useState(false);
-  const [paneName, setPaneName] = useState('');
-  const [pinOnSave, setPinOnSave] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const builderRef = useRef<HTMLElement>(null);
 
   const { data: panes, isLoading: isLoadingPanes } = usePanes('trigger', triggerId);
   const createPane = useCreatePane();
@@ -113,16 +251,23 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const paneRange: PaneRange = isCustomRange ? '24h' : PANE_RANGE_BY_TIME_RANGE[timeRange];
   const paneInterval: PaneInterval = isCustomRange ? '1h' : PANE_INTERVAL_BY_TIME_RANGE[timeRange];
 
-  const appliedDimension = appliedConfig?.dimension;
-  const dimensions =
-    appliedDimension && !baseDimensions.includes(appliedDimension)
-      ? [...baseDimensions, appliedDimension]
-      : baseDimensions;
-  const activeDimension = dimensions.includes(dimension) ? dimension : 'hour';
+  // Dimensions the applied pane uses stay selectable even when the metadata
+  // schema no longer lists them.
+  const extraDimensions = [appliedConfig?.dimension, appliedConfig?.cross].filter(
+    (value): value is string => !!value && !baseDimensions.includes(value),
+  );
+  const dimensions = [...baseDimensions, ...extraDimensions];
 
+  const activeDimension = dimensions.includes(dimension) ? dimension : 'hour';
+  const activeCross =
+    cross && dimensions.includes(cross) && cross !== activeDimension ? cross : null;
+  const crossOptions = dimensions.filter((key) => key !== activeDimension);
+
+  const builderViz = preservedViz ?? VISUALIZATION_TO_VIZ[visualization];
   const builderConfig: PaneConfig = {
-    viz: VISUALIZATION_TO_VIZ[visualization],
+    viz: builderViz,
     dimension: activeDimension,
+    ...(activeCross ? { cross: activeCross } : {}),
     range: paneRange,
     interval: paneInterval,
   };
@@ -133,28 +278,46 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const activePane = panes?.find((pane) => pane.id === activePaneId) ?? null;
   const isEditing = appliedConfig !== null && activePane !== null;
 
+  const dimensionLabel = (key: string) =>
+    key === 'hour' || key === 'weekday' ? t(`explore.dimensions.${key}`) : key;
+
   const vizLabel = (viz: PaneViz): string => {
     const builderViz = VIZ_TO_VISUALIZATION[viz];
-    return builderViz ? t(`explore.visualizations.${builderViz}`) : viz;
+    return builderViz ? t(`explore.visualizations.${builderViz}`) : t(`explore.visualizations.${viz}`);
   };
 
-  const openSave = (pinned: boolean) => {
-    setPaneName(isEditing && activePane ? activePane.name : '');
-    setPinOnSave(pinned);
-    setIsSaveOpen(true);
+  const autoTitle = activeCross
+    ? t('explore.autoTitle.cross', {
+        x: dimensionLabel(activeDimension),
+        y: dimensionLabel(activeCross),
+      })
+    : visualization === 'punch'
+      ? t('explore.autoTitle.punch')
+      : t('explore.autoTitle.by', { dimension: dimensionLabel(activeDimension) });
+
+  const paneTitle = paneName.trim() || autoTitle;
+  const liveSummary = t('explore.panes.summary', {
+    dimension: dimensionLabel(activeDimension),
+    viz: vizLabel(builderViz),
+    range: paneRange,
+  });
+
+  const focusBuilder = () => {
+    builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    nameInputRef.current?.focus();
   };
 
   const handleSave = () => {
-    if (!triggerId || !paneName.trim()) return;
+    if (!triggerId) return;
+    const name = paneTitle;
 
     if (isEditing && activePane) {
       updatePane.mutate(
-        { id: activePane.id, data: { name: paneName.trim(), config: chartConfig } },
+        { id: activePane.id, data: { name, config: chartConfig } },
         {
           onSuccess: (pane) => {
             setAppliedConfig(pane.config);
-            setIsSaveOpen(false);
-            setPaneName('');
+            setPaneName(pane.name);
             toast.success(t('explore.panes.updateSuccess'));
           },
           onError: () => toast.error(t('explore.panes.updateError')),
@@ -167,17 +330,15 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       {
         scopeType: 'trigger',
         scopeId: triggerId,
-        name: paneName.trim(),
+        name,
         config: chartConfig,
-        pinned: pinOnSave,
+        pinned: false,
       },
       {
         onSuccess: (pane) => {
           setActivePaneId(pane.id);
           setAppliedConfig(pane.config);
-          setIsSaveOpen(false);
-          setPaneName('');
-          setPinOnSave(false);
+          setPaneName(pane.name);
           toast.success(t('explore.panes.saveSuccess'));
         },
         onError: () => toast.error(t('explore.panes.saveError')),
@@ -189,8 +350,21 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setActivePaneId(pane.id);
     setAppliedConfig(pane.config);
     setDimension(pane.config.dimension);
+    setCross(pane.config.cross ?? null);
+    setPaneName(pane.name);
     const builderViz = VIZ_TO_VISUALIZATION[pane.config.viz];
-    if (builderViz) setVisualization(builderViz);
+    if (builderViz) {
+      setVisualization(builderViz);
+      setPreservedViz(null);
+    } else {
+      setPreservedViz(pane.config.viz);
+    }
+  };
+
+  const editPane = (pane: Pane) => {
+    applyPane(pane);
+    builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    nameInputRef.current?.focus();
   };
 
   const togglePin = (pane: Pane) => {
@@ -211,8 +385,26 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       togglePin(activePane);
       return;
     }
-    // Nothing saved yet: saving pinned is the only way to pin this config.
-    openSave(true);
+    if (!triggerId || isCustomRange) return;
+    // Nothing saved yet: pinning creates the pane in one step.
+    createPane.mutate(
+      {
+        scopeType: 'trigger',
+        scopeId: triggerId,
+        name: paneTitle,
+        config: chartConfig,
+        pinned: true,
+      },
+      {
+        onSuccess: (pane) => {
+          setActivePaneId(pane.id);
+          setAppliedConfig(pane.config);
+          setPaneName(pane.name);
+          toast.success(t('explore.panes.pinSuccess'));
+        },
+        onError: () => toast.error(t('explore.panes.pinError')),
+      },
+    );
   };
 
   const removePane = async (pane: Pane) => {
@@ -239,230 +431,208 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   const handleDimensionChange = (value: string) => {
     setDimension(value);
+    if (cross === value) {
+      // A cross-only viz cannot survive losing its cross: fall back to bars so
+      // the builder and the saved config agree with what PaneChart renders.
+      setCross(null);
+      if (CROSS_VISUALIZATIONS.includes(visualization)) setVisualization('bars');
+    }
+    setPreservedViz(null);
+    setPaneName('');
+    setActivePaneId(null);
+    setAppliedConfig(null);
+  };
+
+  const handleCrossChange = (value: string | null) => {
+    setCross(value);
+    setPreservedViz(null);
+    setPaneName('');
+    if (value && !CROSS_VISUALIZATIONS.includes(visualization)) {
+      setVisualization('heatmap');
+    } else if (!value && CROSS_VISUALIZATIONS.includes(visualization)) {
+      setVisualization('bars');
+    }
     setActivePaneId(null);
     setAppliedConfig(null);
   };
 
   const handleVisualizationChange = (value: ExploreVisualization) => {
     setVisualization(value);
+    setPreservedViz(null);
+    setPaneName('');
     setActivePaneId(null);
     setAppliedConfig(null);
   };
 
+  const vizOptions = activeCross ? CROSS_VISUALIZATIONS : BASE_VISUALIZATIONS;
   const canSave = !!triggerId && !isCustomRange;
   const canPin = !!triggerId && !pinPane.isPending && (!!activePane || !isCustomRange);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
-            <p className="text-xs text-text-muted">
-              {t('explore.subtitle', { count: events.length })}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            {visualization !== 'punch' && (
-              <label className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-widest text-text-muted">
-                  {t('explore.dimension')}
-                </span>
-                <select
-                  value={activeDimension}
-                  onChange={(event) => handleDimensionChange(event.target.value)}
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  {dimensions.map((key) => (
-                    <option key={key} value={key}>
-                      {key === 'hour' || key === 'weekday'
-                        ? t(`explore.dimensions.${key}`)
-                        : key}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="flex flex-col gap-1">
-              <span className="text-xs uppercase tracking-widest text-text-muted">
-                {t('explore.visualization')}
-              </span>
-              <select
-                value={visualization}
-                onChange={(event) =>
-                  handleVisualizationChange(event.target.value as ExploreVisualization)
-                }
-                className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      <section
+        ref={builderRef}
+        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      >
+        <div>
+          <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
+          <p className="text-xs text-text-muted">
+            {t('explore.subtitle', { count: events.length })}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <ChipRow label={t('explore.show')}>
+            {dimensions.map((key) => (
+              <Chip
+                key={key}
+                active={activeDimension === key}
+                onClick={() => handleDimensionChange(key)}
               >
-                {VISUALIZATIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`explore.visualizations.${value}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
+                {dimensionLabel(key)}
+              </Chip>
+            ))}
+          </ChipRow>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            icon={<Save className="size-4" />}
-            onClick={() => openSave(false)}
-            disabled={!canSave}
-          >
-            {isEditing ? t('explore.panes.update') : t('explore.panes.save')}
-          </Button>
-          <Button
-            variant="outline"
-            icon={activePane?.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
-            onClick={handlePinCurrent}
-            disabled={!canPin}
-          >
-            {activePane?.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-          </Button>
-          {activePane && (
-            <span className="text-xs text-text-muted">
-              {t('explore.panes.active', { name: activePane.name })}
+          <ChipRow label={t('explore.crossWith')}>
+            <Chip active={!activeCross} onClick={() => handleCrossChange(null)}>
+              {t('explore.crossNone')}
+            </Chip>
+            {crossOptions.map((key) => (
+              <Chip
+                key={key}
+                active={activeCross === key}
+                onClick={() => handleCrossChange(key)}
+              >
+                {dimensionLabel(key)}
+              </Chip>
+            ))}
+          </ChipRow>
+
+          <ChipRow label={t('explore.as')}>
+            {preservedViz && (
+              <span className={chipClassName(true)}>{vizLabel(preservedViz)}</span>
+            )}
+            {vizOptions.map((value) => (
+              <Chip
+                key={value}
+                active={!preservedViz && visualization === value}
+                onClick={() => handleVisualizationChange(value)}
+              >
+                {t(`explore.visualizations.${value}`)}
+              </Chip>
+            ))}
+          </ChipRow>
+
+          <label className="flex flex-wrap items-center gap-1.5">
+            <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-muted">
+              {t('explore.name')}
             </span>
-          )}
-          {isCustomRange && (
-            <span className="text-xs text-text-muted">{t('explore.panes.customRange')}</span>
-          )}
+            <input
+              ref={nameInputRef}
+              type="text"
+              value={paneName}
+              onChange={(event) => setPaneName(event.target.value)}
+              placeholder={autoTitle}
+              aria-label={t('explore.name')}
+              maxLength={100}
+              className="min-w-[180px] max-w-sm flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+            />
+            <span className="text-xs text-text-muted">{t('explore.nameHint')}</span>
+          </label>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-lg border border-border bg-surface p-4">
-        {!isLoading && events.length === 0 ? (
-          <EmptyState
-            title={t('explore.emptyTitle')}
-            description={t('explore.emptyDescription')}
-          />
-        ) : (
-          <PaneChart
-            events={events}
-            config={chartConfig}
-            color={color}
-            isLoading={isLoading}
-          />
-        )}
-      </div>
-
-      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
-        <div className="flex items-center justify-between gap-2">
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline gap-2.5">
           <h2 className="text-sm font-semibold text-text-primary">{t('explore.panes.title')}</h2>
           {panes && panes.length > 0 && (
             <span className="font-mono text-xs text-text-muted">{panes.length}</span>
           )}
         </div>
 
-        {isLoadingPanes ? (
-          <p className="py-4 text-center text-sm text-text-muted">{t('explore.panes.loading')}</p>
-        ) : !panes || panes.length === 0 ? (
-          <p className="py-4 text-sm text-text-muted">{t('explore.panes.empty')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {panes.map((pane) => (
-              <li key={pane.id} className="flex flex-wrap items-center gap-2 py-2">
-                <button
-                  type="button"
-                  onClick={() => applyPane(pane)}
-                  aria-pressed={activePaneId === pane.id}
-                  className={`min-w-0 truncate rounded text-left font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    activePaneId === pane.id
-                      ? 'text-primary'
-                      : 'text-text-primary hover:underline'
-                  }`}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
+          <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-semibold text-text-primary">{paneTitle}</h3>
+                <p className="font-mono text-xs text-text-muted">{liveSummary}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<Save className="size-3.5" />}
+                  onClick={handleSave}
+                  disabled={!canSave}
                 >
-                  {pane.name}
-                </button>
-                <span className="text-xs text-text-muted">
-                  {t('explore.panes.summary', {
-                    dimension:
-                      pane.config.dimension === 'hour' || pane.config.dimension === 'weekday'
-                        ? t(`explore.dimensions.${pane.config.dimension}`)
-                        : pane.config.dimension,
-                    viz: vizLabel(pane.config.viz),
-                    range: pane.config.range,
-                  })}
-                </span>
-                {pane.pinned && <Badge variant="success">{t('explore.panes.pinned')}</Badge>}
-                <div className="flex-1" />
-                <button
-                  type="button"
-                  onClick={() => togglePin(pane)}
-                  title={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-                  aria-label={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-                  aria-pressed={pane.pinned}
-                  className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                  {isEditing ? t('explore.panes.update') : t('explore.panes.save')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={
+                    activePane?.pinned ? (
+                      <PinOff className="size-3.5" />
+                    ) : (
+                      <Pin className="size-3.5" />
+                    )
+                  }
+                  onClick={handlePinCurrent}
+                  disabled={!canPin}
                 >
-                  {pane.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removePane(pane)}
-                  title={t('explore.panes.delete')}
-                  aria-label={t('explore.panes.delete')}
-                  className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  {activePane?.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
+                </Button>
+              </div>
+            </div>
 
-      <Modal
-        open={isSaveOpen}
-        onOpenChange={setIsSaveOpen}
-        title={isEditing ? t('explore.panes.updateTitle') : t('explore.panes.saveTitle')}
-        description={
-          isEditing ? t('explore.panes.updateDescription') : t('explore.panes.saveDescription')
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setIsSaveOpen(false)}>
-              {t('common:actions.cancel')}
-            </Button>
-            <Button
-              onClick={handleSave}
-              isLoading={createPane.isPending || updatePane.isPending}
-              disabled={!paneName.trim()}
-            >
-              {isEditing ? t('explore.panes.update') : t('common:actions.save')}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs uppercase tracking-widest text-text-muted">
-              {t('explore.panes.nameLabel')}
-            </span>
-            <input
-              type="text"
-              value={paneName}
-              onChange={(event) => setPaneName(event.target.value)}
-              placeholder={t('explore.panes.namePlaceholder')}
-              maxLength={100}
-              autoFocus
-              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
-            />
-          </label>
-          {!isEditing && (
-            <label className="flex items-center gap-3 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={pinOnSave}
-                onChange={(event) => setPinOnSave(event.target.checked)}
-                className="size-4 rounded border-border bg-background accent-primary focus-visible:ring-2 focus-visible:ring-primary"
+            {isCustomRange && (
+              <p className="text-xs text-text-muted">{t('explore.panes.customRange')}</p>
+            )}
+
+            {!isLoading && events.length === 0 ? (
+              <EmptyState
+                title={t('explore.emptyTitle')}
+                description={t('explore.emptyDescription')}
               />
-              {t('explore.panes.pinOnSave')}
-            </label>
+            ) : (
+              <PaneChart
+                events={events}
+                config={chartConfig}
+                color={color}
+                isLoading={isLoading}
+                height={240}
+              />
+            )}
+          </article>
+
+          {isLoadingPanes ? (
+            <p className="py-4 text-center text-sm text-text-muted sm:col-span-2">
+              {t('explore.panes.loading')}
+            </p>
+          ) : !panes || panes.length === 0 ? (
+            <button
+              type="button"
+              onClick={focusBuilder}
+              className="rounded-lg border border-dashed border-border-strong p-7 text-center text-text-secondary transition-colors hover:border-primary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary sm:col-span-2"
+            >
+              {t('explore.panes.empty')}
+            </button>
+          ) : (
+            panes.map((pane) => (
+              <SavedPaneCard
+                key={pane.id}
+                pane={pane}
+                color={color}
+                isActive={activePaneId === pane.id}
+                onEdit={() => editPane(pane)}
+                onPin={() => togglePin(pane)}
+                onRemove={() => void removePane(pane)}
+              />
+            ))
           )}
         </div>
-      </Modal>
+      </section>
     </div>
   );
 };

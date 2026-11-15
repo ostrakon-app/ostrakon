@@ -1,8 +1,7 @@
-import { Check, Copy, Globe, Sparkles } from 'lucide-react';
+import { Check, Copy, Sparkles } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
-import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
 
 type IntegrationLanguage = 'curl' | 'javascript' | 'python';
@@ -26,6 +25,13 @@ const getApiBaseUrl = (): string => {
   return `${window.location.origin}/api/v1`;
 };
 
+const chipClassName = (active: boolean): string =>
+  `rounded-full border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+    active
+      ? 'border-primary bg-primary/10 text-primary'
+      : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
+  }`;
+
 interface TriggerIntegrateTabProps {
   trigger: TriggerWithStats;
 }
@@ -34,6 +40,7 @@ export const TriggerIntegrateTab: React.FC<TriggerIntegrateTabProps> = ({ trigge
   const { t } = useTranslation('triggers');
   const [language, setLanguage] = useState<IntegrationLanguage>('curl');
   const [caseId, setCaseId] = useState<IntegrationCase>('script');
+  const [selectedKeys, setSelectedKeys] = useState<string[]>(CASES[0].keys);
   const [snippetCopied, setSnippetCopied] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
 
@@ -65,10 +72,10 @@ requests.post(
   );
 
   const activeCase = CASES.find((entry) => entry.id === caseId) ?? CASES[0];
-  const metadataLines = activeCase.keys
+  const metadataLines = selectedKeys
     .map((key) => `- ${key}: ${t(`integrate.ai.keys.${key}`)}`)
     .join('\n');
-  const sample = `{${activeCase.keys
+  const sample = `{${selectedKeys
     .slice(0, 2)
     .map((key) => `"${key}": "..."`)
     .join(', ')}}`;
@@ -83,6 +90,17 @@ requests.post(
     suggested: t(`integrate.ai.cases.${activeCase.id}.suggested`),
     sample,
   });
+
+  const selectCase = (id: IntegrationCase) => {
+    setCaseId(id);
+    setSelectedKeys(CASES.find((entry) => entry.id === id)?.keys ?? []);
+  };
+
+  const toggleKey = (key: string) => {
+    setSelectedKeys((keys) =>
+      keys.includes(key) ? keys.filter((entry) => entry !== key) : [...keys, key],
+    );
+  };
 
   const copy = async (value: string, markCopied: (copied: boolean) => void) => {
     await navigator.clipboard.writeText(value);
@@ -108,7 +126,7 @@ requests.post(
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
         <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-text-primary">{t('integrate.snippets.title')}</h2>
@@ -160,11 +178,6 @@ requests.post(
               </div>
             ))}
           </dl>
-          {isPublic && (
-            <Badge variant="info" icon={<Globe className="size-3" />}>
-              {t('integrate.identifiers.publicBadge')}
-            </Badge>
-          )}
         </section>
       </div>
 
@@ -187,22 +200,59 @@ requests.post(
           </Button>
         </div>
 
-        <label className="flex flex-col gap-1 sm:max-w-xs">
-          <span className="text-xs uppercase tracking-widest text-text-muted">
-            {t('integrate.ai.caseLabel')}
-          </span>
-          <select
-            value={caseId}
-            onChange={(event) => setCaseId(event.target.value as IntegrationCase)}
-            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
+        <div className="flex flex-col gap-2">
+          <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+            <span className="w-[150px] shrink-0 text-xs text-text-secondary">
+              {t('integrate.ai.caseLabel')}
+            </span>
             {CASES.map((entry) => (
-              <option key={entry.id} value={entry.id}>
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => selectCase(entry.id)}
+                aria-pressed={caseId === entry.id}
+                className={chipClassName(caseId === entry.id)}
+              >
                 {t(`integrate.ai.cases.${entry.id}.label`)}
-              </option>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+
+          <label className="flex flex-col gap-1 sm:hidden">
+            <span className="text-xs uppercase tracking-widest text-text-muted">
+              {t('integrate.ai.caseLabel')}
+            </span>
+            <select
+              value={caseId}
+              onChange={(event) => selectCase(event.target.value as IntegrationCase)}
+              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {CASES.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {t(`integrate.ai.cases.${entry.id}.label`)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-full shrink-0 text-xs text-text-secondary sm:w-[150px]">
+              {t('integrate.ai.keysLabel')}
+            </span>
+            {activeCase.keys.map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleKey(key)}
+                aria-pressed={selectedKeys.includes(key)}
+                title={t(`integrate.ai.keys.${key}`)}
+                className={chipClassName(selectedKeys.includes(key))}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <pre className="max-h-[380px] overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-mono text-xs leading-relaxed text-text-secondary">
           {prompt}

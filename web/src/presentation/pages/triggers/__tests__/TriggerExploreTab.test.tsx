@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
 import { TriggerExploreTab } from '../TriggerExploreTab';
 
 const mocks = vi.hoisted(() => ({
   usePanes: vi.fn(),
+  usePaneEvents: vi.fn(),
   useCreatePane: vi.fn(),
   useUpdatePane: vi.fn(),
   useDeletePane: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
+  usePaneEvents: mocks.usePaneEvents,
   useCreatePane: mocks.useCreatePane,
   useUpdatePane: mocks.useUpdatePane,
   useDeletePane: mocks.useDeletePane,
@@ -122,9 +124,12 @@ const renderTab = ({
     />,
   );
 
+const liveChart = () => screen.getAllByTestId('pane-chart')[0];
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
+  mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false });
   mocks.useCreatePane.mockReturnValue({ mutate: mocks.createMutate, isPending: false });
   mocks.useUpdatePane.mockReturnValue({ mutate: mocks.updateMutate, isPending: false });
   mocks.useDeletePane.mockReturnValue({ mutate: mocks.deleteMutate, isPending: false });
@@ -143,24 +148,23 @@ describe('TriggerExploreTab panes', () => {
   it('applies the full pane config, including unsupported viz and cross', () => {
     renderTab();
 
-    fireEvent.click(screen.getByText('Line pane'));
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
 
-    const chart = screen.getByTestId('pane-chart');
+    const chart = liveChart();
     expect(chart).toHaveAttribute('data-viz', 'line');
     expect(chart).toHaveAttribute('data-range', '7d');
     expect(chart).toHaveAttribute('data-cross', 'region');
-    expect(screen.getByText('explore.panes.active')).toBeInTheDocument();
+    expect(screen.getByLabelText('explore.name')).toHaveValue('Line pane');
   });
 
-  it('creates a pane with the page range instead of a hardcoded 24h', () => {
+  it('creates a pane with the page range and the builder name', () => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     renderTab({ timeRange: '7d' });
 
-    fireEvent.click(screen.getByText('explore.panes.save'));
-    fireEvent.change(screen.getByPlaceholderText('explore.panes.namePlaceholder'), {
+    fireEvent.change(screen.getByLabelText('explore.name'), {
       target: { value: 'New pane' },
     });
-    fireEvent.click(screen.getByText('common:actions.save'));
+    fireEvent.click(screen.getByText('explore.panes.save'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -183,10 +187,8 @@ describe('TriggerExploreTab panes', () => {
   it('updates the applied pane instead of creating a duplicate', () => {
     renderTab();
 
-    fireEvent.click(screen.getByText('Line pane'));
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
-    // The modal footer repeats the update label.
-    fireEvent.click(screen.getAllByRole('button', { name: 'explore.panes.update' })[1]);
 
     expect(mocks.updateMutate).toHaveBeenCalledWith(
       { id: 'pane-1', data: { name: 'Line pane', config: pane.config } },
@@ -209,12 +211,91 @@ describe('TriggerExploreTab panes', () => {
   it('pins the active pane through the pin mutation', () => {
     renderTab();
 
-    fireEvent.click(screen.getByText('Line pane'));
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     fireEvent.click(screen.getByLabelText('explore.panes.unpin'));
 
     expect(mocks.pinMutate).toHaveBeenCalledWith(
       { id: 'pane-1', pinned: false },
       expect.anything(),
     );
+  });
+
+  it('pins a new pane with the builder config', () => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+    renderTab();
+
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'explore.autoTitle.by', pinned: true }),
+      expect.anything(),
+    );
+  });
+
+  it('crosses two dimensions and unlocks the heatmap', () => {
+    renderTab();
+
+    const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
+    fireEvent.click(
+      within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
+    );
+
+    expect(liveChart()).toHaveAttribute('data-cross', 'weekday');
+    expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
+    expect(
+      within(screen.getByText('explore.as').parentElement as HTMLElement).getByRole('button', {
+        name: 'explore.visualizations.stack',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('drops a cross-only viz when the cross is cleared through the dimension', () => {
+    renderTab();
+
+    const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
+    fireEvent.click(
+      within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
+    );
+    expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
+
+    const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
+    fireEvent.click(
+      within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
+    );
+
+    expect(liveChart()).toHaveAttribute('data-cross', '');
+    expect(liveChart()).toHaveAttribute('data-viz', 'bars');
+  });
+
+  it('keeps the applied viz when the dimension changes before saving', () => {
+    mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
+    renderTab();
+
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
+    const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
+    fireEvent.click(
+      within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
+    );
+    fireEvent.click(screen.getByText('explore.panes.save'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        // Detaching from the applied pane clears its name, so the auto title
+        // wins instead of duplicating "Line pane".
+        name: 'explore.autoTitle.by',
+        config: expect.objectContaining({ viz: 'line', dimension: 'weekday' }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('shows a dashed empty state that focuses the builder', () => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+    renderTab();
+
+    const empty = screen.getByText('explore.panes.empty');
+    fireEvent.click(empty);
+
+    expect(screen.getByLabelText('explore.name')).toHaveFocus();
   });
 });

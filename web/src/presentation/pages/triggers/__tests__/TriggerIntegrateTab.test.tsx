@@ -1,0 +1,59 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import { TriggerIntegrateTab } from '../TriggerIntegrateTab';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) =>
+      options ? `${key}|${JSON.stringify(options)}` : key,
+  }),
+}));
+
+const trigger: TriggerWithStats = {
+  id: 'trigger-1',
+  name: 'Deploys',
+  slug: 'deploys',
+  color: null,
+  tags: ['public'],
+  accountId: 'acc-1',
+  createdAt: '2026-01-01T00:00:00Z',
+  allowPublicEvents: true,
+  eventMode: 'both',
+  maxBatchSize: 100,
+  totalEvents: 42,
+  groupId: null,
+  count: 7,
+  trend: [],
+  buckets: [],
+  totalTriggers: '1',
+  colorClass: '',
+  bgClass: '',
+  strokeColor: '',
+  icon: '',
+};
+
+const promptText = (container: HTMLElement): string => {
+  const blocks = container.querySelectorAll('pre');
+  return blocks[blocks.length - 1]?.textContent ?? '';
+};
+
+describe('TriggerIntegrateTab', () => {
+  it('switches use cases through the chip row', () => {
+    const { container } = render(<TriggerIntegrateTab trigger={trigger} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'integrate.ai.cases.ci.label' }));
+
+    expect(promptText(container)).toContain('integrate.ai.cases.ci.task');
+  });
+
+  it('toggles the metadata keys attached to the prompt', () => {
+    const { container } = render(<TriggerIntegrateTab trigger={trigger} />);
+
+    expect(promptText(container)).toContain('duration_ms');
+
+    fireEvent.click(screen.getByRole('button', { name: 'duration_ms' }));
+
+    expect(promptText(container)).not.toContain('duration_ms');
+  });
+});

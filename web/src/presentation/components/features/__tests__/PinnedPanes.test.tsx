@@ -43,6 +43,13 @@ const triggerPane: Pane = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+const otherTriggerPane: Pane = {
+  ...triggerPane,
+  id: 'pane-3',
+  scopeId: 'trigger-2',
+  name: 'Other trigger activity',
+};
+
 const groupPane: Pane = {
   ...triggerPane,
   id: 'pane-2',
@@ -108,5 +115,34 @@ describe('PinnedPanes', () => {
     render(<PinnedPanes />);
 
     expect(screen.getByText('pinned.sampled')).toBeInTheDocument();
+  });
+
+  it('shows the scope badge by default', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('pinned.scopeTrigger')).toBeInTheDocument();
+  });
+
+  it('hides the scope badge when asked', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+
+    render(<PinnedPanes showScopeBadge={false} />);
+
+    expect(screen.queryByText('pinned.scopeTrigger')).not.toBeInTheDocument();
+  });
+
+  it('filters panes by scope type and id', () => {
+    mocks.usePinnedPanes.mockReturnValue({
+      isLoading: false,
+      data: [triggerPane, otherTriggerPane, groupPane],
+    });
+
+    render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
+
+    expect(screen.getByText('Hourly activity')).toBeInTheDocument();
+    expect(screen.queryByText('Other trigger activity')).not.toBeInTheDocument();
+    expect(screen.queryByText('Group activity')).not.toBeInTheDocument();
   });
 });

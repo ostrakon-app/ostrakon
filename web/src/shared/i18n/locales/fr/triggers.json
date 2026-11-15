@@ -107,9 +107,13 @@
   "header": {
     "live": "En direct",
     "offline": "Hors ligne",
-    "mode": "mode {{mode}}",
     "fire": "Déclencher",
-    "fireTimes": "×{{count}}"
+    "fireTimes": "×{{count}}",
+    "tenant": "Organisation · {{name}}",
+    "context": "dans {{group}} · mode {{mode}}",
+    "noGroup": "aucun groupe",
+    "clickOnlyHint": "Trigger click uniquement : un événement par appel.",
+    "batchOnlyHint": "Trigger batch uniquement : envoyez les événements via l'endpoint batch."
   },
   "overview": {
     "kpi": {
@@ -123,8 +127,16 @@
       "copyId": "Copier l'identifiant"
     },
     "chart": {
-      "title": "Événements dans le temps",
-      "subtitle": "Regroupés sur les dernières {{range}}"
+      "titleRange": "Événements par {{range}}",
+      "params": "{{from}} · {{interval}}",
+      "range": "Période",
+      "interval": "Intervalle"
+    },
+    "panes": {
+      "title": "Panes",
+      "subtitle": "Graphiques épinglés depuis Explorer",
+      "new": "+ Nouveau pane dans Explorer",
+      "empty": "Aucun pane pour l'instant. Construisez un graphique dans Explorer et ajoutez-le ici."
     }
   },
   "events": {
@@ -136,8 +148,12 @@
   "explore": {
     "title": "Explorer",
     "subtitle": "Basé sur les {{count}} événements les plus récents chargés · regroupez-les par n'importe quelle clé de métadonnées.",
-    "dimension": "Regrouper par",
-    "visualization": "Visualisation",
+    "show": "Afficher",
+    "crossWith": "Croiser avec",
+    "crossNone": "Aucun",
+    "as": "En",
+    "name": "Nom",
+    "nameHint": "optionnel · affiché comme titre du pane",
     "dimensions": {
       "hour": "Heure de la journée",
       "weekday": "Jour de la semaine"
@@ -152,11 +168,20 @@
       "sun": "Dim"
     },
     "hourLabel": "{{hour}}h",
+    "autoTitle": {
+      "punch": "Quand ça arrive",
+      "by": "Événements par {{dimension}}",
+      "cross": "{{x}} × {{y}}"
+    },
     "visualizations": {
       "bars": "Barres",
       "donut": "Donut",
       "punch": "Carte de ponctuation",
-      "table": "Tableau"
+      "table": "Tableau",
+      "line": "Ligne",
+      "heatmap": "Carte de chaleur",
+      "stack": "Barres empilées",
+      "map": "Carte"
     },
     "table": {
       "value": "Valeur",
@@ -173,19 +198,10 @@
     "panes": {
       "title": "Panes enregistrés",
       "save": "Enregistrer un pane",
-      "saveTitle": "Enregistrer un pane",
-      "saveDescription": "Nommez ce graphique pour le réutiliser plus tard ou l'épingler au tableau de bord.",
       "update": "Mettre à jour le pane",
-      "updateTitle": "Mettre à jour le pane",
-      "updateDescription": "Enregistrer le graphique actuel dans ce pane.",
       "customRange": "L'enregistrement est indisponible pour une plage personnalisée.",
-      "nameLabel": "Nom du pane",
-      "namePlaceholder": "Activité horaire",
-      "pinOnSave": "Épingler au tableau de bord",
       "pin": "Épingler",
       "unpin": "Désépingler",
-      "pinned": "Épinglé",
-      "active": "Appliqué : {{name}}",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "loading": "Chargement des panes…",
       "empty": "Aucun pane enregistré. Configurez un graphique et enregistrez-le.",
@@ -194,6 +210,7 @@
       "updateSuccess": "Pane mis à jour",
       "updateError": "Impossible de mettre à jour le pane",
       "delete": "Supprimer",
+      "edit": "Modifier dans Explorer",
       "deleteTitle": "Supprimer le pane",
       "deleteMessage": "Supprimer « {{name}} » ? Cette action est irréversible.",
       "deleteSuccess": "Pane supprimé",
@@ -223,7 +240,6 @@
       "maxBatch": "Taille max du batch",
       "public": "public",
       "private": "privé",
-      "publicBadge": "Visible dans Explorer",
       "notApplicable": "n/a · click uniquement",
       "none": "non défini"
     },
@@ -232,6 +248,7 @@
       "description": "Collez ce prompt dans Claude Code, Cursor ou n'importe quel agent de code. Il explique l'API, instrumente votre code et demande à l'agent de suggérer ce qui mérite d'être compté.",
       "copy": "Copier le prompt",
       "caseLabel": "Que comptez-vous ?",
+      "keysLabel": "Métadonnées à joindre",
       "cases": {
         "script": {
           "label": "Scripts & cron",

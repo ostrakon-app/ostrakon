@@ -3,23 +3,77 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { formatBucketLabel } from '../../domain/models/statsModel';
-import { TimeRange, TIME_RANGES, ChartType } from '../../shared/constants/config';
-import { CustomDateRange } from '../../shared/types/dateRange';
+import {
+  ChartType,
+  StatsInterval,
+  TIME_RANGES,
+  TIME_RANGE_TO_FROM,
+  TIME_RANGE_TO_INTERVAL,
+  TimeRange,
+  allowedIntervals,
+  minIntervalForRange,
+  resolveInterval,
+} from '../../shared/constants/config';
+import {
+  CustomDateRange,
+  calculateCustomInterval,
+  formatDateForApi,
+} from '../../shared/types/dateRange';
 import { useConfirm } from '../hooks/useConfirm';
 import { useTrigger, useDeleteTrigger } from '../hooks/useTriggers';
+
+/** Default bucket width for a range, before the user picks one explicitly. */
+const defaultIntervalFor = (
+  range: TimeRange,
+  customRange: CustomDateRange | null,
+): StatsInterval => {
+  if (range === 'custom') {
+    return customRange
+      ? (calculateCustomInterval(customRange.from, customRange.to) as StatsInterval)
+      : '1h';
+  }
+  return TIME_RANGE_TO_INTERVAL[range] as StatsInterval;
+};
 
 export function useTriggerDetailsViewModel(triggerId: string | undefined) {
   const navigate = useNavigate();
   const { t } = useTranslation('triggers');
   const { confirm } = useConfirm();
-  const [timeRange, setTimeRange] = useState<TimeRange>('24h');
+  const [timeRange, setTimeRangeState] = useState<TimeRange>('24h');
+  const [chartInterval, setChartInterval] = useState<StatsInterval>('1h');
   const [chartType, setChartType] = useState<ChartType>('bar');
-  const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
+  const [customDateRange, setCustomDateRangeState] = useState<CustomDateRange | null>(null);
 
-  const { data: trigger, isLoading, error } = useTrigger(triggerId || '', timeRange, customDateRange);
+  const minInterval = minIntervalForRange(timeRange, customDateRange);
+  const intervalOptions = allowedIntervals(minInterval);
+  const effectiveInterval = resolveInterval(chartInterval, minInterval);
+
+  const { data: trigger, isLoading, error } = useTrigger(
+    triggerId || '',
+    timeRange,
+    customDateRange,
+    effectiveInterval,
+  );
   const deleteMutation = useDeleteTrigger();
 
   const totalCount = trigger?.count || 0;
+
+  const chartFrom =
+    timeRange === 'custom' && customDateRange
+      ? formatDateForApi(customDateRange.from)
+      : TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
+
+  // Changing the window resets the bucket width to the range default; the user
+  // can then widen it from the interval select.
+  const setTimeRange = (range: TimeRange) => {
+    setTimeRangeState(range);
+    setChartInterval(defaultIntervalFor(range, customDateRange));
+  };
+
+  const setCustomDateRange = (range: CustomDateRange) => {
+    setCustomDateRangeState(range);
+    setChartInterval(defaultIntervalFor('custom', range));
+  };
 
   const handleDelete = async () => {
     if (!triggerId) return;
@@ -53,6 +107,10 @@ export function useTriggerDetailsViewModel(triggerId: string | undefined) {
     timeRange,
     setTimeRange,
     timeRanges: TIME_RANGES,
+    chartFrom,
+    chartInterval: effectiveInterval,
+    setChartInterval,
+    intervalOptions,
     chartType,
     setChartType,
     customDateRange,

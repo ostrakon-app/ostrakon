@@ -1,13 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { Pane } from '@/domain/entities/Pane';
+import type { Pane, PaneScopeType } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
 import { usePaneEvents, usePinnedPanes } from '@/presentation/hooks/usePanes';
 
-const PinnedPaneCard: React.FC<{ pane: Pane }> = ({ pane }) => {
+const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
+  pane,
+  showScopeBadge,
+}) => {
   const { t } = useTranslation(['dashboard', 'triggers']);
   const navigate = useNavigate();
   const { events, isLoading, isSampled } = usePaneEvents(pane);
@@ -33,9 +36,11 @@ const PinnedPaneCard: React.FC<{ pane: Pane }> = ({ pane }) => {
         </div>
         <div className="flex items-center gap-2">
           {isSampled && <Badge variant="warning">{t('pinned.sampled')}</Badge>}
-          <Badge variant="neutral">
-            {pane.scopeType === 'trigger' ? t('pinned.scopeTrigger') : t('pinned.scopeGroup')}
-          </Badge>
+          {showScopeBadge && (
+            <Badge variant="neutral">
+              {pane.scopeType === 'trigger' ? t('pinned.scopeTrigger') : t('pinned.scopeGroup')}
+            </Badge>
+          )}
           {pane.scopeType === 'trigger' && (
             <button
               type="button"
@@ -52,22 +57,51 @@ const PinnedPaneCard: React.FC<{ pane: Pane }> = ({ pane }) => {
   );
 };
 
-/** Pinned Explore panes rendered on the dashboard Overview (BEC-105). */
-export const PinnedPanes: React.FC = () => {
+interface PinnedPanesFilter {
+  scopeType?: PaneScopeType;
+  scopeId?: string;
+}
+
+interface PinnedPanesProps {
+  /** Restrict the list to a scope, e.g. the current trigger. */
+  filter?: PinnedPanesFilter;
+  /** Replaces the default heading. */
+  header?: React.ReactNode;
+  /** Replaces the default empty state when no pane matches the filter. */
+  emptyState?: React.ReactNode;
+  /** Shows the trigger/group badge; hide it on a page that already states the scope. */
+  showScopeBadge?: boolean;
+}
+
+/** Pinned Explore panes, rendered on a trigger Overview (BEC-105, BEC-138). */
+export const PinnedPanes: React.FC<PinnedPanesProps> = ({
+  filter,
+  header,
+  emptyState,
+  showScopeBadge = true,
+}) => {
   const { t } = useTranslation('dashboard');
   const { data: panes, isLoading, isError } = usePinnedPanes();
 
+  const visiblePanes = (panes ?? []).filter(
+    (pane) =>
+      (!filter?.scopeType || pane.scopeType === filter.scopeType) &&
+      (!filter?.scopeId || pane.scopeId === filter.scopeId),
+  );
+
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <h2 className="font-semibold text-text-primary">{t('pinned.title')}</h2>
-        {panes && panes.length > 0 && (
-          <span className="font-mono text-xs text-text-muted">{panes.length}</span>
-        )}
-      </div>
+      {header ?? (
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold text-text-primary">{t('pinned.title')}</h2>
+          {visiblePanes.length > 0 && (
+            <span className="font-mono text-xs text-text-muted">{visiblePanes.length}</span>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Skeleton className="h-56 w-full rounded-lg" />
           <Skeleton className="h-56 w-full rounded-lg" />
         </div>
@@ -75,17 +109,19 @@ export const PinnedPanes: React.FC = () => {
         <p className="rounded-lg border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
           {t('pinned.error')}
         </p>
-      ) : !panes || panes.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-8">
-          <EmptyState
-            title={t('pinned.emptyTitle')}
-            description={t('pinned.emptyDescription')}
-          />
-        </div>
+      ) : visiblePanes.length === 0 ? (
+        emptyState ?? (
+          <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-8">
+            <EmptyState
+              title={t('pinned.emptyTitle')}
+              description={t('pinned.emptyDescription')}
+            />
+          </div>
+        )
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {panes.map((pane) => (
-            <PinnedPaneCard key={pane.id} pane={pane} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {visiblePanes.map((pane) => (
+            <PinnedPaneCard key={pane.id} pane={pane} showScopeBadge={showScopeBadge} />
           ))}
         </div>
       )}

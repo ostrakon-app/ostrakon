@@ -13,6 +13,7 @@ import {
 import {
   allowedIntervals,
   ChartType,
+  INTERVAL_MS,
   minIntervalForRange,
   resolveInterval,
   StatsInterval,
@@ -42,19 +43,6 @@ const FEED_LIMIT = 50;
 const RATE_TICK_MS = 30_000;
 const NO_TRIGGERS: TriggerWithStats[] = [];
 const NO_GROUPS: Group[] = [];
-
-const INTERVAL_MS: Record<StatsInterval, number> = {
-  '1m': 60_000,
-  '5m': 300_000,
-  '15m': 900_000,
-  '30m': 1_800_000,
-  '1h': 3_600_000,
-  '6h': 21_600_000,
-  '12h': 43_200_000,
-  '1d': 86_400_000,
-  '7d': 604_800_000,
-  '30d': 2_592_000_000,
-};
 
 export type ChartIntervalUnit = 'minute' | 'hour' | 'day' | 'week' | 'month';
 

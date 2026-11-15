@@ -119,6 +119,20 @@ const INTERVAL_SECONDS: Record<StatsInterval, number> = {
   '30d': 2592000,
 };
 
+/** Bucket width in milliseconds, for chart axis construction. */
+export const INTERVAL_MS: Record<StatsInterval, number> = {
+  '1m': 60_000,
+  '5m': 300_000,
+  '15m': 900_000,
+  '30m': 1_800_000,
+  '1h': 3_600_000,
+  '6h': 21_600_000,
+  '12h': 43_200_000,
+  '1d': 86_400_000,
+  '7d': 604_800_000,
+  '30d': 2_592_000_000,
+};
+
 // Smallest interval that keeps a range under ~200 buckets per trigger.
 const MIN_INTERVAL_BY_RANGE: Record<Exclude<TimeRange, 'custom'>, StatsInterval> = {
   '1h': '1m',

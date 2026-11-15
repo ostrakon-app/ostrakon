@@ -1,0 +1,164 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { SSEConnectionState } from '@/domain/entities/SSEEvent';
+import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import { TriggerDetailsPage } from '../TriggerDetailsPage';
+
+const mocks = vi.hoisted(() => ({
+  fire: vi.fn(),
+  trigger: {
+    id: 'trigger-1',
+    name: 'Deploys',
+    slug: 'deploys',
+    color: null,
+    tags: [],
+    accountId: 'acc-1',
+    ownerType: 'tenant',
+    ownerId: 'tenant-1',
+    createdAt: '2026-01-01T00:00:00Z',
+    allowPublicEvents: false,
+    eventMode: 'click',
+    maxBatchSize: null,
+    totalEvents: 42,
+    groupId: 'group-1',
+    count: 7,
+    trend: [],
+    buckets: [],
+    totalTriggers: '1',
+    colorClass: '',
+    bgClass: '',
+    strokeColor: '',
+    icon: '',
+  } as TriggerWithStats,
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock('react-router-dom', () => ({
+  useParams: () => ({ id: 'trigger-1' }),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
+
+vi.mock('@/presentation/hooks/usePermissions', () => ({
+  useHasManagePermission: () => ({ hasManagePermission: false }),
+}));
+
+vi.mock('@/shared/utils/dateFormatter', () => ({
+  useDateFormatter: () => ({ format: (value: unknown) => String(value) }),
+}));
+
+vi.mock('@/presentation/hooks/useGroups', () => ({
+  useGroups: () => ({ data: [{ id: 'group-1', name: 'Ops' }] }),
+}));
+
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useTenants: () => ({ data: [{ id: 'tenant-1', name: 'Acme' }] }),
+}));
+
+vi.mock('@/presentation/hooks/useSSE', () => ({
+  useSSETriggerEvents: () => ({ connectionState: SSEConnectionState.DISCONNECTED }),
+}));
+
+vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
+  useBatchedTriggerEvent: () => ({ trigger: mocks.fire, isSending: false }),
+}));
+
+vi.mock('@/presentation/hooks/useMetadataSchema', () => ({
+  useMetadataSchema: () => ({ data: undefined, isLoading: false }),
+}));
+
+vi.mock('@/presentation/hooks/useTriggerEvents', () => ({
+  useTriggerEvents: () => ({
+    data: undefined,
+    isLoading: false,
+    isFetchingNextPage: false,
+    hasNextPage: false,
+    fetchNextPage: vi.fn(),
+  }),
+}));
+
+vi.mock('@/presentation/components/ui/LiveStatusBubble', () => ({
+  LiveStatusBubble: () => <div data-testid="live-bubble" />,
+}));
+
+vi.mock('../TriggerOverviewTab', () => ({ TriggerOverviewTab: () => <div /> }));
+vi.mock('../TriggerEventsTab', () => ({ TriggerEventsTab: () => <div /> }));
+vi.mock('../TriggerExploreTab', () => ({ TriggerExploreTab: () => <div /> }));
+vi.mock('../TriggerIntegrateTab', () => ({ TriggerIntegrateTab: () => <div /> }));
+vi.mock('../TriggerSettingsTab', () => ({ TriggerSettingsTab: () => <div /> }));
+
+vi.mock('@/presentation/viewModels/useTriggerDetailsViewModel', () => ({
+  useTriggerDetailsViewModel: () => ({
+    trigger: mocks.trigger,
+    timeRange: '24h',
+    setTimeRange: vi.fn(),
+    chartFrom: 'now-24h',
+    chartInterval: '1h',
+    setChartInterval: vi.fn(),
+    intervalOptions: ['1h'],
+    chartType: 'bar',
+    setChartType: vi.fn(),
+    customDateRange: null,
+    setCustomDateRange: vi.fn(),
+    isLoading: false,
+    totalCount: 7,
+    formatBucket: (bucket: string) => bucket,
+  }),
+}));
+
+describe('TriggerDetailsPage header', () => {
+  it('renders the tenant pill linking to the organization', () => {
+    render(<TriggerDetailsPage />);
+
+    expect(screen.getByText('header.tenant').closest('a')).toHaveAttribute(
+      'href',
+      '/orgs/tenant-1',
+    );
+  });
+
+  it('renders group and mode as one muted line', () => {
+    render(<TriggerDetailsPage />);
+
+    expect(screen.getByText('header.context')).toBeInTheDocument();
+  });
+
+  it('renders Fire, x5 and x10, disabling the unsupported ones', () => {
+    render(<TriggerDetailsPage />);
+
+    expect(screen.getByRole('button', { name: 'header.fire' })).toBeEnabled();
+    const batchButtons = screen.getAllByRole('button', { name: 'header.fireTimes' });
+    expect(batchButtons).toHaveLength(2);
+    batchButtons.forEach((button) => expect(button).toBeDisabled());
+  });
+
+  it('explains why the batch buttons are disabled in click mode', () => {
+    render(<TriggerDetailsPage />);
+
+    expect(screen.getByText('header.clickOnlyHint')).toBeInTheDocument();
+    screen
+      .getAllByRole('button', { name: 'header.fireTimes' })
+      .forEach((button) => expect(button).toHaveAttribute('title', 'header.clickOnlyHint'));
+  });
+
+  it('flashes the total on fire', () => {
+    render(<TriggerDetailsPage />);
+
+    const total = screen.getByText('42');
+    expect(total).toHaveClass('text-primary');
+
+    fireEvent.click(screen.getByRole('button', { name: 'header.fire' }));
+
+    expect(total).toHaveClass('text-success');
+  });
+
+  it('drops the floating live status bubble', () => {
+    render(<TriggerDetailsPage />);
+
+    expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument();
+  });
+});

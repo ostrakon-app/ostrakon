@@ -24,6 +24,8 @@ interface StatsChartProps {
   isLoading: boolean;
   formatBucket: (bucket: string) => string;
   formatDate: (date: string) => string;
+  /** Plot height in pixels; defaults to the historical 256px. */
+  height?: number;
 }
 
 export const StatsChart: React.FC<StatsChartProps> = ({
@@ -33,6 +35,7 @@ export const StatsChart: React.FC<StatsChartProps> = ({
   isLoading,
   formatBucket,
   formatDate,
+  height = 256,
 }) => {
   const color = strokeColor || 'var(--color-primary)';
 
@@ -67,7 +70,7 @@ export const StatsChart: React.FC<StatsChartProps> = ({
   };
 
   return (
-    <div className="h-64 w-full relative">
+    <div className="w-full relative" style={{ height }}>
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-surface/80 z-10 rounded-lg">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-text-primary"></div>
