@@ -18,7 +18,7 @@ export const darkTheme: Theme = {
     accentLive:     '#4ade80',
     textPrimary:    '#f1f5f9',
     textSecondary:  '#94a3b8',
-    textMuted:      '#475569',
+    textMuted:      '#7a8aa3',
     error:          '#f87171',
     warning:        '#fb923c',
     success:        '#4ade80',
