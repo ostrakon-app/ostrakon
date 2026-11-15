@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ListChecks, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -25,9 +25,9 @@ import { AVAILABLE_COLORS } from '@/shared/constants/config';
 const DEFAULT_ICON = 'folder';
 
 const SECTIONS = [
-  { id: 'general', labelKey: 'groups.settings.general.title' },
-  { id: 'members', labelKey: 'groups.settings.members.title' },
-  { id: 'danger', labelKey: 'groups.settings.danger.title' },
+  { id: 'general', labelKey: 'groups.settings.general.title', icon: Settings2 },
+  { id: 'members', labelKey: 'groups.settings.members.title', icon: ListChecks },
+  { id: 'danger', labelKey: 'groups.settings.danger.title', icon: TriangleAlert },
 ] as const;
 
 export const GroupSettingsPage: React.FC = () => {
@@ -168,7 +168,7 @@ export const GroupSettingsPage: React.FC = () => {
           {groupIconNode(icon)}
         </span>
         <div className="min-w-[200px] flex-1">
-          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight">
+          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight">
             {name || group.name}
           </h1>
           <p className="text-text-secondary text-sm">
@@ -188,6 +188,8 @@ export const GroupSettingsPage: React.FC = () => {
         }}
       />
 
+      {/* The design has no save bar, but name, color and icon are only persisted
+          by an explicit PATCH /groups/:id — the member list applies immediately. */}
       <div className="border-border bg-background/90 sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b px-1 py-2.5 backdrop-blur-sm">
         <p className="text-text-muted text-xs">{t('groups.settings.saveHint')}</p>
         <div className="flex items-center gap-2">
@@ -214,7 +216,7 @@ export const GroupSettingsPage: React.FC = () => {
       <div className="flex flex-wrap items-start gap-6">
         <nav
           aria-label={t('groups.settings.title')}
-          className="sticky top-16 hidden w-44 shrink-0 flex-col gap-0.5 lg:flex"
+          className="sticky top-16 flex w-[180px] shrink-0 flex-col gap-0.5"
         >
           {SECTIONS.map((section) => (
             <button
@@ -227,17 +229,15 @@ export const GroupSettingsPage: React.FC = () => {
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              {t(section.labelKey)}
+              <section.icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{t(section.labelKey)}</span>
             </button>
           ))}
         </nav>
 
         <div className="flex min-w-[300px] flex-1 flex-col gap-5">
           <div id="group-settings-general" className="scroll-mt-20">
-            <SettingsSection
-              title={t('groups.settings.general.title')}
-              description={t('groups.settings.general.subtitle')}
-            >
+            <SettingsSection title={t('groups.settings.general.title')}>
               <div className="flex flex-col gap-4">
                 <label className="flex flex-col gap-1.5">
                   <span className="text-text-primary text-sm font-medium">
@@ -269,10 +269,7 @@ export const GroupSettingsPage: React.FC = () => {
           </div>
 
           <div id="group-settings-members" className="scroll-mt-20">
-            <SettingsSection
-              title={t('groups.settings.members.title')}
-              description={t('groups.settings.members.subtitle')}
-            >
+            <SettingsSection title={t('groups.settings.members.title')}>
               <div className="flex flex-col">
                 {isLoadingTriggers ? (
                   <p className="text-text-muted py-2 text-sm">
@@ -330,20 +327,26 @@ export const GroupSettingsPage: React.FC = () => {
           </div>
 
           <div id="group-settings-danger" className="scroll-mt-20">
-            <SettingsSection title={t('groups.settings.danger.title')} variant="danger">
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-error min-w-[200px] flex-1 text-sm">
-                  {t('groups.settings.danger.deleteDescription')}
-                </p>
-                <Button
-                  variant="destructive"
-                  icon={<Trash2 className="size-4" />}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  {t('groups.settings.danger.delete')}
-                </Button>
+            <section>
+              <h2 className="text-text-muted mb-3 px-1 text-xs font-medium tracking-widest uppercase">
+                {t('groups.settings.danger.title')}
+              </h2>
+              <div className="border-error bg-surface flex flex-col rounded-lg border p-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-error min-w-[200px] flex-1 text-sm">
+                    {t('groups.settings.danger.deleteDescription')}
+                  </p>
+                  <Button
+                    variant="outline"
+                    icon={<Trash2 className="size-4" />}
+                    onClick={() => setConfirmDelete(true)}
+                    className="border-error text-error hover:bg-error/10"
+                  >
+                    {t('groups.settings.danger.delete')}
+                  </Button>
+                </div>
               </div>
-            </SettingsSection>
+            </section>
           </div>
         </div>
       </div>

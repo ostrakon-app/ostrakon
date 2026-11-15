@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@/shared/i18n';
@@ -12,7 +12,14 @@ const mocks = vi.hoisted(() => ({
   useGroupStats: vi.fn(),
   useGroupTriggers: vi.fn(),
   getStats: vi.fn(),
+  getEvents: vi.fn(),
+  getMetadataSchema: vi.fn(),
   fire: vi.fn(),
+  usePanes: vi.fn(),
+  usePinnedPanes: vi.fn(),
+  usePaneEvents: vi.fn(),
+  createPane: vi.fn(),
+  confirm: vi.fn(),
 }));
 
 vi.mock('@/presentation/hooks/useGroups', () => ({
@@ -26,11 +33,41 @@ vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
 }));
 
 vi.mock('@/infrastructure/repositories', () => ({
-  eventRepository: { getStats: mocks.getStats },
+  eventRepository: {
+    getStats: mocks.getStats,
+    getEvents: mocks.getEvents,
+    getMetadataSchema: mocks.getMetadataSchema,
+  },
+}));
+
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useTenants: () => ({ data: [{ id: 'tenant-1', name: 'Acme' }], isLoading: false }),
+}));
+
+vi.mock('@/presentation/hooks/usePanes', () => ({
+  usePanes: mocks.usePanes,
+  usePinnedPanes: mocks.usePinnedPanes,
+  usePaneEvents: mocks.usePaneEvents,
+  useCreatePane: () => ({ mutate: mocks.createPane, isPending: false }),
+  useUpdatePane: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeletePane: () => ({ mutate: vi.fn(), isPending: false }),
+  usePinPane: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+vi.mock('@/presentation/hooks/useConfirm', () => ({
+  useConfirm: () => ({ confirm: mocks.confirm }),
+}));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+vi.mock('@/presentation/components/features/PaneChart', () => ({
+  PaneChart: () => <div data-testid="pane-chart" />,
 }));
 
 vi.mock('@/presentation/components/features/StatsChart', () => ({
-  StatsChart: () => <div data-testid="stats-chart" />,
+  StatsChart: ({ data, chartType }: { data: unknown[]; chartType: string }) => (
+    <div data-testid="stats-chart" data-points={data.length} data-type={chartType} />
+  ),
 }));
 
 const group: Group = {
@@ -64,12 +101,13 @@ const makeTrigger = (overrides: Partial<Trigger>): Trigger => ({
 
 const bucketTime = new Date().toISOString();
 
-const renderPage = () =>
+const renderPage = (initialEntry = '/group/group-1') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/group/group-1']}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/group/:id" element={<GroupDetailsPage />} />
+          <Route path="/group/:id/settings" element={<div data-testid="group-settings-page" />} />
           <Route path="/trigger/:id" element={<div data-testid="trigger-page" />} />
         </Routes>
       </MemoryRouter>
@@ -103,6 +141,28 @@ describe('GroupDetailsPage', () => {
         buckets: [{ time: bucketTime, count: triggerId === 'trigger-1' ? 9 : 6 }],
       }),
     );
+    mocks.getEvents.mockImplementation((triggerId: string) =>
+      Promise.resolve({
+        triggerId,
+        events: [
+          {
+            id: `event-${triggerId}`,
+            triggerId,
+            time: bucketTime,
+            metadata: { env: 'prod' },
+          },
+        ],
+        nextCursor: null,
+        hasMore: false,
+      }),
+    );
+    mocks.getMetadataSchema.mockImplementation((triggerId: string) =>
+      Promise.resolve({ triggerId, fields: { env: 'string' }, totalEventsAnalyzed: 1 }),
+    );
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+    mocks.usePinnedPanes.mockReturnValue({ data: [], isLoading: false, isError: false });
+    mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: false });
+    mocks.confirm.mockResolvedValue(true);
   });
 
   it('renders the group header summary', async () => {
@@ -154,5 +214,106 @@ describe('GroupDetailsPage', () => {
     expect(row).not.toBeNull();
     fireEvent.keyDown(row as HTMLTableRowElement, { key: 'Enter' });
     expect(await screen.findByTestId('trigger-page')).toBeInTheDocument();
+  });
+
+  it('renders the four design tabs', () => {
+    renderPage();
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Overview',
+      'Events',
+      'Explore',
+      'Settings',
+    ]);
+  });
+
+  it('renders the panes section with a link to the group Explore tab', () => {
+    renderPage();
+
+    expect(screen.getByText('Panes')).toBeInTheDocument();
+    expect(screen.getByText('Charts you pinned from Explore')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '+ New pane in Explore' })).toHaveAttribute(
+      'href',
+      '/group/group-1?tab=explore',
+    );
+    expect(
+      screen.getByRole('link', { name: /No panes yet/ }),
+    ).toHaveAttribute('href', '/group/group-1?tab=explore');
+  });
+
+  it('titles the chart with the range and spells out its params', () => {
+    renderPage();
+
+    expect(screen.getByText('Combined events per 24h')).toBeInTheDocument();
+    expect(screen.getByText('now-24h · 1h')).toBeInTheDocument();
+  });
+
+  it('zero-fills the chart window so one bucket is not a full-width bar', async () => {
+    // Backend buckets land on the hourly grid, so align the fixture to it.
+    const alignedBucket = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
+    mocks.useGroupStats.mockReturnValue({
+      data: { buckets: [{ time: alignedBucket, count: 3 }] },
+      isLoading: false,
+    });
+
+    renderPage();
+
+    expect(await screen.findByTestId('stats-chart')).toHaveAttribute('data-points', '24');
+  });
+
+  it('lets the user pick the bucket interval explicitly', () => {
+    renderPage();
+
+    const interval = screen.getByLabelText('Interval');
+    expect(interval).toHaveValue('1h');
+
+    fireEvent.change(interval, { target: { value: '6h' } });
+
+    const calls = mocks.useGroupStats.mock.calls;
+    expect(calls[calls.length - 1]?.[1]).toMatchObject({ interval: '6h' });
+  });
+
+  it('marks tenant-owned triggers with the owner badge', async () => {
+    mocks.useGroupTriggers.mockReturnValue({
+      data: [
+        makeTrigger({
+          id: 'trigger-1',
+          name: 'nas-cron',
+          ownerType: 'tenant',
+          ownerId: 'tenant-1',
+        }),
+      ],
+      isLoading: false,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText('Organization · Acme')).toBeInTheDocument();
+  });
+
+  it('opens the group event explorer from the Events tab', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Events' }));
+
+    await waitFor(() => expect(mocks.getEvents).toHaveBeenCalledTimes(2));
+    expect(mocks.getEvents.mock.calls.map(([triggerId]) => triggerId)).toEqual([
+      'trigger-1',
+      'trigger-2',
+    ]);
+    expect((await screen.findAllByText('2 events loaded')).length).toBeGreaterThan(0);
+  });
+
+  it('saves an Explore pane scoped to the group', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Explore' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save pane' }));
+
+    expect(mocks.createPane).toHaveBeenCalledWith(
+      expect.objectContaining({ scopeType: 'group', scopeId: 'group-1' }),
+      expect.anything(),
+    );
   });
 });

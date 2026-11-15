@@ -177,6 +177,27 @@ describe('TriggerExploreTab panes', () => {
     );
   });
 
+  it('saves panes in the scope it is given instead of the route', () => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+    render(
+      <TriggerExploreTab
+        events={events}
+        color="var(--color-primary)"
+        isLoading={false}
+        timeRange="24h"
+        scope={{ type: 'group', id: 'group-1' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('explore.panes.save'));
+
+    expect(mocks.usePanes).toHaveBeenCalledWith('group', 'group-1');
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ scopeType: 'group', scopeId: 'group-1' }),
+      expect.anything(),
+    );
+  });
+
   it('disables saving for a custom range', () => {
     renderTab({ timeRange: 'custom' });
 

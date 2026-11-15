@@ -160,4 +160,39 @@ describe('GroupSettingsPage', () => {
       }),
     );
   });
+
+  it('keeps the section nav visible with an icon per item', () => {
+    renderPage();
+
+    const nav = screen.getByRole('navigation', { name: 'Group Settings' });
+    expect(nav).not.toHaveClass('hidden');
+    expect(nav).toHaveClass('w-[180px]');
+    expect(nav.querySelectorAll('svg')).toHaveLength(3);
+  });
+
+  it('drops the section descriptions', () => {
+    renderPage();
+
+    expect(
+      screen.queryByText("Update your group's basic information."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Manage which triggers belong to this group.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders the danger zone as an outline card', () => {
+    renderPage();
+
+    const button = screen.getByRole('button', { name: 'Delete Group' });
+    expect(button).toHaveClass('text-error');
+    expect(button).not.toHaveClass('bg-error');
+    expect(button.closest('.border-error')).not.toBeNull();
+  });
+
+  it('uses the design heading size', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Homelab' })).toHaveClass('text-2xl');
+  });
 });

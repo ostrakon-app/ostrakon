@@ -8,6 +8,7 @@ import type {
   PaneConfig,
   PaneInterval,
   PaneRange,
+  PaneScopeType,
   PaneViz,
 } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
@@ -216,6 +217,11 @@ interface TriggerExploreTabProps {
   color: string;
   isLoading: boolean;
   timeRange: TimeRange;
+  /**
+   * Pane scope. Defaults to the trigger in the route; a group page passes
+   * `{ type: 'group', id }` so the same builder saves group-scoped panes.
+   */
+  scope?: { type: PaneScopeType; id: string };
 }
 
 export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
@@ -224,9 +230,12 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   color,
   isLoading,
   timeRange,
+  scope,
 }) => {
   const { t } = useTranslation(['triggers', 'common']);
-  const { id: triggerId } = useParams<{ id: string }>();
+  const { id: routeId } = useParams<{ id: string }>();
+  const scopeType = scope?.type ?? 'trigger';
+  const scopeId = scope?.id ?? routeId;
   const metadataKeys = Object.keys(metadataSchema?.fields ?? {}).sort();
   const baseDimensions = ['hour', 'weekday', ...metadataKeys];
 
@@ -240,7 +249,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const builderRef = useRef<HTMLElement>(null);
 
-  const { data: panes, isLoading: isLoadingPanes } = usePanes('trigger', triggerId);
+  const { data: panes, isLoading: isLoadingPanes } = usePanes(scopeType, scopeId);
   const createPane = useCreatePane();
   const updatePane = useUpdatePane();
   const deletePane = useDeletePane();
@@ -308,7 +317,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   };
 
   const handleSave = () => {
-    if (!triggerId) return;
+    if (!scopeId) return;
     const name = paneTitle;
 
     if (isEditing && activePane) {
@@ -328,8 +337,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
     createPane.mutate(
       {
-        scopeType: 'trigger',
-        scopeId: triggerId,
+        scopeType,
+        scopeId,
         name,
         config: chartConfig,
         pinned: false,
@@ -385,12 +394,12 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       togglePin(activePane);
       return;
     }
-    if (!triggerId || isCustomRange) return;
+    if (!scopeId || isCustomRange) return;
     // Nothing saved yet: pinning creates the pane in one step.
     createPane.mutate(
       {
-        scopeType: 'trigger',
-        scopeId: triggerId,
+        scopeType,
+        scopeId,
         name: paneTitle,
         config: chartConfig,
         pinned: true,
@@ -465,8 +474,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   };
 
   const vizOptions = activeCross ? CROSS_VISUALIZATIONS : BASE_VISUALIZATIONS;
-  const canSave = !!triggerId && !isCustomRange;
-  const canPin = !!triggerId && !pinPane.isPending && (!!activePane || !isCustomRange);
+  const canSave = !!scopeId && !isCustomRange;
+  const canPin = !!scopeId && !pinPane.isPending && (!!activePane || !isCustomRange);
 
   return (
     <div className="flex flex-col gap-4">
