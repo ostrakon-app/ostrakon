@@ -21,6 +21,13 @@ type LogoutRequest struct {
 	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
 }
 
+// DeleteAccountRequest represents the account deletion confirmation body.
+// The OSP proves the caller still holds the account secret: deletion is
+// irreversible and must not be reachable with a stolen JWT alone.
+type DeleteAccountRequest struct {
+	OSP string `json:"osp" example:"7a3b9c4d8e2f1a6b"`
+}
+
 // CreateTriggerRequest represents the create trigger request body
 type CreateTriggerRequest struct {
 	Name              string              `json:"name" example:"user-signups"`

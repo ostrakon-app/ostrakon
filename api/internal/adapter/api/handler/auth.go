@@ -264,6 +264,82 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 	})
 }
 
+// DeleteAccount handles DELETE /api/v1/auth/account
+// @Summary      Supprimer le compte authentifié
+// @Description  Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). Exige l'OSP du compte comme confirmation d'identité. Irréversible.
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      dto.DeleteAccountRequest  true  "Confirmation OSP"
+// @Success      200      {object}  dto.SuccessResponse       "Compte supprimé"
+// @Failure      400      {object}  dto.ErrorResponse         "OSP manquant"
+// @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
+// @Failure      403      {object}  dto.ErrorResponse         "OSP invalide"
+// @Failure      404      {object}  dto.ErrorResponse         "Compte introuvable"
+// @Failure      409      {object}  dto.ErrorResponse         "Le compte possède un tenant partagé"
+// @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
+// @Router       /auth/account [delete]
+func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	var req dto.DeleteAccountRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	if req.OSP == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "osp is required",
+		})
+	}
+
+	err := h.authService.DeleteAccount(c.Context(), auth.AccountID, req.OSP)
+	switch {
+	case errors.Is(err, service.ErrInvalidOSP):
+		// 403, not 401: the caller is authenticated, it just failed the
+		// identity confirmation. A 401 would make clients attempt a refresh.
+		return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+			Error:   "invalid_osp",
+			Message: "invalid OSP",
+		})
+	case errors.Is(err, service.ErrAccountOwnsSharedTenant):
+		return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+			Error:   "account_owns_shared_tenant",
+			Message: "transfer or delete the tenant before deleting the account",
+		})
+	case errors.Is(err, service.ErrAccountNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	case err != nil:
+		slog.Error("delete account failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "delete_failed",
+			Message: "failed to delete account",
+		})
+	}
+
+	// The session backing this request no longer exists.
+	ClearRefreshCookie(c, h.cookieCfg)
+	slog.Info("account deleted", "account_id", auth.AccountID)
+
+	return c.JSON(dto.SuccessResponse{
+		Success: true,
+		Message: "account deleted",
+	})
+}
+
 // Me handles GET /api/v1/auth/me
 // @Summary      Informations du compte
 // @Description  Retourne le profil et les limites du plan de l'utilisateur authentifié

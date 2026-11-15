@@ -13,6 +13,11 @@ import (
 // ErrInvalidTimeRange is returned when a from/to query value cannot be parsed.
 var ErrInvalidTimeRange = errors.New("invalid time range")
 
+// ErrSharedTenantOwned is returned by AccountRepository.DeleteAccount when the
+// account owns a tenant that still has other members. Deleting the account
+// would silently destroy their workspace, so the deletion is refused.
+var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
+
 // AccountRepository defines the interface for account persistence
 type AccountRepository interface {
 	Create(ctx context.Context, account *domain.Account) error
@@ -22,6 +27,12 @@ type AccountRepository interface {
 	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
 	UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error
 	Delete(ctx context.Context, id uuid.UUID) error
+	// DeleteAccount erases the account and every row it owns in a single
+	// transaction: triggers and their events, groups, API keys, refresh tokens,
+	// sessions, login events, panes, tenant memberships and owned tenants.
+	// It returns ErrSharedTenantOwned, deleting nothing, when the account owns
+	// a tenant that still has other members.
+	DeleteAccount(ctx context.Context, id uuid.UUID) error
 }
 
 // RefreshTokenRepository defines the interface for refresh token persistence

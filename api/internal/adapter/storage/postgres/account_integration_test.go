@@ -1,0 +1,190 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/adapter/storage/postgres"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/testing/testhelpers"
+)
+
+func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
+	t.Helper()
+	var n int
+	require.NoError(t, pool.QueryRow(context.Background(), query, args...).Scan(&n))
+	return n
+}
+
+// newIntegrationAccount inserts an account with a unique blind index. The
+// column is varchar(64), so the index stays short.
+func newIntegrationAccount(t *testing.T, repo *postgres.AccountRepository, suffix string) *domain.Account {
+	t.Helper()
+	blindIndex := "it-" + uuid.NewString()
+	account := &domain.Account{
+		ID:                   uuid.New(),
+		PassphraseHash:       "integration-hash-" + suffix,
+		PassphraseBlindIndex: &blindIndex,
+		Plan:                 domain.PlanFree,
+		CreatedAt:            time.Now().UTC().Truncate(time.Microsecond),
+	}
+	require.NoError(t, repo.Create(context.Background(), account))
+	return account
+}
+
+func newIntegrationTrigger(t *testing.T, repo *postgres.TriggerRepository, ownerType domain.OwnerType, ownerID, accountID, createdBy uuid.UUID, name string, visibility domain.TriggerVisibility) *domain.Trigger {
+	t.Helper()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	trigger := &domain.Trigger{
+		ID:         uuid.New(),
+		AccountID:  accountID,
+		OwnerType:  ownerType,
+		OwnerID:    ownerID,
+		CreatedBy:  createdBy,
+		Name:       name + "-" + uuid.NewString()[:8],
+		Tags:       []string{},
+		Visibility: visibility,
+		EventMode:  domain.EventModeBoth,
+		CreatedAt:  now,
+		UpdatedAt:  now,
+	}
+	require.NoError(t, repo.Create(context.Background(), trigger))
+	return trigger
+}
+
+func TestAccountRepository_DeleteAccount(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	triggerRepo := postgres.NewTriggerRepository(db.DB)
+	groupRepo := postgres.NewGroupRepository(db.DB)
+	paneRepo := postgres.NewPaneRepository(db.DB)
+	apiKeyRepo := postgres.NewAPIKeyRepository(db.DB)
+	refreshTokenRepo := postgres.NewRefreshTokenRepository(db.DB)
+	sessionRepo := postgres.NewSessionRepository(db.DB)
+	loginEventRepo := postgres.NewLoginEventRepository(db.DB)
+	eventRepo := postgres.NewEventRepository(db.DB)
+	tenantRepo := postgres.NewTenantRepository(db.DB)
+	memberRepo := postgres.NewTenantMemberRepository(db.DB)
+	accessRepo := postgres.NewTriggerAccessRepository(db.DB)
+	invitationRepo := postgres.NewTriggerInvitationRepository(db.DB)
+
+	t.Run("erases the account and everything it owns, leaving other accounts intact", func(t *testing.T) {
+		accountA := newIntegrationAccount(t, accountRepo, "owner")
+		accountB := newIntegrationAccount(t, accountRepo, "other")
+		suffix := uuid.NewString()[:8]
+
+		// Account-owned trigger with one event.
+		accountTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountA.ID, accountA.ID, accountA.ID, "account-trigger", domain.VisibilityPrivate)
+		require.NoError(t, eventRepo.BulkInsert(ctx, []*domain.Event{
+			domain.NewEvent(accountTrigger.ID, json.RawMessage(`{}`), domain.PlanFree, &accountA.ID, domain.AuthTypeJWT),
+		}))
+
+		// Solo tenant owned by A, with a tenant-owned trigger and event.
+		soloTenant := domain.NewTenant(accountA.ID, "Solo", "solo-"+suffix, nil)
+		require.NoError(t, tenantRepo.Create(ctx, soloTenant))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(soloTenant.ID, accountA.ID, domain.TenantRoleOwner, nil)))
+		tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, soloTenant.ID, uuid.Nil, accountA.ID, "tenant-trigger", domain.VisibilityTenant)
+		require.NoError(t, eventRepo.BulkInsert(ctx, []*domain.Event{
+			domain.NewEvent(tenantTrigger.ID, json.RawMessage(`{}`), domain.PlanFree, &accountA.ID, domain.AuthTypeJWT),
+		}))
+
+		// Group owned by A and a pane attached to the account trigger.
+		group := domain.NewGroup(accountA.ID, "A group", "#3B82F6", "folder")
+		require.NoError(t, groupRepo.Create(ctx, group))
+		pane := domain.NewPane(accountA.ID, domain.PaneScopeTrigger, accountTrigger.ID, "Pane", domain.PaneConfig{
+			Viz:       domain.PaneVizBars,
+			Dimension: "metadata.hour",
+			Range:     domain.PaneRange24h,
+			Interval:  domain.PaneInterval1h,
+		}, false)
+		require.NoError(t, paneRepo.Create(ctx, pane))
+
+		// API key, refresh token, session and login event.
+		apiKey := domain.NewAPIKey(accountA.ID, "key", []string{"trigger:read:*"}, "sk_integration_"+suffix, "integration-key-hash-"+suffix)
+		require.NoError(t, apiKeyRepo.Create(ctx, apiKey))
+		refreshToken := domain.NewRefreshToken(accountA.ID, "integration-refresh-"+suffix, time.Now().Add(time.Hour))
+		require.NoError(t, refreshTokenRepo.Create(ctx, refreshToken))
+		session := domain.NewSession(accountA.ID, uuid.New(), "integration-session-"+suffix, domain.ClientInfo{}, time.Now().Add(time.Hour))
+		require.NoError(t, sessionRepo.Create(ctx, session))
+		require.NoError(t, loginEventRepo.Create(ctx, domain.NewLoginEvent(accountA.ID, domain.LoginEventLogin, true, domain.ClientInfo{})))
+
+		// Foreign tenant owned by B where A is only a member: the tenant and B's
+		// membership must survive, A's membership must go.
+		foreignTenant := domain.NewTenant(accountB.ID, "B tenant", "b-tenant-"+suffix, nil)
+		require.NoError(t, tenantRepo.Create(ctx, foreignTenant))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(foreignTenant.ID, accountB.ID, domain.TenantRoleOwner, nil)))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(foreignTenant.ID, accountA.ID, domain.TenantRoleMember, nil)))
+
+		// Trigger owned by B, with grants and an invitation created by A. These
+		// are the RESTRICT references that would block the account DELETE.
+		foreignTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountB.ID, accountB.ID, accountB.ID, "b-trigger", domain.VisibilityPrivate)
+		require.NoError(t, accessRepo.Grant(ctx, domain.NewTriggerAccess(
+			foreignTrigger.ID, domain.SubjectTypeAccount, accountB.ID, []string{domain.PermissionRead}, accountA.ID)))
+		// subject_type=api_key stores the account UUID too (see getSubjectType):
+		// the polymorphic subject must be removed regardless of its type.
+		require.NoError(t, accessRepo.Grant(ctx, domain.NewTriggerAccess(
+			foreignTrigger.ID, domain.SubjectTypeAPIKey, accountA.ID, []string{domain.PermissionRead}, accountB.ID)))
+		invitation, err := domain.NewTriggerInvitation(foreignTrigger.ID, []string{domain.PermissionRead}, accountA.ID, time.Hour)
+		require.NoError(t, err)
+		require.NoError(t, invitationRepo.Create(ctx, invitation))
+
+		require.NoError(t, accountRepo.DeleteAccount(ctx, accountA.ID))
+
+		// Everything A owned is gone.
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, accountA.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = ANY($1)`,
+			[]uuid.UUID{accountTrigger.ID, tenantTrigger.ID}))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM events WHERE trigger_id = ANY($1)`,
+			[]uuid.UUID{accountTrigger.ID, tenantTrigger.ID}))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM groups WHERE id = $1`, group.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM panes WHERE id = $1`, pane.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM api_keys WHERE id = $1`, apiKey.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM refresh_tokens WHERE account_id = $1`, accountA.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM sessions WHERE account_id = $1`, accountA.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM login_events WHERE account_id = $1`, accountA.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, soloTenant.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE account_id = $1`, accountA.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM trigger_access WHERE trigger_id = $1`, foreignTrigger.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM trigger_invitations WHERE trigger_id = $1`, foreignTrigger.ID))
+
+		// The other account and its data survive.
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, accountB.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, foreignTrigger.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, foreignTenant.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE tenant_id = $1 AND account_id = $2`,
+			foreignTenant.ID, accountB.ID))
+	})
+
+	t.Run("refuses to delete an account that owns a shared tenant", func(t *testing.T) {
+		accountA := newIntegrationAccount(t, accountRepo, "shared-owner")
+		accountB := newIntegrationAccount(t, accountRepo, "shared-member")
+		suffix := uuid.NewString()[:8]
+
+		sharedTenant := domain.NewTenant(accountA.ID, "Shared", "shared-"+suffix, nil)
+		require.NoError(t, tenantRepo.Create(ctx, sharedTenant))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(sharedTenant.ID, accountA.ID, domain.TenantRoleOwner, nil)))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(sharedTenant.ID, accountB.ID, domain.TenantRoleMember, nil)))
+		trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountA.ID, accountA.ID, accountA.ID, "shared-trigger", domain.VisibilityPrivate)
+
+		err := accountRepo.DeleteAccount(ctx, accountA.ID)
+		require.ErrorIs(t, err, port.ErrSharedTenantOwned)
+
+		// Nothing was deleted.
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, accountA.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, sharedTenant.ID))
+		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE tenant_id = $1`, sharedTenant.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, trigger.ID))
+	})
+}

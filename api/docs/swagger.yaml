@@ -301,6 +301,12 @@ definitions:
           type: string
         type: array
     type: object
+  dto.DeleteAccountRequest:
+    properties:
+      osp:
+        example: 7a3b9c4d8e2f1a6b
+        type: string
+    type: object
   dto.DeleteTenantRequest:
     properties:
       transfer_triggers:
@@ -1093,6 +1099,56 @@ paths:
       summary: Account usage statistics
       tags:
       - Account
+  /auth/account:
+    delete:
+      consumes:
+      - application/json
+      description: Supprime définitivement le compte et toutes ses données (triggers,
+        événements, groupes, clés API, sessions). Exige l'OSP du compte comme confirmation
+        d'identité. Irréversible.
+      parameters:
+      - description: Confirmation OSP
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeleteAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Compte supprimé
+          schema:
+            $ref: '#/definitions/dto.SuccessResponse'
+        "400":
+          description: OSP manquant
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: OSP invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Compte introuvable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Le compte possède un tenant partagé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Supprimer le compte authentifié
+      tags:
+      - Auth
   /auth/login:
     post:
       consumes:

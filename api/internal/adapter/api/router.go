@@ -220,6 +220,9 @@ func (r *Router) setupRoutes() {
 	authJWTOnly := auth.Group("", r.authMiddleware.RequireJWTOnly())
 	authJWTOnly.Post("/rotate", r.authHandler.Rotate)
 
+	// Account deletion (JWT only - irreversible, confirmed by the OSP in the body)
+	authJWTOnly.Delete("/account", r.authHandler.DeleteAccount)
+
 	// Active sessions and login history (JWT only - API Keys have no sessions)
 	if r.sessionHandler != nil {
 		authJWTOnly.Get("/sessions", r.sessionHandler.List)

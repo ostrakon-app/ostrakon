@@ -25,10 +25,14 @@ type MockAccountRepository struct {
 	UpdatePlanErr       error
 	UpdatePassphraseErr error
 	DeleteErr           error
+	DeleteAccountErr    error
 
 	// BlindIndexLookups records every blind index value queried via GetByBlindIndex,
 	// in order. Useful for asserting which lookup path a service took.
 	BlindIndexLookups []string
+
+	// DeletedAccountIDs records every DeleteAccount call, in order.
+	DeletedAccountIDs []uuid.UUID
 }
 
 func NewMockAccountRepository() *MockAccountRepository {
@@ -136,6 +140,26 @@ func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	return nil
 }
 
+// DeleteAccount simulates the transactional cascade for the account row only.
+// Owned rows live in other repositories, which this mock cannot reach; tests
+// assert the account is gone and that the cascade was requested once for the
+// caller's ID.
+func (m *MockAccountRepository) DeleteAccount(ctx context.Context, id uuid.UUID) error {
+	if m.DeleteAccountErr != nil {
+		return m.DeleteAccountErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.DeletedAccountIDs = append(m.DeletedAccountIDs, id)
+	if account, ok := m.accounts[id]; ok {
+		if account.PassphraseBlindIndex != nil {
+			delete(m.byBlindIndex, *account.PassphraseBlindIndex)
+		}
+		delete(m.accounts, id)
+	}
+	return nil
+}
+
 func (m *MockAccountRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -148,7 +172,9 @@ func (m *MockAccountRepository) Reset() {
 	m.UpdatePlanErr = nil
 	m.UpdatePassphraseErr = nil
 	m.DeleteErr = nil
+	m.DeleteAccountErr = nil
 	m.BlindIndexLookups = nil
+	m.DeletedAccountIDs = nil
 }
 
 // MockRefreshTokenRepository implements port.RefreshTokenRepository for testing
