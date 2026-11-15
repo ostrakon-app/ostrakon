@@ -227,9 +227,9 @@ export const CommandPalette: React.FC = () => {
           <Command.Input
             autoFocus
             placeholder={t('placeholder')}
-            className="flex-1 bg-transparent text-text-primary placeholder:text-text-tertiary outline-none"
+            className="flex-1 bg-transparent text-text-primary placeholder:text-text-muted outline-none"
           />
-          <kbd className="px-2 py-1 text-xs bg-surface-secondary rounded border border-border text-text-tertiary">
+          <kbd className="px-2 py-1 text-xs bg-surface-hover rounded border border-border text-text-muted">
             {t('esc')}
           </kbd>
         </div>
@@ -243,14 +243,14 @@ export const CommandPalette: React.FC = () => {
             <Command.Group
               key={group.id}
               heading={group.name}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-tertiary"
+              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-muted"
             >
               {group.commands.map((command) => (
                 <Command.Item
                   key={command.id}
                   value={`${command.name} ${command.keywords?.join(' ') || ''}`}
                   onSelect={() => handleSelect(command.action)}
-                  className="flex items-center gap-3 px-2 py-2 rounded-lg cursor-pointer text-text-primary data-[selected=true]:bg-surface-secondary"
+                  className="flex items-center gap-3 px-2 py-2 rounded-lg cursor-pointer text-text-primary data-[selected=true]:bg-primary/15 data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-primary/60"
                 >
                   <span className="text-text-secondary">
                     {command.icon}
@@ -268,21 +268,21 @@ export const CommandPalette: React.FC = () => {
           ))}
         </Command.List>
 
-        <div className="flex items-center justify-between px-4 py-2 border-t border-border text-xs text-text-tertiary">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-border text-xs text-text-muted">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-surface-secondary rounded border border-border">↑</kbd>
-              <kbd className="px-1.5 py-0.5 bg-surface-secondary rounded border border-border">↓</kbd>
+              <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">↑</kbd>
+              <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">↓</kbd>
               {t('navigate')}
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-surface-secondary rounded border border-border">↵</kbd>
+              <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">↵</kbd>
               {t('select')}
             </span>
           </div>
           <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-surface-secondary rounded border border-border">{t('ctrl')}</kbd>
-            <kbd className="px-1.5 py-0.5 bg-surface-secondary rounded border border-border">{t('keyK')}</kbd>
+            <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">{t('ctrl')}</kbd>
+            <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">{t('keyK')}</kbd>
             {t('toggle')}
           </span>
         </div>

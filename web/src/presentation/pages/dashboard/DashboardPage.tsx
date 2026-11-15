@@ -381,7 +381,7 @@ export const DashboardPage: React.FC = () => {
   const hasTriggers = triggers.length > 0;
 
   return (
-    <div className="flex flex-col gap-5 max-w-7xl mx-auto w-full">
+    <div className="flex flex-col gap-5">
       {/* Header */}
       <div className="flex flex-wrap items-baseline gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight text-text-primary">

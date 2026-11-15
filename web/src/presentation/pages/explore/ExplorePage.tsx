@@ -6,6 +6,7 @@ import { TIME_RANGES, TimeRange } from '../../../shared/constants/config';
 import { PublicTriggerCard } from '../../components/features/PublicTriggerCard';
 import { Toggle } from '../../components/ui/Toggle';
 import { usePublicTriggers } from '../../hooks/usePublicTriggers';
+import { useAuthStore } from '../../stores/authStore';
 
 type SortBy = 'events_desc' | 'events_asc' | 'default';
 
@@ -28,6 +29,12 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export const ExplorePage: React.FC = () => {
   const { t } = useTranslation('common');
+  // Mirrors the shell decision in PublicShell (App.tsx:42). The store's
+  // `isAuthenticated` flag is not cleared when the access token expires, so it
+  // cannot be used to tell which shell wraps this page.
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const tokenExpiry = useAuthStore((state) => state.tokenExpiry);
+  const isInsideAppShell = !!accessToken && !!tokenExpiry && Date.now() < tokenExpiry;
   const [searchQuery, setSearchQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
   const [allowPublicEventsOnly, setAllowPublicEventsOnly] = useState(false);
@@ -100,13 +107,13 @@ export const ExplorePage: React.FC = () => {
   const hasActiveFilters = tagFilter || allowPublicEventsOnly || timeRange !== '7d' || sortBy !== 'default';
 
   return (
-    <div className="flex flex-col gap-6 p-4 max-w-7xl mx-auto w-full">
+    <div className={isInsideAppShell ? 'flex flex-col gap-6' : 'flex flex-col gap-6 p-4 max-w-7xl mx-auto w-full'}>
         {/* Search & Filter */}
         <section className="flex flex-col gap-4">
           <div className="relative">
             <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
             <input
-              className="w-full rounded-lg border-border bg-surface py-3 pl-10 pr-4 text-text-primary placeholder-text-secondary focus:border-primary focus:ring-primary outline-none"
+              className="w-full rounded-lg border border-border bg-surface py-3 pl-10 pr-4 text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-2 focus:ring-primary outline-none"
               placeholder={t('explore.searchPlaceholder')}
               type="text"
               value={searchQuery}
@@ -144,7 +151,7 @@ export const ExplorePage: React.FC = () => {
                   {t('explore.filterByTags')}
                 </label>
                 <input
-                  className="w-full rounded-lg border border-border bg-background py-2 px-3 text-text-primary placeholder-text-muted text-sm focus:border-primary focus:ring-primary outline-none"
+                  className="w-full rounded-lg border border-border bg-background py-2 px-3 text-text-primary placeholder:text-text-muted text-sm focus:border-primary focus:ring-2 focus:ring-primary outline-none"
                   placeholder={t('explore.tagPlaceholder')}
                   type="text"
                   value={tagFilter}
