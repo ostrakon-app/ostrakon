@@ -109,15 +109,11 @@
     "description": "Manage your plan and track your usage.",
     "currentPlan": "Current plan",
     "currentPlanBadge": "Current plan",
-    "period": "/mo",
-    "prices": {
-      "premium": "$99"
-    },
     "planNames": {
       "free": "Free",
-      "pro": "Pro",
       "premium": "Premium",
-      "enterprise": "Enterprise"
+      "enterprise": "Enterprise",
+      "admin": "Admin"
     },
     "usage": {
       "triggers": "Triggers",
@@ -127,10 +123,18 @@
       "triggersCount": "{{count}} triggers",
       "rpm": "{{value}} rpm"
     },
-    "comparison": "Compare plans",
-    "changePlan": {
-      "billingComingSoon": "Billing integration coming soon. Contact support to change your plan."
+    "limits": {
+      "feature": "Feature",
+      "organizations": "Organizations"
     },
+    "retention": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years"
+    },
+    "comparison": "Compare plans",
+    "managedNote": "Plans are assigned by the BeCounted team. Contact support to change yours.",
     "table": {
       "days": "days"
     }

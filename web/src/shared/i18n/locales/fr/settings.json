@@ -109,15 +109,11 @@
     "description": "Gérez votre plan et suivez votre utilisation.",
     "currentPlan": "Plan actuel",
     "currentPlanBadge": "Plan actuel",
-    "period": "/mois",
-    "prices": {
-      "premium": "$99"
-    },
     "planNames": {
       "free": "Free",
-      "pro": "Pro",
       "premium": "Premium",
-      "enterprise": "Enterprise"
+      "enterprise": "Enterprise",
+      "admin": "Admin"
     },
     "usage": {
       "triggers": "Triggers",
@@ -127,10 +123,18 @@
       "triggersCount": "{{count}} triggers",
       "rpm": "{{value}} rpm"
     },
-    "comparison": "Comparer les plans",
-    "changePlan": {
-      "billingComingSoon": "L'intégration de facturation arrive bientôt. Contactez le support pour changer de plan."
+    "limits": {
+      "feature": "Fonctionnalité",
+      "organizations": "Organisations"
     },
+    "retention": {
+      "days_one": "{{count}} jour",
+      "days_other": "{{count}} jours",
+      "years_one": "{{count}} an",
+      "years_other": "{{count}} ans"
+    },
+    "comparison": "Comparer les plans",
+    "managedNote": "Les plans sont attribués par l'équipe BeCounted. Contactez le support pour changer le vôtre.",
     "table": {
       "days": "jours"
     }
