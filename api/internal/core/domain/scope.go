@@ -292,6 +292,11 @@ func ValidateScopes(scopes []string) bool {
 			if !validMemberActions[Action(memberAction)] {
 				return false
 			}
+			// The trailing tenantID must be present (wildcard or concrete ID).
+			// Empty here means the scope can never match, so reject it.
+			if parts[3] == "" {
+				return false
+			}
 			continue
 		}
 

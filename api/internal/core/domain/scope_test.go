@@ -512,6 +512,7 @@ func TestValidateScopes(t *testing.T) {
 		{"tenant member write wildcard", []string{"tenant:member:write:*"}, true},
 		{"tenant member delete wildcard", []string{"tenant:member:delete:*"}, true},
 		{"tenant member read id", []string{"tenant:member:read:uuid-123"}, true},
+		{"tenant member read uuid", []string{"tenant:member:read:123e4567-e89b-12d3-a456-426614174000"}, true},
 
 		// Valid group scopes
 		{"group read wildcard", []string{"group:read:*"}, true},
@@ -553,6 +554,7 @@ func TestValidateScopes(t *testing.T) {
 		{"empty target rejected", []string{"trigger:read:"}, false},
 		{"unknown resource rejected", []string{"unknown:read:*"}, false},
 		{"tenant member too few parts rejected", []string{"tenant:member:read"}, false},
+		{"tenant member empty target rejected", []string{"tenant:member:read:"}, false},
 	}
 
 	for _, tt := range tests {
