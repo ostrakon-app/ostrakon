@@ -268,11 +268,11 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
             onClick={() => {
               setIsOpen(false);
               onNavigate?.();
-              navigate('/settings/account');
+              navigate('/orgs');
             }}
             className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-surface-hover ${focusRing}`}
           >
-            <Settings className="size-3.5" />
+            <Building2 className="size-3.5" />
             {t('workspace.manageOrganizations')}
           </button>
         </div>
