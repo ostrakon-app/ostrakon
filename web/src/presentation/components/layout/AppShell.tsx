@@ -31,6 +31,7 @@ import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore
 import { computeEventsPerMinute, reduceConnectionState, useSSEStatusStore } from '../../stores/sseStatusStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUIStore } from '../../stores/uiStore';
+import { PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '../../stores/workspaceStore';
 import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -159,9 +160,10 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
   const { t } = useTranslation('common');
   const navigate = useNavigate();
   const account = useAuthStore((s) => s.account);
-  const { data: tenants = [] } = useTenants();
+  const { data: tenants = [], isSuccess: tenantsLoaded } = useTenants();
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeId, setActiveId] = useState<string>('personal');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -183,7 +185,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
   const workspaces = useMemo(
     () => [
       {
-        id: 'personal',
+        id: PERSONAL_WORKSPACE_ID,
         name: t('workspace.personal'),
         sub: account?.plan ?? 'free',
         initial: 'BC',
@@ -200,15 +202,26 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
     [account?.plan, tenants, t],
   );
 
-  const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
+  // A stored organization can disappear (left or deleted). Reset to the
+  // personal workspace, but only once the list is known — resetting while it
+  // loads would drop a valid selection on every reload.
+  useEffect(() => {
+    if (!tenantsLoaded) return;
+    if (activeWorkspaceId === PERSONAL_WORKSPACE_ID) return;
+    if (tenants.some((tenant) => tenant.id === activeWorkspaceId)) return;
+    setActiveWorkspace(PERSONAL_WORKSPACE_ID);
+  }, [activeWorkspaceId, setActiveWorkspace, tenants, tenantsLoaded]);
+
+  const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
 
   const select = (id: string) => {
-    setActiveId(id);
+    setActiveWorkspace(id);
     setIsOpen(false);
     onNavigate?.();
     // Per-tenant workspace filtering is not wired yet (P7 — organizations).
-    // Navigate to the dashboard as the closest workspace view; the selected
-    // workspace is reflected locally until org scoping lands.
+    // Navigate to the dashboard as the closest workspace view; the selection
+    // itself is shared through the workspace store, so the organization pages
+    // show it as current without a reload.
     navigate('/dashboard');
   };
 

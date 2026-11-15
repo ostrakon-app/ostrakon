@@ -9,9 +9,9 @@ interface WorkspaceState {
   setActiveWorkspace: (id: string) => void;
 }
 
-// Persisted so the selection survives navigation and reloads. The shell
-// switcher still keeps its own local state (P7 — organizations); this store is
-// the shared source the organization pages read and write.
+// Persisted so the selection survives navigation and reloads. This is the only
+// source of truth: the shell switcher and the organization pages both read and
+// write it, so a switch in one view shows up in the other without a reload.
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set) => ({
