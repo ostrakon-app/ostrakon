@@ -45,6 +45,157 @@
       "cancel": "Annuler"
     }
   },
+  "tabs": {
+    "overview": "Aperçu",
+    "events": "Événements",
+    "explore": "Explorer",
+    "integrate": "Intégrer",
+    "settings": "Paramètres"
+  },
+  "header": {
+    "live": "En direct",
+    "offline": "Hors ligne",
+    "mode": "mode {{mode}}",
+    "fire": "Déclencher",
+    "fireTimes": "×{{count}}"
+  },
+  "overview": {
+    "kpi": {
+      "allTime": "Événements totaux",
+      "range": "Événements sur la période",
+      "rangeSub": "dernières {{range}}",
+      "maxBatch": "Taille max du batch",
+      "defaultBatch": "Par défaut",
+      "notApplicable": "n/a",
+      "triggerId": "Identifiant du trigger",
+      "copyId": "Copier l'identifiant"
+    },
+    "chart": {
+      "title": "Événements dans le temps",
+      "subtitle": "Regroupés sur les dernières {{range}}"
+    }
+  },
+  "events": {
+    "title": "Événements",
+    "subtitle": "Tous les événements enregistrés sur ce trigger, du plus récent au plus ancien.",
+    "emptyTitle": "Aucun événement",
+    "emptyDescription": "Déclenchez votre premier événement pour le voir apparaître ici en temps réel."
+  },
+  "explore": {
+    "title": "Explorer",
+    "subtitle": "Basé sur les {{count}} événements les plus récents chargés · regroupez-les par n'importe quelle clé de métadonnées.",
+    "dimension": "Regrouper par",
+    "visualization": "Visualisation",
+    "dimensions": {
+      "hour": "Heure de la journée",
+      "weekday": "Jour de la semaine"
+    },
+    "weekdays": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven",
+      "sat": "Sam",
+      "sun": "Dim"
+    },
+    "hourLabel": "{{hour}}h",
+    "visualizations": {
+      "bars": "Barres",
+      "donut": "Donut",
+      "punch": "Carte de ponctuation",
+      "table": "Tableau"
+    },
+    "table": {
+      "value": "Valeur",
+      "events": "Événements",
+      "share": "Part"
+    },
+    "events": "événements",
+    "other": "autres",
+    "loading": "Chargement des événements…",
+    "noValues": "Aucune valeur pour cette dimension.",
+    "emptyTitle": "Rien à explorer pour l'instant",
+    "emptyDescription": "Les événements apparaîtront ici dès que ce trigger en recevra."
+  },
+  "integrate": {
+    "copy": "Copier",
+    "copied": "Copié",
+    "snippets": {
+      "title": "Déclencher depuis n'importe où",
+      "note": "Tout ce qui se trouve dans metadata devient une colonne filtrable dans l'explorateur d'événements."
+    },
+    "languages": {
+      "curl": "cURL",
+      "javascript": "Node.js",
+      "python": "Python"
+    },
+    "identifiers": {
+      "title": "Identifiants",
+      "slug": "Slug",
+      "triggerId": "Identifiant du trigger",
+      "visibility": "Visibilité",
+      "maxBatch": "Taille max du batch",
+      "public": "public",
+      "private": "privé",
+      "publicBadge": "Visible dans Explorer",
+      "notApplicable": "n/a · click uniquement",
+      "none": "non défini"
+    },
+    "ai": {
+      "title": "Intégrer avec un agent IA",
+      "description": "Collez ce prompt dans Claude Code, Cursor ou n'importe quel agent de code. Il explique l'API, instrumente votre code et demande à l'agent de suggérer ce qui mérite d'être compté.",
+      "copy": "Copier le prompt",
+      "caseLabel": "Que comptez-vous ?",
+      "cases": {
+        "script": {
+          "label": "Scripts & cron",
+          "task": "Comptez chaque exécution des scripts et tâches planifiées de ce dépôt. Déclenchez un événement à la fin d'un job, avec son résultat.",
+          "suggested": "backup-done, cron-nightly, cert-renewed"
+        },
+        "ci": {
+          "label": "CI & déploiements",
+          "task": "Comptez chaque exécution de pipeline et chaque déploiement. Ajoutez une étape finale qui déclenche un événement par exécution, en succès comme en échec.",
+          "suggested": "deploy, build-failed, release-published"
+        },
+        "web": {
+          "label": "Actions d'application web",
+          "task": "Comptez les actions utilisateur qui comptent dans cette application (inscriptions, achats, exports). Déclenchez depuis le serveur, jamais depuis le navigateur, pour que la clé reste privée.",
+          "suggested": "user-signup, checkout, export-csv"
+        },
+        "agent": {
+          "label": "Hooks d'agent IA",
+          "task": "Comptez ce que fait cet agent de code. Branchez BeCounted sur les hooks de l'agent (utilisation d'outil, envoi de prompt, fin de tour) pour que chaque hook déclenche un événement.",
+          "suggested": "cc-tool-use, cc-user-prompt, cc-turn-end"
+        },
+        "iot": {
+          "label": "IoT & maison",
+          "task": "Comptez les événements physiques (porte ouverte, bouton pressé, seuil de capteur franchi) depuis cet appareil ou cette automatisation.",
+          "suggested": "door-opened, coffee, doorbell"
+        }
+      },
+      "keys": {
+        "host": "nom de la machine ou du conteneur",
+        "job": "nom du job ou du script",
+        "status": "ok ou fail",
+        "duration_ms": "durée, en millisecondes",
+        "repo": "nom du dépôt",
+        "branch": "branche git",
+        "env": "environnement cible (staging, production)",
+        "action": "ce que l'utilisateur a fait",
+        "route": "route ou endpoint qui l'a traité",
+        "plan": "offre ou palier du compte",
+        "tool": "outil ou hook déclenché",
+        "cwd": "répertoire de travail",
+        "session": "identifiant de session",
+        "device": "identifiant de l'appareil",
+        "location": "pièce ou site",
+        "state": "nouvel état ou relevé",
+        "battery": "niveau de batterie, 0-100"
+      },
+      "promptTemplate": "You are integrating BeCounted, an HTTP event counter, into this codebase.\n\n## What BeCounted is\nA trigger is a named counter. Each HTTP call adds one event to it. An event can carry free-form JSON metadata; every metadata key becomes a filterable column in the dashboard and can be correlated with the others.\n\n## The trigger to use\nName: {{name}}\nEndpoint: POST {{eventUrl}}\nBatch: POST {{batchUrl}} with {\"events\": [{\"metadata\": {...}}, ...]} ({{maxBatch}} events max)\nAuth: header X-API-Key, read from the BC_KEY environment variable. The key only needs the trigger:hit scope.\n\n## Request\ncurl -X POST {{eventUrl}} \\\n  -H \"X-API-Key: $BC_KEY\" -H \"Content-Type: application/json\" \\\n  -d '{\"metadata\": {{sample}}}'\nThe body may be empty. Any 2xx response means the event was counted.\n\n## Your task\n{{task}}\n\n## Metadata to attach\n{{metadata}}\n\nKeep keys stable, lowercase and snake_case. Values are short strings or numbers.\n\n## Rules\n- Never hardcode the key. Read BC_KEY from the environment and skip silently when it is missing.\n- Counting must never break the host program: 2 second timeout, catch every error, no retries in the hot path.\n- Never put secrets, tokens, file contents or personal data in metadata.\n- One event per occurrence. If more than about 10 events per second are possible, buffer them and use the batch endpoint.\n- Put the call in one small helper, count(metadata), and reuse it everywhere.\n\n## Before writing code\n1. Read the codebase and list the exact places where an event should be counted.\n2. Propose up to 5 other things worth counting here. For each, give a trigger name (category-action, such as {{suggested}}) and its metadata keys. Each one needs its own trigger: ask me which to create.\n3. Implement, then show me one example event you sent and where it appears."
+    }
+  },
   "card": {
     "fireEvent": "Déclencher",
     "viewDetails": "Voir les détails",
@@ -55,6 +206,7 @@
   },
   "create": {
     "title": "Nouveau Trigger",
+    "optional": "optionnel",
     "name": "Nom du Trigger",
     "namePlaceholder": "ex: Lire un livre",
     "description": "Description (optionnel)",
@@ -62,7 +214,10 @@
     "color": "Couleur",
     "tags": "Tags (optionnel)",
     "tagsPlaceholder": "Ajouter un tag et appuyer sur Entrée",
+    "removeTag": "Supprimer le tag {{tag}}",
     "group": "Groupe (optionnel)",
+    "groupNone": "Aucun groupe",
+    "loadingGroups": "Chargement des groupes…",
     "visibility": {
       "title": "Visibilité",
       "makePublic": "Rendre ce trigger public",
@@ -88,7 +243,13 @@
       "title": "Aperçu en direct",
       "public": "Public",
       "open": "Ouvert",
-      "events": "événements"
+      "events": "événements",
+      "slugPlaceholder": "mon-trigger",
+      "mode": "mode {{mode}}",
+      "never": "jamais",
+      "hint": "Ainsi il apparaîtra dans le tableau de l'aperçu.",
+      "snippetTitle": "Le déclencher",
+      "fireHint": "Les événements sont comptés dès le premier appel."
     },
     "submit": "Créer le Trigger",
     "cancel": "Annuler",
@@ -173,11 +334,22 @@
   "settings": {
     "cancel": "Annuler",
     "save": "Enregistrer",
+    "discard": "Annuler les modifications",
+    "saveHint": "Les modifications s'appliquent uniquement à ce trigger.",
     "updateSuccess": "Trigger mis à jour avec succès",
     "updateError": "Échec de la mise à jour du trigger",
     "general": {
       "title": "Informations générales",
-      "subtitle": "Modifiez les informations de base de votre trigger."
+      "subtitle": "Modifiez les informations de base de votre trigger.",
+      "slug": "Slug",
+      "slugHint": "utilisé par l'API publique",
+      "slugPrefix": "/public/trigger/",
+      "slugPlaceholder": "mon-trigger",
+      "slugError": "Utilisez {{min}}-{{max}} lettres minuscules, chiffres et tirets simples.",
+      "publicUrlNote": "page publique",
+      "tagsHint": "utilisés pour le filtrage et dans Explorer",
+      "removeTag": "Supprimer le tag {{tag}}",
+      "maxBatchSize": "Taille max du batch ({{min}}-{{max}})"
     },
     "name": "Nom du Trigger",
     "namePlaceholder": "ex: Lire un livre",
@@ -189,10 +361,20 @@
     "visibility": {
       "title": "Visibilité",
       "subtitle": "Contrôlez qui peut voir et déclencher ce trigger.",
+      "owner": "Propriétaire",
+      "ownerNote": "Compte ou organisation propriétaire de ce trigger.",
       "makePublic": "Rendre ce trigger public",
       "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
       "allowPublicEvents": "Autoriser les événements publics",
       "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger"
+    },
+    "quota": {
+      "title": "Quota d'événements publics",
+      "description": "Plafonne les soumissions anonymes sur ce trigger. Laissez un champ vide pour aucune limite.",
+      "hourly": "Limite horaire",
+      "daily": "Limite journalière",
+      "noLimit": "Aucune limite",
+      "used": "{{current}} utilisés"
     },
     "rateLimits": {
       "title": "Limites de débit (optionnel)",
@@ -202,13 +384,80 @@
     "eventMode": {
       "title": "Mode d'événements",
       "subtitle": "Configurez comment les événements peuvent être déclenchés.",
+      "description": "Click = un événement par appel. Batch = jusqu'à 100 événements en un seul appel.",
+      "batchDisabled": "Les soumissions batch sont désactivées en mode click uniquement.",
       "maxBatchSize": "Taille max du batch ({{min}}-{{max}})",
       "maxBatchSizePlaceholder": "Valeur globale par défaut",
       "maxBatchSizeError": "La valeur doit être entre {{min}} et {{max}}"
     },
+    "access": {
+      "title": "Accès",
+      "description": "Comptes qui peuvent utiliser ce trigger. Les autorisations s'appliquent immédiatement.",
+      "accountId": "Identifiant du compte",
+      "grant": "Autoriser",
+      "loading": "Chargement de la liste d'accès…",
+      "empty": "Vous seul avez accès.",
+      "revoke": "Révoquer l'accès",
+      "revokeTitle": "Révoquer l'accès",
+      "revokeMessage": "Révoquer l'accès du compte {{account}} ? Il perdra l'accès immédiatement.",
+      "selectAccount": "Saisissez un identifiant de compte et sélectionnez au moins une permission",
+      "grantSuccess": "Accès accordé",
+      "grantError": "Échec de l'octroi de l'accès",
+      "revokeSuccess": "Accès révoqué",
+      "revokeError": "Échec de la révocation de l'accès"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "description": "Créez un lien avec les permissions qu'il accorde. Quiconque l'ouvre obtient l'accès après acceptation, avant expiration.",
+      "grants": "Accorde",
+      "expirationLabel": "Expiration",
+      "expiration": {
+        "1day": "Expire dans 1 jour",
+        "7days": "Expire dans 7 jours",
+        "30days": "Expire dans 30 jours"
+      },
+      "create": "Créer un lien d'invitation",
+      "created": "Lien d'invitation créé",
+      "expiresAt": "Expire le {{date}}",
+      "copy": "Copier le lien",
+      "copied": "Copié",
+      "shareNote": "Toute personne disposant de ce lien peut l'accepter jusqu'à expiration. Partagez-le via un canal de confiance.",
+      "loading": "Chargement des invitations…",
+      "empty": "Aucun lien d'invitation pour l'instant.",
+      "revoke": "Révoquer l'invitation",
+      "revokeTitle": "Révoquer l'invitation",
+      "revokeMessage": "Ce lien d'invitation cessera de fonctionner immédiatement.",
+      "status": {
+        "active": "active",
+        "used": "utilisée",
+        "expired": "expirée"
+      },
+      "linkCopied": "Lien d'invitation copié",
+      "createError": "Échec de la création de l'invitation",
+      "revokeSuccess": "Invitation révoquée",
+      "revokeError": "Échec de la révocation de l'invitation"
+    },
+    "ownership": {
+      "title": "Propriété",
+      "description": "Transférez ce trigger vers un autre compte ou une autre organisation.",
+      "currentOwner": "Propriétaire actuel",
+      "transferTo": "Transférer à",
+      "targetType": {
+        "tenant": "Organisation",
+        "account": "Compte"
+      },
+      "selectTenant": "Sélectionner une organisation…",
+      "accountId": "Identifiant du compte",
+      "transfer": "Transférer la propriété",
+      "confirmTitle": "Transférer la propriété",
+      "confirmMessage": "Transférer {{name}} à {{target}} ? Vous perdrez l'accès propriétaire à ce trigger.",
+      "confirm": "Confirmer le transfert",
+      "success": "Propriété transférée",
+      "error": "Échec du transfert de propriété"
+    },
     "dangerZone": {
       "title": "Zone de danger",
-      "subtitle": "La suppression d'un trigger est irréversible.",
+      "subtitle": "La suppression d'un trigger supprime son compteur et tous ses événements.",
       "deleteButton": "Supprimer le trigger",
       "deleteConfirmTitle": "Supprimer le trigger",
       "deleteConfirmMessage": "Cela supprimera définitivement le trigger et son historique.",
@@ -232,6 +481,9 @@
       "general": "Général",
       "visibility": "Visibilité",
       "eventMode": "Mode d'événements",
+      "access": "Accès",
+      "invitations": "Invitations",
+      "ownership": "Propriété",
       "sharing": "Partage",
       "integration": "Intégration",
       "dangerZone": "Zone de danger"

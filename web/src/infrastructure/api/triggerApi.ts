@@ -65,6 +65,7 @@ interface APICreateTriggerRequest {
 
 interface APIUpdateTriggerRequest {
   name?: string;
+  slug?: string | null;
   color?: string;
   description?: string;
   tags?: string[];
@@ -118,6 +119,9 @@ export const triggerApi = {
       max_batch_size: data.max_batch_size,
       group_id: data.group_id,
     };
+    // `slug: null` clears the slug server-side, so only send it when the caller
+    // explicitly provided a value (undefined means "leave unchanged").
+    if (data.slug !== undefined) apiData.slug = data.slug;
     const response = await httpClient.patch<APITriggerResponse>(`/triggers/${id}`, apiData);
     return mapApiTriggerToDomain(response);
   },

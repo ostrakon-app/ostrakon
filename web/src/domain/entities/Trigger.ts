@@ -56,6 +56,7 @@ export interface PublicQuotaRequest {
 
 export interface UpdateTriggerRequest {
   name?: string;
+  slug?: string | null;
   color?: string;
   description?: string;
   tags?: string[];

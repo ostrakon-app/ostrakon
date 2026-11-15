@@ -1,18 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
 import { useTrigger, useUpdateTrigger } from '../hooks/useTriggers';
+import { isValidSlug } from '../pages/triggers/triggerUtils';
 
-export function useEditTriggerViewModel(triggerId: string) {
+interface EditTriggerViewModelOptions {
+  onSuccess?: () => void;
+}
+
+export function useEditTriggerViewModel(
+  triggerId: string,
+  options: EditTriggerViewModelOptions = {}
+) {
+  const { onSuccess } = options;
   const navigate = useNavigate();
   const { t } = useTranslation('triggers');
   const { data: trigger, isLoading: isFetching } = useTrigger(triggerId, '24h');
   const updateMutation = useUpdateTrigger();
 
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
   const [color, setColor] = useState<string>(AVAILABLE_COLORS[1].hex);
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -31,20 +41,27 @@ export function useEditTriggerViewModel(triggerId: string) {
   // Track if form has been initialized with trigger data
   const [isInitialized, setIsInitialized] = useState(false);
 
+  const applyTrigger = useCallback((source: NonNullable<typeof trigger>) => {
+    setName(source.name);
+    setSlug(source.slug ?? '');
+    setColor(source.color ?? AVAILABLE_COLORS[1].hex);
+    setDescription(source.description || '');
+    setTags(source.tags || []);
+    setIsPublic(source.tags?.includes('public') || false);
+    setAllowPublicEvents(source.allowPublicEvents || false);
+    setHourlyLimit(source.publicQuota?.hourly_limit);
+    setDailyLimit(source.publicQuota?.daily_limit);
+    setEventMode(source.eventMode || 'both');
+    setMaxBatchSize(source.maxBatchSize !== null ? source.maxBatchSize.toString() : '');
+  }, []);
+
   // Pre-populate form when trigger data loads
   useEffect(() => {
     if (trigger && !isInitialized) {
-      setName(trigger.name);
-      setColor(trigger.color ?? AVAILABLE_COLORS[1].hex);
-      setDescription(trigger.description || '');
-      setTags(trigger.tags || []);
-      setIsPublic(trigger.tags?.includes('public') || false);
-      setAllowPublicEvents(trigger.allowPublicEvents || false);
-      setEventMode(trigger.eventMode || 'both');
-      setMaxBatchSize(trigger.maxBatchSize !== null ? trigger.maxBatchSize.toString() : '');
+      applyTrigger(trigger);
       setIsInitialized(true);
     }
-  }, [trigger, isInitialized]);
+  }, [trigger, isInitialized, applyTrigger]);
 
   // Sync isPublic with "public" tag and reset related fields
   useEffect(() => {
@@ -94,29 +111,39 @@ export function useEditTriggerViewModel(triggerId: string) {
     if (!name.trim()) return;
 
     const parsedMaxBatchSize = maxBatchSize ? parseInt(maxBatchSize, 10) : null;
+    const trimmedSlug = slug.trim();
 
     try {
       await updateMutation.mutateAsync({
         id: triggerId,
         data: {
           name: name.trim(),
+          // The API DTO uses **string: JSON null is indistinguishable from an
+          // absent field, so an empty string is the only way to clear the slug.
+          slug: trimmedSlug ? trimmedSlug : '',
           color,
           description: description.trim() || undefined,
-          tags: tags.length > 0 ? tags : undefined,
-          allow_public_events: allowPublicEvents || undefined,
-          public_quota:
-            allowPublicEvents && (hourlyLimit || dailyLimit)
-              ? {
-                  hourly_limit: hourlyLimit,
-                  daily_limit: dailyLimit,
-                }
-              : undefined,
+          // Always send tags and allow_public_events so removing the "public"
+          // tag or disabling public events is not silently ignored.
+          tags,
+          allow_public_events: allowPublicEvents,
+          // An empty quota object resets both limits to "no limit"; omitting it
+          // would leave the previous limits in place.
+          public_quota: allowPublicEvents
+            ? { hourly_limit: hourlyLimit, daily_limit: dailyLimit }
+            : undefined,
           event_mode: eventMode,
-          max_batch_size: parsedMaxBatchSize,
+          // The API DTO uses **int: JSON null is indistinguishable from an
+          // absent field, so reset to the global default (100) when empty.
+          max_batch_size: parsedMaxBatchSize ?? MAX_BATCH_SIZE_MAX,
         },
       });
       toast.success(t('settings.updateSuccess'));
-      navigate(`/trigger/${triggerId}`);
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        navigate(`/trigger/${triggerId}?tab=settings`);
+      }
     } catch {
       toast.error(t('settings.updateError'));
     }
@@ -125,6 +152,12 @@ export function useEditTriggerViewModel(triggerId: string) {
   const handleCancel = () => {
     navigate(-1);
   };
+
+  /** Restore the form to the last server state without leaving the page. */
+  const reset = useCallback(() => {
+    if (trigger) applyTrigger(trigger);
+    setTagInput('');
+  }, [trigger, applyTrigger]);
 
   const selectedColorStyles =
     AVAILABLE_COLORS.find((c) => c.hex === color)?.tailwind || AVAILABLE_COLORS[1].tailwind;
@@ -136,9 +169,14 @@ export function useEditTriggerViewModel(triggerId: string) {
     parseInt(maxBatchSize, 10) <= MAX_BATCH_SIZE_MAX
   );
 
+  // An empty slug means "no public slug"; otherwise it must match the API rule.
+  const isSlugValid = slug.trim().length === 0 || isValidSlug(slug.trim());
+
   return {
     name,
     setName,
+    slug,
+    setSlug,
     color,
     setColor,
     description,
@@ -152,9 +190,10 @@ export function useEditTriggerViewModel(triggerId: string) {
     selectedColorStyles,
     handleSubmit,
     handleCancel,
+    reset,
     isLoading: updateMutation.isPending,
     isFetching,
-    canSubmit: name.trim().length > 0 && isInitialized && isMaxBatchSizeValid,
+    canSubmit: name.trim().length > 0 && isInitialized && isMaxBatchSizeValid && isSlugValid,
     isPublic,
     setIsPublic,
     allowPublicEvents,
@@ -170,6 +209,7 @@ export function useEditTriggerViewModel(triggerId: string) {
     setMaxBatchSize,
     eventModes: EVENT_MODES,
     isMaxBatchSizeValid,
+    isSlugValid,
     maxBatchSizeMin: MAX_BATCH_SIZE_MIN,
     maxBatchSizeMax: MAX_BATCH_SIZE_MAX,
   };

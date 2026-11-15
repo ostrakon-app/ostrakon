@@ -15,6 +15,7 @@ import {
   updateTriggerUseCase,
   deleteTriggerUseCase,
 } from '../../shared/useCases/triggers';
+import { TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];
@@ -164,8 +165,10 @@ export function useTransferTrigger() {
   return useMutation({
     mutationFn: ({ triggerId, data }: { triggerId: string; data: TransferTriggerRequest }) =>
       triggerApi.transfer(triggerId, data),
-    onSuccess: () => {
+    onSuccess: (_, { triggerId }) => {
       queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['trigger', triggerId] });
+      queryClient.invalidateQueries({ queryKey: [...TRIGGER_ACCESS_QUERY_KEY, triggerId] });
     },
   });
 }

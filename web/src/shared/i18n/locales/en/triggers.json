@@ -45,6 +45,157 @@
       "cancel": "Cancel"
     }
   },
+  "tabs": {
+    "overview": "Overview",
+    "events": "Events",
+    "explore": "Explore",
+    "integrate": "Integrate",
+    "settings": "Settings"
+  },
+  "header": {
+    "live": "Live",
+    "offline": "Offline",
+    "mode": "mode {{mode}}",
+    "fire": "Fire event",
+    "fireTimes": "×{{count}}"
+  },
+  "overview": {
+    "kpi": {
+      "allTime": "All-time events",
+      "range": "Events in range",
+      "rangeSub": "last {{range}}",
+      "maxBatch": "Max batch size",
+      "defaultBatch": "Default",
+      "notApplicable": "n/a",
+      "triggerId": "Trigger ID",
+      "copyId": "Copy trigger ID"
+    },
+    "chart": {
+      "title": "Events over time",
+      "subtitle": "Bucketed over the last {{range}}"
+    }
+  },
+  "events": {
+    "title": "Events",
+    "subtitle": "Every event recorded on this trigger, newest first.",
+    "emptyTitle": "No events yet",
+    "emptyDescription": "Fire your first event to see it appear here in real time."
+  },
+  "explore": {
+    "title": "Explore",
+    "subtitle": "Based on the {{count}} most recent events loaded · group them by any metadata key.",
+    "dimension": "Group by",
+    "visualization": "Visualization",
+    "dimensions": {
+      "hour": "Hour of day",
+      "weekday": "Weekday"
+    },
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "hourLabel": "{{hour}}h",
+    "visualizations": {
+      "bars": "Bars",
+      "donut": "Donut",
+      "punch": "Punch card",
+      "table": "Table"
+    },
+    "table": {
+      "value": "Value",
+      "events": "Events",
+      "share": "Share"
+    },
+    "events": "events",
+    "other": "other",
+    "loading": "Loading events…",
+    "noValues": "No values for this dimension.",
+    "emptyTitle": "Nothing to explore yet",
+    "emptyDescription": "Events will show up here once this trigger starts receiving them."
+  },
+  "integrate": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "snippets": {
+      "title": "Fire from anywhere",
+      "note": "Anything in metadata becomes a filterable column in the events explorer."
+    },
+    "languages": {
+      "curl": "cURL",
+      "javascript": "Node.js",
+      "python": "Python"
+    },
+    "identifiers": {
+      "title": "Identifiers",
+      "slug": "Slug",
+      "triggerId": "Trigger ID",
+      "visibility": "Visibility",
+      "maxBatch": "Max batch size",
+      "public": "public",
+      "private": "private",
+      "publicBadge": "Listed in Explore",
+      "notApplicable": "n/a · click only",
+      "none": "not set"
+    },
+    "ai": {
+      "title": "Integrate with an AI agent",
+      "description": "Paste this prompt into Claude Code, Cursor or any coding agent. It explains the API, instruments your code, and asks the agent to suggest what else is worth counting.",
+      "copy": "Copy prompt",
+      "caseLabel": "What are you counting?",
+      "cases": {
+        "script": {
+          "label": "Scripts & cron",
+          "task": "Count every run of the scripts and scheduled jobs in this repository. Fire one event when a job finishes, with its outcome.",
+          "suggested": "backup-done, cron-nightly, cert-renewed"
+        },
+        "ci": {
+          "label": "CI & deploys",
+          "task": "Count every pipeline run and deploy. Add a final step that fires one event per run, on success and on failure.",
+          "suggested": "deploy, build-failed, release-published"
+        },
+        "web": {
+          "label": "Web app actions",
+          "task": "Count the user actions that matter in this application (sign-ups, checkouts, exports). Fire from the server, never from the browser, so the key stays private.",
+          "suggested": "user-signup, checkout, export-csv"
+        },
+        "agent": {
+          "label": "AI agent hooks",
+          "task": "Count what this AI coding agent does. Wire BeCounted into the agent hooks (tool use, prompt submit, turn end) so that each hook fires one event.",
+          "suggested": "cc-tool-use, cc-user-prompt, cc-turn-end"
+        },
+        "iot": {
+          "label": "IoT & home",
+          "task": "Count physical events (door opened, button pressed, sensor threshold crossed) from this device or automation.",
+          "suggested": "door-opened, coffee, doorbell"
+        }
+      },
+      "keys": {
+        "host": "machine or container name",
+        "job": "name of the job or script",
+        "status": "ok or fail",
+        "duration_ms": "how long it took, in milliseconds",
+        "repo": "repository name",
+        "branch": "git branch",
+        "env": "target environment (staging, production)",
+        "action": "what the user did",
+        "route": "route or endpoint that handled it",
+        "plan": "plan or tier of the account",
+        "tool": "tool or hook that fired",
+        "cwd": "working directory",
+        "session": "session identifier",
+        "device": "device identifier",
+        "location": "room or site",
+        "state": "new state or reading",
+        "battery": "battery level, 0-100"
+      },
+      "promptTemplate": "You are integrating BeCounted, an HTTP event counter, into this codebase.\n\n## What BeCounted is\nA trigger is a named counter. Each HTTP call adds one event to it. An event can carry free-form JSON metadata; every metadata key becomes a filterable column in the dashboard and can be correlated with the others.\n\n## The trigger to use\nName: {{name}}\nEndpoint: POST {{eventUrl}}\nBatch: POST {{batchUrl}} with {\"events\": [{\"metadata\": {...}}, ...]} ({{maxBatch}} events max)\nAuth: header X-API-Key, read from the BC_KEY environment variable. The key only needs the trigger:hit scope.\n\n## Request\ncurl -X POST {{eventUrl}} \\\n  -H \"X-API-Key: $BC_KEY\" -H \"Content-Type: application/json\" \\\n  -d '{\"metadata\": {{sample}}}'\nThe body may be empty. Any 2xx response means the event was counted.\n\n## Your task\n{{task}}\n\n## Metadata to attach\n{{metadata}}\n\nKeep keys stable, lowercase and snake_case. Values are short strings or numbers.\n\n## Rules\n- Never hardcode the key. Read BC_KEY from the environment and skip silently when it is missing.\n- Counting must never break the host program: 2 second timeout, catch every error, no retries in the hot path.\n- Never put secrets, tokens, file contents or personal data in metadata.\n- One event per occurrence. If more than about 10 events per second are possible, buffer them and use the batch endpoint.\n- Put the call in one small helper, count(metadata), and reuse it everywhere.\n\n## Before writing code\n1. Read the codebase and list the exact places where an event should be counted.\n2. Propose up to 5 other things worth counting here. For each, give a trigger name (category-action, such as {{suggested}}) and its metadata keys. Each one needs its own trigger: ask me which to create.\n3. Implement, then show me one example event you sent and where it appears."
+    }
+  },
   "card": {
     "fireEvent": "Fire Event",
     "viewDetails": "View Details",
@@ -55,6 +206,7 @@
   },
   "create": {
     "title": "New Trigger",
+    "optional": "optional",
     "name": "Trigger Name",
     "namePlaceholder": "e.g. Read a book",
     "description": "Description (optional)",
@@ -62,7 +214,10 @@
     "color": "Color Identifier",
     "tags": "Tags (optional)",
     "tagsPlaceholder": "Add tag and press Enter",
+    "removeTag": "Remove tag {{tag}}",
     "group": "Group (optional)",
+    "groupNone": "No group",
+    "loadingGroups": "Loading groups…",
     "visibility": {
       "title": "Visibility",
       "makePublic": "Make this trigger public",
@@ -88,7 +243,13 @@
       "title": "Live Preview",
       "public": "Public",
       "open": "Open",
-      "events": "events"
+      "events": "events",
+      "slugPlaceholder": "trigger-slug",
+      "mode": "mode {{mode}}",
+      "never": "never",
+      "hint": "How it will appear in the Overview table.",
+      "snippetTitle": "Fire it",
+      "fireHint": "Events are counted as soon as the first call lands."
     },
     "submit": "Create Trigger",
     "cancel": "Cancel",
@@ -173,11 +334,22 @@
   "settings": {
     "cancel": "Cancel",
     "save": "Save changes",
+    "discard": "Discard",
+    "saveHint": "Changes apply to this trigger only.",
     "updateSuccess": "Trigger updated successfully",
     "updateError": "Failed to update trigger",
     "general": {
       "title": "General information",
-      "subtitle": "Update the basics of your trigger."
+      "subtitle": "Update the basics of your trigger.",
+      "slug": "Slug",
+      "slugHint": "used by the public API",
+      "slugPrefix": "/public/trigger/",
+      "slugPlaceholder": "my-trigger",
+      "slugError": "Use {{min}}-{{max}} lowercase letters, digits and single hyphens.",
+      "publicUrlNote": "public page",
+      "tagsHint": "used for filtering and in Explore",
+      "removeTag": "Remove tag {{tag}}",
+      "maxBatchSize": "Max batch size ({{min}}-{{max}})"
     },
     "name": "Trigger Name",
     "namePlaceholder": "e.g. Read a book",
@@ -189,10 +361,20 @@
     "visibility": {
       "title": "Visibility",
       "subtitle": "Control who can see and hit this trigger.",
+      "owner": "Owner",
+      "ownerNote": "Account or organization that owns this trigger.",
       "makePublic": "Make this trigger public",
       "makePublicDesc": "Anyone can view this trigger in Explore",
       "allowPublicEvents": "Allow public events",
       "allowPublicEventsDesc": "Anyone can submit events to this trigger"
+    },
+    "quota": {
+      "title": "Public event quota",
+      "description": "Caps anonymous submissions on this trigger. Leave a field empty for no limit.",
+      "hourly": "Hourly limit",
+      "daily": "Daily limit",
+      "noLimit": "No limit",
+      "used": "{{current}} used"
     },
     "rateLimits": {
       "title": "Rate Limits (optional)",
@@ -202,13 +384,80 @@
     "eventMode": {
       "title": "Event Mode",
       "subtitle": "Configure how events can be triggered.",
+      "description": "Click = one event per call. Batch = up to 100 events in a single call.",
+      "batchDisabled": "Batch submissions are disabled in click-only mode.",
       "maxBatchSize": "Max batch size ({{min}}-{{max}})",
       "maxBatchSizePlaceholder": "Global default value",
       "maxBatchSizeError": "Value must be between {{min}} and {{max}}"
     },
+    "access": {
+      "title": "Access",
+      "description": "Accounts that can use this trigger. Grants apply immediately.",
+      "accountId": "Account ID",
+      "grant": "Grant",
+      "loading": "Loading access list…",
+      "empty": "Only you have access.",
+      "revoke": "Revoke access",
+      "revokeTitle": "Revoke access",
+      "revokeMessage": "Revoke access for account {{account}}? They will lose access immediately.",
+      "selectAccount": "Enter an account ID and select at least one permission",
+      "grantSuccess": "Access granted",
+      "grantError": "Failed to grant access",
+      "revokeSuccess": "Access revoked",
+      "revokeError": "Failed to revoke access"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "description": "Create a link with the permissions it grants. Whoever opens it gets access once they accept, before it expires.",
+      "grants": "Grants",
+      "expirationLabel": "Expiration",
+      "expiration": {
+        "1day": "Expires in 1 day",
+        "7days": "Expires in 7 days",
+        "30days": "Expires in 30 days"
+      },
+      "create": "Create invite link",
+      "created": "Invite link created",
+      "expiresAt": "Expires {{date}}",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "shareNote": "Anyone with this link can accept it until it expires. Share it through a channel you trust.",
+      "loading": "Loading invitations…",
+      "empty": "No invite links yet.",
+      "revoke": "Revoke invitation",
+      "revokeTitle": "Revoke invitation",
+      "revokeMessage": "This invitation link will stop working immediately.",
+      "status": {
+        "active": "active",
+        "used": "used",
+        "expired": "expired"
+      },
+      "linkCopied": "Invite link copied",
+      "createError": "Failed to create invitation",
+      "revokeSuccess": "Invitation revoked",
+      "revokeError": "Failed to revoke invitation"
+    },
+    "ownership": {
+      "title": "Ownership",
+      "description": "Transfer this trigger to another account or organization.",
+      "currentOwner": "Current owner",
+      "transferTo": "Transfer to",
+      "targetType": {
+        "tenant": "Organization",
+        "account": "Account"
+      },
+      "selectTenant": "Select an organization…",
+      "accountId": "Account ID",
+      "transfer": "Transfer ownership",
+      "confirmTitle": "Transfer ownership",
+      "confirmMessage": "Transfer {{name}} to {{target}}? You will lose owner access to this trigger.",
+      "confirm": "Confirm transfer",
+      "success": "Ownership transferred",
+      "error": "Failed to transfer ownership"
+    },
     "dangerZone": {
       "title": "Danger zone",
-      "subtitle": "Deleting a trigger cannot be undone.",
+      "subtitle": "Deleting a trigger removes its counter and all of its events.",
       "deleteButton": "Delete trigger",
       "deleteConfirmTitle": "Delete trigger",
       "deleteConfirmMessage": "This will permanently delete the trigger and its history.",
@@ -231,10 +480,13 @@
     "nav": {
       "general": "General",
       "visibility": "Visibility",
-      "eventMode": "Event Mode",
+      "eventMode": "Event mode",
+      "access": "Access",
+      "invitations": "Invitations",
+      "ownership": "Ownership",
       "sharing": "Sharing",
       "integration": "Integration",
-      "dangerZone": "Danger Zone"
+      "dangerZone": "Danger zone"
     }
   },
   "permissions": {

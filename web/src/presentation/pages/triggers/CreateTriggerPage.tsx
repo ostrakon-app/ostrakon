@@ -1,17 +1,31 @@
-import { X, Zap } from 'lucide-react';
+import { Plus, X, Zap } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/Button';
-import { Collapsible } from '../../components/ui/Collapsible';
-import { Toggle } from '../../components/ui/Toggle';
-import { useGroups } from '../../hooks/useGroups';
-import { CreateGroupModal } from '../../components/features/CreateGroupModal';
-import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
-import { useCreateTriggerViewModel } from '../../viewModels/useCreateTriggerViewModel';
+import { CreateGroupModal } from '@/presentation/components/features/CreateGroupModal';
+import { Badge } from '@/presentation/components/ui/Badge';
+import { Button } from '@/presentation/components/ui/Button';
+import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
+import { Modal } from '@/presentation/components/ui/Modal';
+import { Toggle } from '@/presentation/components/ui/Toggle';
+import { useGroups } from '@/presentation/hooks/useGroups';
+import { useCreateTriggerModalStore } from '@/presentation/stores/createTriggerModalStore';
+import { useCreateTriggerViewModel } from '@/presentation/viewModels/useCreateTriggerViewModel';
+import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { slugify } from './triggerUtils';
+
+const getApiBaseUrl = (): string => {
+  const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  if (envUrl?.startsWith('http')) {
+    return envUrl.replace(/\/api\/v1\/?$/, '') + '/api/v1';
+  }
+  return `${window.location.origin}/api/v1`;
+};
 
 export const CreateTriggerModal: React.FC = () => {
   const { t } = useTranslation('triggers');
   const { isOpen, close } = useCreateTriggerModalStore();
+  const { data: groups, isLoading: groupsLoading } = useGroups();
+  const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
 
   const {
     name,
@@ -23,7 +37,6 @@ export const CreateTriggerModal: React.FC = () => {
     tags,
     tagInput,
     setTagInput,
-    availableColors,
     handleSubmit,
     handleCancel,
     handleAddTag,
@@ -35,10 +48,6 @@ export const CreateTriggerModal: React.FC = () => {
     setIsPublic,
     allowPublicEvents,
     setAllowPublicEvents,
-    hourlyLimit,
-    setHourlyLimit,
-    dailyLimit,
-    setDailyLimit,
     eventMode,
     setEventMode,
     maxBatchSize,
@@ -47,7 +56,6 @@ export const CreateTriggerModal: React.FC = () => {
     isMaxBatchSizeValid,
     maxBatchSizeMin,
     maxBatchSizeMax,
-    // Group
     groupId,
     setGroupId,
   } = useCreateTriggerViewModel({
@@ -55,363 +63,316 @@ export const CreateTriggerModal: React.FC = () => {
     onCancel: close,
   });
 
-  const { data: groups, isLoading: groupsLoading } = useGroups();
-  const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
-
-  // Reset form when modal opens
   useEffect(() => {
-    if (isOpen) {
-      resetForm();
-    }
+    if (isOpen) resetForm();
   }, [isOpen, resetForm]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        handleCancel();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, handleCancel]);
-
-  if (!isOpen) return null;
-
-  const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
+  const handleTagKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
       handleAddTag();
     }
   };
 
+  const selectedGroup = groups?.find((group) => group.id === groupId);
+  const previewSlug = slugify(name) || t('create.preview.slugPlaceholder');
+  const snippet = `curl -X POST "${getApiBaseUrl()}/triggers/<trigger-id>/events" \\
+  -H "X-API-Key: $BC_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"metadata": {"host": "sekai", "status": "ok"}}'`;
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
-      onClick={handleCancel}
-    >
-      <div
-        className="flex flex-col w-full sm:max-w-2xl mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border overflow-hidden max-h-[95vh]"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
+    <>
+      <Modal
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) handleCancel();
+        }}
+        title={t('create.title')}
+        className="!max-w-3xl"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            <Button variant="ghost" onClick={handleCancel}>
+              {t('create.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleSubmit()}
+              isLoading={isLoading}
+              disabled={!canSubmit}
+            >
+              {t('create.submit')}
+            </Button>
+          </div>
+        }
       >
-        {/* Header */}
-        <div className="flex items-center gap-3 p-4 border-b border-border bg-background/60 backdrop-blur">
-          <button
-            onClick={handleCancel}
-            className="flex items-center justify-center size-10 text-text-secondary hover:text-text-primary shrink-0 rounded-full hover:bg-white/10"
-          >
-            <X className="w-6 h-6" />
-          </button>
-          <h2 className="text-text-primary text-lg font-bold leading-tight text-center flex-1 -ml-9 pointer-events-none">
-            {t('create.title')}
-          </h2>
-        </div>
+        <div className="grid max-h-[70vh] gap-6 overflow-y-auto pr-1 md:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">{t('create.name')}</span>
+              <input
+                autoFocus
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={t('create.namePlaceholder')}
+                className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+              />
+            </label>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-gradient-to-b from-surface-hover/50 via-transparent to-transparent">
-          <label className="flex flex-col">
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-2">{t('create.name')}</p>
-            <input
-              className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-muted px-4 text-base"
-              placeholder={t('create.namePlaceholder')}
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">
+                {t('create.description')}
+              </span>
+              <input
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder={t('create.descriptionPlaceholder')}
+                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+              />
+            </label>
 
-          <label className="flex flex-col">
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-2">{t('create.description')}</p>
-            <input
-              className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-muted px-4 text-base"
-              placeholder={t('create.descriptionPlaceholder')}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-
-          <div>
-            <p className="text-text-secondary text-sm font-normal leading-normal pb-3">{t('create.color')}</p>
-            <div className="flex flex-wrap gap-4">
-              {availableColors.map((c) => (
-                <label key={c.hex} className="size-10 rounded-full cursor-pointer relative group">
-                  <input
-                    className="peer sr-only"
-                    name="color-identifier"
-                    type="radio"
-                    value={c.hex}
-                    checked={color === c.hex}
-                    onChange={() => setColor(c.hex)}
-                  />
-                  <div
-                    className="absolute inset-0 rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-surface peer-checked:ring-primary transition-all"
-                    style={{ backgroundColor: c.hex }}
-                  ></div>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Tags */}
-          <div>
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-2">{t('create.tags')}</p>
-            <div className="flex flex-wrap gap-2 mb-2">
-              {tags.filter((tag) => tag !== 'public').map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 px-2 py-1 bg-surface-hover text-text-secondary text-xs rounded-full"
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveTag(tag)}
-                    className="hover:text-text-primary"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <input
-              className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-10 placeholder:text-text-muted px-4 text-sm"
-              placeholder={t('create.tagsPlaceholder')}
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleTagKeyDown}
-              onBlur={handleAddTag}
-            />
-          </div>
-
-          {/* Group */}
-          <label className="flex flex-col gap-2">
-            <p className="text-text-secondary text-sm font-medium leading-normal">{t('create.group')}</p>
-            <div className="relative">
-              <select
-                className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base appearance-none cursor-pointer disabled:opacity-50"
-                value={groupId ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === '__create__') {
-                    setIsCreateGroupModalOpen(true);
-                  } else {
-                    setGroupId(val || undefined);
-                  }
-                }}
-                disabled={groupsLoading}
-              >
-                <option value="">—</option>
-                {groups?.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-                <option value="__create__">+ {t('groups.create.createNew')}</option>
-              </select>
-              {groupId && groups && (
-                <span
-                  className="absolute right-3 top-1/2 -translate-y-1/2 size-3 rounded-full pointer-events-none"
-                  style={{
-                    backgroundColor:
-                      groups.find((g) => g.id === groupId)?.color ?? 'transparent',
-                  }}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">
+                {t('create.tags')}{' '}
+                <span className="font-normal text-text-muted">{t('create.optional')}</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1.5">
+                {tags
+                  .filter((tag) => tag !== 'public')
+                  .map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 font-mono text-xs text-text-primary"
+                    >
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        aria-label={t('create.removeTag', { tag })}
+                        className="text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                <input
+                  value={tagInput}
+                  onChange={(event) => setTagInput(event.target.value)}
+                  onKeyDown={handleTagKeyDown}
+                  onBlur={handleAddTag}
+                  placeholder={t('create.tagsPlaceholder')}
+                  className="min-w-[120px] flex-1 bg-transparent px-1 py-1 text-sm text-text-primary outline-none placeholder:text-text-muted"
                 />
-              )}
-            </div>
-          </label>
-
-          <CreateGroupModal
-            isOpen={isCreateGroupModalOpen}
-            onClose={() => setIsCreateGroupModalOpen(false)}
-            onSuccess={(group) => {
-              setGroupId(group.id);
-              setIsCreateGroupModalOpen(false);
-            }}
-          />
-
-          {/* Visibility Settings */}
-          <div className="space-y-4">
-            <p className="text-text-secondary text-sm font-medium leading-normal">{t('create.visibility.title')}</p>
-
-            {/* Toggle: Make Public */}
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-text-primary text-sm">{t('create.visibility.makePublic')}</p>
-                <p className="text-text-muted text-xs">{t('create.visibility.makePublicDesc')}</p>
               </div>
-              <Toggle checked={isPublic} onChange={setIsPublic} />
             </div>
 
-            {/* Toggle: Allow Public Events (only visible if isPublic) */}
-            {isPublic && (
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-text-primary text-sm">{t('create.visibility.allowPublicEvents')}</p>
-                  <p className="text-text-muted text-xs">{t('create.visibility.allowPublicEventsDesc')}</p>
-                </div>
-                <Toggle checked={allowPublicEvents} onChange={setAllowPublicEvents} />
-              </div>
-            )}
-
-            {/* Collapsible: Rate Limits (only visible if allowPublicEvents) */}
-            {allowPublicEvents && (
-              <Collapsible title={t('create.rateLimits.title')}>
-                <div className="space-y-3">
-                  <label className="flex flex-col">
-                    <p className="text-text-muted text-xs mb-1">{t('create.rateLimits.hourly')}</p>
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="e.g. 100"
-                      value={hourlyLimit ?? ''}
-                      onChange={(e) => setHourlyLimit(e.target.value ? parseInt(e.target.value, 10) : undefined)}
-                      className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-10 placeholder:text-text-muted px-4 text-sm"
-                    />
-                  </label>
-                  <label className="flex flex-col">
-                    <p className="text-text-muted text-xs mb-1">{t('create.rateLimits.daily')}</p>
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="e.g. 1000"
-                      value={dailyLimit ?? ''}
-                      onChange={(e) => setDailyLimit(e.target.value ? parseInt(e.target.value, 10) : undefined)}
-                      className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-10 placeholder:text-text-muted px-4 text-sm"
-                    />
-                  </label>
-                </div>
-              </Collapsible>
-            )}
-          </div>
-
-          {/* Event Mode Settings */}
-          <div className="space-y-4">
-            <p className="text-text-secondary text-sm font-medium leading-normal">{t('create.eventMode.title')}</p>
-
-            {/* Event Mode Selector */}
-            <div className="flex flex-wrap gap-2">
-              {eventModes.map((mode) => (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">{t('create.group')}</span>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={mode.value}
                   type="button"
-                  onClick={() => setEventMode(mode.value)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all ${
-                    eventMode === mode.value
+                  aria-pressed={!groupId}
+                  onClick={() => setGroupId(undefined)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                    !groupId
                       ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-background text-text-secondary hover:border-border-hover'
+                      : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
                   }`}
                 >
-                  {mode.icon}
-                  <span className="text-sm">{t(`create.eventMode.${mode.value}`)}</span>
+                  {t('create.groupNone')}
                 </button>
-              ))}
+                {groupsLoading && <span className="text-xs text-text-muted">{t('create.loadingGroups')}</span>}
+                {groups?.map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-pressed={groupId === group.id}
+                    onClick={() => setGroupId(group.id)}
+                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                      groupId === group.id
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-sm"
+                      style={{ backgroundColor: group.color }}
+                    />
+                    {group.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setIsCreateGroupModalOpen(true)}
+                  className="flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-text-secondary outline-none transition-colors hover:border-border-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Plus className="size-3" />
+                  {t('groups.create.createNew')}
+                </button>
+              </div>
             </div>
 
-            {/* Max Batch Size (only visible if mode allows batch) */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">{t('create.color')}</span>
+              <ColorPicker
+                colors={AVAILABLE_COLORS.map((option) => ({
+                  value: option.hex,
+                  label: option.name,
+                  hex: option.hex,
+                }))}
+                value={color}
+                onChange={setColor}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">{t('create.eventMode.title')}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {eventModes.map((mode) => (
+                  <button
+                    key={mode.value}
+                    type="button"
+                    aria-pressed={eventMode === mode.value}
+                    onClick={() => setEventMode(mode.value)}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                      eventMode === mode.value
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background text-text-secondary hover:border-border-hover'
+                    }`}
+                  >
+                    {mode.icon}
+                    {t(`create.eventMode.${mode.value}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {eventMode !== 'click' && (
-              <label className="flex flex-col">
-                <p className="text-text-muted text-xs mb-1">
-                  {t('create.eventMode.maxBatchSize', { min: maxBatchSizeMin, max: maxBatchSizeMax })}
-                </p>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-text-primary">
+                  {t('create.eventMode.maxBatchSize', {
+                    min: maxBatchSizeMin,
+                    max: maxBatchSizeMax,
+                  })}
+                </span>
                 <input
                   type="number"
                   min={maxBatchSizeMin}
                   max={maxBatchSizeMax}
-                  placeholder={t('create.eventMode.maxBatchSizePlaceholder')}
                   value={maxBatchSize}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMaxBatchSize(e.target.value)}
-                  className={`flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 border bg-background h-10 placeholder:text-text-muted px-4 text-sm ${
+                  onChange={(event) => setMaxBatchSize(event.target.value)}
+                  placeholder={t('create.eventMode.maxBatchSizePlaceholder')}
+                  className={`w-40 rounded-lg border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 ${
                     isMaxBatchSizeValid
-                      ? 'border-border focus:ring-primary'
-                      : 'border-error focus:ring-error'
+                      ? 'border-border focus-visible:ring-primary'
+                      : 'border-error focus-visible:ring-error'
                   }`}
                 />
                 {!isMaxBatchSizeValid && (
-                  <p className="text-error text-xs mt-1">
-                    {t('create.eventMode.maxBatchSizeError', { min: maxBatchSizeMin, max: maxBatchSizeMax })}
+                  <p className="text-xs text-error">
+                    {t('create.eventMode.maxBatchSizeError', {
+                      min: maxBatchSizeMin,
+                      max: maxBatchSizeMax,
+                    })}
                   </p>
                 )}
               </label>
             )}
+
+            <div className="flex items-center gap-3 border-t border-border pt-3">
+              <div className="flex-1">
+                <p className="text-sm font-medium text-text-primary">{t('create.visibility.makePublic')}</p>
+                <p className="text-xs text-text-secondary">{t('create.visibility.makePublicDesc')}</p>
+              </div>
+              <Toggle checked={isPublic} onChange={setIsPublic} />
+            </div>
+
+            {isPublic && (
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-text-primary">
+                    {t('create.visibility.allowPublicEvents')}
+                  </p>
+                  <p className="text-xs text-text-secondary">
+                    {t('create.visibility.allowPublicEventsDesc')}
+                  </p>
+                </div>
+                <Toggle checked={allowPublicEvents} onChange={setAllowPublicEvents} />
+              </div>
+            )}
           </div>
 
-          {/* Preview */}
-          <div className="space-y-3">
-            <h3 className="text-text-muted text-xs uppercase tracking-wider font-bold">{t('create.preview.title')}</h3>
-            <div className="rounded-xl border border-border p-4 bg-background opacity-75">
-              <div className="flex items-center gap-4">
-                <div
-                  className="size-12 rounded-lg flex items-center justify-center shrink-0 text-text-primary"
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+            <span className="text-xs uppercase tracking-widest text-text-muted">
+              {t('create.preview.title')}
+            </span>
+
+            <div className="overflow-hidden rounded-lg border border-border bg-surface">
+              <div className="flex items-center gap-2 border-b border-border bg-surface-elevated px-3 py-1.5">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-sm"
                   style={{ backgroundColor: color }}
-                >
-                  <Zap className="w-7 h-7" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-text-primary font-semibold">{name || t('create.name')}</p>
-                    {isPublic && (
-                      <span className="px-1.5 py-0.5 bg-info/20 text-info text-xs rounded-full font-medium">
-                        {t('create.preview.public')}
-                      </span>
-                    )}
-                    {allowPublicEvents && (
-                      <span className="px-1.5 py-0.5 bg-success/20 text-success text-xs rounded-full font-medium">
-                        {t('create.preview.open')}
-                      </span>
-                    )}
-                    {eventMode !== 'both' && (
-                      <span className={`px-1.5 py-0.5 text-xs rounded-full font-medium ${
-                        eventMode === 'click'
-                          ? 'bg-warning/20 text-warning'
-                          : 'bg-primary/20 text-primary'
-                      }`}>
-                        {eventMode === 'click' ? t('create.eventMode.click') : t('create.eventMode.batch')}
-                      </span>
-                    )}
-                  </div>
-                  {description && (
-                    <p className="text-text-muted text-xs truncate">{description}</p>
-                  )}
-                  <p className="text-text-secondary text-sm truncate">0 {t('create.preview.events')}</p>
-                </div>
+                />
+                <span className="flex-1 truncate text-sm font-semibold text-text-primary">
+                  {selectedGroup?.name ?? t('create.groupNone')}
+                </span>
+                <span className="text-xs text-text-secondary">
+                  {t('create.preview.mode', { mode: t(`create.eventMode.${eventMode}`) })}
+                </span>
               </div>
-              {tags.filter((tag) => tag !== 'public').length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-3">
-                  {tags.filter((tag) => tag !== 'public').slice(0, 3).map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 bg-surface-hover text-text-secondary text-xs rounded-full"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                  {tags.filter((tag) => tag !== 'public').length > 3 && (
-                    <span className="px-2 py-0.5 text-text-muted text-xs">
-                      +{tags.filter((tag) => tag !== 'public').length - 3}
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-primary">
+                  {previewSlug}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="h-px w-12"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="font-mono text-sm font-semibold text-text-primary">0</span>
+                <span className="font-mono text-xs text-text-muted">
+                  {t('create.preview.never')}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {isPublic && <Badge variant="info">{t('create.preview.public')}</Badge>}
+              {allowPublicEvents && <Badge variant="success">{t('create.preview.open')}</Badge>}
+              {eventMode !== 'both' && (
+                <Badge variant={eventMode === 'click' ? 'warning' : 'primary'}>
+                  {t(`create.eventMode.${eventMode}`)}
+                </Badge>
               )}
+            </div>
+
+            <p className="text-xs text-text-muted">{t('create.preview.hint')}</p>
+
+            <span className="text-xs uppercase tracking-widest text-text-muted">
+              {t('create.preview.snippetTitle')}
+            </span>
+            <pre className="overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-text-secondary">
+              {snippet}
+            </pre>
+
+            <div className="mt-auto flex items-center gap-2 text-xs text-text-muted">
+              <Zap className="size-3.5" />
+              {t('create.preview.fireHint')}
             </div>
           </div>
         </div>
+      </Modal>
 
-        {/* Footer */}
-        <div className="grid grid-cols-2 gap-4 p-4 border-t border-border bg-surface">
-          <Button variant="ghost" onClick={handleCancel}>{t('create.cancel')}</Button>
-          <Button
-            variant="primary"
-            onClick={handleSubmit}
-            isLoading={isLoading}
-            disabled={!canSubmit}
-          >
-            {t('create.submit')}
-          </Button>
-        </div>
-      </div>
-    </div>
+      <CreateGroupModal
+        isOpen={isCreateGroupModalOpen}
+        onClose={() => setIsCreateGroupModalOpen(false)}
+        onSuccess={(group) => {
+          setGroupId(group.id);
+          setIsCreateGroupModalOpen(false);
+        }}
+      />
+    </>
   );
 };
