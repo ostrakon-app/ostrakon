@@ -109,7 +109,7 @@ requests.post(
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+        <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-text-primary">{t('integrate.snippets.title')}</h2>
             <Button
@@ -122,7 +122,7 @@ requests.post(
             </Button>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-border bg-background">
+          <div className="overflow-hidden rounded-md border border-border bg-background">
             <div className="flex gap-0.5 border-b border-border px-2 py-1.5">
               {LANGUAGES.map((value) => (
                 <button
@@ -147,7 +147,7 @@ requests.post(
           <p className="text-xs text-text-secondary">{t('integrate.snippets.note')}</p>
         </section>
 
-        <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+        <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
           <h2 className="text-sm font-semibold text-text-primary">{t('integrate.identifiers.title')}</h2>
           <dl className="flex flex-col">
             {identifiers.map(({ key, value }) => (
@@ -168,7 +168,7 @@ requests.post(
         </section>
       </div>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-[240px] flex-1">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
@@ -194,7 +194,7 @@ requests.post(
           <select
             value={caseId}
             onChange={(event) => setCaseId(event.target.value as IntegrationCase)}
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {CASES.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -204,7 +204,7 @@ requests.post(
           </select>
         </label>
 
-        <pre className="max-h-[380px] overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 font-mono text-xs leading-relaxed text-text-secondary">
+        <pre className="max-h-[380px] overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-mono text-xs leading-relaxed text-text-secondary">
           {prompt}
         </pre>
       </section>

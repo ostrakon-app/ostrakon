@@ -102,7 +102,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               if (event.key === 'Enter') void handleSubmit();
             }}
             placeholder={t('groups.create.namePlaceholder')}
-            className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+            className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
           />
         </label>
 
@@ -116,10 +116,10 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
           <ColorPicker colors={colorOptions} value={color} onChange={setColor} />
         </div>
 
-        <div className="border-border bg-background flex items-center gap-2.5 rounded-lg border p-3">
+        <div className="border-border bg-background flex items-center gap-2.5 rounded-md border p-3">
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md text-white"
             style={{ backgroundColor: color }}
           >
             {groupIconNode(icon)}

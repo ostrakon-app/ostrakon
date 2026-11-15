@@ -43,7 +43,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               onClick={() => navigate('/')}
               className="flex items-center gap-2 cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-md bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center">
                 <Hash className="w-5 h-5 text-text-primary" />
               </div>
               <span className="font-hero text-xl font-bold text-text-primary">
@@ -97,25 +97,25 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
             <div className="absolute top-full left-0 w-full bg-background border-b border-border p-4 flex flex-col gap-2 md:hidden">
               <button
                 onClick={() => handleNavigation('/dashboard')}
-                className={`p-3 rounded-lg text-left text-base font-medium ${isActive('/dashboard') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
+                className={`p-3 rounded-md text-left text-base font-medium ${isActive('/dashboard') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
               >
                 {t('nav.dashboard')}
               </button>
               <button
                 onClick={() => handleNavigation('/explore')}
-                className={`p-3 rounded-lg text-left text-base font-medium ${isActive('/explore') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
+                className={`p-3 rounded-md text-left text-base font-medium ${isActive('/explore') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
               >
                 {t('nav.explore')}
               </button>
               <button
                 onClick={() => handleNavigation('/docs')}
-                className={`p-3 rounded-lg text-left text-base font-medium ${location.pathname.startsWith('/docs') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
+                className={`p-3 rounded-md text-left text-base font-medium ${location.pathname.startsWith('/docs') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
               >
                 {t('nav.docs')}
               </button>
               <button
                 onClick={() => handleNavigation('/settings')}
-                className={`p-3 rounded-lg text-left text-base font-medium ${location.pathname.startsWith('/settings') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
+                className={`p-3 rounded-md text-left text-base font-medium ${location.pathname.startsWith('/settings') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
               >
                 {t('nav.settings')}
               </button>

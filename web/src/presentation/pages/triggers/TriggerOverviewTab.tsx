@@ -1,4 +1,4 @@
-import { Check, Copy, Hash, Layers, Zap } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
@@ -54,13 +54,11 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
         <KpiCard
           label={t('overview.kpi.allTime')}
           value={isLoading ? '…' : trigger.totalEvents.toLocaleString()}
-          icon={<Zap className="size-4" />}
         />
         <KpiCard
           label={t('overview.kpi.range')}
           value={isLoading ? '…' : totalCount.toLocaleString()}
           sub={t('overview.kpi.rangeSub', { range: timeRange })}
-          icon={<Hash className="size-4" />}
         />
         <KpiCard
           label={t('overview.kpi.maxBatch')}
@@ -70,7 +68,6 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
               : (trigger.maxBatchSize ?? t('overview.kpi.defaultBatch'))
           }
           sub={t(`create.eventMode.${trigger.eventMode}`)}
-          icon={<Layers className="size-4" />}
         />
         <KpiCard
           label={t('overview.kpi.triggerId')}
@@ -91,7 +88,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
         />
       </div>
 
-      <section className="rounded-xl border border-border bg-surface p-4">
+      <section className="rounded-lg border border-border bg-surface p-4">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-text-primary">{t('overview.chart.title')}</h2>

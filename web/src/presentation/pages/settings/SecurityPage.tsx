@@ -45,7 +45,7 @@ export const SecurityPage: React.FC = () => {
           </div>
 
           {newOsp && (
-            <div className="flex flex-col gap-1.5 rounded-lg border border-success p-3">
+            <div className="flex flex-col gap-1.5 rounded-md border border-success p-3">
               <p className="font-medium text-success">{t('settings:security.auth.newPasswordGenerated')}</p>
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-2 font-mono text-sm text-text-primary break-all">

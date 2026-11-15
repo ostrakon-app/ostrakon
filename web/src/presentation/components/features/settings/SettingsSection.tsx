@@ -18,14 +18,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   return (
     <section>
       <h2
-        className={`text-sm font-medium uppercase tracking-wider mb-3 px-1 ${
-          isDanger ? 'text-error' : 'text-text-secondary'
+        className={`text-xs font-medium uppercase tracking-widest mb-3 px-1 ${
+          isDanger ? 'text-error' : 'text-text-muted'
         }`}
       >
         {title}
       </h2>
       <div
-        className={`flex flex-col rounded-xl border p-4 ${
+        className={`flex flex-col rounded-lg border p-4 ${
           isDanger
             ? 'border-error/30 bg-error/5'
             : 'bg-surface border-border'

@@ -79,13 +79,13 @@ export function HeroSection() {
         <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center gap-3">
           <button
             onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
-            className="px-7 py-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95"
+            className="px-7 py-3.5 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95"
           >
             {t('landing.hero.getStarted')}
           </button>
           <button
             onClick={() => navigate('/explore')}
-            className="px-7 py-3.5 rounded-xl border border-border text-text-secondary hover:text-text-primary hover:border-border-hover text-sm font-medium transition-colors"
+            className="px-7 py-3.5 rounded-md border border-border text-text-secondary hover:text-text-primary hover:border-border-hover text-sm font-medium transition-colors"
           >
             {t('landing.hero.explorePublic')}
           </button>

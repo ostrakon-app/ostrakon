@@ -17,7 +17,7 @@ export const Collapsible: React.FC<CollapsibleProps> = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className={`rounded-lg border border-border bg-background ${className}`}>
+    <div className={`rounded-md border border-border bg-background ${className}`}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}

@@ -88,7 +88,7 @@ requests.post(
               key={guide.slug}
               type="button"
               onClick={() => navigate(`/docs/guides/${guide.slug}`)}
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="text-primary [&>svg]:size-4">{guide.icon}</span>
               <span className="min-w-0">
@@ -113,7 +113,7 @@ requests.post(
               key={section.tag}
               type="button"
               onClick={() => navigate(`/docs/api/${encodeURIComponent(section.tag)}`)}
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="text-primary [&>svg]:size-4">{section.icon}</span>
               <span className="min-w-0 flex-1 text-sm font-medium text-text-primary">
@@ -126,9 +126,9 @@ requests.post(
       </section>
 
       {/* Base URL */}
-      <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+      <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
         <h2 className="text-sm font-semibold text-text-primary">{t('overview.baseUrl.title')}</h2>
-        <code className="w-fit rounded-lg bg-background px-2 py-1 font-mono text-sm text-primary">
+        <code className="w-fit rounded-sm bg-background px-2 py-1 font-mono text-sm text-primary">
           {base}
         </code>
       </section>

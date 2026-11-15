@@ -198,7 +198,7 @@ export const GroupDetailsPage: React.FC = () => {
       label: t('groups.details.overview'),
       content: (
         <div className="flex flex-col gap-4">
-          <section className="border-border bg-surface rounded-xl border p-4">
+          <section className="border-border bg-surface rounded-lg border p-4">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-text-primary text-sm font-semibold">
@@ -235,9 +235,9 @@ export const GroupDetailsPage: React.FC = () => {
             </div>
 
             {isLoadingTriggers ? (
-              <Skeleton className="h-40 w-full rounded-xl" />
+              <Skeleton className="h-40 w-full rounded-lg" />
             ) : triggers.length === 0 ? (
-              <div className="border-border bg-surface rounded-xl border border-dashed px-5 py-10">
+              <div className="border-border bg-surface rounded-lg border border-dashed px-5 py-10">
                 <EmptyState title={t('groups.details.noTriggers')} />
               </div>
             ) : (
@@ -260,7 +260,7 @@ export const GroupDetailsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white"
+          className="flex size-9 shrink-0 items-center justify-center rounded-md text-white"
           style={{ backgroundColor: group.color }}
         >
           {groupIconNode(group.icon)}

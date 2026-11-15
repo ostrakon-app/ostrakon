@@ -80,7 +80,7 @@ export const TIME_RANGE_GROUPS = {
 };
 
 // Chart types
-export const CHART_TYPES = ['bar', 'line'] as const;
+export const CHART_TYPES = ['bar', 'line', 'area'] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 
 // Event mode configuration

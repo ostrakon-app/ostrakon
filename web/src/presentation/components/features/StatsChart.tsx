@@ -1,13 +1,14 @@
 import React from 'react';
 import {
-  BarChart,
+  Area,
+  AreaChart,
   Bar,
-  LineChart,
+  BarChart,
   Line,
+  LineChart,
   ResponsiveContainer,
   XAxis,
   Tooltip,
-  CartesianGrid,
 } from 'recharts';
 import { ChartType } from '@/shared/constants/config';
 
@@ -33,6 +34,8 @@ export const StatsChart: React.FC<StatsChartProps> = ({
   formatBucket,
   formatDate,
 }) => {
+  const color = strokeColor || 'var(--color-primary)';
+
   const tooltipStyle = {
     backgroundColor: 'var(--color-surface)',
     borderColor: 'var(--color-border)',
@@ -51,7 +54,7 @@ export const StatsChart: React.FC<StatsChartProps> = ({
     dataKey: 'bucket',
     axisLine: false,
     tickLine: false,
-    tick: { fill: 'var(--color-text-muted)', fontSize: 10 },
+    tick: { fill: 'var(--color-text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' },
     dy: 10,
     tickFormatter: formatBucket,
   };
@@ -61,12 +64,6 @@ export const StatsChart: React.FC<StatsChartProps> = ({
     contentStyle: tooltipStyle,
     itemStyle,
     labelFormatter: (label: string) => formatDate(label),
-  };
-
-  const gridProps = {
-    strokeDasharray: '3 3',
-    stroke: 'rgba(255,255,255,0.05)',
-    vertical: false,
   };
 
   return (
@@ -79,27 +76,41 @@ export const StatsChart: React.FC<StatsChartProps> = ({
       <ResponsiveContainer width="100%" height="100%">
         {chartType === 'bar' ? (
           <BarChart {...commonProps}>
-            <CartesianGrid {...gridProps} />
             <XAxis {...xAxisProps} />
             <Tooltip {...tooltipProps} />
             <Bar
               dataKey="count"
-              fill={strokeColor || 'var(--color-primary)'}
-              radius={[4, 4, 0, 0]}
+              fill={color}
+              radius={[2, 2, 0, 0]}
               animationDuration={500}
             />
           </BarChart>
+        ) : chartType === 'area' ? (
+          <AreaChart {...commonProps}>
+            <XAxis {...xAxisProps} />
+            <Tooltip {...tooltipProps} />
+            <Area
+              type="monotone"
+              dataKey="count"
+              stroke={color}
+              strokeWidth={2}
+              fill={color}
+              fillOpacity={0.15}
+              dot={data.length < 2 ? { r: 2 } : false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
+              animationDuration={500}
+            />
+          </AreaChart>
         ) : (
           <LineChart {...commonProps}>
-            <CartesianGrid {...gridProps} />
             <XAxis {...xAxisProps} />
             <Tooltip {...tooltipProps} />
             <Line
               type="monotone"
               dataKey="count"
-              stroke={strokeColor || 'var(--color-primary)'}
+              stroke={color}
               strokeWidth={2}
-              dot={{ fill: strokeColor || 'var(--color-primary)', strokeWidth: 0, r: 3 }}
+              dot={{ fill: color, strokeWidth: 0, r: 3 }}
               activeDot={{ r: 5, strokeWidth: 0 }}
               animationDuration={500}
             />

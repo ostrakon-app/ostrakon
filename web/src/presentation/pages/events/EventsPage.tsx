@@ -258,13 +258,13 @@ export const EventsPage: React.FC = () => {
       {failedTriggerIds.length > 0 && (
         <div
           role="status"
-          className="border-warning/40 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-xs"
+          className="border-warning/40 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs"
         >
           {t('errors.partial', { count: failedTriggerIds.length })}
         </div>
       )}
 
-      <section className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-3">
+      <section className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-center gap-2">
           <label
             htmlFor="events-trigger-scope"
@@ -276,7 +276,7 @@ export const EventsPage: React.FC = () => {
             id="events-trigger-scope"
             value={triggerId ?? ''}
             onChange={(event) => setTriggerId(event.target.value || null)}
-            className="border-border bg-background text-text-primary focus-visible:ring-primary max-w-[220px] rounded-lg border px-2 py-1.5 text-xs outline-none focus-visible:ring-2"
+            className="border-border bg-background text-text-primary focus-visible:ring-primary max-w-[220px] rounded-md border px-2 py-1.5 text-xs outline-none focus-visible:ring-2"
           >
             <option value="">{t('filters.allTriggers')}</option>
             {triggers.map((trigger) => (
@@ -286,7 +286,7 @@ export const EventsPage: React.FC = () => {
             ))}
           </select>
 
-          <div className="border-border bg-background flex min-w-[260px] flex-1 items-center overflow-hidden rounded-lg border">
+          <div className="border-border bg-background flex min-w-[260px] flex-1 items-center overflow-hidden rounded-md border">
             <label
               htmlFor="events-json-filter"
               className="border-border text-text-muted border-r px-2.5 py-1.5 font-mono text-xs"

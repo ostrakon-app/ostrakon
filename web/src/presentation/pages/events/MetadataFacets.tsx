@@ -49,7 +49,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   return (
     <aside
       aria-label={t('schema.title')}
-      className="border-border bg-surface flex w-full flex-none flex-col gap-3 rounded-xl border p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-56 lg:overflow-y-auto"
+      className="border-border bg-surface flex w-full flex-none flex-col gap-3 rounded-lg border p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-56 lg:overflow-y-auto"
     >
       <div className="flex flex-col gap-0.5">
         <h2 className="text-text-muted text-xs font-medium tracking-widest uppercase">

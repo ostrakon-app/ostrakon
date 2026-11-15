@@ -73,7 +73,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
   };
 
   return (
-    <div className="border-border bg-surface flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border">
+    <div className="border-border bg-surface flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>

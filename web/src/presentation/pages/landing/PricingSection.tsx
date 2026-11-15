@@ -65,7 +65,7 @@ export function PricingSection() {
             <motion.div
               key={i}
               variants={cardVariants}
-              className={`flex flex-col p-6 rounded-2xl border relative transition-colors duration-300 ${
+              className={`flex flex-col p-6 rounded-lg border relative transition-colors duration-300 ${
                 isHighlighted
                   ? 'bg-primary/10 border-primary scale-105'
                   : 'bg-surface border-border hover:border-border-strong'

@@ -35,7 +35,7 @@ export const ConfirmModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
-      <div className="flex flex-col w-full sm:max-w-md mx-auto bg-surface rounded-t-xl sm:rounded-xl border border-border overflow-hidden">
+      <div className="flex flex-col w-full sm:max-w-md mx-auto bg-surface-elevated rounded-t-xl sm:rounded-xl border border-border-strong overflow-hidden">
         {/* Content */}
         <div className="p-6 space-y-4">
           <div className={`flex items-center justify-center size-14 mx-auto rounded-full ${variant.iconBg} ${variant.iconColor}`}>

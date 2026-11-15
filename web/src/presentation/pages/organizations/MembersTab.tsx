@@ -97,7 +97,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
         <select
           value={member.role}
           onChange={(event) => void handleRoleChange(member, event.target.value as TenantRole)}
-          className="rounded-lg border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {roleOptions(member).map((option) => (
             <option key={option} value={option}>
@@ -114,7 +114,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
             onClick={() => setMemberToRemove(member)}
             aria-label={t('members.removeTitle')}
             title={t('members.removeTitle')}
-            className="rounded-lg p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-sm p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
           >
             <UserMinus className="h-4 w-4" />
           </button>

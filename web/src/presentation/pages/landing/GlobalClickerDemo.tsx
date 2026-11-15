@@ -45,7 +45,7 @@ export function GlobalClickerDemo() {
   }, [feed.length]);
 
   return (
-    <div className="rounded-2xl border border-border/50 bg-surface/60 backdrop-blur-md p-6 w-full">
+    <div className="rounded-lg border border-border/50 bg-surface/60 backdrop-blur-md p-6 w-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2">
@@ -79,7 +79,7 @@ export function GlobalClickerDemo() {
       <button
         onClick={() => increment()}
         disabled={isPending || isLoading}
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
       >
         {isPending ? (
           <Loader2 className="w-4 h-4 animate-spin" />

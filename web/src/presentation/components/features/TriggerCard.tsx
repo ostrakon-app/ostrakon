@@ -36,7 +36,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={(e) => e.key === 'Enter' && handleClick()}
-      className="flex flex-col gap-4 rounded-xl p-4 bg-surface border border-border hover:border-border-hover hover:bg-surface-hover transition-colors cursor-pointer h-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex flex-col gap-4 rounded-lg p-4 bg-surface border border-border hover:border-border-hover hover:bg-surface-hover transition-colors cursor-pointer h-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="font-semibold text-text-primary text-base leading-snug truncate flex-1">

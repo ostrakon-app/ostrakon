@@ -27,7 +27,7 @@ export const ApiReferencePage: React.FC = () => {
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-80" />
         {Array.from({ length: 5 }).map((_, index) => (
-          <Skeleton key={index} className="h-12 w-full rounded-lg" />
+          <Skeleton key={index} className="h-12 w-full rounded-md" />
         ))}
       </div>
     );

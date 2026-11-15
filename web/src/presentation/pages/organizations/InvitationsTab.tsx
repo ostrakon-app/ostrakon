@@ -111,7 +111,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
             onClick={() => setInvitationToRevoke(invitation)}
             aria-label={t('invitations.revoke')}
             title={t('invitations.revoke')}
-            className="rounded-lg p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-sm p-1.5 text-text-secondary outline-none transition-colors hover:bg-error/10 hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -122,13 +122,13 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-text-secondary">{t('invitations.role')}</span>
           <select
             value={role}
             onChange={(event) => setRole(event.target.value as TenantRole)}
-            className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {assignableRoles(callerRole).map((option) => (
               <option key={option} value={option}>
@@ -139,7 +139,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
           <select
             value={expiry}
             onChange={(event) => setExpiry(event.target.value)}
-            className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <option value="1">{t('invitations.expiryOptions.1day')}</option>
             <option value="7">{t('invitations.expiryOptions.7days')}</option>
@@ -157,7 +157,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
         </div>
 
         {fresh && (
-          <div className="flex flex-col gap-2 rounded-lg border border-primary bg-background p-3">
+          <div className="flex flex-col gap-2 rounded-md border border-primary bg-background p-3">
             <div className="flex items-center gap-2">
               <Link2 className="h-4 w-4 text-primary" />
               <span className="flex-1 font-medium text-text-primary">{t('invitations.createdTitle')}</span>
@@ -179,7 +179,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
       {isLoading ? (
         <p className="py-8 text-center text-text-muted">{t('loading')}</p>
       ) : invitations.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface px-6 py-10 text-center text-text-secondary">
+        <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center text-text-secondary">
           {t('invitations.empty')}
         </div>
       ) : (

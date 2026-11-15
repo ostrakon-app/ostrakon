@@ -47,7 +47,7 @@ export const TriggerGroupSelector: React.FC<TriggerGroupSelectorProps> = ({
         </p>
         <div className="relative">
           <select
-            className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base appearance-none cursor-pointer disabled:opacity-50"
+            className="flex w-full rounded-md text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base appearance-none cursor-pointer disabled:opacity-50"
             value={currentGroupId ?? ''}
             onChange={handleChange}
             disabled={isLoading || updateMutation.isPending}

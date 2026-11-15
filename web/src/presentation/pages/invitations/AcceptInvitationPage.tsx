@@ -104,7 +104,7 @@ const TriggerInvitationCard: React.FC<{ token: string }> = ({ token }) => {
           <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invitation.title')}</h1>
           <p className="text-text-secondary">{t('invitation.description')}</p>
         </div>
-        <div className="rounded-xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="mb-1 text-xs text-text-muted">{t('invitation.invitationToken')}</p>
           <p className="truncate font-mono text-sm text-text-primary">{token}</p>
         </div>
@@ -282,9 +282,9 @@ export const AcceptInvitationPage: React.FC = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-4">
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
           <div className="flex flex-col items-center gap-3 px-6 py-6 text-center">
-            <div className="flex size-14 items-center justify-center rounded-xl bg-primary text-primary-fg">
+            <div className="flex size-14 items-center justify-center rounded-lg bg-primary text-primary-fg">
               <Building2 className="h-7 w-7" />
             </div>
             <div>

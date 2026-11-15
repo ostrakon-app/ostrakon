@@ -28,7 +28,7 @@ export const DateFormatPage: React.FC = () => {
               type="button"
               onClick={() => setDateFormat(option.id)}
               aria-pressed={selected}
-              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+              className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
                 selected ? 'border-primary bg-primary/10' : 'border-border hover:border-border-hover'
               }`}
             >

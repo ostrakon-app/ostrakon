@@ -184,7 +184,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
               onChange={(e) => setKeyName(e.target.value)}
               placeholder={t('settings:apiKeys.create.namePlaceholder')}
               autoFocus
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
             />
           </label>
 
@@ -205,7 +205,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-background p-1">
+            <div className="flex flex-wrap gap-1 rounded-md border border-border bg-background p-1">
               {API_KEY_RESOURCES.map((r) => {
                 const selected = r.id === resource;
                 const count =
@@ -218,7 +218,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     type="button"
                     onClick={() => handleResourceChange(r.id)}
                     aria-pressed={selected}
-                    className={`flex min-w-24 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                    className={`flex min-w-24 flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-sm font-medium transition-colors ${
                       selected ? 'bg-primary text-text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                     }`}
                   >
@@ -240,13 +240,13 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
 
             {resource === 'trigger' && (
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex gap-0.5 rounded-lg border border-border bg-background p-0.5">
+                <div className="flex gap-0.5 rounded-md border border-border bg-background p-0.5">
                   {(['all', 'specific'] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setTriggerTarget(mode)}
-                      className={`rounded-md px-3 py-1 text-sm font-medium transition-colors ${
+                      className={`rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
                         triggerTarget === mode ? 'bg-primary text-text-primary' : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
@@ -259,7 +259,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     value={triggerId ?? ''}
                     onChange={(e) => setTriggerId(e.target.value || undefined)}
                     disabled={isLoadingTriggers}
-                    className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
+                    className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
                   >
                     <option value="" disabled>
                       {t('settings:apiKeys.target.selectTrigger')}
@@ -288,7 +288,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                       setTenantId(e.target.value);
                     }
                   }}
-                  className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
+                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
                 >
                   <option value="*">{t('settings:apiKeys.target.allTenants')}</option>
                   {tenants.map((tenant) => (
@@ -318,7 +318,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                         role="checkbox"
                         aria-checked={selected}
                         onClick={() => toggleAction(section.resource, option.action)}
-                        className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
+                        className={`flex items-start gap-2.5 rounded-md border p-2.5 text-left transition-colors ${
                           selected ? 'border-primary' : 'border-border hover:border-border-hover'
                         }`}
                       >
@@ -396,7 +396,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
               ))}
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-background px-3 py-2.5">
+            <div className="flex items-center gap-2 rounded-md border border-border-strong bg-background px-3 py-2.5">
               <span className="min-w-0 flex-1 select-all font-mono text-sm text-text-primary break-all">
                 {createdKey.key}
               </span>
@@ -405,7 +405,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
               </Button>
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-lg border border-warning p-3">
+            <div className="flex items-start gap-2.5 rounded-md border border-warning p-3">
               <AlertTriangle className="mt-0.5 size-4 flex-none text-warning" />
               <div className="flex flex-col gap-0.5">
                 <span className="font-semibold text-text-primary">{t('settings:apiKeys.reveal.warning')}</span>

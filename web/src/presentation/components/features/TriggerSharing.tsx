@@ -111,7 +111,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
         {t('sharing.title')}
       </h2>
 
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-4">
+      <div className="rounded-lg border border-border bg-surface p-4 space-y-4">
         {/* Create Invitation Button */}
         <Button
           variant="secondary"
@@ -129,7 +129,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
               {activeInvitations.map((invitation) => (
                 <div
                   key={invitation.id}
-                  className="flex items-center justify-between p-3 bg-surface-hover rounded-lg"
+                  className="flex items-center justify-between p-3 bg-surface-hover rounded-md"
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-text-primary text-sm font-medium truncate">
@@ -142,13 +142,13 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleCopyInviteLink(invitation)}
-                      className="p-2 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover"
+                      className="p-2 text-text-secondary hover:text-text-primary rounded-sm hover:bg-surface-hover"
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteInvitation(invitation)}
-                      className="p-2 text-error hover:text-error/80 rounded-lg hover:bg-error/10"
+                      className="p-2 text-error hover:text-error/80 rounded-sm hover:bg-error/10"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -169,7 +169,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
               {accessList.map((access) => (
                 <div
                   key={access.id}
-                  className="flex items-center justify-between p-3 bg-surface-hover rounded-lg"
+                  className="flex items-center justify-between p-3 bg-surface-hover rounded-md"
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-text-primary text-sm font-medium truncate">
@@ -181,7 +181,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
                   </div>
                   <button
                     onClick={() => handleRevokeAccess(access)}
-                    className="p-2 text-error hover:text-error/80 rounded-lg hover:bg-error/10"
+                    className="p-2 text-error hover:text-error/80 rounded-sm hover:bg-error/10"
                   >
                     <UserMinus className="w-4 h-4" />
                   </button>
@@ -205,7 +205,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
               {usedInvitations.map((invitation) => (
                 <div
                   key={invitation.id}
-                  className="flex items-center justify-between p-2 bg-surface-hover rounded-lg opacity-50"
+                  className="flex items-center justify-between p-2 bg-surface-hover rounded-md opacity-50"
                 >
                   <div>
                     <p className="text-text-secondary text-xs">
@@ -229,13 +229,13 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
       {/* Create Invitation Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-surface rounded-xl border border-border">
+          <div className="w-full max-w-md bg-surface-elevated rounded-xl border border-border-strong">
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-border">
               <h3 className="text-text-primary text-lg font-bold">{t('sharing.modal.title')}</h3>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="p-2 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-hover"
+                className="p-2 text-text-secondary hover:text-text-primary rounded-sm hover:bg-surface-hover"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -250,7 +250,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
                   {SHARING_PERMISSIONS.map(({ key, labelKey, descriptionKey, isDangerous }) => (
                     <label
                       key={key}
-                      className="flex items-start gap-3 p-3 bg-surface-hover rounded-lg cursor-pointer hover:bg-surface-hover/80"
+                      className="flex items-start gap-3 p-3 bg-surface-hover rounded-md cursor-pointer hover:bg-surface-hover/80"
                     >
                       <input
                         type="checkbox"
@@ -269,7 +269,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
                   ))}
                 </div>
                 {selectedPermissions.some(p => SHARING_PERMISSIONS.find(opt => opt.key === p)?.isDangerous) && (
-                  <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 mt-3">
+                  <div className="bg-warning/10 border border-warning/20 rounded-md p-3 mt-3">
                     <p className="text-warning text-xs">
                       <span className="font-bold">{t('sharing.modal.warning')}</span> {t('sharing.modal.warningMessage')}
                     </p>
@@ -286,7 +286,7 @@ export const TriggerSharing: React.FC<TriggerSharingProps> = ({ triggerId }) => 
                       key={value}
                       type="button"
                       onClick={() => setExpirationHours(value)}
-                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-medium transition-colors ${
+                      className={`flex-1 py-2 px-3 rounded-md text-xs font-medium transition-colors ${
                         expirationHours === value
                           ? 'bg-primary text-text-primary'
                           : 'bg-surface-hover text-text-secondary hover:bg-surface-hover/80'

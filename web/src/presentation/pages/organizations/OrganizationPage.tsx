@@ -68,7 +68,7 @@ export const OrganizationPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-primary font-mono text-lg font-semibold text-primary-fg">
+        <span className="flex size-10 flex-none items-center justify-center rounded-lg bg-primary font-mono text-lg font-semibold text-primary-fg">
           {initialOf(tenant.name)}
         </span>
         <div className="min-w-[220px] flex-1">

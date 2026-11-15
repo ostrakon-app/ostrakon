@@ -115,7 +115,7 @@ export const CreateTriggerModal: React.FC = () => {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder={t('create.namePlaceholder')}
-                className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
               />
             </label>
 
@@ -127,7 +127,7 @@ export const CreateTriggerModal: React.FC = () => {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder={t('create.descriptionPlaceholder')}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
               />
             </label>
 
@@ -136,7 +136,7 @@ export const CreateTriggerModal: React.FC = () => {
                 {t('create.tags')}{' '}
                 <span className="font-normal text-text-muted">{t('create.optional')}</span>
               </span>
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5">
                 {tags
                   .filter((tag) => tag !== 'public')
                   .map((tag) => (
@@ -235,7 +235,7 @@ export const CreateTriggerModal: React.FC = () => {
                     type="button"
                     aria-pressed={eventMode === mode.value}
                     onClick={() => setEventMode(mode.value)}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                       eventMode === mode.value
                         ? 'border-primary bg-primary/10 text-primary'
                         : 'border-border bg-background text-text-secondary hover:border-border-hover'
@@ -263,7 +263,7 @@ export const CreateTriggerModal: React.FC = () => {
                   value={maxBatchSize}
                   onChange={(event) => setMaxBatchSize(event.target.value)}
                   placeholder={t('create.eventMode.maxBatchSizePlaceholder')}
-                  className={`w-40 rounded-lg border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 ${
+                  className={`w-40 rounded-md border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 ${
                     isMaxBatchSizeValid
                       ? 'border-border focus-visible:ring-primary'
                       : 'border-error focus-visible:ring-error'
@@ -303,7 +303,7 @@ export const CreateTriggerModal: React.FC = () => {
             )}
           </div>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4">
             <span className="text-xs uppercase tracking-widest text-text-muted">
               {t('create.preview.title')}
             </span>
@@ -353,7 +353,7 @@ export const CreateTriggerModal: React.FC = () => {
             <span className="text-xs uppercase tracking-widest text-text-muted">
               {t('create.preview.snippetTitle')}
             </span>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-text-secondary">
+            <pre className="overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-text-secondary">
               {snippet}
             </pre>
 

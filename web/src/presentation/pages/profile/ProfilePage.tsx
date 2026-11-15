@@ -46,7 +46,7 @@ export const ProfilePage: React.FC = () => {
         {/* User Settings */}
         <section>
           <h2 className="text-sm font-medium uppercase tracking-wider text-text-secondary mb-3 px-1">{t('account.title')}</h2>
-          <div className="flex flex-col rounded-xl bg-surface border border-border p-4">
+          <div className="flex flex-col rounded-lg bg-surface border border-border p-4">
             <div className="flex w-full flex-col gap-1">
               <p className="text-text-primary text-lg font-bold">{t('account.identity.title')}</p>
               <p className="text-text-secondary text-sm">{t('account.description')}</p>
@@ -75,7 +75,7 @@ export const ProfilePage: React.FC = () => {
         {/* API Keys */}
         <section>
           <h2 className="text-sm font-medium uppercase tracking-wider text-text-secondary mb-3 px-1">{t('apiKeys.management.title')}</h2>
-          <div className="flex flex-col rounded-xl bg-surface border border-border overflow-hidden">
+          <div className="flex flex-col rounded-lg bg-surface border border-border overflow-hidden">
             <div className="p-4 border-b border-border">
               <p className="text-text-primary text-lg font-bold">{t('apiKeys.title')}</p>
               <p className="text-text-secondary text-sm mt-1">{t('apiKeys.description')}</p>
@@ -93,7 +93,7 @@ export const ProfilePage: React.FC = () => {
               {!isLoadingKeys && apiKeys.map(key => (
                 <div key={key.id} className="flex items-center gap-4 px-4 py-3 justify-between border-b border-border last:border-0">
                   <div className="flex items-center gap-4 overflow-hidden">
-                    <div className="text-text-primary flex items-center justify-center rounded-lg bg-surface-hover shrink-0 size-10">
+                    <div className="text-text-primary flex items-center justify-center rounded-md bg-surface-hover shrink-0 size-10">
                       <KeyRound className="w-6 h-6" />
                     </div>
                     <div className="flex flex-col justify-center overflow-hidden">
@@ -141,7 +141,7 @@ export const ProfilePage: React.FC = () => {
         {/* Danger Zone */}
         <section>
           <h2 className="text-sm font-medium uppercase tracking-wider text-error mb-3 px-1">{t('dangerZone.title')}</h2>
-          <div className="flex flex-col rounded-xl border border-error/30 bg-error/5 p-4">
+          <div className="flex flex-col rounded-lg border border-error/30 bg-error/5 p-4">
             <p className="text-text-primary text-lg font-bold">{t('dangerZone.deleteAccount.title')}</p>
             <p className="text-error/80 text-sm mt-1 mb-4">{t('dangerZone.deleteAccount.description')}</p>
             <Button variant="danger">{t('dangerZone.deleteAccount.deleteButton')}</Button>

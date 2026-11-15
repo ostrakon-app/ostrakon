@@ -60,7 +60,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   };
 
   return (
-    <div className={`overflow-x-auto rounded-xl border border-border bg-surface ${className}`}>
+    <div className={`overflow-x-auto rounded-lg border border-border bg-surface ${className}`}>
       <table className="w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="border-b border-border">

@@ -137,7 +137,7 @@ const QuotaRow: React.FC<QuotaRowProps> = ({ label, field, current, limit, onCha
         onChange={(event) =>
           onChange(event.target.value ? parseInt(event.target.value, 10) : undefined)
         }
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
       />
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-text-secondary">{t('settings.quota.used', { current })}</span>
@@ -385,7 +385,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                 key={section.id}
                 type="button"
                 onClick={() => scrollTo(section.id)}
-                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary ${
                   danger ? 'text-error' : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
@@ -406,7 +406,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder={t('settings.namePlaceholder')}
-                    className="rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </label>
 
@@ -416,7 +416,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     <span className="font-normal text-text-muted">{t('settings.general.slugHint')}</span>
                   </span>
                   <div
-                    className={`flex items-center overflow-hidden rounded-lg border bg-background ${
+                    className={`flex items-center overflow-hidden rounded-md border bg-background ${
                       slugError ? 'border-error' : 'border-border'
                     }`}
                   >
@@ -454,7 +454,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     placeholder={t('settings.descriptionPlaceholder')}
-                    className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </label>
 
@@ -463,7 +463,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     {t('settings.tags')}{' '}
                     <span className="font-normal text-text-muted">{t('settings.general.tagsHint')}</span>
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5">
                     {tags
                       .filter((tag) => tag !== 'public')
                       .map((tag) => (
@@ -509,7 +509,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                       value={maxBatchSize}
                       onChange={(event) => setMaxBatchSize(event.target.value)}
                       placeholder={t('settings.eventMode.maxBatchSizePlaceholder')}
-                      className={`w-40 rounded-lg border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 ${
+                      className={`w-40 rounded-md border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 ${
                         isMaxBatchSizeValid
                           ? 'border-border focus-visible:ring-primary'
                           : 'border-error focus-visible:ring-error'
@@ -583,7 +583,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                 </div>
 
                 {isPublic && (
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-background p-3">
+                  <div className="flex items-center gap-3 rounded-md border border-border bg-background p-3">
                     <div className="flex-1">
                       <p className="text-sm font-medium text-text-primary">
                         {t('settings.visibility.allowPublicEvents')}
@@ -597,7 +597,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                 )}
 
                 {allowPublicEvents && (
-                  <div className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3">
+                  <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
                     <div>
                       <p className="text-sm font-medium text-text-primary">
                         {t('settings.quota.title')}
@@ -636,7 +636,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                       type="button"
                       aria-pressed={eventMode === mode.value}
                       onClick={() => setEventMode(mode.value)}
-                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                      className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                         eventMode === mode.value
                           ? 'border-primary bg-primary/10 text-primary'
                           : 'border-border bg-background text-text-secondary hover:border-border-hover'
@@ -661,7 +661,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     onChange={(event) => setAccessAccountId(event.target.value)}
                     aria-label={t('settings.access.accountId')}
                     placeholder={t('settings.access.accountId')}
-                    className="min-w-[180px] flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                    className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
                   />
                   <PermissionChips
                     selected={accessPermissions}
@@ -744,7 +744,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                     value={invitationExpiration}
                     onChange={(event) => setInvitationExpiration(Number(event.target.value))}
                     aria-label={t('settings.invitations.expirationLabel')}
-                    className="rounded-lg border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-md border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     {EXPIRATION_OPTIONS.map((option) => (
                       <option key={option.hours} value={option.hours}>
@@ -764,7 +764,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                 </div>
 
                 {freshInvitation && (
-                  <div className="flex flex-col gap-2 rounded-lg border border-primary bg-background p-3">
+                  <div className="flex flex-col gap-2 rounded-md border border-primary bg-background p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link2 className="size-4 text-primary" />
                       <span className="flex-1 text-sm font-semibold text-text-primary">
@@ -885,14 +885,14 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                   <span className="text-sm text-text-secondary">
                     {t('settings.ownership.transferTo')}
                   </span>
-                  <div className="flex gap-0.5 rounded-lg border border-border bg-background p-0.5">
+                  <div className="flex gap-0.5 rounded-md border border-border bg-background p-0.5">
                     {(['tenant', 'account'] as const).map((type) => (
                       <button
                         key={type}
                         type="button"
                         aria-pressed={transferType === type}
                         onClick={() => setTransferType(type)}
-                        className={`rounded-md px-2.5 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+                        className={`rounded-sm px-2.5 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                           transferType === type
                             ? 'bg-primary text-primary-fg'
                             : 'text-text-secondary hover:text-text-primary'
@@ -908,7 +908,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                       value={transferTenantId}
                       onChange={(event) => setTransferTenantId(event.target.value)}
                       aria-label={t('settings.ownership.selectTenant')}
-                      className="min-w-[180px] rounded-lg border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="min-w-[180px] rounded-md border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <option value="">{t('settings.ownership.selectTenant')}</option>
                       {tenants.map((tenant) => (
@@ -923,7 +923,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({ trigger 
                       onChange={(event) => setTransferAccountId(event.target.value)}
                       aria-label={t('settings.ownership.accountId')}
                       placeholder={t('settings.ownership.accountId')}
-                      className="min-w-[180px] flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   )}
 

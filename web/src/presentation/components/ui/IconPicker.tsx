@@ -30,7 +30,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({ icons, value, onChange, 
             aria-label={item.label}
             title={item.label}
             onClick={() => onChange(item.value)}
-            className={`flex size-8 items-center justify-center rounded-lg border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`flex size-8 items-center justify-center rounded-sm border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
               selected
                 ? 'border-primary bg-primary/10 text-primary'
                 : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'

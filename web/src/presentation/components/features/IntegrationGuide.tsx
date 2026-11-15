@@ -100,7 +100,7 @@ async with httpx.AsyncClient() as client:
       <h2 className="text-sm font-medium uppercase tracking-wider text-text-secondary mb-3 px-1">
         {t('details.sections.integration')}
       </h2>
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-4">
+      <div className="rounded-lg border border-border bg-surface p-4 space-y-4">
         <p className="text-text-muted text-sm">{t('details.integration.title')}</p>
 
         {/* Tabs */}

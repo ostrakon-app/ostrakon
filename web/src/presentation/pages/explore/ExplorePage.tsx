@@ -113,7 +113,7 @@ export const ExplorePage: React.FC = () => {
           <div className="relative">
             <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
             <input
-              className="w-full rounded-lg border border-border bg-surface py-3 pl-10 pr-4 text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-2 focus:ring-primary outline-none"
+              className="w-full rounded-md border border-border bg-surface py-3 pl-10 pr-4 text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-2 focus:ring-primary outline-none"
               placeholder={t('explore.searchPlaceholder')}
               type="text"
               value={searchQuery}
@@ -123,7 +123,7 @@ export const ExplorePage: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex flex-1 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
                 showFilters
                   ? 'border-primary bg-primary/10 text-primary'
                   : 'border-border bg-surface text-text-primary hover:bg-surface-hover'
@@ -137,7 +137,7 @@ export const ExplorePage: React.FC = () => {
                 </span>
               )}
             </button>
-            <div className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text-secondary">
+            <div className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text-secondary">
               <Users className="w-5 h-5" />
               <span>{t('explore.triggerCount', { count: total })}</span>
             </div>
@@ -151,7 +151,7 @@ export const ExplorePage: React.FC = () => {
                   {t('explore.filterByTags')}
                 </label>
                 <input
-                  className="w-full rounded-lg border border-border bg-background py-2 px-3 text-text-primary placeholder:text-text-muted text-sm focus:border-primary focus:ring-2 focus:ring-primary outline-none"
+                  className="w-full rounded-md border border-border bg-background py-2 px-3 text-text-primary placeholder:text-text-muted text-sm focus:border-primary focus:ring-2 focus:ring-primary outline-none"
                   placeholder={t('explore.tagPlaceholder')}
                   type="text"
                   value={tagFilter}
@@ -179,7 +179,7 @@ export const ExplorePage: React.FC = () => {
                     <button
                       key={range}
                       onClick={() => setTimeRange(range)}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                      className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                         timeRange === range
                           ? 'bg-primary text-text-primary'
                           : 'bg-surface-hover text-text-secondary hover:text-text-primary hover:bg-surface-hover/80'
@@ -199,7 +199,7 @@ export const ExplorePage: React.FC = () => {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="w-full rounded-lg border border-border bg-background py-2 px-3 text-text-primary text-sm focus:border-primary focus:ring-primary outline-none"
+                  className="w-full rounded-md border border-border bg-background py-2 px-3 text-text-primary text-sm focus:border-primary focus:ring-primary outline-none"
                 >
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>

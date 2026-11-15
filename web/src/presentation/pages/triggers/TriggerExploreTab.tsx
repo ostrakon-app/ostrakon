@@ -254,7 +254,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
@@ -271,7 +271,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 <select
                   value={activeDimension}
                   onChange={(event) => handleDimensionChange(event.target.value)}
-                  className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {dimensions.map((key) => (
                     <option key={key} value={key}>
@@ -292,7 +292,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 onChange={(event) =>
                   handleVisualizationChange(event.target.value as ExploreVisualization)
                 }
-                className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {VISUALIZATIONS.map((value) => (
                   <option key={value} value={value}>
@@ -332,7 +332,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="rounded-lg border border-border bg-surface p-4">
         {!isLoading && events.length === 0 ? (
           <EmptyState
             title={t('explore.emptyTitle')}
@@ -348,7 +348,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         )}
       </div>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text-primary">{t('explore.panes.title')}</h2>
           {panes && panes.length > 0 && (
@@ -447,7 +447,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               placeholder={t('explore.panes.namePlaceholder')}
               maxLength={100}
               autoFocus
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
             />
           </label>
           {!isEditing && (

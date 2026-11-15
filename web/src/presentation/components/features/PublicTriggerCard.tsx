@@ -15,9 +15,9 @@ export const PublicTriggerCard: React.FC<PublicTriggerCardProps> = ({ trigger })
   const { t } = useTranslation('common');
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl p-4 bg-surface border border-border hover:border-border-hover transition-colors h-full">
+    <div className="flex flex-col gap-4 rounded-lg p-4 bg-surface border border-border hover:border-border-hover transition-colors h-full">
       <div className="flex items-center gap-3">
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${trigger.bgClass} ${trigger.colorClass}`}>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${trigger.bgClass} ${trigger.colorClass}`}>
           <Zap className="w-4 h-4" />
         </div>
         <div className="flex-1 min-w-0">

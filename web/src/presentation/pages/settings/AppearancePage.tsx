@@ -19,7 +19,7 @@ const ThemeCard: React.FC<ThemeCardProps> = ({ theme, isSelected, onSelect }) =>
       type="button"
       onClick={onSelect}
       aria-pressed={isSelected}
-      className={`flex w-48 flex-col gap-2 rounded-lg border p-2.5 text-left transition-colors ${
+      className={`flex w-48 flex-col gap-2 rounded-md border p-2.5 text-left transition-colors ${
         isSelected ? 'border-primary' : 'border-border hover:border-border-hover'
       }`}
     >
@@ -89,7 +89,7 @@ export const AppearancePage: React.FC = () => {
                 type="button"
                 onClick={() => setLanguage(lang.code)}
                 aria-pressed={selected}
-                className={`flex w-48 items-center gap-2.5 rounded-lg border p-3 text-left transition-colors ${
+                className={`flex w-48 items-center gap-2.5 rounded-md border p-3 text-left transition-colors ${
                   selected ? 'border-primary' : 'border-border hover:border-border-hover'
                 }`}
               >

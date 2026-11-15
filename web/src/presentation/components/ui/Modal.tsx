@@ -31,11 +31,11 @@ export const Modal: React.FC<ModalProps> = ({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-background/70" />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface outline-none ${className}`}
+          className={`fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-strong bg-surface-elevated outline-none ${className}`}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-border px-[18px] py-3.5">
             <div className="min-w-0">
-              <Dialog.Title className="text-lg font-semibold text-text-primary">{title}</Dialog.Title>
+              <Dialog.Title className="text-lg font-bold text-text-primary">{title}</Dialog.Title>
               {description && (
                 <Dialog.Description className="mt-1 text-sm text-text-secondary">
                   {description}
@@ -45,15 +45,15 @@ export const Modal: React.FC<ModalProps> = ({
             {!hideCloseButton && (
               <Dialog.Close
                 aria-label={t('actions.close')}
-                className="rounded-lg p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-sm p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <X className="h-5 w-5" />
               </Dialog.Close>
             )}
           </div>
-          <div className="px-6 py-4">{children}</div>
+          <div className="p-[18px]">{children}</div>
           {footer && (
-            <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4">
+            <div className="flex items-center justify-end gap-2 border-t border-border px-[18px] py-3">
               {footer}
             </div>
           )}

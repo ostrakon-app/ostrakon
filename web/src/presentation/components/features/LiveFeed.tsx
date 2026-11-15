@@ -20,7 +20,7 @@ export const LiveFeed: React.FC<LiveFeedProps> = ({
   const visible = events.slice(0, maxVisible);
 
   return (
-    <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col">
+    <div className="bg-surface border border-border rounded-lg overflow-hidden flex flex-col">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface-hover">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />

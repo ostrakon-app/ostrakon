@@ -26,9 +26,9 @@ export const NotFound: React.FC<NotFoundProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center gap-3 rounded-xl border border-border bg-surface px-5 py-11 text-center ${className}`}
+      className={`flex flex-col items-center gap-3 rounded-lg border border-border bg-surface px-5 py-11 text-center ${className}`}
     >
-      <div className="flex size-11 items-center justify-center rounded-xl bg-surface-elevated text-text-secondary">
+      <div className="flex size-11 items-center justify-center rounded-lg bg-surface-elevated text-text-secondary">
         <SearchX className="h-5 w-5" />
       </div>
       <div className="font-mono text-xs text-text-muted">{t('notFound.code')}</div>

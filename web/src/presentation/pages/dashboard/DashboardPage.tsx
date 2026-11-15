@@ -74,7 +74,7 @@ const LiveStream: React.FC<LiveStreamProps> = ({ events, triggers, onOpenExplore
   );
 
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-surface min-w-0">
+    <section className="flex flex-col rounded-lg border border-border bg-surface min-w-0">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <span className="size-1.5 rounded-full bg-accent-live" />
         <span className="flex-1 font-semibold text-text-primary">{t('stream.title')}</span>
@@ -140,7 +140,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
   const gridCols = 'grid grid-cols-[minmax(0,1.6fr)_90px_80px_100px_70px_70px] items-center gap-3';
 
   return (
-    <section className="overflow-x-auto rounded-xl border border-border bg-surface">
+    <section className="overflow-x-auto rounded-lg border border-border bg-surface">
       <div className="min-w-[640px]">
         <div className={`${gridCols} px-4 py-2.5 text-xs uppercase tracking-widest text-text-muted`}>
           <div>{t('table.trigger')}</div>
@@ -290,7 +290,7 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
               {row.triggers.map((triggerRow) => (
                 <div
                   key={triggerRow.trigger.id}
-                  className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
+                  className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-3 transition-colors hover:bg-surface-hover"
                   style={{ borderTop: `2px solid ${triggerRow.trigger.strokeColor || 'var(--color-primary)'}` }}
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
@@ -395,14 +395,14 @@ export const DashboardPage: React.FC = () => {
           })}
         </span>
         <div className="flex-1" />
-        <div className="flex rounded-lg border border-border bg-background p-0.5">
+        <div className="flex rounded-md border border-border bg-background p-0.5">
           {VIEWS.map((entry) => (
             <button
               key={entry.value}
               type="button"
               aria-pressed={view === entry.value}
               onClick={() => setView(entry.value)}
-              className={`rounded-md px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`rounded-sm px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                 view === entry.value
                   ? 'bg-primary text-primary-fg'
                   : 'text-text-secondary hover:text-text-primary'
@@ -426,14 +426,14 @@ export const DashboardPage: React.FC = () => {
         <div aria-busy="true" className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="rounded-xl border border-border bg-surface p-4">
+              <div key={index} className="rounded-lg border border-border bg-surface p-4">
                 <Skeleton className="h-3 w-24" />
                 <Skeleton className="mt-3 h-7 w-20" />
               </div>
             ))}
           </div>
-          <Skeleton className="h-48 w-full rounded-xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-lg" />
+          <Skeleton className="h-64 w-full rounded-lg" />
         </div>
       )}
 
@@ -449,7 +449,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* Empty */}
       {!isLoading && !error && !hasTriggers && (
-        <div className="rounded-xl border border-dashed border-border bg-surface px-5 py-12">
+        <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-12">
           <EmptyState
             title={t('empty.title')}
             description={t('empty.description')}
@@ -477,7 +477,7 @@ export const DashboardPage: React.FC = () => {
           {view === 'overview' ? (
             <>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 min-w-0">
+                <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-semibold text-text-primary">{t('chart.title')}</h2>

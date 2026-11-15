@@ -40,7 +40,7 @@ export const EventsStatsPanel: React.FC<EventsStatsPanelProps> = ({
   }));
 
   return (
-    <section className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
+    <section className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[160px] flex-1">
           <h2 className="text-text-muted text-xs font-medium tracking-widest uppercase">
@@ -62,7 +62,7 @@ export const EventsStatsPanel: React.FC<EventsStatsPanelProps> = ({
             id="events-interval"
             value={interval}
             onChange={(event) => onIntervalChange(event.target.value as StatsInterval)}
-            className="border-border bg-background text-text-primary focus-visible:ring-primary rounded-lg border px-2 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
+            className="border-border bg-background text-text-primary focus-visible:ring-primary rounded-md border px-2 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
           >
             {intervals.map((value) => (
               <option key={value} value={value}>

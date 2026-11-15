@@ -75,9 +75,9 @@ export const SchemasPage: React.FC = () => {
       <div className="flex flex-col gap-3" aria-busy="true">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-72" />
-        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full rounded-md" />
         {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-12 w-full rounded-lg" />
+          <Skeleton key={index} className="h-12 w-full rounded-md" />
         ))}
       </div>
     );
@@ -123,7 +123,7 @@ export const SchemasPage: React.FC = () => {
             placeholder={t('schema.searchPlaceholder')}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
 

@@ -16,7 +16,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
   icon,
 }) => {
   return (
-    <div className="bg-surface border border-border rounded-xl p-6 flex flex-col gap-3">
+    <div className="bg-surface border border-border rounded-lg p-6 flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <span className="text-text-muted text-xs uppercase tracking-wider font-medium">
           {label}

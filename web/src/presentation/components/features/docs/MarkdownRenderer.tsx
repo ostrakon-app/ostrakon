@@ -102,14 +102,14 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         ),
 
         blockquote: ({ children }) => (
-          <blockquote className="mb-3 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 [&_p]:mb-0 [&_p]:text-warning">
+          <blockquote className="mb-3 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 [&_p]:mb-0 [&_p]:text-warning">
             {children}
           </blockquote>
         ),
 
         // Tables
         table: ({ children }) => (
-          <div className="mb-3 overflow-x-auto rounded-lg border border-border">
+          <div className="mb-3 overflow-x-auto rounded-md border border-border">
             <table className="w-full border-collapse">
               {children}
             </table>
@@ -163,7 +163,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           <img
             src={src}
             alt={alt}
-            className="my-3 h-auto max-w-full rounded-lg"
+            className="my-3 h-auto max-w-full rounded-md"
             loading="lazy"
           />
         ),

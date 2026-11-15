@@ -143,10 +143,10 @@ export const PublicTriggerDetailsPage: React.FC = () => {
         <Skeleton className="h-12 w-40" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} className="h-20 w-full rounded-xl" />
+            <Skeleton key={index} className="h-20 w-full rounded-lg" />
           ))}
         </div>
-        <Skeleton className="h-56 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-lg" />
       </div>
     );
   }
@@ -192,7 +192,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             {t('explore.fireEvent')}
           </Button>
         ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-secondary">
+          <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-text-secondary">
             <Lock className="size-4" />
             {t('explore.ownerOnly')}
           </div>
@@ -212,7 +212,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
       </div>
 
       {/* Chart */}
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-[160px] flex-1">
             <h2 className="font-semibold text-text-primary">
@@ -226,11 +226,11 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             customRange={customDateRange}
             onCustomRangeChange={setCustomDateRange}
           />
-          <ChartTypeToggle value={chartType} onChange={setChartType} />
+          <ChartTypeToggle value={chartType} onChange={setChartType} types={['bar', 'line']} />
         </div>
 
         {statsLoading ? (
-          <Skeleton className="h-48 w-full rounded-lg" />
+          <Skeleton className="h-48 w-full rounded-md" />
         ) : chartType === 'bar' ? (
           <Bars data={chartData} color={triggerColor} height={200} />
         ) : (
@@ -240,7 +240,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
 
       {/* Recent events + snippet */}
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="flex min-w-0 flex-col rounded-xl border border-border bg-surface">
+        <section className="flex min-w-0 flex-col rounded-lg border border-border bg-surface">
           <div className="flex items-center gap-2 px-4 py-3">
             <span
               className={`size-1.5 rounded-full ${isLive ? 'bg-accent-live' : 'bg-text-muted'}`}
@@ -277,7 +277,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
           )}
         </section>
 
-        <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+        <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
           <h2 className="font-semibold text-text-primary">{t('explore.readAnywhere')}</h2>
           <CodeBlock code={snippet} language="bash" />
           <p className="text-xs text-text-secondary">{t('explore.noApiKeyNeeded')}</p>

@@ -123,7 +123,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-surface-hover border border-border text-text-primary hover:bg-surface transition-all"
+        className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-md bg-surface-hover border border-border text-text-primary hover:bg-surface transition-all"
       >
         <span>{getDisplayValue()}</span>
         {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -142,7 +142,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
               <div className="p-2">
                 <button
                   onClick={() => handleRangeSelect('custom')}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-all ${
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-sm transition-all ${
                     value === 'custom'
                       ? 'bg-primary text-white'
                       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
@@ -171,7 +171,7 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                     type="date"
                     value={customFrom}
                     onChange={(e) => setCustomFrom(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-lg text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-md text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div>
@@ -182,14 +182,14 @@ export const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({
                     type="date"
                     value={customTo}
                     onChange={(e) => setCustomTo(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-lg text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-md text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
               </div>
               <button
                 onClick={handleApplyCustomRange}
                 disabled={!customFrom || !customTo}
-                className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
                 {t('details.customRange.apply', 'Apply')}
               </button>

@@ -363,7 +363,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                       return (
                         <div
                           key={`${event.time}-${index}`}
-                          className={`flex items-center gap-3 px-3 rounded-lg hover:bg-surface-hover/60 transition-colors border border-transparent hover:border-border/50 ${
+                          className={`flex items-center gap-3 px-3 rounded-md hover:bg-surface-hover/60 transition-colors border border-transparent hover:border-border/50 ${
                             isNew ? 'border-l-2 border-l-accent-live' : ''
                           }`}
                           style={{ minHeight: '28px' }}

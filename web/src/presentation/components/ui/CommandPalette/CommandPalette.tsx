@@ -250,7 +250,7 @@ export const CommandPalette: React.FC = () => {
                   key={command.id}
                   value={`${command.name} ${command.keywords?.join(' ') || ''}`}
                   onSelect={() => handleSelect(command.action)}
-                  className="flex items-center gap-3 px-2 py-2 rounded-lg cursor-pointer text-text-primary data-[selected=true]:bg-primary/15 data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-primary/60"
+                  className="flex items-center gap-3 px-2 py-2 rounded-sm cursor-pointer text-text-primary data-[selected=true]:bg-primary/15 data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-primary/60"
                 >
                   <span className="text-text-secondary">
                     {command.icon}

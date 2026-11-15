@@ -46,7 +46,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
           className="flex items-center gap-2 cursor-pointer mr-8 outline-none"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center shrink-0">
             <Hash className="w-4 h-4 text-text-primary" />
           </div>
           <span className="font-bold text-text-primary text-lg">{t('brand')}</span>
@@ -68,7 +68,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           <button
             onClick={toggleTheme}
             aria-label={t("a11y.toggleTheme")}
-            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
+            className="p-2 rounded-sm text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
           >
             {themeId === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -80,7 +80,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           </button>
           <button
             onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-text-primary text-sm font-medium transition-colors"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-text-primary text-sm font-medium transition-colors"
           >
             {t('landing.marketing.getStarted')}
           </button>

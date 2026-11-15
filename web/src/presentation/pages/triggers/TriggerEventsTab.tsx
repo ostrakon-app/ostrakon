@@ -54,7 +54,7 @@ export const TriggerEventsTab: React.FC<TriggerEventsTabProps> = ({
         )}
       </div>
 
-      <div className="min-h-[320px] rounded-xl border border-border bg-surface p-4">
+      <div className="min-h-[320px] rounded-lg border border-border bg-surface p-4">
         {isEmpty ? (
           <EmptyState
             title={t('events.emptyTitle')}

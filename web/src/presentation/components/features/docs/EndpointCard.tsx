@@ -77,7 +77,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
   const successResponse = getSuccessResponseSchema();
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface">
+    <div className="overflow-hidden rounded-md border border-border bg-surface">
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
@@ -143,7 +143,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                   </span>
                 )}
               </h4>
-              <div className="rounded-lg border border-border bg-surface p-3">
+              <div className="rounded-md border border-border bg-surface p-3">
                 <SchemaViewer schema={requestSchema} schemas={schemas} />
               </div>
             </div>
@@ -157,7 +157,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                   {successResponse.code}
                 </span>
               </h4>
-              <div className="rounded-lg border border-border bg-surface p-3">
+              <div className="rounded-md border border-border bg-surface p-3">
                 <SchemaViewer schema={successResponse.schema} schemas={schemas} />
               </div>
             </div>

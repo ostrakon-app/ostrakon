@@ -20,7 +20,7 @@ const PinnedPaneCard: React.FC<{ pane: Pane }> = ({ pane }) => {
   const openScope = () => navigate(`/trigger/${pane.scopeId}?tab=explore`);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+    <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
@@ -68,15 +68,15 @@ export const PinnedPanes: React.FC = () => {
 
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-56 w-full rounded-xl" />
-          <Skeleton className="h-56 w-full rounded-xl" />
+          <Skeleton className="h-56 w-full rounded-lg" />
+          <Skeleton className="h-56 w-full rounded-lg" />
         </div>
       ) : isError ? (
-        <p className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
+        <p className="rounded-lg border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
           {t('pinned.error')}
         </p>
       ) : !panes || panes.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-surface px-5 py-8">
+        <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-8">
           <EmptyState
             title={t('pinned.emptyTitle')}
             description={t('pinned.emptyDescription')}

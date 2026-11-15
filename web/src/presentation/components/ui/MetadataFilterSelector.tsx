@@ -106,7 +106,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
       <div className="flex items-center gap-2">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all ${
+          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${
             hasFilters
               ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20'
               : 'bg-surface-hover border-border text-text-primary hover:bg-surface'
@@ -147,7 +147,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
                     <button
                       key={field}
                       onClick={() => handleFieldSelect(field)}
-                      className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg transition-all ${
+                      className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-sm transition-all ${
                         isActive
                           ? 'bg-primary/10 text-primary'
                           : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
@@ -185,14 +185,14 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={getPlaceholder()}
-                  className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-md text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <button
                 onClick={handleAddFilter}
                 disabled={!inputValue.trim()}
-                className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
                 {filters[selectedField] !== undefined
                   ? t('details.filters.updateFilter', 'Update Filter')

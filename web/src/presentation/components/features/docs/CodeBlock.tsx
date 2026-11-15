@@ -56,7 +56,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   const normalizedLanguage = languageMap[language] || language;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface">
+    <div className="overflow-hidden rounded-md border border-border bg-surface">
       {(title || showCopy) && (
         <div className="flex items-center justify-between border-b border-border bg-surface-hover px-4 py-2">
           <span className="truncate font-mono text-xs text-text-muted">

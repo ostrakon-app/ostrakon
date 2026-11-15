@@ -72,7 +72,7 @@ requests.post(
             value={triggerId}
             onChange={(e) => setSelectedTriggerId(e.target.value)}
             disabled={isLoadingTriggers}
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
+            className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
           >
             {isLoadingTriggers && <option>{t('playground.loadingTriggers')}</option>}
             {!isLoadingTriggers && triggers.length === 0 && <option>{t('playground.noTriggers')}</option>}
@@ -94,7 +94,7 @@ requests.post(
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-border bg-background">
+        <div className="overflow-hidden rounded-md border border-border bg-background">
           <div className="flex gap-0.5 border-b border-border px-2 py-1.5">
             {languages.map((lang) => (
               <button
@@ -117,7 +117,7 @@ requests.post(
         {isSuccess && (
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-medium text-success">{t('playground.statusOk')}</p>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-background px-3.5 py-3 font-mono text-xs leading-relaxed text-text-secondary">
+            <pre className="overflow-x-auto rounded-md border border-border bg-background px-3.5 py-3 font-mono text-xs leading-relaxed text-text-secondary">
               {JSON.stringify({ status: 'ok', trigger: triggerName }, null, 2)}
             </pre>
           </div>

@@ -11,6 +11,12 @@
   "colorPicker": {
     "label": "Pick a color"
   },
+  "chartType": {
+    "label": "Chart type",
+    "bar": "Bar",
+    "line": "Line",
+    "area": "Area"
+  },
   "iconPicker": {
     "label": "Pick an icon"
   },

@@ -174,7 +174,7 @@ export const GroupSettingsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white"
+          className="flex size-9 shrink-0 items-center justify-center rounded-md text-white"
           style={{ backgroundColor: color }}
         >
           {groupIconNode(icon)}
@@ -233,7 +233,7 @@ export const GroupSettingsPage: React.FC = () => {
               key={section.id}
               type="button"
               onClick={() => scrollTo(section.id)}
-              className={`hover:bg-surface-hover focus-visible:ring-primary flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 ${
+              className={`hover:bg-surface-hover focus-visible:ring-primary flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 ${
                 section.id === 'danger'
                   ? 'text-error'
                   : 'text-text-secondary hover:text-text-primary'
@@ -259,7 +259,7 @@ export const GroupSettingsPage: React.FC = () => {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder={t('groups.create.namePlaceholder')}
-                    className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                    className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
                   />
                 </label>
 

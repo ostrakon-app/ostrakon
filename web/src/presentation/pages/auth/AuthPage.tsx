@@ -54,12 +54,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
         </div>
 
         {/* Card */}
-        <div className="bg-surface border border-border rounded-xl p-8 w-full flex flex-col gap-6">
+        <div className="bg-surface border border-border rounded-lg p-8 w-full flex flex-col gap-6">
           {/* Tab toggle */}
-          <div className="bg-surface-elevated rounded-lg p-1 flex gap-1">
+          <div className="bg-surface-elevated rounded-md p-1 flex gap-1">
             <button
               onClick={() => setActiveMode('login')}
-              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
+              className={`flex-1 py-2 px-3 rounded text-sm font-medium font-sans transition-all ${
                 activeMode === 'login'
                   ? 'bg-primary text-white'
                   : 'text-text-secondary hover:text-text-primary'
@@ -69,7 +69,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
             </button>
             <button
               onClick={() => setActiveMode('register')}
-              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium font-sans transition-all ${
+              className={`flex-1 py-2 px-3 rounded text-sm font-medium font-sans transition-all ${
                 activeMode === 'register'
                   ? 'bg-primary text-white'
                   : 'text-text-secondary hover:text-text-primary'
@@ -155,7 +155,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col gap-2 rounded-lg bg-background p-4 border border-border">
+                  <div className="flex flex-col gap-2 rounded-md bg-background p-4 border border-border">
                     <p className="text-text-muted text-xs uppercase tracking-wide font-sans">
                       {t('auth.generate.yourOsp')}
                     </p>
@@ -173,7 +173,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 rounded-lg bg-warning/10 p-4 border border-warning/20">
+                  <div className="flex items-start gap-3 rounded-md bg-warning/10 p-4 border border-warning/20">
                     <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                     <p className="text-warning/80 text-sm font-sans leading-relaxed">
                       {t('auth.generate.saveWarning')}

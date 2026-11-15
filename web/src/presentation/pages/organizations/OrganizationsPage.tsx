@@ -48,7 +48,7 @@ export const OrganizationsPage: React.FC = () => {
     tenantId: tenant.id,
     organization: (
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex size-8 flex-none items-center justify-center rounded-lg bg-primary font-mono text-xs font-semibold text-primary-fg">
+        <span className="flex size-8 flex-none items-center justify-center rounded-md bg-primary font-mono text-xs font-semibold text-primary-fg">
           {initialOf(tenant.name)}
         </span>
         <div className="min-w-0">
@@ -76,7 +76,7 @@ export const OrganizationsPage: React.FC = () => {
             if (event.key === 'Enter') void handleCreate();
           }}
           placeholder={t('create.namePlaceholder')}
-          className="w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="w-56 rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
         <Button
           variant="primary"
@@ -94,7 +94,7 @@ export const OrganizationsPage: React.FC = () => {
           <Spinner />
         </div>
       ) : overview.length === 0 ? (
-        <div className="rounded-xl border border-border bg-surface px-6 py-16 text-center text-text-secondary">
+        <div className="rounded-lg border border-border bg-surface px-6 py-16 text-center text-text-secondary">
           {t('empty')}
         </div>
       ) : (

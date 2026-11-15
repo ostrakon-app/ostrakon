@@ -10,7 +10,7 @@ interface DocsSidebarProps {
 }
 
 const itemClass = (active: boolean): string =>
-  `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+  `flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
     active
       ? 'bg-primary/10 text-primary'
       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'

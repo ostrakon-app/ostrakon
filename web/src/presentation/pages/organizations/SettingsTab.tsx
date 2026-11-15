@@ -101,14 +101,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
     <div className="flex flex-col gap-6">
       <section>
         <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.general')}</h2>
-        <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+        <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-text-primary">{t('settings.name')}</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               disabled={!canManage}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
             />
           </label>
           <label className="flex flex-col gap-1.5">
@@ -117,7 +117,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               disabled={!canManage}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
             />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
@@ -140,7 +140,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
 
       <section>
         <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.membership')}</h2>
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-4">
           <p className="flex min-w-[200px] flex-1 items-center gap-2 text-sm text-text-secondary">
             <span>{t('settings.yourRole')}</span>
             <RoleBadge role={role} />
@@ -158,7 +158,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
       {canManage && (
         <section>
           <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.transfer.title')}</h2>
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
             <p className="text-sm text-text-secondary">{t('settings.transfer.description')}</p>
             {triggers.length === 0 ? (
               <p className="text-sm text-text-muted">{t('settings.transfer.empty')}</p>
@@ -167,7 +167,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
                 <select
                   value={triggerId}
                   onChange={(event) => setTriggerId(event.target.value)}
-                  className="min-w-[200px] flex-1 rounded-lg border border-border bg-background px-2 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="min-w-[200px] flex-1 rounded-md border border-border bg-background px-2 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <option value="">{t('settings.transfer.select')}</option>
                   {triggers.map((trigger) => (
@@ -194,7 +194,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
       {owner && (
         <section>
           <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.danger')}</h2>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-error bg-surface p-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-error bg-surface p-4">
             <p className="min-w-[200px] flex-1 text-sm text-error">{t('settings.deleteConsequence')}</p>
             <Button variant="destructive" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>
               {t('settings.delete')}

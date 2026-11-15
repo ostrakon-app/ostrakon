@@ -194,7 +194,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`w-full flex items-center gap-2 rounded-lg border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-border-strong ${focusRing}`}
+        className={`w-full flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-border-strong ${focusRing}`}
       >
         <span className="flex size-5 flex-none items-center justify-center rounded bg-primary text-xs font-semibold font-mono text-primary-fg">
           {active.initial}
@@ -218,7 +218,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
               role="option"
               aria-selected={workspace.id === active.id}
               onClick={() => select(workspace.id)}
-              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-hover ${focusRing}`}
+              className={`flex items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-surface-hover ${focusRing}`}
             >
               <span className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover text-xs font-semibold font-mono text-text-secondary">
                 {workspace.initial}
@@ -237,7 +237,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
               onNavigate?.();
               navigate('/settings/account');
             }}
-            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-surface-hover ${focusRing}`}
+            className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-text-secondary transition-colors hover:bg-surface-hover ${focusRing}`}
           >
             <Settings className="size-3.5" />
             {t('workspace.manageOrganizations')}
@@ -276,7 +276,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         key={item.path}
         onClick={() => go(item.path)}
         aria-current={active ? 'page' : undefined}
-        className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
+        className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
           active
             ? 'bg-primary/10 text-primary'
             : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
@@ -303,7 +303,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         onClick={() => go('/dashboard')}
         className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
       >
-        <span className="flex size-7 flex-none items-center justify-center rounded-lg bg-primary">
+        <span className="flex size-7 flex-none items-center justify-center rounded-md bg-primary">
           <Hash className="size-4 text-primary-fg" />
         </span>
         <span className="text-lg font-bold text-text-primary">{t('brand')}</span>
@@ -327,7 +327,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
                     key={group.id}
                     onClick={() => go(`/group/${group.id}`)}
                     aria-current={active ? 'page' : undefined}
-                    className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
+                    className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
                       active
                         ? 'bg-primary/10 text-primary'
                         : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
@@ -442,7 +442,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               onClick={closeMobileMenu}
               aria-label={t('a11y.closeMenu')}
-              className={`absolute right-2 top-2 rounded-lg p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+              className={`absolute right-2 top-2 rounded-sm p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
             >
               <X className="size-4" />
             </button>
@@ -457,7 +457,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <button
             onClick={toggleMobileMenu}
             aria-label={t('a11y.openMenu')}
-            className={`rounded-lg p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text-primary md:hidden ${focusRing}`}
+            className={`rounded-sm p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text-primary md:hidden ${focusRing}`}
           >
             <Menu className="size-4" />
           </button>
@@ -465,7 +465,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           {/* Global search — opens the command palette */}
           <button
             onClick={openCommandPalette}
-            className={`flex h-8 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-sm ${focusRing}`}
+            className={`flex h-8 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-sm ${focusRing}`}
           >
             <Search className="size-3.5 flex-none text-text-muted" />
             <span className="flex-1 truncate text-sm text-text-muted">{t('appShell.searchPlaceholder')}</span>
@@ -481,14 +481,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <button
             onClick={toggleTheme}
             aria-label={t('a11y.toggleTheme')}
-            className={`flex size-8 items-center justify-center rounded-lg border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+            className={`flex size-8 items-center justify-center rounded-sm border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
           >
             {themeId === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
 
           <button
             onClick={openCreateTrigger}
-            className={`hidden items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover sm:flex ${focusRing}`}
+            className={`hidden items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover sm:flex ${focusRing}`}
           >
             <Plus className="size-4" />
             {t('appShell.newTrigger')}
