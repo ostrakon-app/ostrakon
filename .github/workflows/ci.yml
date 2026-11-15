@@ -44,11 +44,32 @@ jobs:
           cache-to: type=gha,mode=max,scope=api
 
   # ------------------------------------------------------------------
+  # API unit tests (no integration tag, no Docker dependency)
+  # ------------------------------------------------------------------
+  api-unit:
+    name: API unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - name: Run unit tests
+        run: make -C api test
+
+  # ------------------------------------------------------------------
   # API integration tests (testcontainers needs a Docker daemon)
   # ------------------------------------------------------------------
   api-integration:
     name: API integration tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4

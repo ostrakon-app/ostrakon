@@ -26,13 +26,13 @@ build: ## Build for production
 # ==============================================================================
 
 lint: ## Run linter
-	$(PNPM) lint 2>/dev/null || echo "No lint script configured"
+	$(PNPM) lint
 
 format: ## Format code
 	$(PNPM) format 2>/dev/null || echo "No format script configured"
 
 typecheck: ## Run TypeScript type checking
-	$(PNPM) tsc --noEmit 2>/dev/null || echo "TypeScript check skipped"
+	$(PNPM) tsc --noEmit
 
 test: ## Run tests once (CI-friendly, no watch mode)
 	$(PNPM) test:run

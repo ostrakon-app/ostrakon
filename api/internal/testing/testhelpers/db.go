@@ -11,13 +11,15 @@
 //
 //	go test -tags=integration ./internal/adapter/storage/postgres/...
 //
-// Tests skip themselves when no Docker daemon is reachable, so the tag can be
-// passed in CI without a container runtime.
+// Tests skip themselves when no Docker daemon is reachable, except in CI where
+// a missing runtime fails the test so the job can never report green without
+// having run.
 package testhelpers
 
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,10 +30,12 @@ import (
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 )
 
-// TimescaleDBImage is the container image used by StartTestDB. The migrations
-// enable the timescaledb extension and create hypertables, so a plain postgres
-// image is not enough.
-const TimescaleDBImage = "timescale/timescaledb:latest-pg16"
+// TimescaleDBImage is the container image used by StartTestDB, pinned to the
+// multi-arch index digest of timescale/timescaledb:latest-pg16 so every run
+// uses the same bits regardless of host architecture. The migrations enable
+// the timescaledb extension and create hypertables, so a plain postgres image
+// is not enough.
+const TimescaleDBImage = "timescale/timescaledb@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7"
 
 // TestDB is a disposable database with every migration applied.
 type TestDB struct {
@@ -44,7 +48,8 @@ type TestDB struct {
 }
 
 // NewTestDB starts a TimescaleDB container, applies all migrations and
-// registers the cleanup on t. The test is skipped when Docker is unavailable.
+// registers the cleanup on t. The test is skipped when Docker is unavailable,
+// except in CI where it fails instead.
 //
 // Every call starts a fresh container (~15s). Packages with several
 // integration tests should call StartTestDB once from TestMain and share the
@@ -52,7 +57,7 @@ type TestDB struct {
 func NewTestDB(t *testing.T) *TestDB {
 	t.Helper()
 
-	testcontainers.SkipIfProviderIsNotHealthy(t)
+	requireProviderHealthy(t)
 
 	db, cleanup, err := StartTestDB(context.Background())
 	require.NoError(t, err, "failed to start test database")
@@ -115,4 +120,39 @@ func StartTestDB(ctx context.Context) (*TestDB, func(), error) {
 	}
 
 	return &TestDB{DB: db, Pool: pool, DSN: dsn}, cleanup, nil
+}
+
+// requireProviderHealthy verifies that a container runtime is reachable before
+// starting a test container. Locally a missing daemon skips the test; when
+// CI=true the test fails instead, so a green CI run always means the
+// integration tests actually executed.
+func requireProviderHealthy(t *testing.T) {
+	t.Helper()
+
+	if reason := providerHealthError(); reason != "" {
+		if os.Getenv("CI") == "true" {
+			t.Fatalf("container runtime unavailable, CI requires it: %s", reason)
+		}
+		t.Skipf("container runtime unavailable, skipping: %s", reason)
+	}
+}
+
+// providerHealthError returns a non-empty reason when the Docker provider is
+// unavailable or unhealthy. It mirrors testcontainers.SkipIfProviderIsNotHealthy
+// but reports the reason instead of skipping the test.
+func providerHealthError() (reason string) {
+	defer func() {
+		if r := recover(); r != nil {
+			reason = fmt.Sprintf("recovered from panic: %v", r)
+		}
+	}()
+
+	provider, err := testcontainers.ProviderDocker.GetProvider()
+	if err != nil {
+		return err.Error()
+	}
+	if err := provider.Health(context.Background()); err != nil {
+		return err.Error()
+	}
+	return ""
 }
