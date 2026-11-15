@@ -1,0 +1,185 @@
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hoka/becounted/internal/adapter/api/handler"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/testutil"
+)
+
+// tenantPayload is the wire shape asserted by these tests. It is local rather
+// than dto.TenantResponse on purpose: the test pins the JSON contract the web
+// organizations pages read, not the Go struct.
+type tenantPayload struct {
+	ID           string `json:"id"`
+	Slug         string `json:"slug"`
+	Color        string `json:"color"`
+	TriggerCount int    `json:"trigger_count"`
+}
+
+// newTenantFixture wires the tenant handler on top of the mock repositories and
+// seeds one tenant owned by the returned account, with a colour and a trigger
+// count set on the domain entity. The account is on the pro plan so the create
+// cases are not blocked by the free plan's single-tenant limit.
+func newTenantFixture(t *testing.T) (*testutil.TestApp, *domain.Account, *domain.Tenant) {
+	t.Helper()
+
+	app := testutil.NewTestApp()
+	account := factory.ValidAccountWithPlan(domain.PlanPremium)
+	require.NoError(t, app.AccountRepo.Create(context.Background(), account))
+
+	tenant := factory.NewTenantBuilder().
+		WithOwnerID(account.ID).
+		WithColor("#6366f1").
+		WithTriggerCount(3).
+		Build()
+	require.NoError(t, app.TenantRepo.Create(context.Background(), tenant))
+	require.NoError(t, app.TenantMemberRepo.Create(context.Background(), factory.OwnerMember(tenant.ID, account.ID)))
+
+	tenantService := service.NewTenantService(app.TenantRepo, app.TenantMemberRepo, app.TenantInvitationRepo, app.AccountRepo)
+	tenantHandler := handler.NewTenantHandler(tenantService)
+
+	app.RegisterProtectedRoute(http.MethodGet, "/tenants", tenantHandler.List)
+	app.RegisterProtectedRoute(http.MethodGet, "/tenants/:id", tenantHandler.Get)
+	app.RegisterProtectedRoute(http.MethodPost, "/tenants", tenantHandler.Create)
+	app.RegisterProtectedRoute(http.MethodPatch, "/tenants/:id", tenantHandler.Update)
+
+	return app, account, tenant
+}
+
+func TestTenantRoutes_ExposeColorAndTriggerCount(t *testing.T) {
+	const (
+		wantColor = "#6366f1"
+		wantCount = 3
+	)
+
+	app, account, tenant := newTenantFixture(t)
+
+	cases := []struct {
+		name   string
+		path   string
+		decode func(t *testing.T, resp *http.Response) tenantPayload
+	}{
+		{
+			name: "list",
+			path: "/tenants",
+			decode: func(t *testing.T, resp *http.Response) tenantPayload {
+				var payloads []tenantPayload
+				testutil.ParseJSONResponse(t, resp, &payloads)
+				require.Len(t, payloads, 1)
+				return payloads[0]
+			},
+		},
+		{
+			name: "detail",
+			path: "/tenants/" + tenant.ID.String(),
+			decode: func(t *testing.T, resp *http.Response) tenantPayload {
+				var payload tenantPayload
+				testutil.ParseJSONResponse(t, resp, &payload)
+				return payload
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			app.SetJWTAuth(account.ID)
+
+			resp := app.PerformRequestNoError(testutil.NewGetRequest(tc.path))
+			defer resp.Body.Close()
+
+			testutil.AssertStatus(t, http.StatusOK, resp)
+
+			got := tc.decode(t, resp)
+			assert.Equal(t, tenant.ID.String(), got.ID)
+			assert.Equal(t, wantColor, got.Color)
+			assert.Equal(t, wantCount, got.TriggerCount)
+		})
+	}
+}
+
+// TestTenantRoutes_ColorWritePath covers the write side of the colour: it is
+// accepted on create and update, persisted, and rejected with 400 when it is
+// not a #rrggbb hex value.
+func TestTenantRoutes_ColorWritePath(t *testing.T) {
+	const (
+		validColor = "#22c55e"
+		badColor   = "red"
+	)
+
+	app, account, tenant := newTenantFixture(t)
+
+	valid := validColor
+	bad := badColor
+
+	cases := []struct {
+		name       string
+		method     string
+		path       string
+		body       any
+		wantStatus int
+		wantColor  string
+	}{
+		{
+			name:       "create persists a hex color",
+			method:     http.MethodPost,
+			path:       "/tenants",
+			body:       dto.CreateTenantRequest{Name: "Colored Org", Slug: "colored-" + uuid.NewString()[:8], Color: validColor},
+			wantStatus: http.StatusCreated,
+			wantColor:  validColor,
+		},
+		{
+			name:       "create rejects a malformed color",
+			method:     http.MethodPost,
+			path:       "/tenants",
+			body:       dto.CreateTenantRequest{Name: "Bad Color Org", Slug: "bad-" + uuid.NewString()[:8], Color: badColor},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "update persists a hex color",
+			method:     http.MethodPatch,
+			path:       "/tenants/" + tenant.ID.String(),
+			body:       dto.UpdateTenantRequest{Color: &valid},
+			wantStatus: http.StatusOK,
+			wantColor:  validColor,
+		},
+		{
+			name:       "update rejects a malformed color",
+			method:     http.MethodPatch,
+			path:       "/tenants/" + tenant.ID.String(),
+			body:       dto.UpdateTenantRequest{Color: &bad},
+			wantStatus: http.StatusBadRequest,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			app.SetJWTAuth(account.ID)
+
+			req := testutil.NewRequest(tc.method, tc.path, testutil.JSONBody(t, tc.body))
+			resp := app.PerformRequestNoError(req)
+			defer resp.Body.Close()
+
+			testutil.AssertStatus(t, tc.wantStatus, resp)
+
+			if tc.wantStatus == http.StatusBadRequest {
+				testutil.AssertErrorResponse(t, resp, "invalid_request")
+				return
+			}
+
+			var payload tenantPayload
+			testutil.ParseJSONResponse(t, resp, &payload)
+			assert.Equal(t, tc.wantColor, payload.Color)
+		})
+	}
+}

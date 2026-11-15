@@ -100,7 +100,7 @@ func (h *TenantHandler) Create(c *fiber.Ctx) error {
 		})
 	}
 
-	tenant, err := h.tenantService.Create(c.Context(), auth.AccountID, req.Name, req.Slug, req.Description)
+	tenant, err := h.tenantService.Create(c.Context(), auth.AccountID, req.Name, req.Slug, req.Description, req.Color)
 	if err != nil {
 		if errors.Is(err, service.ErrTenantLimitReached) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
@@ -118,6 +118,12 @@ func (h *TenantHandler) Create(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "slug must be 3-50 lowercase alphanumeric characters with hyphens",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidColor) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "color must be a hex value like #6366f1",
 			})
 		}
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
@@ -225,14 +231,14 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 		})
 	}
 
-	if req.Name == nil && req.Description == nil {
+	if req.Name == nil && req.Description == nil && req.Color == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "at least one field (name or description) is required",
+			Message: "at least one field (name, description or color) is required",
 		})
 	}
 
-	tenant, err := h.tenantService.Update(c.Context(), auth.AccountID, id, req.Name, req.Description)
+	tenant, err := h.tenantService.Update(c.Context(), auth.AccountID, id, req.Name, req.Description, req.Color)
 	if err != nil {
 		if errors.Is(err, service.ErrTenantNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -244,6 +250,12 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
 				Message: "insufficient permissions",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidColor) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "color must be a hex value like #6366f1",
 			})
 		}
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{

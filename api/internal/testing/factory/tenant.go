@@ -59,6 +59,16 @@ func (b *TenantBuilder) WithPlan(plan domain.PlanTier) *TenantBuilder {
 	return b
 }
 
+func (b *TenantBuilder) WithColor(color string) *TenantBuilder {
+	b.tenant.Color = color
+	return b
+}
+
+func (b *TenantBuilder) WithTriggerCount(count int) *TenantBuilder {
+	b.tenant.TriggerCount = count
+	return b
+}
+
 func (b *TenantBuilder) Build() *domain.Tenant {
 	return b.tenant
 }

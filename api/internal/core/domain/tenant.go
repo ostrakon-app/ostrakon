@@ -8,14 +8,16 @@ import (
 
 // Tenant represents a group/organization that can own triggers
 type Tenant struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"` // URL-friendly unique identifier
-	Description *string   `json:"description,omitempty"`
-	OwnerID     uuid.UUID `json:"owner_id"` // Account that created the tenant
-	Plan        PlanTier  `json:"plan"`     // Tenant has its own plan
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	Slug         string    `json:"slug"` // URL-friendly unique identifier
+	Description  *string   `json:"description,omitempty"`
+	OwnerID      uuid.UUID `json:"owner_id"`      // Account that created the tenant
+	Plan         PlanTier  `json:"plan"`          // Tenant has its own plan
+	Color        string    `json:"color"`         // Display colour, empty when unset
+	TriggerCount int       `json:"trigger_count"` // Derived: triggers owned by the tenant
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // NewTenant creates a new tenant

@@ -24,10 +24,26 @@ var (
 	ErrCannotRemoveOwner        = errors.New("cannot remove owner from tenant")
 	ErrCannotChangeOwnerRole    = errors.New("cannot change owner role")
 	ErrInvalidSlug              = errors.New("invalid slug format")
+	ErrInvalidColor             = errors.New("invalid color format")
 	ErrTriggerTransferForbidden = errors.New("not authorized to transfer trigger")
 )
 
 var slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// colorRegex matches the hex colours the web feeds into style={{backgroundColor}}.
+// Stored as data, not as a bc-* theme token.
+var colorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// validateColor accepts an empty colour (unset) or a #rrggbb hex value.
+func validateColor(color string) error {
+	if color == "" {
+		return nil
+	}
+	if !colorRegex.MatchString(color) {
+		return ErrInvalidColor
+	}
+	return nil
+}
 
 // TenantService handles tenant operations
 type TenantService struct {
@@ -82,7 +98,12 @@ func generateSlug(name string) string {
 }
 
 // Create creates a new tenant
-func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name string, slug string, description *string) (*domain.Tenant, error) {
+func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name string, slug string, description *string, color string) (*domain.Tenant, error) {
+	// Validate color before touching the database
+	if err := validateColor(color); err != nil {
+		return nil, err
+	}
+
 	// Get account to check plan limits
 	account, err := s.accountRepo.GetByID(ctx, ownerID)
 	if err != nil {
@@ -123,6 +144,7 @@ func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name stri
 
 	// Create tenant
 	tenant := domain.NewTenant(ownerID, name, slug, description)
+	tenant.Color = color
 	if err := s.tenantRepo.Create(ctx, tenant); err != nil {
 		return nil, fmt.Errorf("failed to create tenant: %w", err)
 	}
@@ -190,7 +212,7 @@ func (s *TenantService) List(ctx context.Context, accountID uuid.UUID) ([]*domai
 }
 
 // Update updates a tenant's details
-func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, name *string, description **string) (*domain.Tenant, error) {
+func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, name *string, description **string, color *string) (*domain.Tenant, error) {
 	tenant, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
 	if err != nil {
 		return nil, err
@@ -207,6 +229,13 @@ func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantI
 
 	if description != nil {
 		tenant.Description = *description
+	}
+
+	if color != nil {
+		if err := validateColor(*color); err != nil {
+			return nil, err
+		}
+		tenant.Color = *color
 	}
 
 	tenant.UpdatedAt = time.Now()

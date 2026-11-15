@@ -15,12 +15,18 @@ type CreateTenantRequest struct {
 	Name        string  `json:"name" example:"My Organization"`
 	Slug        string  `json:"slug,omitempty" example:"my-org"`
 	Description *string `json:"description,omitempty" example:"My organization description"`
+	// Color is a user-chosen hex value, stored as-is and fed straight into
+	// style={{backgroundColor}} by the web. It is data, not a bc-* theme token.
+	Color string `json:"color,omitempty" example:"#6366f1"`
 }
 
 // UpdateTenantRequest represents the update tenant request body
 type UpdateTenantRequest struct {
 	Name        *string  `json:"name,omitempty" example:"Updated Name"`
 	Description **string `json:"description,omitempty" example:"Updated description"`
+	// Color follows the same hex rule as CreateTenantRequest. An empty string
+	// clears the colour; nil leaves it untouched.
+	Color *string `json:"color,omitempty" example:"#6366f1"`
 }
 
 // DeleteTenantRequest represents the delete tenant request body
@@ -55,21 +61,27 @@ type TenantResponse struct {
 	Description *string   `json:"description,omitempty" example:"My organization description"`
 	OwnerID     uuid.UUID `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
 	Plan        string    `json:"plan" example:"free"`
-	CreatedAt   time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
-	UpdatedAt   time.Time `json:"updated_at" example:"2024-01-15T10:30:00Z"`
+	// Color is a user-chosen hex value (same data as groups.color and
+	// triggers.color), not a bc-* theme token. Empty when the tenant has none.
+	Color        string    `json:"color" example:"#6366f1"`
+	TriggerCount int       `json:"trigger_count" example:"3"`
+	CreatedAt    time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	UpdatedAt    time.Time `json:"updated_at" example:"2024-01-15T10:30:00Z"`
 }
 
 // NewTenantResponse creates a tenant response from domain
 func NewTenantResponse(tenant *domain.Tenant) *TenantResponse {
 	return &TenantResponse{
-		ID:          tenant.ID,
-		Name:        tenant.Name,
-		Slug:        tenant.Slug,
-		Description: tenant.Description,
-		OwnerID:     tenant.OwnerID,
-		Plan:        string(tenant.Plan),
-		CreatedAt:   tenant.CreatedAt,
-		UpdatedAt:   tenant.UpdatedAt,
+		ID:           tenant.ID,
+		Name:         tenant.Name,
+		Slug:         tenant.Slug,
+		Description:  tenant.Description,
+		OwnerID:      tenant.OwnerID,
+		Plan:         string(tenant.Plan),
+		Color:        tenant.Color,
+		TriggerCount: tenant.TriggerCount,
+		CreatedAt:    tenant.CreatedAt,
+		UpdatedAt:    tenant.UpdatedAt,
 	}
 }
 
