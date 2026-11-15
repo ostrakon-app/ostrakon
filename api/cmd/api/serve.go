@@ -94,6 +94,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	triggerInvitationRepo := postgres.NewTriggerInvitationRepository(db)
 
 	groupRepo := postgres.NewGroupRepository(db)
+	paneRepo := postgres.NewPaneRepository(db)
 
 	// Initialize tenant repositories
 	tenantRepo := postgres.NewTenantRepository(db)
@@ -129,6 +130,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Wire authorization service to trigger service for enhanced permission checks
 	triggerService.WithAuthorizationService(authorizationService)
+
+	paneService := service.NewPaneService(paneRepo, authorizationService, groupRepo)
 
 	// Wire authorization service to event, permission, and API key services
 	eventService.WithAuthorizationService(authorizationService)
@@ -217,6 +220,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	sharingHandler := handler.NewSharingHandler(permissionService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
+	paneHandler := handler.NewPaneHandler(paneService)
 
 	// Initialize router
 	router := api.NewRouter(api.RouterConfig{
@@ -233,6 +237,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		TenantHandler:     tenantHandler,
 		SSEHandler:        sseHandler,
 		GroupHandler:      groupHandler,
+		PaneHandler:       paneHandler,
 		CORSOrigins:       cfg.CORS.Origins,
 		SwaggerHost:       cfg.Server.SwaggerHost,
 		TrustedProxies:    cfg.Server.TrustedProxies,

@@ -801,6 +801,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/groups/{id}/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's Explore panes attached to a group",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List group panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/groups/{id}/stats": {
             "get": {
                 "security": [
@@ -1191,6 +1255,304 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates an Explore pane on a trigger or group the account can access",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Create a pane",
+                "parameters": [
+                    {
+                        "description": "Pane details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreatePaneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Pane created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PaneResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or config",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this scope",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes/pinned": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns all pinned Explore panes for the authenticated account",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List pinned panes",
+                "responses": {
+                    "200": {
+                        "description": "List of pinned panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes an Explore pane owned by the account",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Delete a pane",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pane ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Invalid pane ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Pane not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates a pane's name, config, or pinned state",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Update a pane",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pane ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to update",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdatePaneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pane updated",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PaneResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or config",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Pane not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes/{id}/pin": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets the pinned state of a pane. When pinned is omitted, the current state is toggled.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Pin or unpin a pane",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pane ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pinned state (omit to toggle)",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PinPaneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pane updated",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PaneResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Pane not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3912,6 +4274,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/triggers/{id}/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's Explore panes attached to a trigger",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List trigger panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trigger ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/triggers/{id}/stats": {
             "get": {
                 "security": [
@@ -4084,6 +4510,107 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "domain.PaneConfig": {
+            "type": "object",
+            "properties": {
+                "cross": {
+                    "type": "string",
+                    "example": "metadata.weekday"
+                },
+                "dimension": {
+                    "type": "string",
+                    "example": "metadata.hour"
+                },
+                "filters": {
+                    "type": "object"
+                },
+                "interval": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneInterval"
+                        }
+                    ],
+                    "example": "1h"
+                },
+                "range": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneRange"
+                        }
+                    ],
+                    "example": "24h"
+                },
+                "viz": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneViz"
+                        }
+                    ],
+                    "example": "heatmap"
+                }
+            }
+        },
+        "domain.PaneInterval": {
+            "type": "string",
+            "enum": [
+                "1m",
+                "5m",
+                "30m",
+                "1h",
+                "6h",
+                "1d"
+            ],
+            "x-enum-varnames": [
+                "PaneInterval1m",
+                "PaneInterval5m",
+                "PaneInterval30m",
+                "PaneInterval1h",
+                "PaneInterval6h",
+                "PaneInterval1d"
+            ]
+        },
+        "domain.PaneRange": {
+            "type": "string",
+            "enum": [
+                "1h",
+                "6h",
+                "24h",
+                "7d",
+                "30d"
+            ],
+            "x-enum-varnames": [
+                "PaneRange1h",
+                "PaneRange6h",
+                "PaneRange24h",
+                "PaneRange7d",
+                "PaneRange30d"
+            ]
+        },
+        "domain.PaneViz": {
+            "type": "string",
+            "enum": [
+                "heatmap",
+                "punchcard",
+                "map",
+                "bars",
+                "donut",
+                "cols",
+                "line",
+                "table",
+                "stack"
+            ],
+            "x-enum-varnames": [
+                "PaneVizHeatmap",
+                "PaneVizPunchcard",
+                "PaneVizMap",
+                "PaneVizBars",
+                "PaneVizDonut",
+                "PaneVizCols",
+                "PaneVizLine",
+                "PaneVizTable",
+                "PaneVizStack"
+            ]
+        },
         "dto.APIKeyCreatedResponse": {
             "type": "object",
             "properties": {
@@ -4292,6 +4819,30 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "dto.CreatePaneRequest": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "pinned": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "scope_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "scope_type": {
+                    "type": "string",
+                    "example": "trigger"
                 }
             }
         },
@@ -4673,6 +5224,53 @@ const docTemplate = `{
                 "trigger_id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "dto.PaneResponse": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "pinned": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "scope_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "scope_type": {
+                    "type": "string",
+                    "example": "trigger"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.PinPaneRequest": {
+            "type": "object",
+            "properties": {
+                "pinned": {
+                    "type": "boolean",
+                    "example": true
                 }
             }
         },
@@ -5151,6 +5749,22 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.UpdatePaneRequest": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "pinned": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
         "dto.UpdateTenantRequest": {
             "type": "object",
             "properties": {
@@ -5299,6 +5913,10 @@ const docTemplate = `{
         {
             "description": "Trigger groups management",
             "name": "Groups"
+        },
+        {
+            "description": "Explore chart pane configurations",
+            "name": "Panes"
         },
         {
             "description": "Account information and settings",

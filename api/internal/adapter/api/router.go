@@ -39,6 +39,7 @@ type Router struct {
 	tenantHandler     *handler.TenantHandler
 	sseHandler        *handler.SSEHandler
 	groupHandler      *handler.GroupHandler
+	paneHandler       *handler.PaneHandler
 	corsOrigins       string
 	cookieConfig      config.CookieConfig
 	failsafeStopCh    chan struct{}
@@ -59,6 +60,7 @@ type RouterConfig struct {
 	TenantHandler     *handler.TenantHandler
 	SSEHandler        *handler.SSEHandler
 	GroupHandler      *handler.GroupHandler
+	PaneHandler       *handler.PaneHandler
 	CORSOrigins       string   // Comma-separated list of allowed origins
 	SwaggerHost       string   // Host for Swagger UI (e.g., "api.example.com")
 	TrustedProxies    []string // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
@@ -102,6 +104,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		tenantHandler:     cfg.TenantHandler,
 		sseHandler:        cfg.SSEHandler,
 		groupHandler:      cfg.GroupHandler,
+		paneHandler:       cfg.PaneHandler,
 		corsOrigins:       cfg.CORSOrigins,
 		cookieConfig:      cfg.CookieConfig,
 		failsafeStopCh:    make(chan struct{}),
@@ -272,6 +275,19 @@ func (r *Router) setupRoutes() {
 		groups.Delete("/:id", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeGroupManage()), r.groupHandler.Delete)
 		groups.Get("/:id/triggers", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeGroupReadAll()), r.groupHandler.GetTriggers)
 		groups.Get("/:id/stats", r.rateLimiter.StatsMiddleware(), middleware.RequireScope(domain.ScopeGroupStatsAll()), r.groupHandler.GetStats)
+	}
+
+	// Panes routes (JWT only - API keys cannot manage Explore panes)
+	if r.paneHandler != nil {
+		v1.Get("/triggers/:id/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ListByTrigger)
+		v1.Get("/groups/:id/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ListByGroup)
+
+		panes := v1.Group("/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware())
+		panes.Get("/pinned", r.paneHandler.ListPinned)
+		panes.Post("/", r.paneHandler.Create)
+		panes.Patch("/:id", r.paneHandler.Update)
+		panes.Delete("/:id", r.paneHandler.Delete)
+		panes.Post("/:id/pin", r.paneHandler.Pin)
 	}
 
 	// Tenant routes (JWT or API Key auth with scopes)

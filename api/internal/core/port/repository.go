@@ -278,6 +278,28 @@ type GroupRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
+// PaneUpdate carries the pane fields to update. A nil field is left unchanged.
+type PaneUpdate struct {
+	Name   *string
+	Config *domain.PaneConfig
+	Pinned *bool
+}
+
+// PaneRepository defines the interface for Explore pane persistence
+type PaneRepository interface {
+	Create(ctx context.Context, pane *domain.Pane) error
+	ListByScope(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) ([]*domain.Pane, error)
+	Get(ctx context.Context, id uuid.UUID) (*domain.Pane, error)
+	// Update applies only the provided fields and returns the updated pane, or
+	// nil when the pane does not exist or is not owned by accountID.
+	Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update PaneUpdate) (*domain.Pane, error)
+	// Delete removes a pane owned by accountID.
+	Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error
+	// SetPinned sets the pinned state, or toggles it atomically when pinned is nil.
+	SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error)
+	ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error)
+}
+
 // GroupStatsQuery represents parameters for aggregated group stats
 type GroupStatsQuery struct {
 	TriggerIDs []uuid.UUID

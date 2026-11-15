@@ -1,0 +1,198 @@
+package domain
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+)
+
+// PaneScopeType represents the kind of entity a pane is attached to.
+type PaneScopeType string
+
+const (
+	PaneScopeTrigger PaneScopeType = "trigger"
+	PaneScopeGroup   PaneScopeType = "group"
+)
+
+// ValidatePaneScopeType checks if a scope type value is valid.
+func ValidatePaneScopeType(scopeType string) bool {
+	switch PaneScopeType(scopeType) {
+	case PaneScopeTrigger, PaneScopeGroup:
+		return true
+	default:
+		return false
+	}
+}
+
+// PaneViz is the visualization rendered by a pane.
+type PaneViz string
+
+const (
+	PaneVizHeatmap   PaneViz = "heatmap"
+	PaneVizPunchcard PaneViz = "punchcard"
+	PaneVizMap       PaneViz = "map"
+	PaneVizBars      PaneViz = "bars"
+	PaneVizDonut     PaneViz = "donut"
+	PaneVizCols      PaneViz = "cols"
+	PaneVizLine      PaneViz = "line"
+	PaneVizTable     PaneViz = "table"
+	PaneVizStack     PaneViz = "stack"
+)
+
+// PaneRange is the time window covered by a pane.
+type PaneRange string
+
+const (
+	PaneRange1h  PaneRange = "1h"
+	PaneRange6h  PaneRange = "6h"
+	PaneRange24h PaneRange = "24h"
+	PaneRange7d  PaneRange = "7d"
+	PaneRange30d PaneRange = "30d"
+)
+
+// PaneInterval is the bucket size used by a pane.
+type PaneInterval string
+
+const (
+	PaneInterval1m  PaneInterval = "1m"
+	PaneInterval5m  PaneInterval = "5m"
+	PaneInterval30m PaneInterval = "30m"
+	PaneInterval1h  PaneInterval = "1h"
+	PaneInterval6h  PaneInterval = "6h"
+	PaneInterval1d  PaneInterval = "1d"
+)
+
+const (
+	// PaneMaxConfigBytes caps the serialized size of a pane config.
+	PaneMaxConfigBytes = 16 * 1024
+	// PaneMaxFiltersDepth caps nesting in the filters object (top-level map = 1).
+	PaneMaxFiltersDepth = 3
+	// PaneMaxDimensionLen caps the length of dimension and cross field names.
+	PaneMaxDimensionLen = 128
+	// PaneMaxNameLen caps the display name of a pane.
+	PaneMaxNameLen = 100
+)
+
+var (
+	ErrPaneInvalidViz       = errors.New("invalid pane viz")
+	ErrPaneInvalidRange     = errors.New("invalid pane range")
+	ErrPaneInvalidInterval  = errors.New("invalid pane interval")
+	ErrPaneInvalidDimension = errors.New("invalid pane dimension")
+	ErrPaneInvalidCross     = errors.New("invalid pane cross")
+	ErrPaneConfigTooLarge   = errors.New("pane config exceeds size limit")
+	ErrPaneFiltersTooDeep   = errors.New("pane filters exceed depth limit")
+)
+
+// PaneConfig is the typed configuration of an Explore chart pane.
+type PaneConfig struct {
+	Viz       PaneViz        `json:"viz" example:"heatmap"`
+	Dimension string         `json:"dimension" example:"metadata.hour"`
+	Cross     string         `json:"cross,omitempty" example:"metadata.weekday"`
+	Filters   map[string]any `json:"filters,omitempty" swaggertype:"object"`
+	Range     PaneRange      `json:"range" example:"24h"`
+	Interval  PaneInterval   `json:"interval" example:"1h"`
+}
+
+// Validate checks the config against the allowed enums and bounds.
+func (c PaneConfig) Validate() error {
+	switch c.Viz {
+	case PaneVizHeatmap, PaneVizPunchcard, PaneVizMap, PaneVizBars, PaneVizDonut,
+		PaneVizCols, PaneVizLine, PaneVizTable, PaneVizStack:
+	default:
+		return fmt.Errorf("%w: %q", ErrPaneInvalidViz, c.Viz)
+	}
+
+	if c.Dimension == "" {
+		return fmt.Errorf("%w: required", ErrPaneInvalidDimension)
+	}
+	if utf8.RuneCountInString(c.Dimension) > PaneMaxDimensionLen {
+		return fmt.Errorf("%w: max %d characters", ErrPaneInvalidDimension, PaneMaxDimensionLen)
+	}
+	if utf8.RuneCountInString(c.Cross) > PaneMaxDimensionLen {
+		return fmt.Errorf("%w: max %d characters", ErrPaneInvalidCross, PaneMaxDimensionLen)
+	}
+
+	switch c.Range {
+	case PaneRange1h, PaneRange6h, PaneRange24h, PaneRange7d, PaneRange30d:
+	default:
+		return fmt.Errorf("%w: %q", ErrPaneInvalidRange, c.Range)
+	}
+
+	switch c.Interval {
+	case PaneInterval1m, PaneInterval5m, PaneInterval30m, PaneInterval1h, PaneInterval6h, PaneInterval1d:
+	default:
+		return fmt.Errorf("%w: %q", ErrPaneInvalidInterval, c.Interval)
+	}
+
+	if depth := jsonDepth(c.Filters); depth > PaneMaxFiltersDepth {
+		return fmt.Errorf("%w: max depth %d, got %d", ErrPaneFiltersTooDeep, PaneMaxFiltersDepth, depth)
+	}
+
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("marshal pane config: %w", err)
+	}
+	if len(raw) > PaneMaxConfigBytes {
+		return fmt.Errorf("%w: max %d bytes, got %d", ErrPaneConfigTooLarge, PaneMaxConfigBytes, len(raw))
+	}
+
+	return nil
+}
+
+// jsonDepth returns the deepest nesting of maps and slices in v.
+// A top-level map has depth 1; a scalar has depth 0.
+func jsonDepth(v any) int {
+	switch value := v.(type) {
+	case map[string]any:
+		max := 1
+		for _, child := range value {
+			if d := jsonDepth(child) + 1; d > max {
+				max = d
+			}
+		}
+		return max
+	case []any:
+		max := 1
+		for _, child := range value {
+			if d := jsonDepth(child) + 1; d > max {
+				max = d
+			}
+		}
+		return max
+	default:
+		return 0
+	}
+}
+
+// Pane is a persisted Explore chart configuration.
+type Pane struct {
+	ID        uuid.UUID     `json:"id"`
+	AccountID uuid.UUID     `json:"account_id"`
+	ScopeType PaneScopeType `json:"scope_type"`
+	ScopeID   uuid.UUID     `json:"scope_id"`
+	Name      string        `json:"name"`
+	Config    PaneConfig    `json:"config"`
+	Pinned    bool          `json:"pinned"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
+// NewPane creates a new pane owned by an account.
+func NewPane(accountID uuid.UUID, scopeType PaneScopeType, scopeID uuid.UUID, name string, config PaneConfig, pinned bool) *Pane {
+	now := time.Now()
+	return &Pane{
+		ID:        uuid.New(),
+		AccountID: accountID,
+		ScopeType: scopeType,
+		ScopeID:   scopeID,
+		Name:      name,
+		Config:    config,
+		Pinned:    pinned,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+}

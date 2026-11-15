@@ -1,0 +1,222 @@
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+const paneColumns = `id, account_id, scope_type, scope_id, name, config, pinned, created_at, updated_at`
+
+// PaneRepository implements port.PaneRepository.
+type PaneRepository struct {
+	db *DB
+}
+
+// NewPaneRepository creates a new pane repository.
+func NewPaneRepository(db *DB) *PaneRepository {
+	return &PaneRepository{db: db}
+}
+
+func scanPane(row interface{ Scan(...any) error }) (*domain.Pane, error) {
+	var (
+		pane domain.Pane
+		raw  []byte
+	)
+	err := row.Scan(
+		&pane.ID, &pane.AccountID, &pane.ScopeType, &pane.ScopeID,
+		&pane.Name, &raw, &pane.Pinned, &pane.CreatedAt, &pane.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &pane.Config); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal pane config: %w", err)
+		}
+	}
+	return &pane, nil
+}
+
+func (r *PaneRepository) Create(ctx context.Context, pane *domain.Pane) error {
+	config, err := json.Marshal(pane.Config)
+	if err != nil {
+		return fmt.Errorf("failed to marshal pane config: %w", err)
+	}
+
+	query := `
+		INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`
+	_, err = r.db.Pool.Exec(ctx, query,
+		pane.ID,
+		pane.AccountID,
+		pane.ScopeType,
+		pane.ScopeID,
+		pane.Name,
+		config,
+		pane.Pinned,
+		pane.CreatedAt,
+		pane.UpdatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create pane: %w", err)
+	}
+	return nil
+}
+
+func (r *PaneRepository) ListByScope(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) ([]*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 AND scope_type = $2 AND scope_id = $3 ORDER BY pinned DESC, created_at ASC`
+
+	rows, err := r.db.Pool.Query(ctx, query, accountID, scopeType, scopeID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query panes by scope: %w", err)
+	}
+	defer rows.Close()
+
+	var panes []*domain.Pane
+	for rows.Next() {
+		pane, err := scanPane(rows)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan pane: %w", err)
+		}
+		panes = append(panes, pane)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating panes: %w", err)
+	}
+	return panes, nil
+}
+
+func (r *PaneRepository) Get(ctx context.Context, id uuid.UUID) (*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE id = $1`
+
+	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, id))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get pane: %w", err)
+	}
+	return pane, nil
+}
+
+func (r *PaneRepository) Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update port.PaneUpdate) (*domain.Pane, error) {
+	set := make([]string, 0, 3)
+	args := make([]any, 0, 5)
+	placeholder := 1
+
+	if update.Name != nil {
+		set = append(set, fmt.Sprintf("name = $%d", placeholder))
+		args = append(args, *update.Name)
+		placeholder++
+	}
+	if update.Config != nil {
+		config, err := json.Marshal(*update.Config)
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal pane config: %w", err)
+		}
+		set = append(set, fmt.Sprintf("config = $%d", placeholder))
+		args = append(args, config)
+		placeholder++
+	}
+	if update.Pinned != nil {
+		set = append(set, fmt.Sprintf("pinned = $%d", placeholder))
+		args = append(args, *update.Pinned)
+		placeholder++
+	}
+
+	// Nothing to update: return the current row scoped to the account.
+	if len(set) == 0 {
+		return r.getOwned(ctx, id, accountID)
+	}
+
+	args = append(args, id, accountID)
+	query := `UPDATE panes SET ` + strings.Join(set, ", ") +
+		fmt.Sprintf(` WHERE id = $%d AND account_id = $%d RETURNING `, placeholder, placeholder+1) + paneColumns
+
+	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, args...))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to update pane: %w", err)
+	}
+	return pane, nil
+}
+
+func (r *PaneRepository) Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error {
+	query := `DELETE FROM panes WHERE id = $1 AND account_id = $2`
+
+	if _, err := r.db.Pool.Exec(ctx, query, id, accountID); err != nil {
+		return fmt.Errorf("failed to delete pane: %w", err)
+	}
+	return nil
+}
+
+func (r *PaneRepository) SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error) {
+	var query string
+	var args []any
+	if pinned != nil {
+		query = `UPDATE panes SET pinned = $1 WHERE id = $2 AND account_id = $3 RETURNING ` + paneColumns
+		args = []any{*pinned, id, accountID}
+	} else {
+		// Atomic toggle: no read-modify-write, concurrent pins cannot clobber.
+		query = `UPDATE panes SET pinned = NOT pinned WHERE id = $1 AND account_id = $2 RETURNING ` + paneColumns
+		args = []any{id, accountID}
+	}
+
+	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, args...))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to set pane pinned state: %w", err)
+	}
+	return pane, nil
+}
+
+func (r *PaneRepository) ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 AND pinned = TRUE ORDER BY updated_at DESC`
+
+	rows, err := r.db.Pool.Query(ctx, query, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query pinned panes: %w", err)
+	}
+	defer rows.Close()
+
+	var panes []*domain.Pane
+	for rows.Next() {
+		pane, err := scanPane(rows)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan pane: %w", err)
+		}
+		panes = append(panes, pane)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating pinned panes: %w", err)
+	}
+	return panes, nil
+}
+
+// getOwned returns a pane only when it belongs to accountID.
+func (r *PaneRepository) getOwned(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE id = $1 AND account_id = $2`
+
+	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, id, accountID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get pane: %w", err)
+	}
+	return pane, nil
+}

@@ -40,6 +40,9 @@
 // @tag.name Groups
 // @tag.description Trigger groups management
 
+// @tag.name Panes
+// @tag.description Explore chart pane configurations
+
 // @tag.name Account
 // @tag.description Account information and settings
 
