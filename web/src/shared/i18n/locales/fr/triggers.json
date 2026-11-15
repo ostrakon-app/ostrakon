@@ -1,13 +1,35 @@
 {
   "groups": {
     "title": "Groupes",
+    "icons": {
+      "folder": "Dossier",
+      "zap": "Éclair",
+      "globe": "Globe",
+      "server": "Serveur",
+      "database": "Base de données",
+      "cpu": "Processeur",
+      "cloud": "Cloud",
+      "home": "Maison",
+      "bell": "Cloche",
+      "clock": "Horloge",
+      "heart": "Cœur",
+      "star": "Étoile"
+    },
+    "colors": {
+      "red": "Rouge",
+      "blue": "Bleu",
+      "green": "Vert",
+      "purple": "Violet",
+      "amber": "Ambre"
+    },
     "create": {
       "title": "Nouveau groupe",
       "name": "Nom du groupe",
       "namePlaceholder": "ex. Télémétrie Claude Code",
       "color": "Couleur",
       "icon": "Icône",
-      "iconPlaceholder": "ex. folder, bot, zap",
+      "previewName": "Groupe sans nom",
+      "previewHint": "0 trigger · ajoutez-les depuis les paramètres du groupe",
       "submit": "Créer le groupe",
       "cancel": "Annuler",
       "createNew": "Créer un nouveau groupe...",
@@ -20,29 +42,59 @@
     },
     "details": {
       "title": "Détails du groupe",
+      "overview": "Aperçu",
       "triggers": "Triggers",
-      "stats": "Statistiques",
       "noTriggers": "Aucun trigger dans ce groupe.",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "summary": "{{count}} triggers · {{today}} événements aujourd'hui",
+      "chart": {
+        "title": "Événements combinés",
+        "subtitle": "Tous les triggers de ce groupe"
+      },
+      "table": {
+        "trigger": "Trigger",
+        "share": "Part du groupe",
+        "trend": "Tendance 12 h",
+        "count24h": "24 h",
+        "allTime": "Total",
+        "fire": "Déclencher",
+        "fireTitle": "Déclencher un événement pour {{name}}"
+      }
     },
     "settings": {
       "title": "Paramètres du groupe",
+      "saveHint": "Les modifications sont appliquées à l'enregistrement.",
+      "save": "Enregistrer",
+      "discard": "Annuler",
+      "saved": "Groupe mis à jour",
+      "saveError": "Échec de la mise à jour du groupe",
       "general": {
         "title": "Général",
-        "subtitle": "Modifiez les informations de base du groupe."
+        "subtitle": "Modifiez les informations de base du groupe.",
+        "name": "Nom du groupe",
+        "icon": "Icône",
+        "color": "Couleur"
       },
       "members": {
         "title": "Triggers",
-        "subtitle": "Gérez les triggers de ce groupe."
+        "subtitle": "Gérez les triggers de ce groupe.",
+        "loading": "Chargement des triggers…",
+        "empty": "Aucun trigger dans ce groupe.",
+        "addTitle": "Ajouter un trigger non groupé",
+        "remove": "Retirer",
+        "noneAddable": "aucun — chaque trigger a déjà un groupe",
+        "error": "Échec de la mise à jour du trigger"
       },
       "danger": {
         "title": "Zone de danger",
         "delete": "Supprimer le groupe",
         "deleteDescription": "Les triggers seront dégroupés, pas supprimés.",
-        "deleteConfirm": "Voulez-vous vraiment supprimer ce groupe ?"
-      },
-      "save": "Enregistrer",
-      "cancel": "Annuler"
+        "deleteConfirmTitle": "Supprimer ce groupe ?",
+        "deleteConfirmMessage": "Les triggers seront dégroupés, pas supprimés.",
+        "deleteConfirmButton": "Supprimer le groupe",
+        "deleteCancelButton": "Annuler",
+        "deleteError": "Échec de la suppression du groupe"
+      }
     }
   },
   "tabs": {

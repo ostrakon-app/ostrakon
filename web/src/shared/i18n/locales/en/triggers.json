@@ -1,13 +1,35 @@
 {
   "groups": {
     "title": "Groups",
+    "icons": {
+      "folder": "Folder",
+      "zap": "Zap",
+      "globe": "Globe",
+      "server": "Server",
+      "database": "Database",
+      "cpu": "CPU",
+      "cloud": "Cloud",
+      "home": "Home",
+      "bell": "Bell",
+      "clock": "Clock",
+      "heart": "Heart",
+      "star": "Star"
+    },
+    "colors": {
+      "red": "Red",
+      "blue": "Blue",
+      "green": "Green",
+      "purple": "Purple",
+      "amber": "Amber"
+    },
     "create": {
       "title": "New Group",
       "name": "Group Name",
       "namePlaceholder": "e.g. Claude Code Telemetry",
       "color": "Color",
       "icon": "Icon",
-      "iconPlaceholder": "e.g. folder, bot, zap",
+      "previewName": "Untitled group",
+      "previewHint": "0 triggers · add them from group settings",
       "submit": "Create Group",
       "cancel": "Cancel",
       "createNew": "Create new group...",
@@ -20,29 +42,59 @@
     },
     "details": {
       "title": "Group Details",
+      "overview": "Overview",
       "triggers": "Triggers",
-      "stats": "Statistics",
       "noTriggers": "No triggers in this group yet.",
-      "settings": "Settings"
+      "settings": "Settings",
+      "summary": "{{count}} triggers · {{today}} events today",
+      "chart": {
+        "title": "Combined events",
+        "subtitle": "Every trigger in this group"
+      },
+      "table": {
+        "trigger": "Trigger",
+        "share": "Share of group",
+        "trend": "12h trend",
+        "count24h": "24h",
+        "allTime": "All-time",
+        "fire": "Fire",
+        "fireTitle": "Fire an event for {{name}}"
+      }
     },
     "settings": {
       "title": "Group Settings",
+      "saveHint": "Changes are applied when you save.",
+      "save": "Save changes",
+      "discard": "Discard",
+      "saved": "Group updated",
+      "saveError": "Failed to update group",
       "general": {
         "title": "General",
-        "subtitle": "Update your group's basic information."
+        "subtitle": "Update your group's basic information.",
+        "name": "Group name",
+        "icon": "Icon",
+        "color": "Color"
       },
       "members": {
         "title": "Triggers",
-        "subtitle": "Manage which triggers belong to this group."
+        "subtitle": "Manage which triggers belong to this group.",
+        "loading": "Loading triggers…",
+        "empty": "No triggers in this group yet.",
+        "addTitle": "Add ungrouped",
+        "remove": "Remove",
+        "noneAddable": "none — every trigger already has a group",
+        "error": "Failed to update the trigger"
       },
       "danger": {
         "title": "Danger Zone",
         "delete": "Delete Group",
         "deleteDescription": "Triggers will be ungrouped, not deleted.",
-        "deleteConfirm": "Are you sure you want to delete this group?"
-      },
-      "save": "Save changes",
-      "cancel": "Cancel"
+        "deleteConfirmTitle": "Delete this group?",
+        "deleteConfirmMessage": "Triggers will be ungrouped, not deleted.",
+        "deleteConfirmButton": "Delete group",
+        "deleteCancelButton": "Cancel",
+        "deleteError": "Failed to delete group"
+      }
     }
   },
   "tabs": {

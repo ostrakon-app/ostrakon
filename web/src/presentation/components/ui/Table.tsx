@@ -106,6 +106,8 @@ export const DataTable: React.FC<DataTableProps> = ({
               onKeyDown={
                 onRowClick
                   ? (event) => {
+                      // Ignore keys pressed on interactive children (e.g. the Fire button).
+                      if (event.target !== event.currentTarget) return;
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
                         onRowClick(row);

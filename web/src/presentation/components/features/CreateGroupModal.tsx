@@ -1,11 +1,14 @@
-import { X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Group } from '../../../domain/entities/Group';
-import { AVAILABLE_COLORS } from '../../../shared/constants/config';
-import { useCreateGroup } from '../../hooks/useGroups';
-import { Button } from '../ui/Button';
+import { Group } from '@/domain/entities/Group';
+import { Button } from '@/presentation/components/ui/Button';
+import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
+import { IconPicker } from '@/presentation/components/ui/IconPicker';
+import { Modal } from '@/presentation/components/ui/Modal';
+import { useCreateGroup } from '@/presentation/hooks/useGroups';
+import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { groupIconNode, groupIconOptions } from './groupIcons';
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -28,6 +31,17 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const [color, setColor] = useState<string>(DEFAULT_COLOR);
   const [icon, setIcon] = useState(DEFAULT_ICON);
 
+  const iconOptions = useMemo(() => groupIconOptions((key) => t(key)), [t]);
+  const colorOptions = useMemo(
+    () =>
+      AVAILABLE_COLORS.map((option) => ({
+        value: option.hex,
+        label: t(`groups.colors.${option.name.toLowerCase()}`),
+        hex: option.hex,
+      })),
+    [t],
+  );
+
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -37,19 +51,6 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   const canSubmit = name.trim().length > 0 && !createMutation.isPending;
 
   const handleSubmit = async () => {
@@ -58,7 +59,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       const group = await createMutation.mutateAsync({
         name: name.trim(),
         color,
-        icon: icon.trim() || DEFAULT_ICON,
+        icon,
       });
       toast.success(t('groups.create.success'));
       onSuccess?.(group);
@@ -69,100 +70,68 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="flex flex-col w-full sm:max-w-md mx-auto bg-surface rounded-t-2xl sm:rounded-2xl border border-border overflow-hidden max-h-[95vh]"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Header */}
-        <div className="flex items-center gap-3 p-4 border-b border-border bg-background/60 backdrop-blur">
-          <button
-            onClick={onClose}
-            className="flex items-center justify-center size-10 text-text-secondary hover:text-text-primary shrink-0 rounded-full hover:bg-white/10"
-          >
-            <X className="w-6 h-6" />
-          </button>
-          <h2 className="text-text-primary text-lg font-bold leading-tight text-center flex-1 -ml-9 pointer-events-none">
-            {t('groups.create.title')}
-          </h2>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-gradient-to-b from-surface-hover/50 via-transparent to-transparent">
-          {/* Name */}
-          <label className="flex flex-col">
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-2">
-              {t('groups.create.name')}
-            </p>
-            <input
-              className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-muted px-4 text-base"
-              placeholder={t('groups.create.namePlaceholder')}
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-            />
-          </label>
-
-          {/* Color */}
-          <div>
-            <p className="text-text-secondary text-sm font-normal leading-normal pb-3">
-              {t('groups.create.color')}
-            </p>
-            <div className="flex flex-wrap gap-4">
-              {AVAILABLE_COLORS.map((c) => (
-                <label key={c.hex} className="size-10 rounded-full cursor-pointer relative group">
-                  <input
-                    className="peer sr-only"
-                    name="group-color"
-                    type="radio"
-                    value={c.hex}
-                    checked={color === c.hex}
-                    onChange={() => setColor(c.hex)}
-                  />
-                  <div
-                    className="absolute inset-0 rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-surface peer-checked:ring-primary transition-all"
-                    style={{ backgroundColor: c.hex }}
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Icon */}
-          <label className="flex flex-col">
-            <p className="text-text-secondary text-sm font-medium leading-normal pb-2">
-              {t('groups.create.icon')}
-            </p>
-            <input
-              className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-muted px-4 text-base"
-              placeholder={t('groups.create.iconPlaceholder')}
-              value={icon}
-              onChange={(e) => setIcon(e.target.value)}
-            />
-          </label>
-        </div>
-
-        {/* Footer */}
-        <div className="grid grid-cols-2 gap-4 p-4 border-t border-border bg-surface">
-          <Button variant="ghost" onClick={onClose}>
+    <Modal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t('groups.create.title')}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
             {t('groups.create.cancel')}
           </Button>
           <Button
             variant="primary"
-            onClick={handleSubmit}
+            onClick={() => void handleSubmit()}
             isLoading={createMutation.isPending}
             disabled={!canSubmit}
           >
             {t('groups.create.submit')}
           </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-text-primary text-sm font-medium">{t('groups.create.name')}</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void handleSubmit();
+            }}
+            placeholder={t('groups.create.namePlaceholder')}
+            className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+          />
+        </label>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-text-primary text-sm font-medium">{t('groups.create.icon')}</span>
+          <IconPicker icons={iconOptions} value={icon} onChange={setIcon} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-text-primary text-sm font-medium">{t('groups.create.color')}</span>
+          <ColorPicker colors={colorOptions} value={color} onChange={setColor} />
+        </div>
+
+        <div className="border-border bg-background flex items-center gap-2.5 rounded-lg border p-3">
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
+            style={{ backgroundColor: color }}
+          >
+            {groupIconNode(icon)}
+          </span>
+          <div className="min-w-0">
+            <p className="text-text-primary truncate font-semibold">
+              {name.trim() || t('groups.create.previewName')}
+            </p>
+            <p className="text-text-muted text-xs">{t('groups.create.previewHint')}</p>
+          </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

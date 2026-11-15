@@ -1,217 +1,375 @@
-import { ChevronLeft, Folder } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AVAILABLE_COLORS } from '../../../shared/constants/config';
-import { Button } from '../../components/ui/Button';
-import { useConfirm } from '../../hooks/useConfirm';
-import { useGroup, useUpdateGroup, useDeleteGroup } from '../../hooks/useGroups';
+import { groupIconNode, groupIconOptions } from '@/presentation/components/features/groupIcons';
+import { SettingsSection } from '@/presentation/components/features/settings';
+import { Button } from '@/presentation/components/ui/Button';
+import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
+import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
+import { IconPicker } from '@/presentation/components/ui/IconPicker';
+import { NotFound } from '@/presentation/components/ui/NotFound';
+import { Skeleton } from '@/presentation/components/ui/Skeleton';
+import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
+import {
+  GROUPS_QUERY_KEY,
+  useDeleteGroup,
+  useGroup,
+  useUpdateGroup,
+} from '@/presentation/hooks/useGroups';
+import { useTriggers, useUpdateTrigger } from '@/presentation/hooks/useTriggers';
+import { useBreadcrumbStore } from '@/presentation/stores/breadcrumbStore';
+import { AVAILABLE_COLORS } from '@/shared/constants/config';
+
+const DEFAULT_ICON = 'folder';
+
+const SECTIONS = [
+  { id: 'general', labelKey: 'groups.settings.general.title' },
+  { id: 'members', labelKey: 'groups.settings.members.title' },
+  { id: 'danger', labelKey: 'groups.settings.danger.title' },
+] as const;
 
 export const GroupSettingsPage: React.FC = () => {
   const { t } = useTranslation('triggers');
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { confirm } = useConfirm();
+  const queryClient = useQueryClient();
+  const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
-  const { data: group, isLoading: isFetching } = useGroup(id || '');
-  const updateMutation = useUpdateGroup();
-  const deleteMutation = useDeleteGroup();
+  const { data: group, isLoading: isLoadingGroup } = useGroup(id ?? '');
+  const { data: allTriggers, isLoading: isLoadingTriggers } = useTriggers();
+  const updateGroup = useUpdateGroup();
+  const deleteGroup = useDeleteGroup();
+  const updateTrigger = useUpdateTrigger();
 
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(AVAILABLE_COLORS[0].hex);
+  const [icon, setIcon] = useState(DEFAULT_ICON);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Seed the form once per group so background refetches do not clobber unsaved edits.
+  const initializedGroupId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (group) {
+    if (group && initializedGroupId.current !== group.id) {
+      initializedGroupId.current = group.id;
       setName(group.name);
       setColor(group.color);
+      setIcon(group.icon || DEFAULT_ICON);
     }
   }, [group]);
 
-  const isDirty = group ? name !== group.name || color !== group.color : false;
-  const canSubmit = isDirty && name.trim().length > 0 && !updateMutation.isPending;
-
-  const handleSubmit = async () => {
-    if (!id || !canSubmit) return;
-    try {
-      await updateMutation.mutateAsync({ id, data: { name: name.trim(), color } });
-      toast.success(t('groups.settings.save'));
-    } catch {
-      toast.error(t('groups.settings.save'));
+  useEffect(() => {
+    if (group) {
+      setBreadcrumbs([
+        { label: t('details.breadcrumb.dashboard'), path: '/dashboard' },
+        { label: group.name, path: `/group/${group.id}` },
+        { label: t('groups.settings.title') },
+      ]);
     }
-  };
+  }, [group, setBreadcrumbs, t]);
 
-  const handleCancel = () => {
-    navigate(`/group/${id}`);
-  };
+  const iconOptions = useMemo(() => groupIconOptions((key) => t(key)), [t]);
+  const colorOptions = useMemo(
+    () =>
+      AVAILABLE_COLORS.map((option) => ({
+        value: option.hex,
+        label: t(`groups.colors.${option.name.toLowerCase()}`),
+        hex: option.hex,
+      })),
+    [t],
+  );
 
-  const handleDelete = async () => {
-    if (!id) return;
-    const confirmed = await confirm({
-      title: t('groups.settings.danger.title'),
-      message: t('groups.settings.danger.deleteConfirm'),
-      confirmText: t('groups.settings.danger.delete'),
-      cancelText: t('groups.settings.cancel'),
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    try {
-      await deleteMutation.mutateAsync(id);
-      navigate('/dashboard');
-    } catch {
-      toast.error(t('groups.settings.danger.delete'));
-    }
-  };
+  const groupTriggers = useMemo(
+    () => (allTriggers ?? []).filter((trigger) => trigger.groupId === id),
+    [allTriggers, id],
+  );
+  const addableTriggers = useMemo(
+    () => (allTriggers ?? []).filter((trigger) => !trigger.groupId),
+    [allTriggers],
+  );
 
-  if (isFetching) {
+  if (!group && isLoadingGroup) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-text-primary" />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
+  if (!group) {
+    return (
+      <div className="flex h-full items-center justify-center p-10">
+        <NotFound title={t('groups.settings.title')} description={t('groups.details.noTriggers')} />
+      </div>
+    );
+  }
+
+  const isDirty =
+    name !== group.name || color !== group.color || icon !== (group.icon || DEFAULT_ICON);
+  const canSubmit = isDirty && name.trim().length > 0 && !updateGroup.isPending;
+
+  const handleSubmit = async () => {
+    if (!id || !canSubmit) return;
+    try {
+      const updated = await updateGroup.mutateAsync({
+        id,
+        data: { name: name.trim(), color, icon },
+      });
+      // Re-seed from the server response in case the API normalizes values.
+      initializedGroupId.current = updated.id;
+      setName(updated.name);
+      setColor(updated.color);
+      setIcon(updated.icon || DEFAULT_ICON);
+      toast.success(t('groups.settings.saved'));
+    } catch {
+      toast.error(t('groups.settings.saveError'));
+    }
+  };
+
+  const handleDiscard = () => {
+    setName(group.name);
+    setColor(group.color);
+    setIcon(group.icon || DEFAULT_ICON);
+  };
+
+  const handleMemberChange = async (triggerId: string, groupId: string | null) => {
+    try {
+      await updateTrigger.mutateAsync({ id: triggerId, data: { group_id: groupId } });
+      queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['group', id] });
+    } catch {
+      toast.error(t('groups.settings.members.error'));
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!id) return;
+    try {
+      await deleteGroup.mutateAsync(id);
+      navigate('/dashboard');
+    } catch {
+      toast.error(t('groups.settings.danger.deleteError'));
+    } finally {
+      setConfirmDelete(false);
+    }
+  };
+
+  const scrollTo = (sectionId: string) => {
+    document
+      .getElementById(`group-settings-${sectionId}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const tabs: TabItem[] = [
+    { id: 'overview', label: t('groups.details.overview') },
+    { id: 'settings', label: t('groups.details.settings') },
+  ];
+
   return (
-    <div className="flex h-full overflow-hidden">
-
-      {/* Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-border overflow-y-auto">
-        <div className="p-4 space-y-4">
-          <div className="px-3 py-2">
-            <h2 className="text-lg font-bold text-text-primary">
-              {t('groups.settings.title')}
-            </h2>
-            <p className="text-xs text-text-muted truncate">{name}</p>
-          </div>
-
-          <button
-            onClick={handleCancel}
-            className="flex items-center gap-2 px-3 py-2 w-full rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            {t('groups.details.title')}
-          </button>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white"
+          style={{ backgroundColor: color }}
+        >
+          {groupIconNode(icon)}
+        </span>
+        <div className="min-w-[200px] flex-1">
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight">
+            {name || group.name}
+          </h1>
+          <p className="text-text-secondary text-sm">
+            {t('groups.card.triggers', { count: group.triggerCount })}
+          </p>
         </div>
-      </aside>
+        <p className="text-primary text-4xl leading-none font-bold tracking-tight tabular-nums">
+          {group.totalEvents.toLocaleString()}
+        </p>
+      </div>
 
-      {/* Content */}
-      <main className="flex-1 overflow-y-auto min-h-0">
+      <Tabs
+        items={tabs}
+        value="settings"
+        onValueChange={(value) => {
+          if (value === 'overview') navigate(`/group/${id}`);
+        }}
+      />
 
-        {/* Sticky save bar */}
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-3 border-b border-border bg-background/90 backdrop-blur-sm">
-          <button
-            onClick={handleCancel}
-            className="md:hidden flex items-center gap-1 text-text-secondary hover:text-text-primary transition-colors"
+      <div className="border-border bg-background/90 sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b px-1 py-2.5 backdrop-blur-sm">
+        <p className="text-text-muted text-xs">{t('groups.settings.saveHint')}</p>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            className="!px-3 !py-1.5 !text-sm"
+            onClick={handleDiscard}
+            disabled={!isDirty}
           >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-2 ml-auto">
-            <Button variant="ghost" className="!py-1.5 px-3 text-sm" onClick={handleCancel}>
-              {t('groups.settings.cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              className="!py-1.5 px-3 text-sm"
-              onClick={handleSubmit}
-              isLoading={updateMutation.isPending}
-              disabled={!canSubmit}
+            {t('groups.settings.discard')}
+          </Button>
+          <Button
+            variant="primary"
+            className="!px-3 !py-1.5 !text-sm"
+            onClick={() => void handleSubmit()}
+            isLoading={updateGroup.isPending}
+            disabled={!canSubmit}
+          >
+            {t('groups.settings.save')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <nav
+          aria-label={t('groups.settings.title')}
+          className="sticky top-16 hidden w-44 shrink-0 flex-col gap-0.5 lg:flex"
+        >
+          {SECTIONS.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => scrollTo(section.id)}
+              className={`hover:bg-surface-hover focus-visible:ring-primary flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 ${
+                section.id === 'danger'
+                  ? 'text-error'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
             >
-              {t('groups.settings.save')}
-            </Button>
-          </div>
-        </div>
+              {t(section.labelKey)}
+            </button>
+          ))}
+        </nav>
 
-        <div className="max-w-3xl mx-auto p-6 space-y-10">
-
-          {/* General */}
-          <section id="general" className="scroll-mt-16">
-            <div className="mb-6">
-              <h1 className="text-2xl font-bold text-text-primary font-display">
-                {t('groups.settings.general.title')}
-              </h1>
-              <p className="text-text-secondary text-sm mt-1">
-                {t('groups.settings.general.subtitle')}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-text-muted text-xs uppercase tracking-wider font-medium font-sans">
-                  {t('groups.settings.general.title')}
-                </p>
-                <span
-                  className="size-10 rounded-lg flex items-center justify-center text-white shrink-0"
-                  style={{ backgroundColor: color }}
-                >
-                  <Folder className="w-5 h-5" />
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <label className="flex flex-col gap-2">
-                  <p className="text-text-secondary text-sm font-medium leading-normal font-sans">
-                    {t('groups.create.name')}
-                  </p>
+        <div className="flex min-w-[300px] flex-1 flex-col gap-5">
+          <div id="group-settings-general" className="scroll-mt-20">
+            <SettingsSection
+              title={t('groups.settings.general.title')}
+              description={t('groups.settings.general.subtitle')}
+            >
+              <div className="flex flex-col gap-4">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-text-primary text-sm font-medium">
+                    {t('groups.settings.general.name')}
+                  </span>
                   <input
-                    className="flex w-full rounded-lg text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base"
-                    placeholder={t('groups.create.namePlaceholder')}
-                    autoFocus
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder={t('groups.create.namePlaceholder')}
+                    className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2"
                   />
                 </label>
 
-                <label className="flex flex-col gap-2">
-                  <p className="text-text-secondary text-sm font-medium leading-normal font-sans">
-                    {t('groups.create.color')}
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    {AVAILABLE_COLORS.map((c) => (
-                      <label key={c.hex} className="size-10 rounded-full cursor-pointer relative">
-                        <input
-                          className="peer sr-only"
-                          name="color-identifier"
-                          type="radio"
-                          value={c.hex}
-                          checked={color === c.hex}
-                          onChange={() => setColor(c.hex)}
-                        />
-                        <div
-                          className="absolute inset-0 rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-surface peer-checked:ring-primary transition-all"
-                          style={{ backgroundColor: c.hex }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </label>
-              </div>
-            </div>
-          </section>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-text-primary text-sm font-medium">
+                    {t('groups.settings.general.icon')}
+                  </span>
+                  <IconPicker icons={iconOptions} value={icon} onChange={setIcon} />
+                </div>
 
-          {/* Danger Zone */}
-          <section id="danger" className="scroll-mt-16">
-            <div className="mb-6">
-              <h1 className="text-2xl font-bold text-error font-display">
-                {t('groups.settings.danger.title')}
-              </h1>
-              <p className="text-text-secondary text-sm mt-1">
-                {t('groups.settings.danger.deleteDescription')}
-              </p>
-            </div>
-            <div className="rounded-xl border border-error/30 bg-error/5 p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-error/80 text-sm font-sans">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-text-primary text-sm font-medium">
+                    {t('groups.settings.general.color')}
+                  </span>
+                  <ColorPicker colors={colorOptions} value={color} onChange={setColor} />
+                </div>
+              </div>
+            </SettingsSection>
+          </div>
+
+          <div id="group-settings-members" className="scroll-mt-20">
+            <SettingsSection
+              title={t('groups.settings.members.title')}
+              description={t('groups.settings.members.subtitle')}
+            >
+              <div className="flex flex-col">
+                {isLoadingTriggers ? (
+                  <p className="text-text-muted py-2 text-sm">
+                    {t('groups.settings.members.loading')}
+                  </p>
+                ) : groupTriggers.length === 0 ? (
+                  <p className="text-text-muted py-2 text-sm">
+                    {t('groups.settings.members.empty')}
+                  </p>
+                ) : (
+                  groupTriggers.map((trigger) => (
+                    <div
+                      key={trigger.id}
+                      className="border-border flex items-center gap-2 border-t py-2 first:border-t-0"
+                    >
+                      <span className="text-text-primary min-w-0 flex-1 truncate font-mono text-xs">
+                        {trigger.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleMemberChange(trigger.id, null)}
+                        disabled={updateTrigger.isPending}
+                        className="text-text-secondary hover:text-error focus-visible:ring-primary rounded px-1 text-xs transition-colors outline-none focus-visible:ring-2"
+                      >
+                        {t('groups.settings.members.remove')}
+                      </button>
+                    </div>
+                  ))
+                )}
+
+                <div className="border-border flex flex-wrap items-center gap-2 border-t pt-3">
+                  <span className="text-text-secondary mr-1 text-xs">
+                    {t('groups.settings.members.addTitle')}
+                  </span>
+                  {addableTriggers.map((trigger) => (
+                    <button
+                      key={trigger.id}
+                      type="button"
+                      onClick={() => void handleMemberChange(trigger.id, id ?? null)}
+                      disabled={updateTrigger.isPending}
+                      className="border-border-strong text-text-primary hover:border-primary focus-visible:ring-primary inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2"
+                    >
+                      <Plus className="size-3" />
+                      {trigger.name}
+                    </button>
+                  ))}
+                  {!isLoadingTriggers && addableTriggers.length === 0 && (
+                    <span className="text-text-muted text-xs">
+                      {t('groups.settings.members.noneAddable')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </SettingsSection>
+          </div>
+
+          <div id="group-settings-danger" className="scroll-mt-20">
+            <SettingsSection title={t('groups.settings.danger.title')} variant="danger">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-error min-w-[200px] flex-1 text-sm">
                   {t('groups.settings.danger.deleteDescription')}
                 </p>
-                <Button variant="danger" onClick={handleDelete} isLoading={deleteMutation.isPending}>
+                <Button
+                  variant="destructive"
+                  icon={<Trash2 className="size-4" />}
+                  onClick={() => setConfirmDelete(true)}
+                >
                   {t('groups.settings.danger.delete')}
                 </Button>
               </div>
-            </div>
-          </section>
-
+            </SettingsSection>
+          </div>
         </div>
-      </main>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t('groups.settings.danger.deleteConfirmTitle')}
+        consequence={t('groups.settings.danger.deleteConfirmMessage')}
+        confirmLabel={t('groups.settings.danger.deleteConfirmButton')}
+        cancelLabel={t('groups.settings.danger.deleteCancelButton')}
+        onConfirm={() => void handleDelete()}
+        isLoading={deleteGroup.isPending}
+      />
     </div>
   );
 };
