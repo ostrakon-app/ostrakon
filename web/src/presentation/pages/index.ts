@@ -2,6 +2,7 @@ export { LandingPage } from './LandingPage';
 export { AuthPage } from './auth';
 export type { AuthPageProps } from './auth';
 export { DashboardPage } from './dashboard';
+export { EventsPage } from './events';
 export { TriggerDetailsPage, CreateTriggerModal, TriggerSettingsPage } from './triggers';
 export { GroupDetailsPage, GroupSettingsPage } from './groups';
 export { ExplorePage, PublicTriggerDetailsPage } from './explore';

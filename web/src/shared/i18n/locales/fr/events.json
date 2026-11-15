@@ -1,0 +1,74 @@
+{
+  "title": "Événements",
+  "subtitle": "Explorez les événements de tous vos triggers.",
+  "loaded_one": "{{count}} événement chargé",
+  "loaded_other": "{{count}} événements chargés",
+  "schema": {
+    "title": "Schéma des métadonnées",
+    "analyzed_one": "{{count}} événement analysé",
+    "analyzed_other": "{{count}} événements analysés",
+    "empty": "Aucune métadonnée découverte pour l'instant.",
+    "notPresent": "Absent des événements chargés.",
+    "range": "min {{min}} · max {{max}}",
+    "types": {
+      "string": "chaîne",
+      "number": "nombre",
+      "boolean": "booléen",
+      "object": "objet",
+      "array": "tableau",
+      "null": "nul"
+    }
+  },
+  "filters": {
+    "triggerScope": "Trigger",
+    "allTriggers": "Tous les triggers",
+    "jsonLabel": "filtre",
+    "jsonPlaceholder": "{\"_source_ip\":\"203.0.113.7\",\"source\":\"cron\"}",
+    "apply": "Appliquer",
+    "clear": "Effacer",
+    "invalidJson": "Le filtre doit être un objet JSON valide.",
+    "reserved": "Réservés : _source_ip · _user_agent · _timestamp",
+    "chipTrigger": "trigger = {{name}}",
+    "chipFilter": "{{key}} = {{value}}",
+    "removeChip": "Retirer le filtre {{label}}"
+  },
+  "stats": {
+    "title": "Événements sur la période",
+    "interval": "Intervalle",
+    "empty": "Aucune statistique sur cette période."
+  },
+  "table": {
+    "time": "Heure",
+    "trigger": "Trigger",
+    "error": "Impossible de charger les événements",
+    "errorDescription": "L'API des événements a renvoyé une erreur. Réessayez ou affinez les filtres.",
+    "retry": "Réessayer",
+    "empty": "Aucun événement sur cette période",
+    "emptyDescription": "Élargissez la période ou effacez les filtres.",
+    "loaded_one": "{{count}} événement chargé",
+    "loaded_other": "{{count}} événements chargés",
+    "nextCursor": "curseur suivant {{cursor}}",
+    "loadMore": "Charger plus",
+    "refreshing": "Actualisation…",
+    "expand": "Afficher le JSON complet de l'événement de {{time}}",
+    "collapse": "Masquer le JSON complet de l'événement de {{time}}",
+    "end": "Fin des résultats"
+  },
+  "export": {
+    "label": "Exporter CSV",
+    "empty": "Aucun événement à exporter",
+    "success_one": "{{count}} événement exporté",
+    "success_other": "{{count}} événements exportés"
+  },
+  "errors": {
+    "triggers": "Impossible de charger les triggers",
+    "triggersDescription": "Les triggers sont nécessaires pour explorer les événements.",
+    "partial_one": "{{count}} trigger n'a pas pu être chargé ; ses événements sont manquants.",
+    "partial_other": "{{count}} triggers n'ont pas pu être chargés ; leurs événements sont manquants."
+  },
+  "noTriggers": {
+    "title": "Aucun trigger pour l'instant",
+    "description": "Créez un trigger et envoyez des événements pour les explorer ici.",
+    "action": "Aller au dashboard"
+  }
+}

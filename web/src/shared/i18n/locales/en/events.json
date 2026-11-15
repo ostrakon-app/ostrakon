@@ -1,0 +1,74 @@
+{
+  "title": "Events",
+  "subtitle": "Explore events across all your triggers.",
+  "loaded_one": "{{count}} event loaded",
+  "loaded_other": "{{count}} events loaded",
+  "schema": {
+    "title": "Metadata schema",
+    "analyzed_one": "{{count}} event analyzed",
+    "analyzed_other": "{{count}} events analyzed",
+    "empty": "No metadata discovered yet.",
+    "notPresent": "Not present in loaded events.",
+    "range": "min {{min}} · max {{max}}",
+    "types": {
+      "string": "string",
+      "number": "number",
+      "boolean": "boolean",
+      "object": "object",
+      "array": "array",
+      "null": "null"
+    }
+  },
+  "filters": {
+    "triggerScope": "Trigger",
+    "allTriggers": "All triggers",
+    "jsonLabel": "filter",
+    "jsonPlaceholder": "{\"_source_ip\":\"203.0.113.7\",\"source\":\"cron\"}",
+    "apply": "Apply",
+    "clear": "Clear",
+    "invalidJson": "Filter must be a valid JSON object.",
+    "reserved": "Reserved: _source_ip · _user_agent · _timestamp",
+    "chipTrigger": "trigger = {{name}}",
+    "chipFilter": "{{key}} = {{value}}",
+    "removeChip": "Remove filter {{label}}"
+  },
+  "stats": {
+    "title": "Events in range",
+    "interval": "Interval",
+    "empty": "No stats for this range."
+  },
+  "table": {
+    "time": "Time",
+    "trigger": "Trigger",
+    "error": "Could not load events",
+    "errorDescription": "The events API returned an error. Retry or narrow the filters.",
+    "retry": "Retry",
+    "empty": "No events in this range",
+    "emptyDescription": "Try widening the time range or clearing filters.",
+    "loaded_one": "{{count}} event loaded",
+    "loaded_other": "{{count}} events loaded",
+    "nextCursor": "next cursor {{cursor}}",
+    "loadMore": "Load more",
+    "refreshing": "Refreshing…",
+    "expand": "Show full event JSON for {{time}}",
+    "collapse": "Hide full event JSON for {{time}}",
+    "end": "End of results"
+  },
+  "export": {
+    "label": "Export CSV",
+    "empty": "No events to export",
+    "success_one": "{{count}} event exported",
+    "success_other": "{{count}} events exported"
+  },
+  "errors": {
+    "triggers": "Could not load triggers",
+    "triggersDescription": "Triggers are required to explore events.",
+    "partial_one": "{{count}} trigger could not be loaded; its events are missing.",
+    "partial_other": "{{count}} triggers could not be loaded; their events are missing."
+  },
+  "noTriggers": {
+    "title": "No triggers yet",
+    "description": "Create a trigger and send events to explore them here.",
+    "action": "Go to dashboard"
+  }
+}

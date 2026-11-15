@@ -10,6 +10,7 @@ import {
   LandingPage,
   AuthPage,
   DashboardPage,
+  EventsPage,
   TriggerDetailsPage,
   CreateTriggerModal,
   TriggerSettingsPage,
@@ -69,6 +70,7 @@ function App() {
 
           {/* Protected Routes with AppShell */}
           <Route path="/dashboard" element={<AppShell><PrivateRoute><DashboardPage /></PrivateRoute></AppShell>} />
+          <Route path="/events" element={<AppShell><PrivateRoute><EventsPage /></PrivateRoute></AppShell>} />
           <Route path="/settings/*" element={<AppShell><PrivateRoute><SettingsPage /></PrivateRoute></AppShell>} />
           <Route path="/profile" element={<Navigate to="/settings/account" replace />} />
           <Route path="/trigger/:id" element={<AppShell><PrivateRoute><TriggerDetailsPage /></PrivateRoute></AppShell>} />

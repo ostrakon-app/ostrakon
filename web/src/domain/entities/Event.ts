@@ -27,7 +27,8 @@ export interface TriggerEventsParams {
   cursor?: string;
 }
 
-export type MetadataFieldType = 'string' | 'number' | 'boolean';
+// jsonb_typeof values the API can return: object, array and null included.
+export type MetadataFieldType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'null';
 
 export interface MetadataSchemaResponse {
   triggerId: string;
