@@ -1,19 +1,25 @@
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { enrichTriggerWithStats } from '@/domain/models/triggerModel';
-import { EventRepository } from '@/domain/repositories/EventRepository';
-import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
+import type { EventRepository, StatsParams } from '@/domain/repositories/EventRepository';
+import type { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 
 export const getTriggersUseCase = (
   triggerRepository: TriggerRepository,
   eventRepository: EventRepository
 ) => {
-  return async (statsInterval: string = '1h', tags?: string): Promise<TriggerWithStats[]> => {
+  return async (statsParams?: StatsParams, tags?: string): Promise<TriggerWithStats[]> => {
     const triggers = await triggerRepository.getAll(tags);
+
+    // No stats params means callers only need the trigger list (e.g. the app
+    // shell). Skip the per-trigger stats fan-out entirely.
+    if (!statsParams) {
+      return triggers.map((trigger) => enrichTriggerWithStats(trigger, []));
+    }
 
     const triggersWithStats = await Promise.all(
       triggers.map(async (trigger) => {
         try {
-          const stats = await eventRepository.getStats(trigger.id, { interval: statsInterval });
+          const stats = await eventRepository.getStats(trigger.id, statsParams);
           return enrichTriggerWithStats(trigger, stats.buckets);
         } catch {
           console.warn(`Failed to fetch stats for trigger ${trigger.id}`);

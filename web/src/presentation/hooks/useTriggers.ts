@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
 import { TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
+import type { StatsParams } from '../../domain/repositories/EventRepository';
 import { events, track } from '../../lib/umami';
 import { triggerApi } from '../../infrastructure/api/triggerApi';
 import { triggerRepository, eventRepository } from '../../infrastructure/repositories';
@@ -18,12 +19,12 @@ import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];
 
-export function useTriggers(tags?: string) {
+export function useTriggers(tags?: string, statsParams?: StatsParams) {
   const getTriggers = getTriggersUseCase(triggerRepository, eventRepository);
 
   return useQuery({
-    queryKey: [...TRIGGERS_QUERY_KEY, { tags }],
-    queryFn: () => getTriggers('1h', tags),
+    queryKey: [...TRIGGERS_QUERY_KEY, { tags, ...(statsParams ?? {}) }],
+    queryFn: () => getTriggers(statsParams, tags),
   });
 }
 

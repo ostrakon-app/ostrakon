@@ -1,24 +1,56 @@
 {
-  "title": "Dashboard",
-  "create": "Créer...",
-  "filters": {
-    "all": "Tout",
-    "groups": "Groupes",
-    "triggers": "Triggers"
+  "title": "Vue d'ensemble",
+  "subtitle_one": "Dernières 24 heures · {{triggers}} trigger dans {{groups}} groupes",
+  "subtitle_other": "Dernières 24 heures · {{triggers}} triggers dans {{groups}} groupes",
+  "views": {
+    "overview": "Vue d'ensemble",
+    "wall": "Mur"
   },
-  "sort": {
-    "recent": "Récent",
-    "active": "Plus actif",
-    "name": "Nom"
+  "newGroup": "Nouveau groupe",
+  "kpis": {
+    "eventsToday": "Événements aujourd'hui",
+    "rightNow": "À l'instant/min",
+    "activeTriggers": "Triggers actifs",
+    "busiestToday": "Le plus actif"
   },
-  "stats": {
-    "totalEventsRecent": "Events (Récent)",
-    "mostActiveTrigger": "Trigger le plus actif",
-    "totalEventsAllTime": "Events totaux"
+  "chart": {
+    "title": "Événements par heure",
+    "subtitle": "Dernières 24 heures · horaire",
+    "ungrouped": "Sans groupe"
   },
-  "triggers": {
-    "title": "Triggers",
-    "loading": "Chargement des triggers...",
-    "createNew": "Créer un nouveau Trigger"
-  }
+  "stream": {
+    "title": "Flux en direct",
+    "openExplorer": "Ouvrir l'explorateur",
+    "empty": "En attente d'événements…"
+  },
+  "table": {
+    "trigger": "Trigger",
+    "trend12h": "Tendance 12h",
+    "count24h": "24h",
+    "allTime": "Total",
+    "last": "Dernier",
+    "fire": "Fire",
+    "fireTitle": "Déclencher un événement",
+    "toggleGroup": "Afficher ou masquer {{name}}",
+    "justNow": "à l'instant",
+    "minutesAgo": "{{value}} min",
+    "hoursAgo": "{{value}} h",
+    "noLast": "—",
+    "todayAllTime": "{{today}} aujourd'hui · {{allTime}} au total"
+  },
+  "wall": {
+    "todayLast": "{{today}} aujourd'hui · {{last}}",
+    "fireTitle": "Déclencher un événement"
+  },
+  "empty": {
+    "title": "Aucun trigger",
+    "description": "Créez votre premier trigger pour commencer à compter des événements.",
+    "newTrigger": "Nouveau trigger"
+  },
+  "error": {
+    "title": "Impossible de charger le tableau de bord",
+    "description": "Vos triggers n'ont pas pu être chargés. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
+  "loading": "Chargement du tableau de bord…"
 }

@@ -1,24 +1,56 @@
 {
-  "title": "Dashboard",
-  "create": "Create new...",
-  "filters": {
-    "all": "All",
-    "groups": "Groups",
-    "triggers": "Triggers"
+  "title": "Overview",
+  "subtitle_one": "Last 24 hours · {{triggers}} trigger in {{groups}} groups",
+  "subtitle_other": "Last 24 hours · {{triggers}} triggers in {{groups}} groups",
+  "views": {
+    "overview": "Overview",
+    "wall": "Wall"
   },
-  "sort": {
-    "recent": "Recent",
-    "active": "Most active",
-    "name": "Name"
+  "newGroup": "New group",
+  "kpis": {
+    "eventsToday": "Events today",
+    "rightNow": "Right now/min",
+    "activeTriggers": "Active triggers",
+    "busiestToday": "Busiest today"
   },
-  "stats": {
-    "totalEventsRecent": "Events (Recent)",
-    "mostActiveTrigger": "Most Active Trigger",
-    "totalEventsAllTime": "All-Time Events"
+  "chart": {
+    "title": "Events per hour",
+    "subtitle": "Last 24 hours · hourly",
+    "ungrouped": "Ungrouped"
   },
-  "triggers": {
-    "title": "Triggers",
-    "loading": "Loading triggers...",
-    "createNew": "Create New Trigger"
-  }
+  "stream": {
+    "title": "Live stream",
+    "openExplorer": "Open explorer",
+    "empty": "Waiting for events…"
+  },
+  "table": {
+    "trigger": "Trigger",
+    "trend12h": "12h trend",
+    "count24h": "24h",
+    "allTime": "All-time",
+    "last": "Last",
+    "fire": "Fire",
+    "fireTitle": "Fire event",
+    "toggleGroup": "Toggle {{name}}",
+    "justNow": "now",
+    "minutesAgo": "{{value}}m",
+    "hoursAgo": "{{value}}h",
+    "noLast": "—",
+    "todayAllTime": "{{today}} today · {{allTime}} all-time"
+  },
+  "wall": {
+    "todayLast": "{{today}} today · {{last}}",
+    "fireTitle": "Fire event"
+  },
+  "empty": {
+    "title": "No triggers yet",
+    "description": "Create your first trigger to start counting events.",
+    "newTrigger": "New trigger"
+  },
+  "error": {
+    "title": "Failed to load dashboard",
+    "description": "Could not load your triggers. Check your connection and try again.",
+    "retry": "Retry"
+  },
+  "loading": "Loading dashboard…"
 }

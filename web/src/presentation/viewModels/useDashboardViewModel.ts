@@ -1,114 +1,120 @@
-import { useMemo, useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Group } from '../../domain/entities/Group';
+import { TriggerEvent } from '../../domain/entities/SSEEvent';
 import { EventMode, TriggerWithStats } from '../../domain/entities/Trigger';
-import { calculateGlobalStatsFromTriggers } from '../../domain/models/statsModel';
+import {
+  buildGroupedRows,
+  buildHourlyChart,
+  computeDashboardKpis,
+  hourSlot,
+} from '../../domain/models/dashboardModel';
 import { useBatchedTriggerEvent } from '../hooks/useBatchedTriggerEvent';
 import { useGroups } from '../hooks/useGroups';
+import { useSSEAllEvents } from '../hooks/useSSE';
 import { useTriggers } from '../hooks/useTriggers';
-import { useAuthStore } from '../stores/authStore';
+import { computeEventsPerMinute, useSSEStatusStore } from '../stores/sseStatusStore';
 
-export type DashboardItem =
-  | { type: 'group'; data: Group }
-  | { type: 'trigger'; data: TriggerWithStats };
-
-export type FilterType = 'all' | 'groups' | 'triggers';
-export type SortType = 'recent' | 'active' | 'name';
-
-function getItemName(item: DashboardItem): string {
-  return item.data.name;
-}
-
-function getItemTotalEvents(item: DashboardItem): number {
-  return item.data.totalEvents;
-}
-
-function getItemCreatedAt(item: DashboardItem): string {
-  return item.data.createdAt;
-}
-
-function sortItems(items: DashboardItem[], sort: SortType): DashboardItem[] {
-  return [...items].sort((a, b) => {
-    switch (sort) {
-      case 'recent':
-        return getItemCreatedAt(b).localeCompare(getItemCreatedAt(a));
-      case 'active':
-        return getItemTotalEvents(b) - getItemTotalEvents(a);
-      case 'name':
-        return getItemName(a).localeCompare(getItemName(b));
-    }
-  });
-}
-
-function filterItems(items: DashboardItem[], filter: FilterType): DashboardItem[] {
-  if (filter === 'all') return items;
-  return items.filter((item) => {
-    if (filter === 'groups') return item.type === 'group';
-    return item.type === 'trigger';
-  });
-}
+const DASHBOARD_STATS = { from: 'now-24h', interval: '1h' };
+const FEED_LIMIT = 50;
+const RATE_TICK_MS = 30_000;
+const NO_TRIGGERS: TriggerWithStats[] = [];
+const NO_GROUPS: Group[] = [];
 
 export function useDashboardViewModel() {
-  const { data: triggers, isLoading, error } = useTriggers();
-  const { data: groups, isLoading: isLoadingGroups } = useGroups();
-  const { trigger, pendingCount, isSending } = useBatchedTriggerEvent(300);
-  const account = useAuthStore((s) => s.account);
+  const { t } = useTranslation('dashboard');
+  const {
+    data: triggers,
+    isLoading: isLoadingTriggers,
+    error: triggersError,
+    refetch: refetchTriggers,
+  } = useTriggers(undefined, DASHBOARD_STATS);
+  const {
+    data: groups,
+    isLoading: isLoadingGroups,
+    error: groupsError,
+    refetch: refetchGroups,
+  } = useGroups();
+  const { trigger } = useBatchedTriggerEvent(300);
 
-  const [filter, setFilter] = useState<FilterType>('all');
-  const [sort, setSort] = useState<SortType>('recent');
+  // Ticking clock for the "right now" rate. `hourNow` only advances when the
+  // hour changes, so the chart/table memos keyed on it do not recompute (and
+  // re-animate) on every 30s tick.
+  const [now, setNow] = useState(() => new Date());
+  const [hourNow, setHourNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = new Date();
+      setNow(next);
+      setHourNow((prev) => (hourSlot(prev) === hourSlot(next) ? prev : next));
+    }, RATE_TICK_MS);
+    return () => clearInterval(id);
+  }, []);
 
-  const isTriggerLimitReached = useMemo(() => {
-    if (!account?.limits) return false;
-    if (account.limits.isUnlimited) return false;
-    const triggerCount = triggers?.length ?? 0;
-    return triggerCount >= account.limits.maxTriggers;
-  }, [account?.limits, triggers?.length]);
+  const nowMs = now.getTime();
 
-  const globalStats = useMemo(() => {
-    if (!triggers || triggers.length === 0) {
-      return { periodEvents: 0, totalEvents: 0, mostActive: '-' };
-    }
-    return calculateGlobalStatsFromTriggers(triggers);
-  }, [triggers]);
+  const eventTimestamps = useSSEStatusStore((s) => s.eventTimestamps);
 
-  const allItems = useMemo<DashboardItem[]>(() => {
-    const items: DashboardItem[] = [];
-    if (groups) {
-      for (const g of groups) {
-        items.push({ type: 'group', data: g });
-      }
-    }
-    if (triggers) {
-      for (const t of triggers) {
-        items.push({ type: 'trigger', data: t });
-      }
-    }
-    return items;
-  }, [triggers, groups]);
+  // Live stream feed + per-trigger "last event" timestamps, fed by SSE.
+  const [feed, setFeed] = useState<TriggerEvent[]>([]);
+  const [lastSeenByTrigger, setLastSeenByTrigger] = useState<Record<string, string>>({});
 
-  const filteredAndSorted = useMemo(() => {
-    return sortItems(filterItems(allItems, filter), sort);
-  }, [allItems, filter, sort]);
+  const handleSSEEvent = useCallback((event: TriggerEvent) => {
+    setFeed((prev) => [event, ...prev].slice(0, FEED_LIMIT));
+    setLastSeenByTrigger((prev) => ({ ...prev, [event.triggerId]: event.eventTime }));
+  }, []);
 
-  const handleTrigger = useCallback(
-    (triggerId: string, eventMode?: EventMode) => {
-      trigger(triggerId, undefined, eventMode);
-    },
-    [trigger]
+  useSSEAllEvents({ onEvent: handleSSEEvent });
+
+  const triggerList = triggers ?? NO_TRIGGERS;
+  const groupList = groups ?? NO_GROUPS;
+
+  const ungroupedLabel = t('chart.ungrouped');
+  const ungroupedColor = 'var(--color-primary)';
+
+  const kpis = useMemo(() => computeDashboardKpis(triggerList), [triggerList]);
+
+  const chart = useMemo(
+    () => buildHourlyChart(triggerList, groupList, hourNow.getTime(), ungroupedLabel, ungroupedColor),
+    [triggerList, groupList, hourNow, ungroupedLabel, ungroupedColor],
   );
 
+  const groupRows = useMemo(
+    () =>
+      buildGroupedRows(
+        triggerList,
+        groupList,
+        lastSeenByTrigger,
+        hourNow.getTime(),
+        ungroupedLabel,
+        ungroupedColor,
+      ),
+    [triggerList, groupList, lastSeenByTrigger, hourNow, ungroupedLabel, ungroupedColor],
+  );
+
+  const eventsPerMinute = computeEventsPerMinute(eventTimestamps, nowMs);
+
+  const handleTrigger = useCallback(
+    (triggerId: string, eventMode?: EventMode) => trigger(triggerId, undefined, eventMode),
+    [trigger],
+  );
+
+  const refetch = useCallback(() => {
+    refetchTriggers();
+    refetchGroups();
+  }, [refetchTriggers, refetchGroups]);
+
   return {
-    items: filteredAndSorted,
-    totalCount: allItems.length,
-    filter,
-    setFilter,
-    sort,
-    setSort,
-    isLoading: isLoading || isLoadingGroups,
-    error,
-    globalStats,
+    triggers: triggerList,
+    groups: groupList,
+    isLoading: isLoadingTriggers || isLoadingGroups,
+    error: triggersError ?? groupsError,
+    refetch,
+    kpis,
+    eventsPerMinute,
+    chart,
+    groupRows,
+    feed,
     handleTrigger,
-    isTriggering: isSending,
-    pendingCount,
-    isTriggerLimitReached,
   };
 }

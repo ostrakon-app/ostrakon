@@ -1,4 +1,4 @@
-import { Trigger, TriggerWithStats } from '@/domain/entities/Trigger';
+import { Trigger } from '@/domain/entities/Trigger';
 import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 import { EventRepository } from '@/domain/repositories/EventRepository';
 import { getTriggersUseCase } from '../getTriggersUseCase';
@@ -82,7 +82,7 @@ describe('getTriggersUseCase', () => {
     });
 
     const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
-    const result = await getTriggers();
+    const result = await getTriggers({ interval: '1h' });
 
     expect(result).toHaveLength(2);
     expect(result[0].count).toBe(5);
@@ -91,7 +91,22 @@ describe('getTriggersUseCase', () => {
     expect(triggerRepo.getAll).toHaveBeenCalledWith(undefined);
   });
 
-  it('passes statsInterval to event repository', async () => {
+  it('skips stats entirely when no stats params are given', async () => {
+    const triggerRepo = makeTriggerRepo({
+      getAll: vi.fn().mockResolvedValue(mockTriggers),
+    });
+    const eventRepo = makeEventRepo();
+
+    const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
+    const result = await getTriggers();
+
+    expect(result).toHaveLength(2);
+    expect(result[0].count).toBe(0);
+    expect(result[0].buckets).toEqual([]);
+    expect(eventRepo.getStats).not.toHaveBeenCalled();
+  });
+
+  it('passes statsParams to event repository', async () => {
     const triggerRepo = makeTriggerRepo({
       getAll: vi.fn().mockResolvedValue([mockTriggers[0]]),
     });
@@ -100,9 +115,9 @@ describe('getTriggersUseCase', () => {
     });
 
     const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
-    await getTriggers('24h');
+    await getTriggers({ from: 'now-24h', interval: '1h' });
 
-    expect(eventRepo.getStats).toHaveBeenCalledWith('trigger-1', { interval: '24h' });
+    expect(eventRepo.getStats).toHaveBeenCalledWith('trigger-1', { from: 'now-24h', interval: '1h' });
   });
 
   it('passes tags filter to repository', async () => {
@@ -114,7 +129,7 @@ describe('getTriggersUseCase', () => {
     });
 
     const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
-    await getTriggers('1h', 'app,api');
+    await getTriggers({ interval: '1h' }, 'app,api');
 
     expect(triggerRepo.getAll).toHaveBeenCalledWith('app,api');
   });
@@ -131,7 +146,7 @@ describe('getTriggersUseCase', () => {
 
     const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const getTriggers = getTriggersUseCase(triggerRepo, eventRepo);
-    const result = await getTriggers();
+    const result = await getTriggers({ interval: '1h' });
 
     expect(result).toHaveLength(2);
     expect(result[0].count).toBe(3);

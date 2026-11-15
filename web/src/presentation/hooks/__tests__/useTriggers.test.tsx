@@ -1,9 +1,9 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent, TRIGGERS_QUERY_KEY } from '../useTriggers';
+import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent } from '../useTriggers';
 import { triggerRepository, eventRepository } from '@/infrastructure/repositories';
-import { Trigger, TriggerWithStats } from '@/domain/entities/Trigger';
+import { Trigger } from '@/domain/entities/Trigger';
 
 vi.mock('@/infrastructure/repositories', () => ({
   triggerRepository: {
@@ -60,26 +60,27 @@ const mockTrigger: Trigger = {
   groupId: null,
 };
 
-const mockTriggerWithStats: TriggerWithStats = {
-  ...mockTrigger,
-  count: 0,
-  trend: [],
-  buckets: [],
-  totalTriggers: '0',
-  colorClass: '',
-  bgClass: '',
-  strokeColor: '',
-  icon: '',
-};
-
 describe('useTriggers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('fetches triggers with stats', async () => {
+  it('fetches triggers with stats when stats params are given', async () => {
     vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
     vi.mocked(eventRepository.getStats).mockResolvedValue({ triggerId: 'trigger-1', total: 5, from: '', to: '', buckets: [{ time: '2024-01-01', count: 5 }] });
+
+    const { result } = renderHook(() => useTriggers(undefined, { interval: '1h' }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(1);
+    expect(result.current.data![0].id).toBe('trigger-1');
+    expect(eventRepository.getStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips stats when no stats params are given', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
 
     const { result } = renderHook(() => useTriggers(), {
       wrapper: createWrapper(),
@@ -87,7 +88,7 @@ describe('useTriggers', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(1);
-    expect(result.current.data![0].id).toBe('trigger-1');
+    expect(eventRepository.getStats).not.toHaveBeenCalled();
   });
 
   it('handles empty triggers list', async () => {
@@ -110,6 +111,28 @@ describe('useTriggers', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(triggerRepository.getAll).toHaveBeenCalledWith('production');
+  });
+
+  it('passes statsParams to the event repository', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
+    vi.mocked(eventRepository.getStats).mockResolvedValue({
+      triggerId: 'trigger-1',
+      total: 5,
+      from: '',
+      to: '',
+      buckets: [{ time: '2024-01-01', count: 5 }],
+    });
+
+    const { result } = renderHook(
+      () => useTriggers(undefined, { from: 'now-24h', interval: '1h' }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(eventRepository.getStats).toHaveBeenCalledWith('trigger-1', {
+      from: 'now-24h',
+      interval: '1h',
+    });
   });
 });
 
