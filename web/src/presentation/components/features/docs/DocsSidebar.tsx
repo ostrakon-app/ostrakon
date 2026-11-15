@@ -1,4 +1,4 @@
-import { Braces, Home } from 'lucide-react';
+import { BookOpen, Braces, Home } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -62,6 +62,14 @@ export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavi
       <div className="mt-3">
         <p className={sectionTitleClass}>{t('sidebar.apiReference')}</p>
         <div className="flex flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={() => go('/docs/api-overview')}
+            className={itemClass(isActive('/docs/api-overview'))}
+          >
+            <BookOpen className="size-4" />
+            {t('sidebar.apiOverview')}
+          </button>
           {API_SECTIONS.map((section) => (
             <button
               key={section.tag}

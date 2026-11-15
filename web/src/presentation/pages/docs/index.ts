@@ -1,5 +1,5 @@
 export { DocsPage } from './DocsPage';
 export { DocsOverview } from './DocsOverview';
 export { ApiReferencePage } from './ApiReferencePage';
-export { GuidePage } from './GuidePage';
+export { DocPage } from './DocPage';
 export { SchemasPage } from './SchemasPage';

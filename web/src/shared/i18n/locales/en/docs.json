@@ -4,6 +4,7 @@
     "overview": "Overview",
     "guides": "Guides",
     "apiReference": "API reference",
+    "apiOverview": "API overview",
     "schemas": "Schemas",
     "open": "Open documentation navigation",
     "close": "Close documentation navigation",
@@ -67,13 +68,14 @@
   },
   "guide": {
     "notFound": {
-      "title": "Guide not found",
-      "description": "The guide \"{{slug}}\" could not be loaded.",
+      "title": "Page not found",
+      "description": "The page \"{{slug}}\" could not be loaded.",
       "backLink": "Back to documentation"
     },
     "breadcrumb": {
       "docs": "Docs",
-      "guides": "Guides"
+      "guides": "Guides",
+      "api": "API overview"
     }
   },
   "api": {

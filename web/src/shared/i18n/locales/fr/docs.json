@@ -4,6 +4,7 @@
     "overview": "Vue d'ensemble",
     "guides": "Guides",
     "apiReference": "Référence API",
+    "apiOverview": "Vue d'ensemble de l'API",
     "schemas": "Schemas",
     "open": "Ouvrir la navigation de la documentation",
     "close": "Fermer la navigation de la documentation",
@@ -67,13 +68,14 @@
   },
   "guide": {
     "notFound": {
-      "title": "Guide introuvable",
-      "description": "Le guide \"{{slug}}\" n'a pas pu être chargé.",
+      "title": "Page introuvable",
+      "description": "La page \"{{slug}}\" n'a pas pu être chargée.",
       "backLink": "Retour à la documentation"
     },
     "breadcrumb": {
       "docs": "Docs",
-      "guides": "Guides"
+      "guides": "Guides",
+      "api": "Vue d'ensemble de l'API"
     }
   },
   "api": {

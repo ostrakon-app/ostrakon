@@ -103,4 +103,4 @@ http://localhost:3000/api/v1
 
 ## Auth details
 
-See [auth.md](./auth.md) for full specification: OSP flow, JWT structure, API key scopes, rate limiting.
+See `docs/auth.md` for full specification: OSP flow, JWT structure, API key scopes, rate limiting.

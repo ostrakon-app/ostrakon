@@ -1,78 +1,56 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
-import { NotFound, Spinner } from '@/presentation/components/ui';
-import { GUIDES } from '@/shared/constants/docsNavigation';
+import { NotFound } from '@/presentation/components/ui';
+import { GUIDES, type GuideItem } from '@/shared/constants/docsNavigation';
+import { getApiOverviewMarkdown, getGuideMarkdown } from '@/shared/utils/docsContent';
 import { useBreadcrumbStore } from '../../stores/breadcrumbStore';
 
-interface GuideResult {
-  slug: string | null;
-  content: string | null;
-  error: string | null;
+type DocKind = 'guide' | 'api';
+
+interface DocPageProps {
+  kind?: DocKind;
 }
 
-export const GuidePage: React.FC = () => {
+export const DocPage: React.FC<DocPageProps> = ({ kind = 'guide' }) => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation('docs');
-  const [result, setResult] = useState<GuideResult>({ slug: null, content: null, error: null });
-
-  const guide = GUIDES.find((entry) => entry.slug === slug);
   const setBreadcrumbs = useBreadcrumbStore((state) => state.setItems);
 
+  const entry = kind === 'api' ? null : GUIDES.find((item) => item.slug === slug);
+  const content =
+    kind === 'api'
+      ? getApiOverviewMarkdown()
+      : slug
+        ? getGuideMarkdown(slug)
+        : null;
+
   useEffect(() => {
-    if (slug && guide) {
+    if (kind === 'api') {
       setBreadcrumbs([
         { label: t('guide.breadcrumb.docs'), path: '/docs' },
-        { label: t('guide.breadcrumb.guides') },
-        { label: t(`sidebar.guidesList.${guide.slug}`, guide.title) },
+        { label: t('guide.breadcrumb.api') },
       ]);
+      return;
     }
-  }, [slug, guide, setBreadcrumbs, t]);
 
-  useEffect(() => {
-    if (!slug) return;
+    if (!slug || !entry) return;
 
-    let cancelled = false;
+    setBreadcrumbs([
+      { label: t('guide.breadcrumb.docs'), path: '/docs' },
+      { label: t('guide.breadcrumb.guides') },
+      { label: t(`sidebar.guidesList.${entry.slug}`, entry.title) },
+    ]);
+  }, [kind, slug, entry, setBreadcrumbs, t]);
 
-    fetch(`/docs/guides/${slug}.md`)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Guide not found: ${slug}`);
-        }
-        return res.text();
-      })
-      .then((text) => {
-        if (!cancelled) setResult({ slug, content: text, error: null });
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setResult({ slug, content: null, error: err.message });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  const loading = result.slug !== slug;
-  const content = result.slug === slug ? result.content : null;
-  const error = result.slug === slug ? result.error : null;
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
-
-  if (error || !content) {
+  if (!content) {
     return (
       <NotFound
         title={t('guide.notFound.title')}
-        description={t('guide.notFound.description', { slug })}
+        description={t('guide.notFound.description', { slug: slug ?? '' })}
         onBack={() => navigate('/docs')}
         backLabel={t('guide.notFound.backLink')}
       />
@@ -85,7 +63,7 @@ export const GuidePage: React.FC = () => {
         <MarkdownRenderer content={content} />
       </article>
 
-      {slug && (
+      {kind === 'guide' && slug && (
         <nav className="border-t border-border pt-4">
           <GuideNavigation currentSlug={slug} />
         </nav>
@@ -99,10 +77,9 @@ const GuideNavigation: React.FC<{ currentSlug: string }> = ({ currentSlug }) => 
   const { t } = useTranslation('docs');
   const currentIndex = GUIDES.findIndex((guide) => guide.slug === currentSlug);
   const prevGuide = currentIndex > 0 ? GUIDES[currentIndex - 1] : null;
-  const nextGuide = currentIndex < GUIDES.length - 1 ? GUIDES[currentIndex + 1] : null;
+  const nextGuide = currentIndex >= 0 && currentIndex < GUIDES.length - 1 ? GUIDES[currentIndex + 1] : null;
 
-  const label = (guide: (typeof GUIDES)[number]) =>
-    t(`sidebar.guidesList.${guide.slug}`, guide.title);
+  const label = (guide: GuideItem) => t(`sidebar.guidesList.${guide.slug}`, guide.title);
 
   const linkClass =
     'flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';

@@ -19,10 +19,17 @@ RUN pnpm install --frozen-lockfile
 # Copy source code (build context is the repo root)
 COPY web/ ./
 
-# public/docs/{guides,openapi.json} are git symlinks to ../docs (outside the
-# web dir), dangling in the image: replace them with real copies.
-RUN rm -rf public/docs/guides public/docs/openapi.json
-COPY docs/guides ./public/docs/guides
+# Docs markdown is bundled at build time from the repo docs/ folder. web/ is
+# copied to /app, so point the @docs alias at /app/docs. Feature specs
+# (docs/features/*) are internal and deliberately not bundled.
+ENV BECOUNTED_DOCS_DIR=/app/docs
+COPY docs/guides ./docs/guides
+COPY docs/api.md ./docs/api.md
+
+# public/docs/openapi.json is a git symlink to ../docs (outside the web dir),
+# dangling in the image: replace it with a real copy. The API reference keeps
+# fetching it at runtime.
+RUN rm -rf public/docs/openapi.json
 COPY docs/openapi.json ./public/docs/openapi.json
 
 # Build argument for API URL (defaults to relative path for Caddy proxy)
