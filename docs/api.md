@@ -34,6 +34,7 @@ http://localhost:3000/api/v1
 ### Events (nested under triggers)
 - `POST /api/v1/triggers/:id/events` — Track single event
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
+  - Hitting someone else's public trigger (access from public visibility alone: not owner, not organization member, not grantee) consumes the same per-trigger public quota as the anonymous routes: `429` `quota_exceeded` once full, a batch is truncated to what remains. Owners, members, grantees and their keys are unaffected
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
 - `GET /api/v1/triggers/:id/events` — List events for a trigger
   - Query: `from`, `to`, `filter`, `sort` (`asc`/`desc`), `limit` (default 100, max 1000), `cursor`

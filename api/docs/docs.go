@@ -4712,6 +4712,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "429": {
+                        "description": "Quota public dépassé (trigger public d'un tiers)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Erreur interne",
                         "schema": {
@@ -4793,6 +4799,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Trigger not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Public quota exceeded (third-party public trigger)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

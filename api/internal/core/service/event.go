@@ -188,6 +188,14 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 		return ErrTriggerForbidden
 	}
 
+	// A caller reaching the trigger only through its public visibility shares
+	// the public quota with anonymous visitors.
+	if s.consumesPublicQuota(ctx, accountID, trigger) {
+		if err := s.reservePublicQuota(ctx, triggerID); err != nil {
+			return err
+		}
+	}
+
 	// Resolve owner plan (for expiry calculation)
 	ownerPlan, err := s.resolveOwnerPlan(ctx, trigger)
 	if err != nil {
@@ -284,14 +292,8 @@ func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, me
 	}
 
 	// Check quota (if quotaRepo is configured)
-	if s.quotaRepo != nil {
-		allowed, err := s.quotaRepo.IncrementAndCheck(ctx, triggerID)
-		if err != nil {
-			return fmt.Errorf("failed to check quota: %w", err)
-		}
-		if !allowed {
-			return ErrQuotaExceeded
-		}
+	if err := s.reservePublicQuota(ctx, triggerID); err != nil {
+		return err
 	}
 
 	// Resolve owner plan (for expiry calculation)
@@ -588,9 +590,22 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 		events = events[:effectiveLimit]
 	}
 
+	// Same quota and truncation as the public batch for a public-only caller.
+	allowedByQuota := len(events)
+	if s.consumesPublicQuota(ctx, accountID, trigger) {
+		allowedByQuota, err = s.reservePublicQuotaN(ctx, triggerID, len(events))
+		if err != nil {
+			return 0, err
+		}
+	}
+
 	// Process events
 	accepted := 0
-	for _, metadata := range events {
+	for i, metadata := range events {
+		if i >= allowedByQuota {
+			break
+		}
+
 		// Merge default metadata with user metadata
 		defaults := defaultMetadata(opts)
 
@@ -658,16 +673,9 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 	}
 
 	// Check quota and reserve slots (if quotaRepo is configured)
-	allowedByQuota := len(events)
-	if s.quotaRepo != nil {
-		allowed, err := s.quotaRepo.IncrementByNAndCheck(ctx, triggerID, len(events))
-		if err != nil {
-			return 0, fmt.Errorf("failed to check quota: %w", err)
-		}
-		if allowed == 0 {
-			return 0, ErrQuotaExceeded
-		}
-		allowedByQuota = allowed
+	allowedByQuota, err := s.reservePublicQuotaN(ctx, triggerID, len(events))
+	if err != nil {
+		return 0, err
 	}
 
 	// Resolve owner plan (for expiry calculation)

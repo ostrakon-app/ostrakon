@@ -62,6 +62,7 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 // @Failure      401      {object}  dto.ErrorResponse       "Non autorisé"
 // @Failure      403      {object}  dto.ErrorResponse       "Permissions insuffisantes"
 // @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
+// @Failure      429      {object}  dto.ErrorResponse       "Quota public dépassé (trigger public d'un tiers)"
 // @Failure      503      {object}  dto.ErrorResponse       "Buffer plein"
 // @Failure      500      {object}  dto.ErrorResponse       "Erreur interne"
 // @Router       /triggers/{id}/events [post]
@@ -106,7 +107,7 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 	opts := ingestOptions(c)
 
 	// Ingest event with auth type for SSE broadcast
-	err = h.eventService.Ingest(c.Context(), auth.AccountID, triggerID, req.Metadata, auth.AuthType, opts)
+	err = h.eventService.Ingest(service.WithAuthSubject(c.Context(), auth), auth.AccountID, triggerID, req.Metadata, auth.AuthType, opts)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -118,6 +119,12 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
 				Message: "trigger does not belong to your account",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
 			})
 		}
 		if errors.Is(err, service.ErrBufferFull) {
@@ -158,6 +165,7 @@ const MaxBatchSize = 100
 // @Failure      401      {object}  dto.ErrorResponse            "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse            "Insufficient permissions"
 // @Failure      404      {object}  dto.ErrorResponse            "Trigger not found"
+// @Failure      429      {object}  dto.ErrorResponse            "Public quota exceeded (third-party public trigger)"
 // @Failure      503      {object}  dto.ErrorResponse            "Buffer full"
 // @Failure      500      {object}  dto.ErrorResponse            "Internal error"
 // @Router       /triggers/{id}/events/batch [post]
@@ -221,7 +229,7 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 	opts := ingestOptions(c)
 
 	// Ingest batch with auth type for SSE broadcast
-	accepted, err := h.eventService.IngestBatch(c.Context(), auth.AccountID, triggerID, events, auth.AuthType, opts)
+	accepted, err := h.eventService.IngestBatch(service.WithAuthSubject(c.Context(), auth), auth.AccountID, triggerID, events, auth.AuthType, opts)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -239,6 +247,12 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "batch_not_allowed",
 				Message: "batch events are not allowed for this trigger (event_mode: click)",
+			})
+		}
+		if errors.Is(err, service.ErrQuotaExceeded) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "quota_exceeded",
+				Message: "public event quota exceeded for this trigger",
 			})
 		}
 		if errors.Is(err, service.ErrBufferFull) {
