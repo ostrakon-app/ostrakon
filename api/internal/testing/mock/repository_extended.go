@@ -245,10 +245,12 @@ type MockEventRepository struct {
 	events []*domain.Event
 
 	// Error injection
-	BulkInsertErr    error
-	GetStatsErr      error
-	GetEventsErr     error
-	ExportEventsErr  error
+	BulkInsertErr   error
+	GetStatsErr     error
+	GetEventsErr    error
+	ExportEventsErr error
+	// ExportBlock, when set, makes ExportEvents wait on it (or ctx) after streaming.
+	ExportBlock      chan struct{}
 	GetGeoStatsErr   error
 	DeleteExpiredErr error
 
@@ -330,6 +332,12 @@ func (m *MockEventRepository) ExportEvents(ctx context.Context, query port.Event
 			if err := fn(e); err != nil {
 				return err
 			}
+		}
+	}
+	if m.ExportBlock != nil {
+		select {
+		case <-m.ExportBlock:
+		case <-ctx.Done():
 		}
 	}
 	return m.ExportEventsErr

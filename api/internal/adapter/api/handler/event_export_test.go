@@ -186,3 +186,36 @@ func TestEventHandler_ExportEvents_MidStreamFailureAbortsBody(t *testing.T) {
 	}
 	assert.Error(t, err, "client must see a failed download, not a complete 200")
 }
+
+// A response that never completes (stuck scan, client not reading) must be cut by
+// the watchdog even though the SQL side is not failing.
+func TestEventHandler_ExportEvents_WatchdogCutsStuckResponse(t *testing.T) {
+	defer handler.SetExportWriteTimeout(150 * time.Millisecond)()
+
+	testApp, trigger, account := setupExportApp(t, "t")
+	testApp.SetJWTAuth(account.ID)
+	testApp.EventRepo.ExportBlock = make(chan struct{})
+	defer close(testApp.EventRepo.ExportBlock)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	go func() { _ = testApp.App.Listener(ln) }()
+	t.Cleanup(func() { _ = testApp.App.Shutdown() })
+
+	done := make(chan error, 1)
+	go func() {
+		resp, err := http.Get("http://" + ln.Addr().String() + "/triggers/" + trigger.ID.String() + "/events/export")
+		if err == nil {
+			defer resp.Body.Close()
+			_, err = io.ReadAll(resp.Body)
+		}
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		assert.Error(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("stuck export was not cut by the watchdog")
+	}
+}

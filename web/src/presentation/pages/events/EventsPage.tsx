@@ -253,7 +253,7 @@ export const EventsPage: React.FC = () => {
         isLoading={isExporting}
         className="px-3 py-1.5 text-xs"
       >
-        {t('export.label')}
+        {scopedTriggers.length === 1 ? t('export.label') : t('export.labelLoaded')}
       </Button>
     </header>
   );

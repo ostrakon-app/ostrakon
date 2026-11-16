@@ -53,6 +53,7 @@
   },
   "export": {
     "label": "Exporter CSV",
+    "labelLoaded": "Export CSV (événements chargés)",
     "empty": "Aucun événement à exporter",
     "success_one": "{{count}} événement exporté",
     "success_other": "{{count}} événements exportés",

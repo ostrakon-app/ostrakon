@@ -23,6 +23,9 @@ import (
 
 // exportFlushEvery and exportFlushInterval bound how long rows sit in the
 // buffer: a flush happens every N rows or every interval, whichever comes first.
+// exportWriteTimeout is the hard bound on one export response, whatever the socket does.
+var exportWriteTimeout = service.ExportTimeout
+
 const (
 	exportFlushEvery    = 500
 	exportFlushInterval = 2 * time.Second
@@ -135,6 +138,17 @@ func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
 	reqCtx := c.Context()
 	reqCtx.SetBodyStreamWriter(func(w *bufio.Writer) {
 		defer export.Close()
+
+		// Context and statement_timeout only stop the SQL. A socket write that no
+		// longer progresses (client stopped reading) is cut by closing the
+		// connection, which also unblocks the pending Flush.
+		conn := reqCtx.Conn()
+		watchdog := time.AfterFunc(exportWriteTimeout, func() {
+			if conn != nil {
+				_ = conn.Close()
+			}
+		})
+		defer watchdog.Stop()
 		cw := csv.NewWriter(w)
 		rows := 0
 		lastFlush := time.Now()

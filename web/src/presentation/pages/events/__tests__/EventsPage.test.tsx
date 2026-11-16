@@ -340,3 +340,24 @@ describe('EventsPage server-side CSV export', () => {
     click.mockRestore();
   });
 });
+
+describe('EventsPage export button label', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('says CSV export for a single trigger and flags loaded events for several', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
+    const { unmount } = renderPage();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(useEventsExplorer).mockReturnValue({
+      ...mockResult,
+      triggers: [trigger, { ...trigger, id: 't2', name: 'Second' }],
+      scopedTriggers: [trigger, { ...trigger, id: 't2', name: 'Second' }],
+    });
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Export CSV (loaded events)' })).toBeInTheDocument();
+  });
+});
