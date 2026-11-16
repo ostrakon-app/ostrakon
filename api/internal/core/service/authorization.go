@@ -128,6 +128,36 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 	trigger *domain.Trigger,
 	action domain.Action,
 ) (bool, error) {
+	allowed, _ := s.evalAccess(ctx, subject, trigger, action)
+	return allowed, nil
+}
+
+// IsPublicOnlyAccess reports whether the subject may perform the action on the
+// already loaded trigger ONLY because the trigger is public: it is neither the
+// owner, nor a tenant member allowed to do it, nor a grantee. It is false when
+// access is denied, so it is not an authorization check on its own.
+//
+// This is the one rule for "reads like an anonymous visitor": such a reader must
+// not see server-generated metadata (_source_ip, _user_agent, _geo_*) nor filter
+// on it. Services (events, export, schema, facets, quotas) call it instead of
+// deciding again.
+func (s *AuthorizationService) IsPublicOnlyAccess(
+	ctx context.Context,
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+) bool {
+	allowed, publicOnly := s.evalAccess(ctx, subject, trigger, action)
+	return allowed && publicOnly
+}
+
+// evalAccess runs evalTriggerAccessVia with repository-backed lookups.
+func (s *AuthorizationService) evalAccess(
+	ctx context.Context,
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+) (allowed, publicOnly bool) {
 	lookups := accessLookups{
 		tenantsAvailable: s.tenantMemberRepo != nil,
 		member: func() *domain.TenantMember {
@@ -143,7 +173,7 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 			return access, err == nil
 		},
 	}
-	return evalTriggerAccess(subject, trigger, action, lookups), nil
+	return evalTriggerAccessVia(subject, trigger, action, lookups)
 }
 
 // accessLookups gives evalTriggerAccess the two facts it may need beyond the

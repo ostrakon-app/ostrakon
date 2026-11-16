@@ -41,6 +41,7 @@ http://localhost:3000/api/v1
   - A bare RFC3339 `cursor` (the former format) is still accepted for one version and behaves as before (strict `time <` / `time >`, so events sharing the cursor instant are skipped). Deprecated: use `next_cursor`.
   - An event inserted after a page was served, with a position the cursor already passed, does not show up in that pagination: restart from the first page to see it.
   - A malformed cursor returns `400`.
+- Public triggers of someone else (all per-trigger reads: `/events`, `/events/export`, `/metadata`, `/metadata/facets`, `/stats`, `/geo`): a caller whose access comes only from the trigger being public (not its owner, not a member of its organization, not a grantee) is treated like an anonymous reader. `_`-prefixed metadata keys (`_source_ip`, `_user_agent`, `_geo_*`) are removed from events and CSV rows and from the metadata schema, a facet on such a field returns `400`, and a `filter` on such a key returns `400` (it would confirm a visitor IP). `/geo` and `/stats` stay readable (country/city and count aggregates, like the public routes). Owners, members, grantees and their API keys are unchanged.
 - `GET /api/v1/triggers/:id/events/export` — Export events as CSV (streamed, `from`/`to`/`filter` as the list, range capped at 31 days, scope `stats`)
 - `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
 - `GET /api/v1/triggers/:id/metadata/facets` — Facets of one metadata field over all the events of the range (scope `stats`, not public)

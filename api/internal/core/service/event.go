@@ -235,6 +235,15 @@ func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, trigge
 		return nil, ErrTriggerForbidden
 	}
 
+	// A reader whose access comes from public visibility alone is an anonymous one:
+	// no filter on server-generated metadata.
+	publicOnly := s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
+	}
+
 	// Build query
 	query := port.StatsQuery{
 		TriggerID: triggerID,
@@ -377,6 +386,15 @@ func (s *EventService) GetGeo(ctx context.Context, accountID uuid.UUID, triggerI
 		return nil, ErrTriggerForbidden
 	}
 
+	// A reader whose access comes from public visibility alone is an anonymous one:
+	// no filter on server-generated metadata.
+	publicOnly := s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
+	}
+
 	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
 		TriggerIDs: []uuid.UUID{triggerID},
 		From:       from,
@@ -440,6 +458,15 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 		return nil, ErrTriggerForbidden
 	}
 
+	// A reader whose access comes from public visibility alone is an anonymous one:
+	// no filter on server-generated metadata.
+	publicOnly := s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
+	}
+
 	// Build query
 	query := port.EventsQuery{
 		TriggerID: triggerID,
@@ -455,6 +482,10 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 	result, err := s.eventRepo.GetEvents(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get events: %w", err)
+	}
+
+	if publicOnly {
+		result = stripEventsResult(result)
 	}
 
 	return result, nil
@@ -493,12 +524,15 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 	}
 
 	// Anonymous callers must never see server-generated metadata (_source_ip, _user_agent, _geo_*).
-	// Build a sanitized copy so the repository-owned result stays untouched.
+	return stripEventsResult(result), nil
+}
+
+// stripEventsResult returns a copy of result without server-generated metadata keys
+// (_source_ip, _user_agent, _geo_*), so the repository-owned result stays untouched.
+func stripEventsResult(result *port.EventsResult) *port.EventsResult {
 	sanitizedEvents := make([]*domain.Event, len(result.Events))
 	for i, event := range result.Events {
-		sanitized := *event
-		sanitized.Metadata = domain.StripSystemMetadataJSON(event.Metadata)
-		sanitizedEvents[i] = &sanitized
+		sanitizedEvents[i] = stripEvent(event)
 	}
 
 	return &port.EventsResult{
@@ -506,7 +540,14 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 		Events:     sanitizedEvents,
 		NextCursor: result.NextCursor,
 		HasMore:    result.HasMore,
-	}, nil
+	}
+}
+
+// stripEvent returns a copy of event without server-generated metadata keys.
+func stripEvent(event *domain.Event) *domain.Event {
+	sanitized := *event
+	sanitized.Metadata = domain.StripSystemMetadataJSON(event.Metadata)
+	return &sanitized
 }
 
 // IngestBatch adds multiple events to the buffer for an authenticated request
@@ -736,6 +777,10 @@ func (s *EventService) GetMetadataSchema(ctx context.Context, accountID uuid.UUI
 		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
 	}
 
+	if s.isPublicOnlyReader(ctx, accountID, trigger) {
+		fields = dropSystemFields(fields)
+	}
+
 	return fields, total, nil
 }
 
@@ -758,6 +803,11 @@ func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uu
 
 	// Anonymous callers must not learn the names of server-generated fields
 	// (_source_ip, _user_agent, _geo_*): their presence is an attribution oracle.
+	return dropSystemFields(fields), total, nil
+}
+
+// dropSystemFields returns fields without the server-generated ("_"-prefixed) ones.
+func dropSystemFields(fields []port.MetadataField) []port.MetadataField {
 	publicFields := make([]port.MetadataField, 0, len(fields))
 	for _, field := range fields {
 		if domain.IsSystemMetadataKey(field.Key) {
@@ -765,8 +815,7 @@ func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uu
 		}
 		publicFields = append(publicFields, field)
 	}
-
-	return publicFields, total, nil
+	return publicFields
 }
 
 // canAccessTrigger checks if an account can perform an action on a trigger.
@@ -812,6 +861,16 @@ func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID
 	}
 
 	return false
+}
+
+// isPublicOnlyReader reports whether the caller reads the trigger through its public
+// visibility alone (see AuthorizationService.IsPublicOnlyAccess). Call it after the
+// access check. Without an AuthorizationService there is no public path.
+func (s *EventService) isPublicOnlyReader(ctx context.Context, accountID uuid.UUID, trigger *domain.Trigger) bool {
+	if s.authzService == nil {
+		return false
+	}
+	return s.authzService.IsPublicOnlyAccess(ctx, &AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats)
 }
 
 // MaxExportRange is the widest time range a single CSV export may cover.
@@ -870,7 +929,9 @@ type EventsExport struct {
 	query     port.EventsQuery
 	limiter   *exportLimiter
 	accountID uuid.UUID
-	once      sync.Once
+	// stripSystem hides server-generated metadata from a public-only reader.
+	stripSystem bool
+	once        sync.Once
 }
 
 // Close releases the export slot. It is idempotent and also run by Stream.
@@ -886,7 +947,12 @@ func (e *EventsExport) Stream(ctx context.Context, fn func(*domain.Event) error)
 
 	ctx, cancel := context.WithTimeout(ctx, ExportTimeout)
 	defer cancel()
-	if err := e.repo.ExportEvents(ctx, e.query, fn); err != nil {
+	if err := e.repo.ExportEvents(ctx, e.query, func(event *domain.Event) error {
+		if e.stripSystem {
+			event = stripEvent(event)
+		}
+		return fn(event)
+	}); err != nil {
 		return fmt.Errorf("event.ExportEvents: %w", err)
 	}
 	return nil
@@ -906,6 +972,15 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 
 	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
 		return nil, ErrTriggerForbidden
+	}
+
+	// A reader whose access comes from public visibility alone is an anonymous one:
+	// no filter on server-generated metadata.
+	publicOnly := s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
 	}
 
 	fromTime, toTime, err := port.ParseTimeRange(from, to)
@@ -930,6 +1005,7 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 		repo:        s.eventRepo,
 		limiter:     &s.exports,
 		accountID:   accountID,
+		stripSystem: publicOnly,
 		// Absolute bounds so the repository queries exactly the range validated here.
 		query: port.EventsQuery{
 			TriggerID: triggerID,
@@ -979,6 +1055,20 @@ func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUI
 	// Verify caller owns this trigger or has "stats" permission via sharing
 	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
 		return nil, ErrTriggerForbidden
+	}
+
+	// A reader whose access comes from public visibility alone is an anonymous one:
+	// no filter on server-generated metadata.
+	publicOnly := s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
+	}
+
+	// A public-only reader never gets one: the schema hides them from it.
+	if publicOnly && domain.IsSystemMetadataKey(field) {
+		return nil, ErrInvalidFacetField
 	}
 
 	// Server-injected keys ("_"-prefixed) are readable only when the schema

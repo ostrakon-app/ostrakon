@@ -332,6 +332,12 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 	// Get stats
 	result, err := h.eventService.GetStats(c.Context(), auth.AccountID, triggerID, req.From, req.To, req.Interval, filter)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed on a public trigger of someone else",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
@@ -733,6 +739,12 @@ func (h *EventHandler) GetGeo(c *fiber.Ctx) error {
 
 	result, err := h.eventService.GetGeo(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed on a public trigger of someone else",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
@@ -1137,6 +1149,12 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 	// Get events
 	result, err := h.eventService.GetEvents(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed on a public trigger of someone else",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
@@ -1588,6 +1606,12 @@ func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
 
 	result, err := h.eventService.GetMetadataFacets(c.Context(), auth.AccountID, triggerID, req.Field, req.From, req.To, filter, req.Limit)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed on a public trigger of someone else",
+			})
+		}
 		if errors.Is(err, service.ErrInvalidFacetField) {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",

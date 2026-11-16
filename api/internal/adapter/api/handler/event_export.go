@@ -92,6 +92,12 @@ func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
 
 	export, err := h.eventService.PrepareEventsExport(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter)
 	if err != nil {
+		if errors.Is(err, service.ErrReservedMetadataFilter) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed on a public trigger of someone else",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 				Error:   "not_found",
