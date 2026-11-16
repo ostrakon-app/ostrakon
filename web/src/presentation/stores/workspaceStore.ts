@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { PERSONAL_WORKSPACE_ID } from '../../shared/workspace';
 
-// The personal workspace is the default until an organization is selected.
-export const PERSONAL_WORKSPACE_ID = 'personal';
+export { PERSONAL_WORKSPACE_ID };
 
 interface WorkspaceState {
   activeWorkspaceId: string;

@@ -20,8 +20,7 @@ export function useGroups() {
       try {
         return await groupApi.list(owner);
       } catch (err) {
-        if (isForbiddenError(err)) {
-          fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'));
+        if (isForbiddenError(err) && fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
           return [];
         }
         throw err;

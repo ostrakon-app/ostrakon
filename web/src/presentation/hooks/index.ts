@@ -1,5 +1,6 @@
 export {
   useTriggers,
+  useTriggersUnscoped,
   useTrigger,
   useCreateTrigger,
   useUpdateTrigger,

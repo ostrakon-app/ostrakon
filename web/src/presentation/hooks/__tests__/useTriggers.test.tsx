@@ -1,11 +1,11 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { toast } from 'sonner';
 import { Trigger } from '@/domain/entities/Trigger';
 import { triggerRepository, eventRepository } from '@/infrastructure/repositories';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
-import { useTriggers, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent } from '../useTriggers';
+import { useTriggers, useTriggersUnscoped, useTrigger, useCreateTrigger, useUpdateTrigger, useDeleteTrigger, useTriggerEvent } from '../useTriggers';
 
 vi.mock('@/infrastructure/repositories', () => ({
   triggerRepository: {
@@ -178,7 +178,9 @@ describe('useTriggers', () => {
 
   it('falls back to the personal workspace on a 403', async () => {
     const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
-    vi.mocked(triggerRepository.getAll).mockRejectedValue(forbidden);
+    vi.mocked(triggerRepository.getAll).mockImplementation((_tags, owner) =>
+      owner === 'tenant:org-1' ? Promise.reject(forbidden) : Promise.resolve([]),
+    );
     useWorkspaceStore.getState().setActiveWorkspace('org-1');
 
     const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
@@ -187,6 +189,7 @@ describe('useTriggers', () => {
     expect(result.current.data).toEqual([]);
     expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
     expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
   it('rethrows non-403 errors', async () => {
@@ -197,6 +200,23 @@ describe('useTriggers', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('useTriggersUnscoped', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
+  });
+
+  it('ignores the active workspace owner', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+    useWorkspaceStore.getState().setActiveWorkspace('org-1');
+
+    const { result } = renderHook(() => useTriggersUnscoped(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.getAll).toHaveBeenCalledWith(undefined, undefined);
   });
 });
 

@@ -1,4 +1,4 @@
-import { PERSONAL_WORKSPACE_ID } from '@/presentation/stores/workspaceStore';
+import { PERSONAL_WORKSPACE_ID } from '@/shared/workspace';
 
 // Converts the active workspace id from the workspace store into the `owner`
 // query parameter understood by GET /triggers and GET /groups.

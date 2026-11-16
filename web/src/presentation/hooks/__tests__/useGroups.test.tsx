@@ -1,5 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { toast } from 'sonner';
 import { groupApi } from '@/infrastructure/api/groupApi';
@@ -65,7 +65,9 @@ describe('useGroups', () => {
 
   it('falls back to the personal workspace on a 403', async () => {
     const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
-    vi.mocked(groupApi.list).mockRejectedValue(forbidden);
+    vi.mocked(groupApi.list).mockImplementation((owner) =>
+      owner === 'tenant:org-1' ? Promise.reject(forbidden) : Promise.resolve([]),
+    );
     useWorkspaceStore.getState().setActiveWorkspace('org-1');
 
     const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
@@ -74,5 +76,6 @@ describe('useGroups', () => {
     expect(result.current.data).toEqual([]);
     expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
     expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 });

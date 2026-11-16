@@ -6,7 +6,7 @@ import { eventRepository } from '@/infrastructure/repositories';
 import { TimeRange, TIME_RANGE_TO_FROM } from '@/shared/constants/config';
 import { getMetadataSchemaUseCase, getTriggerEventsUseCase } from '@/shared/useCases/events';
 import { METADATA_SCHEMA_QUERY_KEY } from '../../hooks/useMetadataSchema';
-import { useTriggers } from '../../hooks/useTriggers';
+import { useTriggersUnscoped } from '../../hooks/useTriggers';
 import {
   MergedMetadataSchema,
   mergeMetadataSchemas,
@@ -70,7 +70,9 @@ export function useEventsExplorer({
   const getEvents = getTriggerEventsUseCase(eventRepository);
   const getSchema = getMetadataSchemaUseCase(eventRepository);
 
-  const triggersQuery = useTriggers();
+  // The events explorer is cross-workspace (see the docstring), so it reads the
+  // unscoped trigger list rather than the active-workspace-scoped one.
+  const triggersQuery = useTriggersUnscoped();
   const triggers = triggersQuery.data ?? NO_TRIGGERS;
 
   const scopedTriggers = useMemo(

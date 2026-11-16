@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
 import { TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
 import type { StatsParams } from '../../domain/repositories/EventRepository';
-import { events, track } from '../../lib/umami';
 import { triggerApi } from '../../infrastructure/api/triggerApi';
 import { triggerRepository, eventRepository } from '../../infrastructure/repositories';
+import { events, track } from '../../lib/umami';
 import { TimeRange, TIME_RANGE_TO_FROM, TIME_RANGE_TO_INTERVAL } from '../../shared/constants/config';
 import { CustomDateRange, calculateCustomInterval, formatDateForApi } from '../../shared/types/dateRange';
 import { createEventUseCase } from '../../shared/useCases/events';
@@ -36,13 +36,23 @@ export function useTriggers(tags?: string, statsParams?: StatsParams) {
       try {
         return await getTriggers(statsParams, tags, owner);
       } catch (err) {
-        if (isForbiddenError(err)) {
-          fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'));
+        if (isForbiddenError(err) && fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
           return [];
         }
         throw err;
       }
     },
+  });
+}
+
+// Unscoped list for pages that are intentionally cross-workspace (the global
+// events explorer). Skips the owner filter and the 403→personal fallback.
+export function useTriggersUnscoped(tags?: string, statsParams?: StatsParams) {
+  const getTriggers = getTriggersUseCase(triggerRepository, eventRepository);
+
+  return useQuery({
+    queryKey: [...TRIGGERS_QUERY_KEY, { tags, ...(statsParams ?? {}) }],
+    queryFn: () => getTriggers(statsParams, tags),
   });
 }
 
