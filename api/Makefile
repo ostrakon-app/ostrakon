@@ -1,6 +1,6 @@
 .PHONY: build build-cli run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
-        migrate-up-dev migrate-down-dev migrate-status-dev \
+        migrate-up-dev migrate-down-dev migrate-status-dev seed-geo \
         swagger help
 
 BINARY_NAME := becounted
@@ -81,6 +81,9 @@ migrate-down-dev: ## Rollback the last migration on the dev database (requires `
 
 migrate-status-dev: ## Show migration state of the dev database (requires `make dev`)
 	@$(COMPOSE_DEV) exec -T api go run ./cmd/api migrate status
+
+seed-geo: ## Seed geolocated dev events (requires `make dev`; ARGS="--account <uuid> --count 500")
+	@$(COMPOSE_DEV) exec -T api go run ./cmd/api seed geo $(ARGS)
 
 # ==============================================================================
 # Swagger Documentation

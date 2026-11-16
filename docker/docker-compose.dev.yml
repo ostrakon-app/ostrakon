@@ -36,6 +36,7 @@ services:
       - BECOUNTED_AUTH_JWT_SECRET=dev-secret-key-at-least-32-characters-long
       - BECOUNTED_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
       - BECOUNTED_LOG_LEVEL=debug
+      - BECOUNTED_ENV=dev  # guard for dev-only commands (seed geo)
     ports:
       - "3001:3000"  # API (host:3001 → container:3000, avoids conflict with gitsint web)
     depends_on:

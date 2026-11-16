@@ -1,4 +1,4 @@
-.PHONY: help dev dev-logs dev-down dev-clean \
+.PHONY: help dev dev-logs dev-down dev-clean seed-geo \
         build build-api build-web test test-api test-web clean
 
 .DEFAULT_GOAL := help
@@ -12,6 +12,7 @@ help: ## Show this help
 	@echo "  dev-logs       Follow dev logs"
 	@echo "  dev-down       Stop dev environment"
 	@echo "  dev-clean      Stop + remove volumes"
+	@echo "  seed-geo       Seed geolocated dev events (ARGS=...)"
 	@echo ""
 	@echo "  build          Build API + web"
 	@echo "  build-api      Build API binary"
@@ -34,6 +35,9 @@ dev-down: ## Stop development environment
 
 dev-clean: ## Stop and remove development volumes
 	$(COMPOSE_DEV) down -v
+
+seed-geo: ## Seed geolocated dev events (ARGS="--account <uuid>|--trigger <id|slug> --count 500")
+	@$(MAKE) -C api seed-geo ARGS="$(ARGS)"
 
 build: build-api build-web ## Build API + web
 

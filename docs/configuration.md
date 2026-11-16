@@ -79,3 +79,7 @@ DOMAIN=example.com
 ## Dev config
 
 Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.
+
+## Dev seed
+
+`make seed-geo ARGS="--account <uuid> --count 500"` (or `--trigger <id|public slug>`) inserts geolocated events (`_geo_*` metadata, ~30 countries, last 30 days) so the GeoMap has data; dev stack only (`BECOUNTED_ENV=dev`), re-run to add more.
