@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -43,12 +44,20 @@ func (s *PaneService) ensureDefaultPanes(ctx context.Context, accountID uuid.UUI
 
 	fields, err := s.defaultPaneFields(ctx, scopeType, scopeID)
 	if err != nil {
-		return fmt.Errorf("pane.ensureDefaultPanes: %w", err)
+		// Apply nothing and write no trace: the trace is once-only, so a partial
+		// set (map + punch card without the field panes) would never be completed.
+		// The next successful list applies the whole set.
+		slog.Warn("default panes skipped, schema computation failed",
+			"scope_type", string(scopeType), "scope_id", scopeID, "account_id", accountID, "error", err)
+		return nil
 	}
 
 	// Lost races are fine: ApplyDefaults inserts nothing when the trace exists.
+	// The defaults are an optional enrichment of a read: a failed write (rolled
+	// back as a whole, trace included) is logged and retried by the next list.
 	if _, err := s.paneRepo.ApplyDefaults(ctx, accountID, string(scopeType), scopeID, buildDefaultPanes(accountID, scopeType, scopeID, fields)); err != nil {
-		return fmt.Errorf("pane.ensureDefaultPanes: %w", err)
+		slog.Warn("default panes skipped, apply failed",
+			"scope_type", string(scopeType), "scope_id", scopeID, "account_id", accountID, "error", err)
 	}
 	return nil
 }

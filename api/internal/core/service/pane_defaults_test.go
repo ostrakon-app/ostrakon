@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -192,5 +193,118 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		assert.ErrorIs(t, err, ErrPaneForbidden)
 		applied, _ := paneRepo.HasDefaultsApplied(ctx, stranger, "trigger", trigger.ID)
 		assert.False(t, applied)
+	})
+}
+
+func TestPaneService_DefaultPanesFailures(t *testing.T) {
+	ctx := context.Background()
+	schema := []port.MetadataField{{Key: "plan", Type: "string"}, {Key: "browser", Type: "string"}}
+	errSchema := errors.New("schema unavailable")
+
+	setup := func() (*PaneService, *mock.MockPaneRepository, *mock.MockEventRepository, *mock.MockTriggerRepository, *mock.MockGroupRepository) {
+		svc, paneRepo, triggerRepo, groupRepo := setupPaneService()
+		eventRepo := mock.NewMockEventRepository()
+		eventRepo.MetadataSchema = schema
+		svc.WithDefaultPanes(eventRepo, triggerRepo)
+		return svc, paneRepo, eventRepo, triggerRepo, groupRepo
+	}
+
+	t.Run("a schema failure lists the existing panes, writes no trace, the next list applies once", func(t *testing.T) {
+		svc, paneRepo, eventRepo, triggerRepo, _ := setup()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+		existing, err := svc.Create(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID, "Mine",
+			domain.PaneConfig{Viz: domain.PaneVizBars, Dimension: "plan", Range: domain.PaneRange24h, Interval: domain.PaneInterval1h}, false)
+		require.NoError(t, err)
+
+		eventRepo.MetadataSchemaErr = errSchema
+		panes, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+
+		require.NoError(t, err)
+		require.Len(t, panes, 1)
+		assert.Equal(t, existing.ID, panes[0].ID)
+		applied, err := paneRepo.HasDefaultsApplied(ctx, account.ID, "trigger", trigger.ID)
+		require.NoError(t, err)
+		assert.False(t, applied, "no trace on failure")
+
+		eventRepo.MetadataSchemaErr = nil
+		panes, err = svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		assert.Len(t, panes, 5, "existing pane plus the four defaults")
+
+		panes, err = svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		assert.Len(t, panes, 5, "applied exactly once")
+	})
+
+	t.Run("one failing trigger schema in a group applies nothing", func(t *testing.T) {
+		svc, paneRepo, eventRepo, triggerRepo, groupRepo := setup()
+		account := factory.ValidAccount()
+		group := domain.NewGroup(account.ID, "Group", "#a855f7", "bot")
+		require.NoError(t, groupRepo.Create(ctx, group))
+		var failing uuid.UUID
+		for i := 0; i < 2; i++ {
+			trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+			trigger.GroupID = &group.ID
+			require.NoError(t, triggerRepo.Update(ctx, trigger))
+			failing = trigger.ID
+		}
+
+		eventRepo.MetadataSchemaErrFor = map[uuid.UUID]error{failing: errSchema}
+		panes, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeGroup, group.ID)
+
+		require.NoError(t, err)
+		assert.Empty(t, panes, "no partial set")
+		applied, _ := paneRepo.HasDefaultsApplied(ctx, account.ID, "group", group.ID)
+		assert.False(t, applied)
+
+		eventRepo.MetadataSchemaErrFor = nil
+		panes, err = svc.ListByScope(ctx, account.ID, domain.PaneScopeGroup, group.ID)
+		require.NoError(t, err)
+		assert.Len(t, panes, 4)
+		panes, err = svc.ListByScope(ctx, account.ID, domain.PaneScopeGroup, group.ID)
+		require.NoError(t, err)
+		assert.Len(t, panes, 4, "applied exactly once")
+	})
+
+	t.Run("an apply failure lists the existing panes and the next list retries", func(t *testing.T) {
+		svc, paneRepo, _, triggerRepo, _ := setup()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+
+		paneRepo.ApplyDefaultsErr = errors.New("db down")
+		panes, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		assert.Empty(t, panes)
+
+		paneRepo.ApplyDefaultsErr = nil
+		panes, err = svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		assert.Len(t, panes, 4)
+	})
+
+	t.Run("an authorization failure is still returned when the schema fails", func(t *testing.T) {
+		svc, paneRepo, eventRepo, triggerRepo, _ := setup()
+		owner := factory.ValidAccount()
+		intruder := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		eventRepo.MetadataSchemaErr = errSchema
+
+		_, err := svc.ListByScope(ctx, intruder.ID, domain.PaneScopeTrigger, trigger.ID)
+
+		assert.ErrorIs(t, err, ErrPaneForbidden)
+		applied, _ := paneRepo.HasDefaultsApplied(ctx, intruder.ID, "trigger", trigger.ID)
+		assert.False(t, applied)
+	})
+
+	t.Run("a failing trace read is still returned", func(t *testing.T) {
+		svc, paneRepo, _, triggerRepo, _ := setup()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+		paneRepo.HasDefaultsAppliedErr = errors.New("db down")
+
+		_, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+
+		assert.Error(t, err)
 	})
 }

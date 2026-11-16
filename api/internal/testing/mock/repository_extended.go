@@ -264,6 +264,10 @@ type MockEventRepository struct {
 	// For metadata schema mocking
 	MetadataSchema []port.MetadataField
 	MetadataTotal  int64
+	// MetadataSchemaErr fails every GetMetadataSchema call; MetadataSchemaErrFor
+	// fails the given triggers only.
+	MetadataSchemaErr    error
+	MetadataSchemaErrFor map[uuid.UUID]error
 
 	// Last queries received, for filter forwarding assertions
 	LastStatsQuery  port.StatsQuery
@@ -428,6 +432,12 @@ func (m *MockEventRepository) GetAllEvents() []*domain.Event {
 }
 
 func (m *MockEventRepository) GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	if err := m.MetadataSchemaErrFor[triggerID]; err != nil {
+		return nil, 0, err
+	}
+	if m.MetadataSchemaErr != nil {
+		return nil, 0, m.MetadataSchemaErr
+	}
 	if m.MetadataSchema != nil {
 		return m.MetadataSchema, m.MetadataTotal, nil
 	}
