@@ -263,9 +263,30 @@ describe('DashboardPage', () => {
 
   it('renders the wall cards with the 24h count as the big number', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Wall' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Wall' }));
 
     expect(screen.getByText('4')).toBeInTheDocument();
     expect(screen.getByText('42 total · —')).toBeInTheDocument();
+  });
+
+  it('exposes the view switch as a labelled radiogroup', () => {
+    renderPage();
+
+    expect(screen.getByRole('radiogroup', { name: 'Dashboard view' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Overview' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Wall' })).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Wall' }));
+
+    expect(screen.getByRole('radio', { name: 'Wall' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('gives the view switch and the new-group button the same control height', () => {
+    renderPage();
+
+    expect(screen.getByRole('radiogroup', { name: 'Dashboard view' }).className).toContain(
+      'h-[30px]',
+    );
+    expect(screen.getByRole('button', { name: 'New group' }).className).toContain('h-[30px]');
   });
 });

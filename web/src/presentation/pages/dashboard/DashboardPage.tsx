@@ -6,6 +6,7 @@ import {
   Button,
   ErrorState,
   KpiCard,
+  SegmentedControl,
   Skeleton,
   SparklineCell,
   StackedBars,
@@ -339,38 +340,31 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-text-primary">
-          {t('title')}
-        </h1>
-        <span className="text-sm text-text-secondary">
-          {t('subtitle', {
-            count: triggers.length,
-            triggers: triggers.length,
-            groups: groups.length,
-          })}
-        </span>
-        <div className="flex-1" />
-        <div className="flex rounded-md border border-border bg-background p-0.5">
-          {VIEWS.map((entry) => (
-            <button
-              key={entry.value}
-              type="button"
-              aria-pressed={view === entry.value}
-              onClick={() => setView(entry.value)}
-              className={`rounded-sm px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
-                view === entry.value
-                  ? 'bg-primary text-primary-fg'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {t(entry.labelKey)}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-text-primary">
+            {t('title')}
+          </h1>
+          <span className="text-sm text-text-secondary">
+            {t('subtitle', {
+              count: triggers.length,
+              triggers: triggers.length,
+              groups: groups.length,
+            })}
+          </span>
         </div>
+        <div className="flex-1" />
+        <SegmentedControl
+          aria-label={t('views.label')}
+          className="h-[30px]"
+          value={view}
+          onChange={(next) => setView(next as DashboardView)}
+          options={VIEWS.map((entry) => ({ value: entry.value, label: t(entry.labelKey) }))}
+        />
         <Button
           variant="outline"
           size="sm"
+          className="h-[30px]"
           icon={<FolderPlus className="size-3.5" />}
           onClick={() => setIsCreateGroupOpen(true)}
         >

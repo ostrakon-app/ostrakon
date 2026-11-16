@@ -3,6 +3,7 @@
   "subtitle_one": "Dernières 24 heures · {{triggers}} trigger dans {{groups}} groupes",
   "subtitle_other": "Dernières 24 heures · {{triggers}} triggers dans {{groups}} groupes",
   "views": {
+    "label": "Vue du tableau de bord",
     "overview": "Vue d'ensemble",
     "wall": "Mur"
   },
