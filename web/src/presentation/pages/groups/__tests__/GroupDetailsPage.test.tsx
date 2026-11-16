@@ -212,6 +212,13 @@ describe('GroupDetailsPage', () => {
     expect(mocks.fire).toHaveBeenCalledWith('trigger-1', undefined, 'both');
   });
 
+  it('interpolates the trigger name in the fire tooltip', async () => {
+    renderPage();
+
+    const fireButton = await screen.findByRole('button', { name: 'Fire an event for nas-cron' });
+    expect(fireButton).toHaveAttribute('title', 'Fire an event for nas-cron');
+  });
+
   it('keeps Enter on the Fire button from activating the row', async () => {
     renderPage();
 
@@ -247,9 +254,10 @@ describe('GroupDetailsPage', () => {
       'href',
       '/group/group-1?tab=explore',
     );
-    expect(
-      screen.getByRole('link', { name: /No panes yet/ }),
-    ).toHaveAttribute('href', '/group/group-1?tab=explore');
+    expect(screen.getByRole('link', { name: /No panes yet/ })).toHaveAttribute(
+      'href',
+      '/group/group-1?tab=explore',
+    );
   });
 
   it('titles the chart with the range and spells out its params', () => {

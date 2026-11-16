@@ -201,7 +201,7 @@ export const GroupDetailsPage: React.FC = () => {
             event.stopPropagation();
             fireTrigger(trigger.id, undefined, trigger.eventMode);
           }}
-          title={t('groups.details.table.fireTitle')}
+          title={t('groups.details.table.fireTitle', { name: trigger.name })}
           aria-label={t('groups.details.table.fireTitle', { name: trigger.name })}
           className="border-border text-primary hover:border-primary focus-visible:ring-primary inline-flex items-center gap-1 justify-self-end rounded-md border px-2 py-0.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
         >

@@ -224,7 +224,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                     </div>
                     <button
                       type="button"
-                      title={t('table.fireTitle')}
+                      title={t('table.fireTitle', { name: triggerRow.trigger.name })}
                       onClick={() => onFire(triggerRow.trigger)}
                       className="justify-self-end inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs font-medium text-primary outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
                     >

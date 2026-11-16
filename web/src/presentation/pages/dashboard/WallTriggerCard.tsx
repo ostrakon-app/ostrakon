@@ -47,8 +47,8 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
         <div className="flex-1" />
         <button
           type="button"
-          aria-label={t('wall.fireTitle')}
-          title={t('wall.fireTitle')}
+          aria-label={t('wall.fireTitle', { name: trigger.name })}
+          title={t('wall.fireTitle', { name: trigger.name })}
           onClick={(event) => {
             event.stopPropagation();
             onFire(trigger);
