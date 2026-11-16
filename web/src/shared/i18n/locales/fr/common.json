@@ -277,6 +277,8 @@
       "saveWarning": "Sauvegardez cet OSP immédiatement. C'est votre seul moyen de vous connecter. Il n'y a pas de récupération possible.",
       "savedButton": "Je l'ai sauvegardé — Se connecter"
     },
+    "accountDeleted": "Votre compte est en cours de suppression. Cette action est définitive.",
+    "dismissNotice": "Fermer",
     "backToHome": "Retour à l'accueil"
   },
   "appShell": {

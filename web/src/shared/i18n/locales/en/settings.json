@@ -312,7 +312,6 @@
       "dialogConsequence": "This is irreversible. Your access is cut immediately and your data is purged in the background. Enter your OSP to confirm.",
       "ospLabel": "Your OSP",
       "confirm": "Delete permanently",
-      "inProgress": "Deletion in progress. Your data is being purged.",
       "invalidOsp": "Invalid OSP.",
       "sharedTenant": "You own an organization shared with other members. Transfer or delete your organizations first.",
       "sharedTenantLink": "Go to organizations",

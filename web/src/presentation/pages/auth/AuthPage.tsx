@@ -1,6 +1,7 @@
-import { Eye, EyeOff, Copy, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, Copy, AlertTriangle, Info, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLoginViewModel } from '../../viewModels/useLoginViewModel';
@@ -34,6 +35,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
 
   const [showPassword, setShowPassword] = useState(false);
 
+  // Purely informative: only the exact value set by the account deletion flow counts.
+  const [searchParams] = useSearchParams();
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const showDeletedNotice = searchParams.get('deleted') === '1' && !noticeDismissed;
+
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4 bg-background">
       {/* Radial glow */}
@@ -52,6 +58,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
             {t('auth.subtitle')}
           </p>
         </div>
+
+        {showDeletedNotice && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-md bg-primary/10 p-4 border border-primary/20"
+          >
+            <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+            <p className="flex-grow text-text-primary text-sm font-sans leading-relaxed">
+              {t('auth.accountDeleted')}
+            </p>
+            <button
+              type="button"
+              onClick={() => setNoticeDismissed(true)}
+              className="text-text-secondary hover:text-text-primary transition-colors shrink-0 rounded-sm focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label={t('auth.dismissNotice')}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Card */}
         <div className="bg-surface border border-border rounded-lg p-8 w-full flex flex-col gap-6">

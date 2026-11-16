@@ -1,19 +1,20 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/shared/i18n';
 import type { HttpError } from '@/infrastructure/api/httpClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { DangerZonePage } from '../DangerZonePage';
 
-const { deleteAccount, toastSuccess } = vi.hoisted(() => ({
-  deleteAccount: vi.fn(),
-  toastSuccess: vi.fn(),
-}));
+const { deleteAccount } = vi.hoisted(() => ({ deleteAccount: vi.fn() }));
 
 vi.mock('@/infrastructure/api/authApi', () => ({ authApi: { deleteAccount } }));
-vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
+
+const LoginProbe = () => {
+  const { pathname, search } = useLocation();
+  return <div>{`login page ${pathname}${search}`}</div>;
+};
 
 const httpError = (status: number): HttpError => Object.assign(new Error('boom'), { status });
 
@@ -23,7 +24,7 @@ const renderPage = () =>
       <MemoryRouter initialEntries={['/settings/danger']}>
       <Routes>
         <Route path="/settings/danger" element={<DangerZonePage />} />
-        <Route path="/auth/login" element={<div>login page</div>} />
+        <Route path="/auth/login" element={<LoginProbe />} />
       </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -53,15 +54,14 @@ describe('DangerZonePage', () => {
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
   });
 
-  it('logs out, shows the message and redirects on 202', async () => {
+  it('logs out and redirects to the login with the deleted flag on 202', async () => {
     deleteAccount.mockResolvedValue({ success: true });
     renderPage();
     fireEvent.change(openDialog(), { target: { value: 'my-osp' } });
     confirm();
 
-    await screen.findByText('login page');
+    await screen.findByText('login page /auth/login?deleted=1');
     expect(deleteAccount).toHaveBeenCalledWith('my-osp');
-    expect(toastSuccess).toHaveBeenCalled();
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe('DangerZonePage', () => {
 
     expect(await screen.findByText('Invalid OSP.')).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBe('jwt');
-    expect(screen.queryByText('login page')).not.toBeInTheDocument();
+    expect(screen.queryByText(/login page/)).not.toBeInTheDocument();
   });
 
   it('explains the shared organization conflict with a link to /orgs on 409', async () => {

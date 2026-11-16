@@ -312,7 +312,6 @@
       "dialogConsequence": "Irréversible. Votre accès est coupé immédiatement et vos données sont effacées en arrière-plan. Saisissez votre OSP pour confirmer.",
       "ospLabel": "Votre OSP",
       "confirm": "Supprimer définitivement",
-      "inProgress": "Suppression en cours. Vos données sont en cours d'effacement.",
       "invalidOsp": "OSP invalide.",
       "sharedTenant": "Vous possédez une organisation partagée avec d'autres membres. Transférez ou supprimez d'abord vos organisations.",
       "sharedTenantLink": "Aller aux organisations",

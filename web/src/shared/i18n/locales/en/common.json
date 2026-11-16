@@ -277,7 +277,9 @@
       "saveWarning": "Save this OSP immediately. It is your only way to log in. There is no recovery.",
       "savedButton": "I've Saved It — Sign In"
     },
-    "backToHome": "Back to home"
+    "backToHome": "Back to home",
+    "accountDeleted": "Your account is being deleted. This is permanent.",
+    "dismissNotice": "Dismiss"
   },
   "appShell": {
     "newTrigger": "New trigger",

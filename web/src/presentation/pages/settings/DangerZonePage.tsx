@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { Button } from '@/presentation/components/ui/Button';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { useDeleteAccount } from '@/presentation/hooks/useAuth';
@@ -26,8 +25,7 @@ export const DangerZonePage: React.FC = () => {
     setError(null);
     const result = await deleteAccount.mutateAsync(osp.trim());
     if (result.success) {
-      toast.success(t('dangerZone.deleteAccount.inProgress'));
-      navigate('/auth/login');
+      navigate('/auth/login?deleted=1');
       return;
     }
     setError(result.error ?? 'failed');
