@@ -88,4 +88,29 @@ func TestEventRepository_ExportEvents(t *testing.T) {
 		assert.ErrorIs(t, err, stop)
 		assert.Equal(t, 1, n)
 	})
+
+	t.Run("a cancelled context aborts the query and the pool stays usable", func(t *testing.T) {
+		cctx, cancel := context.WithCancel(ctx)
+		n := 0
+		err := eventRepo.ExportEvents(cctx, port.EventsQuery{TriggerID: trigger.ID, From: "now-3h", To: "now"}, func(*domain.Event) error {
+			n++
+			cancel()
+			return nil
+		})
+		require.Error(t, err)
+		assert.Less(t, n, total, "stream must stop soon after the cancel")
+
+		_, err = db.Pool.Exec(ctx, "SELECT 1")
+		assert.NoError(t, err)
+		assert.Len(t, collect(t, port.EventsQuery{TriggerID: trigger.ID, From: "now-3h", To: "now"}), total)
+	})
+
+	t.Run("a callback error cancels the query and releases the connection", func(t *testing.T) {
+		before := db.Pool.Stat().AcquiredConns()
+		err := eventRepo.ExportEvents(ctx, port.EventsQuery{TriggerID: trigger.ID, From: "now-3h", To: "now"}, func(*domain.Event) error {
+			return assert.AnError
+		})
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Eventually(t, func() bool { return db.Pool.Stat().AcquiredConns() <= before }, 5*time.Second, 50*time.Millisecond)
+	})
 }

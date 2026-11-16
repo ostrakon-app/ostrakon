@@ -204,6 +204,9 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 	}, nil
 }
 
+// exportStatementTimeout caps one export query on the database side.
+const exportStatementTimeout = 5 * time.Minute
+
 // buildEventsSelect builds the events SELECT with the range, cursor and
 // metadata filter conditions, without ORDER BY or LIMIT. Shared by GetEvents
 // and ExportEvents so both apply the exact same filtering.
@@ -258,7 +261,24 @@ func (r *EventRepository) ExportEvents(ctx context.Context, query port.EventsQue
 		return err
 	}
 
-	rows, err := r.db.Pool.Query(ctx, sql+" ORDER BY time ASC", args...)
+	// cancel is called before rows.Close on every failure: pgx's Close would
+	// otherwise drain the rest of the result instead of aborting the query.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	// A read-only transaction lets SET LOCAL bound the statement server-side,
+	// including a client that stops reading.
+	tx, err := r.db.Pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return fmt.Errorf("failed to begin export transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	if _, err := tx.Exec(ctx, fmt.Sprintf("SET LOCAL statement_timeout = %d", exportStatementTimeout.Milliseconds())); err != nil {
+		return fmt.Errorf("failed to set export timeout: %w", err)
+	}
+
+	rows, err := tx.Query(ctx, sql+" ORDER BY time ASC", args...)
 	if err != nil {
 		return fmt.Errorf("failed to query events: %w", err)
 	}
@@ -267,9 +287,11 @@ func (r *EventRepository) ExportEvents(ctx context.Context, query port.EventsQue
 	for rows.Next() {
 		var e domain.Event
 		if err := rows.Scan(&e.Time, &e.TriggerID, &e.Metadata, &e.ExpiresAt); err != nil {
+			cancel()
 			return fmt.Errorf("failed to scan event: %w", err)
 		}
 		if err := fn(&e); err != nil {
+			cancel()
 			return err
 		}
 	}

@@ -3,6 +3,7 @@ package handler
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -20,12 +21,16 @@ import (
 	"github.com/hoka/becounted/internal/core/service"
 )
 
-// exportFlushEvery is the number of rows written between flushes to the client.
-const exportFlushEvery = 500
+// exportFlushEvery and exportFlushInterval bound how long rows sit in the
+// buffer: a flush happens every N rows or every interval, whichever comes first.
+const (
+	exportFlushEvery    = 500
+	exportFlushInterval = 2 * time.Second
+)
 
 // ExportEvents handles GET /api/v1/triggers/:id/events/export
 // @Summary      Export events as CSV
-// @Description  Streams the events of a trigger as CSV (columns: time, trigger_id, metadata as compact JSON). Same from/to/filter as the events list. Range is capped at 31 days. Cells starting with =, +, -, @, tab or CR are prefixed with ' to neutralize spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*
+// @Description  Streams the events of a trigger as CSV (columns: time, trigger_id, metadata as compact JSON). Same from/to/filter as the events list. Range is capped at 31 days. A failure after streaming started cannot change the 200: the connection is closed without terminating the body so clients see a network error. Cells starting with =, +, -, @, tab or CR are prefixed with ' to neutralize spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*
 // @Tags         Events
 // @Produce      text/csv
 // @Security     BearerAuth
@@ -39,6 +44,7 @@ const exportFlushEvery = 500
 // @Failure      401     {object}  dto.ErrorResponse  "Unauthorized"
 // @Failure      403     {object}  dto.ErrorResponse  "Insufficient permissions"
 // @Failure      404     {object}  dto.ErrorResponse  "Trigger not found"
+// @Failure      429     {object}  dto.ErrorResponse  "Too many concurrent exports"
 // @Failure      500     {object}  dto.ErrorResponse  "Internal error"
 // @Router       /triggers/{id}/events/export [get]
 func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
@@ -107,6 +113,12 @@ func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
 				Message: "invalid from/to time range",
 			})
 		}
+		if errors.Is(err, service.ErrTooManyExports) {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "too_many_exports",
+				Message: "too many concurrent exports, wait for one to finish",
+			})
+		}
 		slog.Error("prepare events export failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "export_failed",
@@ -118,27 +130,39 @@ func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
 	c.Set(fiber.HeaderContentDisposition, fmt.Sprintf(`attachment; filename="%s"`, filename))
 	c.Set(fiber.HeaderCacheControl, "no-store")
+	c.Set("X-Content-Type-Options", "nosniff")
 
-	ctx := c.Context()
-	c.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
+	reqCtx := c.Context()
+	reqCtx.SetBodyStreamWriter(func(w *bufio.Writer) {
+		defer export.Close()
 		cw := csv.NewWriter(w)
 		rows := 0
+		lastFlush := time.Now()
 		flush := func() error {
 			cw.Flush()
 			if err := cw.Error(); err != nil {
 				return err
 			}
+			lastFlush = time.Now()
 			return w.Flush()
 		}
 
+		// Flush the header row at once so the client gets the response headers
+		// even when the scan is slow to produce the first event.
 		err := cw.Write([]string{"time", "trigger_id", "metadata"})
 		if err == nil {
-			err = export.Stream(ctx, func(e *domain.Event) error {
+			err = flush()
+		}
+		if err == nil {
+			// Not derived from the fasthttp RequestCtx: its Done() fires only on server
+			// shutdown (never on client disconnect) and racing it with Shutdown is unsafe.
+			// The export is bounded by ExportTimeout and by write failures instead.
+			err = export.Stream(context.Background(), func(e *domain.Event) error {
 				if err := cw.Write(eventCSVRow(e)); err != nil {
 					return err
 				}
 				rows++
-				if rows%exportFlushEvery == 0 {
+				if rows%exportFlushEvery == 0 || time.Since(lastFlush) >= exportFlushInterval {
 					return flush()
 				}
 				return nil
@@ -148,8 +172,13 @@ func (h *EventHandler) ExportEvents(c *fiber.Ctx) error {
 			err = flush()
 		}
 		if err != nil {
-			// Headers are already sent: the body is truncated, all we can do is log.
+			// The 200 and part of the body are already sent. Closing the
+			// connection without the final chunk makes the client's read fail,
+			// so a truncated file is never mistaken for a complete one.
 			slog.Error("events export aborted", "error", err, "trigger_id", triggerID, "rows", rows)
+			if conn := reqCtx.Conn(); conn != nil {
+				_ = conn.Close()
+			}
 		}
 	})
 	return nil

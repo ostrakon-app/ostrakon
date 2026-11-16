@@ -319,6 +319,7 @@ describe('EventsPage server-side CSV export', () => {
 
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(exportCsv).toHaveBeenCalledWith('t1', { from: 'now-24h', to: 'now', filter: undefined });
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     click.mockRestore();
   });
 

@@ -318,20 +318,21 @@ func (m *MockEventRepository) GetEvents(ctx context.Context, query port.EventsQu
 	}, nil
 }
 
+// ExportEvents streams the seeded EventsResult to fn, then returns ExportEventsErr
+// (so a failure can be injected mid-stream). A fn error or a cancelled ctx stops it.
 func (m *MockEventRepository) ExportEvents(ctx context.Context, query port.EventsQuery, fn func(*domain.Event) error) error {
 	m.LastEventsQuery = query
-	if m.ExportEventsErr != nil {
-		return m.ExportEventsErr
-	}
-	if m.EventsResult == nil {
-		return nil
-	}
-	for _, e := range m.EventsResult.Events {
-		if err := fn(e); err != nil {
-			return err
+	if m.EventsResult != nil {
+		for _, e := range m.EventsResult.Events {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := fn(e); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+	return m.ExportEventsErr
 }
 
 func (m *MockEventRepository) DeleteExpired(ctx context.Context) (int64, error) {

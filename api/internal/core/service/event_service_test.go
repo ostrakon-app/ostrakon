@@ -372,3 +372,91 @@ func TestEventService_GetGeo_InvalidTimeRangeMapsToSentinel(t *testing.T) {
 	_, err := svc.GetGeo(context.Background(), account.ID, trigger.ID, "garbage", "now", nil)
 	assert.ErrorIs(t, err, ErrInvalidTimeRange)
 }
+
+// --- PrepareEventsExport ---
+
+func TestEventService_PrepareEventsExport(t *testing.T) {
+	ctx := context.Background()
+	newSvc := func(t *testing.T) (*EventService, *mock.MockEventRepository, *domain.Trigger, uuid.UUID) {
+		t.Helper()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		svc := setupEventService(triggerRepo, mock.NewMockAccountRepository(), eventRepo)
+		owner := uuid.New()
+		trigger := factory.ValidTrigger(owner)
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+		return svc, eventRepo, trigger, owner
+	}
+
+	t.Run("rejects a range over 31 days", func(t *testing.T) {
+		svc, _, trigger, owner := newSvc(t)
+		_, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "2026-01-01T00:00:00Z", "2026-02-02T00:00:00Z", nil)
+		assert.ErrorIs(t, err, ErrExportRangeTooLarge)
+	})
+
+	t.Run("accepts exactly 31 days and relays absolute bounds", func(t *testing.T) {
+		svc, eventRepo, trigger, owner := newSvc(t)
+		export, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", map[string]interface{}{"a": 1})
+		require.NoError(t, err)
+		require.NoError(t, export.Stream(ctx, func(*domain.Event) error { return nil }))
+		assert.Equal(t, "2026-01-01T00:00:00Z", eventRepo.LastEventsQuery.From)
+		assert.Equal(t, "2026-02-01T00:00:00Z", eventRepo.LastEventsQuery.To)
+		assert.Equal(t, 1, eventRepo.LastEventsQuery.Filter["a"])
+	})
+
+	t.Run("rejects an inverted range", func(t *testing.T) {
+		svc, _, trigger, owner := newSvc(t)
+		_, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "2026-02-01T00:00:00Z", "2026-01-01T00:00:00Z", nil)
+		assert.ErrorIs(t, err, ErrInvalidTimeRange)
+	})
+
+	t.Run("forbids an account without stats access", func(t *testing.T) {
+		svc, _, trigger, _ := newSvc(t)
+		_, err := svc.PrepareEventsExport(ctx, uuid.New(), trigger.ID, "now-1h", "now", nil)
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("unknown trigger", func(t *testing.T) {
+		svc, _, _, owner := newSvc(t)
+		_, err := svc.PrepareEventsExport(ctx, owner, uuid.New(), "now-1h", "now", nil)
+		assert.ErrorIs(t, err, ErrTriggerNotFound)
+	})
+
+	t.Run("caps concurrent exports per account and frees the slot after Stream", func(t *testing.T) {
+		svc, _, trigger, owner := newSvc(t)
+		var held []*EventsExport
+		for i := 0; i < MaxConcurrentExports; i++ {
+			e, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "now-1h", "now", nil)
+			require.NoError(t, err)
+			held = append(held, e)
+		}
+		_, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "now-1h", "now", nil)
+		assert.ErrorIs(t, err, ErrTooManyExports)
+
+		require.NoError(t, held[0].Stream(ctx, func(*domain.Event) error { return nil }))
+		held[1].Close()
+		held[1].Close() // idempotent: must not free a slot twice
+		e, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "now-1h", "now", nil)
+		require.NoError(t, err)
+		e.Close()
+	})
+
+	t.Run("a failing callback stops the stream and frees the slot", func(t *testing.T) {
+		svc, eventRepo, trigger, owner := newSvc(t)
+		eventRepo.EventsResult = &port.EventsResult{Events: []*domain.Event{
+			factory.NewEventBuilder().WithTriggerID(trigger.ID).Build(),
+			factory.NewEventBuilder().WithTriggerID(trigger.ID).Build(),
+		}}
+		export, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "now-1h", "now", nil)
+		require.NoError(t, err)
+		calls := 0
+		err = export.Stream(ctx, func(*domain.Event) error { calls++; return assert.AnError })
+		assert.ErrorIs(t, err, assert.AnError)
+		assert.Equal(t, 1, calls)
+		for i := 0; i < MaxConcurrentExports; i++ {
+			e, err := svc.PrepareEventsExport(ctx, owner, trigger.ID, "now-1h", "now", nil)
+			require.NoError(t, err)
+			defer e.Close()
+		}
+	})
+}

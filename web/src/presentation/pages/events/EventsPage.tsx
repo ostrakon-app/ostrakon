@@ -143,7 +143,8 @@ export const EventsPage: React.FC = () => {
     anchor.href = url;
     anchor.download = filename;
     anchor.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can cancel the download on some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
   const handleExport = async () => {

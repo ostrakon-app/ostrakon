@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,6 +29,8 @@ var (
 	ErrInvalidTimeRange = errors.New("invalid time range")
 	// ErrExportRangeTooLarge rejects CSV exports wider than MaxExportRange.
 	ErrExportRangeTooLarge = errors.New("export range exceeds 31 days")
+	// ErrTooManyExports rejects a CSV export when the account already runs MaxConcurrentExports.
+	ErrTooManyExports = errors.New("too many concurrent exports")
 )
 
 // MaxBatchSize is the global maximum batch size
@@ -54,6 +57,7 @@ type EventService struct {
 	quotaRepo         port.PublicEventQuotaRepository
 	triggerAccessRepo port.TriggerAccessRepository
 	authzService      *AuthorizationService
+	exports           exportLimiter
 }
 
 // NewEventService creates a new event service
@@ -805,19 +809,71 @@ func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID
 // MaxExportRange is the widest time range a single CSV export may cover.
 const MaxExportRange = 31 * 24 * time.Hour
 
+// ExportTimeout bounds the duration of one export. Fiber has no write timeout,
+// so without it a client that stops reading would pin a DB connection forever.
+const ExportTimeout = 5 * time.Minute
+
+// MaxConcurrentExports is the number of exports one account may run at once
+// (per API instance), so a few slow exports cannot exhaust the DB pool.
+const MaxConcurrentExports = 2
+
+// exportLimiter counts running exports per account. The zero value is ready to use.
+type exportLimiter struct {
+	mu     sync.Mutex
+	active map[uuid.UUID]int
+}
+
+func (l *exportLimiter) acquire(accountID uuid.UUID) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.active == nil {
+		l.active = make(map[uuid.UUID]int)
+	}
+	if l.active[accountID] >= MaxConcurrentExports {
+		return false
+	}
+	l.active[accountID]++
+	return true
+}
+
+func (l *exportLimiter) release(accountID uuid.UUID) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.active[accountID] <= 1 {
+		delete(l.active, accountID)
+		return
+	}
+	l.active[accountID]--
+}
+
 // EventsExport is a validated export ready to be streamed. It carries what the
 // caller needs to build response headers before the first row is written.
+// Stream or Close must be called to release the account's export slot.
 type EventsExport struct {
 	TriggerName string
 	From        time.Time
 	To          time.Time
 
-	repo  port.EventRepository
-	query port.EventsQuery
+	repo      port.EventRepository
+	query     port.EventsQuery
+	limiter   *exportLimiter
+	accountID uuid.UUID
+	once      sync.Once
 }
 
-// Stream calls fn for every event in the export range, oldest first.
+// Close releases the export slot. It is idempotent and also run by Stream.
+func (e *EventsExport) Close() {
+	e.once.Do(func() { e.limiter.release(e.accountID) })
+}
+
+// Stream calls fn for every event in the export range, oldest first. It runs
+// under ExportTimeout and a cancellable context: any error from fn cancels the
+// query instead of letting the database finish the scan.
 func (e *EventsExport) Stream(ctx context.Context, fn func(*domain.Event) error) error {
+	defer e.Close()
+
+	ctx, cancel := context.WithTimeout(ctx, ExportTimeout)
+	defer cancel()
 	if err := e.repo.ExportEvents(ctx, e.query, fn); err != nil {
 		return fmt.Errorf("event.ExportEvents: %w", err)
 	}
@@ -851,11 +907,17 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 		return nil, ErrExportRangeTooLarge
 	}
 
+	if !s.exports.acquire(accountID) {
+		return nil, ErrTooManyExports
+	}
+
 	return &EventsExport{
 		TriggerName: trigger.Name,
 		From:        fromTime,
 		To:          toTime,
 		repo:        s.eventRepo,
+		limiter:     &s.exports,
+		accountID:   accountID,
 		// Absolute bounds so the repository queries exactly the range validated here.
 		query: port.EventsQuery{
 			TriggerID: triggerID,
