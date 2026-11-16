@@ -304,6 +304,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	eventHandler := handler.NewEventHandler(eventService)
 	scopedStatsHandler := handler.NewScopedStatsHandler(service.NewScopedStatsService(
 		service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo), eventRepo, triggerRepo))
+	scopedMetaHandler := handler.NewScopedMetadataHandler(service.NewScopedMetadataService(
+		service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo), eventRepo))
 	sharingHandler := handler.NewSharingHandler(permissionService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
@@ -324,6 +326,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		TriggerHandler:      triggerHandler,
 		EventHandler:        eventHandler,
 		ScopedStatsHandler:  scopedStatsHandler,
+		ScopedMetaHandler:   scopedMetaHandler,
 		SharingHandler:      sharingHandler,
 		TenantHandler:       tenantHandler,
 		SSEHandler:          sseHandler,

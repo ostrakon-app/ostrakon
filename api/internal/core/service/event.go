@@ -1038,6 +1038,15 @@ const MaxFacetFieldLength = 128
 // without being exposed by the trigger's metadata schema.
 var ErrInvalidFacetField = errors.New("invalid facet field")
 
+// facetTopLimit is the one place the top-values bound lives: nil or negative
+// means the default, above the maximum is capped, 0 skips the top values.
+func facetTopLimit(limit *int) int {
+	if limit != nil && *limit >= 0 {
+		return min(*limit, MaxFacetLimit)
+	}
+	return DefaultFacetLimit
+}
+
 // GetMetadataFacets returns the top values, coverage and numeric range of one
 // metadata field over all the events of a trigger (authenticated).
 func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, field, from, to string, filter map[string]interface{}, limit *int) (*port.FacetResult, error) {
@@ -1045,12 +1054,7 @@ func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUI
 		return nil, ErrInvalidFacetField
 	}
 
-	// The one place the top-values bound lives: nil or negative means the
-	// default, above the maximum is capped, 0 skips the top values.
-	topLimit := DefaultFacetLimit
-	if limit != nil && *limit >= 0 {
-		topLimit = min(*limit, MaxFacetLimit)
-	}
+	topLimit := facetTopLimit(limit)
 
 	// Verify trigger exists
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)

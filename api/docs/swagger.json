@@ -723,6 +723,223 @@
                 }
             }
         },
+        "/events/facets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne les valeurs les plus fréquentes, la couverture (present sur total_events) et le min/max numérique d'un champ sur TOUS les événements de la fenêtre et du filtre, pour l'ensemble du périmètre. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de garder les N premières (ce n'est pas une fusion des tops par trigger). Mêmes paramètres et mêmes règles que GET /triggers/{id}/metadata/facets (field obligatoire, limit défaut 5, max 50, 0 sans valeurs, fenêtre bornée aux 30 derniers jours, from défaut now-1h), avec les règles de périmètre de GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), un field ou un filter sur une clé _ est refusé (400). Une clé _ n'est acceptée que si le schéma fusionné l'expose.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Facettes d'un champ de métadonnées sur un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Clé de métadonnée (128 caractères max)",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max de valeurs (défaut: 5, max: 50, 0 les ignore)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Facettes du champ",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedFacetsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/schema": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne le schéma de métadonnées fusionné de plusieurs triggers en un appel. Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max); aucun ou plusieurs: 400. Mêmes règles de périmètre que GET /events: triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids), owner ou groupe inaccessible: 404, clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation, truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres), jamais 400. Pour chaque trigger, mêmes 1000 événements récents que GET /triggers/{id}/metadata, limités aux 30 derniers jours; fields est l'union des champs, et une clé vue avec plusieurs types garde le plus petit par ordre alphabétique (array, boolean, null, number, object, string), comme sur un trigger seul. total_events_analyzed est le nombre d'événements échantillonnés. Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), tous les champs serveur _* sont retirés du schéma.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Schéma des métadonnées d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Schéma fusionné",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedSchemaResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/events/stream": {
             "get": {
                 "security": [
@@ -6751,6 +6968,96 @@
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
                     ]
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedFacetsResponse": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "example": "country"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "max": {
+                    "type": "number",
+                    "example": 99
+                },
+                "min": {
+                    "type": "number",
+                    "example": 1
+                },
+                "present": {
+                    "type": "integer",
+                    "example": 14000
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "top": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.MetadataFacetItem"
+                    }
+                },
+                "total_events": {
+                    "type": "integer",
+                    "example": 15234
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedSchemaResponse": {
+            "type": "object",
+            "properties": {
+                "fields": {
+                    "description": "Fields maps each key found in the sampled events to its type; a key seen\nwith several types keeps the smallest one in alphabetical order.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "example": {
+                        "count": "number",
+                        "page": "string"
+                    }
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "total_events_analyzed": {
+                    "description": "TotalEventsAnalyzed is the number of events sampled (at most 1000 per trigger,\nlast 30 days), not the number of events of the triggers.",
+                    "type": "integer",
+                    "example": 15234
                 },
                 "truncated": {
                     "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",

@@ -36,6 +36,7 @@ type Router struct {
 	triggerHandler      *handler.TriggerHandler
 	eventHandler        *handler.EventHandler
 	scopedStatsHandler  *handler.ScopedStatsHandler
+	scopedMetaHandler   *handler.ScopedMetadataHandler
 	sharingHandler      *handler.SharingHandler
 	tenantHandler       *handler.TenantHandler
 	sseHandler          *handler.SSEHandler
@@ -62,6 +63,7 @@ type RouterConfig struct {
 	TriggerHandler      *handler.TriggerHandler
 	EventHandler        *handler.EventHandler
 	ScopedStatsHandler  *handler.ScopedStatsHandler
+	ScopedMetaHandler   *handler.ScopedMetadataHandler
 	SharingHandler      *handler.SharingHandler
 	TenantHandler       *handler.TenantHandler
 	SSEHandler          *handler.SSEHandler
@@ -113,6 +115,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		triggerHandler:      cfg.TriggerHandler,
 		eventHandler:        cfg.EventHandler,
 		scopedStatsHandler:  cfg.ScopedStatsHandler,
+		scopedMetaHandler:   cfg.ScopedMetaHandler,
 		sharingHandler:      cfg.SharingHandler,
 		tenantHandler:       cfg.TenantHandler,
 		sseHandler:          cfg.SSEHandler,
@@ -281,6 +284,10 @@ func (r *Router) setupRoutes() {
 
 	// Stats of a scope of triggers, by trigger: same scope rules as GET /events.
 	v1.Get("/stats", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedStatsHandler.GetScopedStats)
+
+	// Metadata schema and facets of a scope of triggers: same scope rules as GET /events.
+	v1.Get("/events/schema", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedMetaHandler.GetScopedSchema)
+	v1.Get("/events/facets", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedMetaHandler.GetScopedFacets)
 
 	// SSE routes (JWT or API Key auth with scopes)
 	if r.sseHandler != nil {
