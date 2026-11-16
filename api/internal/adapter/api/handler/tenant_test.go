@@ -109,6 +109,63 @@ func TestTenantRoutes_ExposeColorAndTriggerCount(t *testing.T) {
 	}
 }
 
+// TestTenantRoutes_ListCarriesCallerRole pins the role the web reads from the
+// list instead of fetching every tenant: the caller's own role in each tenant,
+// obtained without a per-tenant lookup.
+func TestTenantRoutes_ListCarriesCallerRole(t *testing.T) {
+	ctx := context.Background()
+	app, account, owned := newTenantFixture(t)
+
+	other := factory.ValidAccount()
+	require.NoError(t, app.AccountRepo.Create(ctx, other))
+
+	roles := map[string]domain.TenantRole{owned.ID.String(): domain.TenantRoleOwner}
+	for _, role := range []domain.TenantRole{domain.TenantRoleAdmin, domain.TenantRoleMember, domain.TenantRoleViewer} {
+		tenant := factory.ValidTenant(other.ID)
+		require.NoError(t, app.TenantRepo.Create(ctx, tenant))
+		require.NoError(t, app.TenantMemberRepo.Create(ctx, factory.OwnerMember(tenant.ID, other.ID)))
+		require.NoError(t, app.TenantMemberRepo.Create(ctx, factory.ValidTenantMember(tenant.ID, account.ID, role)))
+		app.TenantRepo.AddMembership(account.ID, tenant.ID)
+		roles[tenant.ID.String()] = role
+	}
+
+	app.SetJWTAuth(account.ID)
+	resp := app.PerformRequestNoError(testutil.NewGetRequest("/tenants"))
+	defer resp.Body.Close()
+	testutil.AssertStatus(t, http.StatusOK, resp)
+
+	var payloads []struct {
+		ID   string `json:"id"`
+		Role string `json:"role"`
+	}
+	testutil.ParseJSONResponse(t, resp, &payloads)
+
+	require.Len(t, payloads, len(roles))
+	for _, p := range payloads {
+		assert.Equal(t, string(roles[p.ID]), p.Role, "tenant %s", p.ID)
+	}
+	assert.Zero(t, app.TenantRepo.GetByIDCalls)
+	assert.Zero(t, app.TenantMemberRepo.GetMembershipCalls)
+	assert.Equal(t, 1, app.TenantMemberRepo.GetByAccountIDCalls)
+}
+
+// TestTenantRoutes_ListEmpty keeps an account without tenants on a JSON array.
+func TestTenantRoutes_ListEmpty(t *testing.T) {
+	app, _, _ := newTenantFixture(t)
+	lonely := factory.ValidAccount()
+	require.NoError(t, app.AccountRepo.Create(context.Background(), lonely))
+
+	app.SetJWTAuth(lonely.ID)
+	resp := app.PerformRequestNoError(testutil.NewGetRequest("/tenants"))
+	defer resp.Body.Close()
+	testutil.AssertStatus(t, http.StatusOK, resp)
+
+	var payloads []tenantPayload
+	testutil.ParseJSONResponse(t, resp, &payloads)
+	assert.NotNil(t, payloads)
+	assert.Empty(t, payloads)
+}
+
 // TestTenantRoutes_ColorWritePath covers the write side of the colour: it is
 // accepted on create and update, persisted, and rejected with 400 when it is
 // not a #rrggbb hex value.

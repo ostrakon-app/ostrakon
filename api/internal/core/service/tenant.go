@@ -224,13 +224,41 @@ func (s *TenantService) GetByIDForAccount(ctx context.Context, id uuid.UUID, acc
 	return tenant, member, nil
 }
 
-// List returns all tenants where account is a member
-func (s *TenantService) List(ctx context.Context, accountID uuid.UUID) ([]*domain.Tenant, error) {
+// TenantWithRole pairs a tenant with the calling account's role in it.
+type TenantWithRole struct {
+	Tenant *domain.Tenant
+	Role   domain.TenantRole
+}
+
+// List returns all tenants where account is a member, with the account's role
+// in each. Roles come from one batch read of the account's memberships, not
+// one lookup per tenant.
+func (s *TenantService) List(ctx context.Context, accountID uuid.UUID) ([]TenantWithRole, error) {
 	tenants, err := s.tenantRepo.GetByAccountID(ctx, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list tenants: %w", err)
 	}
-	return tenants, nil
+
+	memberships, err := s.memberRepo.GetByAccountID(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list memberships: %w", err)
+	}
+	roles := make(map[uuid.UUID]domain.TenantRole, len(memberships))
+	for _, m := range memberships {
+		roles[m.TenantID] = m.Role
+	}
+
+	result := make([]TenantWithRole, 0, len(tenants))
+	for _, tenant := range tenants {
+		role, ok := roles[tenant.ID]
+		if !ok {
+			// Membership removed between the two reads: the account no
+			// longer has access.
+			continue
+		}
+		result = append(result, TenantWithRole{Tenant: tenant, Role: role})
+	}
+	return result, nil
 }
 
 // Update updates a tenant's details

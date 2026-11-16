@@ -72,7 +72,7 @@ http://localhost:3000/api/v1
 - `POST /api/v1/invitations/:token/accept` — Accept invitation
 
 ### Tenants
-- `GET /api/v1/tenants` — List tenants
+- `GET /api/v1/tenants` — List tenants (each carries `role`, the caller's role in it)
 - `POST /api/v1/tenants` — Create tenant
 - `GET /api/v1/tenants/:id` — Get tenant
 - `PATCH /api/v1/tenants/:id` — Update tenant

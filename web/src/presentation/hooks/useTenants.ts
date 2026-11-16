@@ -22,22 +22,11 @@ export function useTenants() {
   });
 }
 
-// The caller's role per tenant id. GET /tenants returns no role, so this reads
-// `GET /tenants/:id` for each tenant through the same ['tenant', id] key as
-// `useTenant` / `useTenantsOverview`: one request per tenant, shared by the
-// cache. A role is undefined until its tenant loads.
+// The caller's role per tenant id, read from the single `GET /tenants` list
+// (each element carries it): one request whatever the tenant count.
 export function useTenantRoles(): Record<string, TenantRole | undefined> {
   const { data: tenants = [] } = useTenants();
-
-  const queries = useQueries({
-    queries: tenants.map((tenant) => ({
-      queryKey: ['tenant', tenant.id],
-      queryFn: () => tenantApi.get(tenant.id),
-      enabled: !!tenant.id,
-    })),
-  });
-
-  return Object.fromEntries(tenants.map((tenant, index) => [tenant.id, queries[index]?.data?.role]));
+  return Object.fromEntries(tenants.map((tenant) => [tenant.id, tenant.role]));
 }
 
 // Organizations where the caller can create triggers and groups (owner, admin
@@ -55,20 +44,12 @@ export interface TenantOverview {
   triggerCount?: number;
 }
 
-// Enriches the tenant list with the caller's role and member count. The list
-// endpoint only returns tenant metadata, so this composes `useTenant` and
-// `useTenantMembers` (same query keys) in parallel for each tenant.
+// Enriches the tenant list with the member count. The role and trigger count
+// ship on the list payload; the member count has no list-level source, so it
+// reads `useTenantMembers` (same query key) in parallel for each tenant.
 export function useTenantsOverview() {
   const tenantsQuery = useTenants();
   const tenants = tenantsQuery.data ?? [];
-
-  const roleQueries = useQueries({
-    queries: tenants.map((tenant) => ({
-      queryKey: ['tenant', tenant.id],
-      queryFn: () => tenantApi.get(tenant.id),
-      enabled: !!tenant.id,
-    })),
-  });
 
   const memberQueries = useQueries({
     queries: tenants.map((tenant) => ({
@@ -80,10 +61,9 @@ export function useTenantsOverview() {
 
   const overview: TenantOverview[] = tenants.map((tenant, index) => ({
     tenant,
-    role: roleQueries[index]?.data?.role,
+    role: tenant.role,
     memberCount: memberQueries[index]?.data?.length,
-    // `trigger_count` ships on the tenant payload itself (BEC-130); the
-    // per-tenant `get` call above would return the same value.
+    // `trigger_count` ships on the tenant payload itself (BEC-130).
     triggerCount: tenant.triggerCount,
   }));
 
@@ -165,8 +145,15 @@ export function useUpdateMemberRole() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ tenantId, memberId, data }: { tenantId: string; memberId: string; data: UpdateMemberRoleRequest }) =>
-      tenantApi.updateMemberRole(tenantId, memberId, data),
+    mutationFn: ({
+      tenantId,
+      memberId,
+      data,
+    }: {
+      tenantId: string;
+      memberId: string;
+      data: UpdateMemberRoleRequest;
+    }) => tenantApi.updateMemberRole(tenantId, memberId, data),
     onSuccess: (_, { tenantId }) => {
       queryClient.invalidateQueries({ queryKey: ['tenantMembers', tenantId] });
     },

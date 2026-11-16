@@ -9,6 +9,9 @@ export interface Tenant {
   // Derived server-side from the triggers the tenant owns. Optional so older
   // payloads (and test fixtures) without the field still type-check.
   triggerCount?: number;
+  // The caller's role in this tenant. Present on the list and detail payloads;
+  // absent on create/update responses.
+  role?: TenantRole;
   ownerId: string;
   plan: string;
   createdAt: string;

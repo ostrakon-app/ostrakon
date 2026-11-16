@@ -61,6 +61,14 @@ describe('useCreateWorkspace', () => {
     ]);
   });
 
+  it('reads every role from the single tenant list, without a request per organization', async () => {
+    const { result } = renderHook(() => useCreateWorkspace(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.options).toHaveLength(4));
+    expect(tenantApi.list).toHaveBeenCalledTimes(1);
+    expect(tenantApi.get).not.toHaveBeenCalled();
+  });
+
   it('prefills Personal from the All workspace and yields a concrete owner', async () => {
     const { result } = renderHook(() => useCreateWorkspace(), { wrapper: createWrapper() });
 

@@ -102,6 +102,15 @@ func NewTenantWithRoleResponse(tenant *domain.Tenant, member *domain.TenantMembe
 	}
 }
 
+// NewTenantWithRoleResponseFromRole creates a tenant with role response when
+// only the role is at hand (list endpoint), not the membership row.
+func NewTenantWithRoleResponseFromRole(tenant *domain.Tenant, role domain.TenantRole) *TenantWithRoleResponse {
+	return &TenantWithRoleResponse{
+		TenantResponse: *NewTenantResponse(tenant),
+		Role:           string(role),
+	}
+}
+
 // TenantMemberResponse represents a tenant member response
 type TenantMemberResponse struct {
 	ID        uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`

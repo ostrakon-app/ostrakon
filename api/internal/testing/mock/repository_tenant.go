@@ -15,6 +15,13 @@ type MockTenantRepository struct {
 	mu      sync.RWMutex
 	tenants map[uuid.UUID]*domain.Tenant
 	bySlug  map[string]*domain.Tenant
+	// memberOf lists, per account, tenants it belongs to without owning them
+	// (the real GetByAccountID joins tenant_members).
+	memberOf map[uuid.UUID][]uuid.UUID
+
+	// GetByIDCalls counts GetByID invocations, to assert the absence of a
+	// per-tenant lookup.
+	GetByIDCalls int
 
 	// Error injection
 	CreateErr             error
@@ -37,7 +44,16 @@ func NewMockTenantRepository() *MockTenantRepository {
 	return &MockTenantRepository{
 		tenants: make(map[uuid.UUID]*domain.Tenant),
 		bySlug:  make(map[string]*domain.Tenant),
+
+		memberOf: make(map[uuid.UUID][]uuid.UUID),
 	}
+}
+
+// AddMembership makes GetByAccountID return the tenant for a non-owner account.
+func (m *MockTenantRepository) AddMembership(accountID, tenantID uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.memberOf[accountID] = append(m.memberOf[accountID], tenantID)
 }
 
 func (m *MockTenantRepository) Create(ctx context.Context, tenant *domain.Tenant) error {
@@ -52,6 +68,9 @@ func (m *MockTenantRepository) Create(ctx context.Context, tenant *domain.Tenant
 }
 
 func (m *MockTenantRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Tenant, error) {
+	m.mu.Lock()
+	m.GetByIDCalls++
+	m.mu.Unlock()
 	if m.GetByIDErr != nil {
 		return nil, m.GetByIDErr
 	}
@@ -94,8 +113,20 @@ func (m *MockTenantRepository) GetByAccountID(ctx context.Context, accountID uui
 	if m.GetByAccountIDErr != nil {
 		return nil, m.GetByAccountIDErr
 	}
-	// This would normally join with members table - simplified for mock
-	return m.GetByOwnerID(ctx, accountID)
+	// Owned tenants plus those registered with AddMembership; the real query
+	// joins tenant_members.
+	owned, err := m.GetByOwnerID(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, id := range m.memberOf[accountID] {
+		if tenant, ok := m.tenants[id]; ok {
+			owned = append(owned, tenant)
+		}
+	}
+	return owned, nil
 }
 
 func (m *MockTenantRepository) CountByOwnerID(ctx context.Context, ownerID uuid.UUID) (int, error) {
@@ -171,6 +202,8 @@ func (m *MockTenantRepository) Reset() {
 	defer m.mu.Unlock()
 	m.tenants = make(map[uuid.UUID]*domain.Tenant)
 	m.bySlug = make(map[string]*domain.Tenant)
+	m.memberOf = make(map[uuid.UUID][]uuid.UUID)
+	m.GetByIDCalls = 0
 	m.CreateErr = nil
 	m.GetByIDErr = nil
 	m.GetBySlugErr = nil
@@ -188,6 +221,11 @@ func (m *MockTenantRepository) Reset() {
 type MockTenantMemberRepository struct {
 	mu      sync.RWMutex
 	members map[uuid.UUID]*domain.TenantMember
+
+	// GetByAccountIDCalls and GetMembershipCalls count invocations, to assert
+	// a listing costs one batch query rather than one lookup per tenant.
+	GetByAccountIDCalls int
+	GetMembershipCalls  int
 
 	// Error injection
 	CreateErr                   error
@@ -245,6 +283,9 @@ func (m *MockTenantMemberRepository) GetByTenantID(ctx context.Context, tenantID
 }
 
 func (m *MockTenantMemberRepository) GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.TenantMember, error) {
+	m.mu.Lock()
+	m.GetByAccountIDCalls++
+	m.mu.Unlock()
 	if m.GetByAccountIDErr != nil {
 		return nil, m.GetByAccountIDErr
 	}
@@ -260,6 +301,9 @@ func (m *MockTenantMemberRepository) GetByAccountID(ctx context.Context, account
 }
 
 func (m *MockTenantMemberRepository) GetMembership(ctx context.Context, tenantID, accountID uuid.UUID) (*domain.TenantMember, error) {
+	m.mu.Lock()
+	m.GetMembershipCalls++
+	m.mu.Unlock()
 	if m.GetMembershipErr != nil {
 		return nil, m.GetMembershipErr
 	}
@@ -325,6 +369,8 @@ func (m *MockTenantMemberRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.members = make(map[uuid.UUID]*domain.TenantMember)
+	m.GetByAccountIDCalls = 0
+	m.GetMembershipCalls = 0
 	m.CreateErr = nil
 	m.GetByIDErr = nil
 	m.GetByTenantIDErr = nil

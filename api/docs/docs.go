@@ -3276,7 +3276,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all tenants where the authenticated account is a member",
+                "description": "Returns all tenants where the authenticated account is a member, each with the account's role in it",
                 "consumes": [
                     "application/json"
                 ],
@@ -3289,11 +3289,11 @@ const docTemplate = `{
                 "summary": "List tenants",
                 "responses": {
                     "200": {
-                        "description": "List of tenants",
+                        "description": "List of tenants with the caller's role",
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/dto.TenantResponse"
+                                "$ref": "#/definitions/dto.TenantWithRoleResponse"
                             }
                         }
                     },

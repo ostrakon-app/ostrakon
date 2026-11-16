@@ -28,12 +28,12 @@ func NewTenantHandler(tenantService *service.TenantService) *TenantHandler {
 
 // List handles GET /api/v1/tenants
 // @Summary      List tenants
-// @Description  Returns all tenants where the authenticated account is a member
+// @Description  Returns all tenants where the authenticated account is a member, each with the account's role in it
 // @Tags         Tenants
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {array}   dto.TenantResponse  "List of tenants"
+// @Success      200  {array}   dto.TenantWithRoleResponse  "List of tenants with the caller's role"
 // @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
 // @Failure      500  {object}  dto.ErrorResponse   "Internal error"
 // @Router       /tenants [get]
@@ -54,9 +54,9 @@ func (h *TenantHandler) List(c *fiber.Ctx) error {
 		})
 	}
 
-	response := make([]*dto.TenantResponse, len(tenants))
-	for i, tenant := range tenants {
-		response[i] = dto.NewTenantResponse(tenant)
+	response := make([]*dto.TenantWithRoleResponse, len(tenants))
+	for i, item := range tenants {
+		response[i] = dto.NewTenantWithRoleResponseFromRole(item.Tenant, item.Role)
 	}
 
 	return c.JSON(response)

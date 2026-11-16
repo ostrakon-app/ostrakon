@@ -21,6 +21,7 @@ interface APITenantResponse {
   description?: string;
   color?: string;
   trigger_count?: number;
+  role?: TenantRole;
   owner_id: string;
   plan: string;
   created_at: string;
@@ -71,6 +72,7 @@ const mapTenantToDomain = (api: APITenantResponse): Tenant => ({
   description: api.description,
   color: api.color || undefined,
   triggerCount: api.trigger_count,
+  role: api.role,
   ownerId: api.owner_id,
   plan: api.plan,
   createdAt: api.created_at,
