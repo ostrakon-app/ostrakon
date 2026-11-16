@@ -8,6 +8,7 @@ import { eventRepository } from '@/infrastructure/repositories';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { Button, ErrorState } from '@/presentation/components/ui';
 import { useTriggersUnscoped } from '@/presentation/hooks/useTriggers';
+import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
 import { exportTriggerEventsUseCase } from '@/shared/useCases/events';
 import { buildEventsCsv, computeTableFields } from './eventsExplorerModel';
@@ -49,6 +50,7 @@ export const EventsPage: React.FC = () => {
 
   // The events explorer is cross-workspace, so it reads the unscoped trigger
   // list; it only serves names, colors and the single-trigger export.
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const triggersQuery = useTriggersUnscoped();
   const triggers = useMemo(() => triggersQuery.data ?? [], [triggersQuery.data]);
   const isLoadingTriggers = triggersQuery.isLoading;
@@ -67,7 +69,9 @@ export const EventsPage: React.FC = () => {
     !isLoadingTriggers &&
     !triggers.some((trigger) => trigger.id === triggerId);
   const explorerScope =
-    triggerId !== null && (isLoadingTriggers || unknownScope) ? null : resolveEventsScope(triggerId);
+    triggerId !== null && (isLoadingTriggers || unknownScope)
+      ? null
+      : resolveEventsScope(triggerId, activeWorkspaceId);
 
   const {
     events,

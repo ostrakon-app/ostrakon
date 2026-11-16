@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { TriggerEvent } from '@/domain/entities/Event';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
+import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import '@/shared/i18n';
 import { EventsPage } from '../EventsPage';
 import { useEventsExplorer } from '../useEventsExplorer';
@@ -117,6 +118,7 @@ describe('EventsPage', () => {
     vi.clearAllMocks();
     triggersState.data = [trigger];
     triggersState.isLoading = false;
+    useWorkspaceStore.setState({ activeWorkspaceId: 'all', chosen: false });
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
     vi.mocked(useFieldFacets).mockReturnValue(
       facetsResult({ totalEvents: 10, present: 10, top: [{ value: 'cron', count: 7 }] }),
@@ -334,6 +336,44 @@ describe('EventsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '/events?trigger=t1' }));
 
     expect(lastScope()).toEqual({ triggerIds: ['t1'] });
+  });
+
+  it('explores the active workspace: All is scope=all, never owner=all', () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: 'all' });
+    renderPage();
+
+    expect(lastScope()).toEqual({ scope: 'all' });
+  });
+
+  it('explores the Personal workspace as owner=personal', () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: 'personal' });
+    renderPage();
+
+    expect(lastScope()).toEqual({ owner: 'personal' });
+  });
+
+  it('explores an organization workspace as owner=tenant:<id>', () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: 'org-1' });
+    renderPage();
+
+    expect(lastScope()).toEqual({ owner: 'tenant:org-1' });
+  });
+
+  it('lets a ?trigger= selection win over the workspace', () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: 'org-1' });
+    renderPage('/events?trigger=t1');
+
+    expect(lastScope()).toEqual({ triggerIds: ['t1'] });
+  });
+
+  it('follows a workspace switch', () => {
+    useWorkspaceStore.setState({ activeWorkspaceId: 'personal' });
+    renderPage();
+    expect(lastScope()).toEqual({ owner: 'personal' });
+
+    act(() => useWorkspaceStore.setState({ activeWorkspaceId: 'org-1' }));
+
+    expect(lastScope()).toEqual({ owner: 'tenant:org-1' });
   });
 
   it('reads the whole overview as scope=all when no trigger is selected', () => {

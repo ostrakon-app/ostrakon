@@ -1,16 +1,21 @@
 import { EventsScope } from '@/domain/repositories/EventRepository';
+import { ownerFilterFromWorkspace } from '@/shared/useCases/workspace';
+import { ALL_WORKSPACE_ID } from '@/shared/workspace';
 
 /**
  * Scope of the Events page: the single place that maps the page state to the
  * `GET /events*` selector.
  *
  * - a `?trigger=` selection reads that trigger (`trigger_ids`, 50 max: the page
- *   only ever selects one);
- * - otherwise the whole overview (`scope=all`), which is what the page showed
- *   before scopes existed (every trigger the caller can read).
+ *   only ever selects one) and wins over the workspace;
+ * - otherwise the active workspace: All is `scope=all`, Personal and an
+ *   organization are `owner=personal|tenant:<id>`.
  *
- * The workspace mapping (`owner=personal|tenant:<id>`) plugs in here.
+ * All is mapped explicitly: `ownerFilterFromWorkspace('all')` is the lists
+ * contract (`owner=all`), which the events endpoints do not accept.
  */
-export function resolveEventsScope(triggerId: string | null): EventsScope {
-  return triggerId ? { triggerIds: [triggerId] } : { scope: 'all' };
+export function resolveEventsScope(triggerId: string | null, workspaceId: string): EventsScope {
+  if (triggerId) return { triggerIds: [triggerId] };
+  if (workspaceId === ALL_WORKSPACE_ID) return { scope: 'all' };
+  return { owner: ownerFilterFromWorkspace(workspaceId) };
 }

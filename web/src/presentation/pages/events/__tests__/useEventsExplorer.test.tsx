@@ -214,6 +214,33 @@ describe('useEventsExplorer', () => {
     expect(calls[0][1]?.filter).toBe('{"source":"cron"}');
   });
 
+  it('restarts from page 1 when the scope changes', async () => {
+    vi.mocked(eventRepository.getScopedEvents).mockImplementation(async (_scope, params) =>
+      params?.cursor
+        ? page([{ time: '2026-01-01T09:00:00Z', triggerId: 't1' }], null)
+        : page([{ time: '2026-01-01T10:00:00Z', triggerId: 't1' }], 'c1'),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ scope }: { scope: { owner: string } | { scope: 'all' } }) =>
+        useEventsExplorer(scope, { timeRange: '24h' }),
+      { wrapper: createWrapper(), initialProps: { scope: { scope: 'all' as const } } },
+    );
+
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.events).toHaveLength(2));
+
+    vi.mocked(eventRepository.getScopedEvents).mockClear();
+    rerender({ scope: { owner: 'personal' } });
+
+    await waitFor(() => expect(result.current.events).toHaveLength(1));
+    const calls = vi.mocked(eventRepository.getScopedEvents).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toEqual({ owner: 'personal' });
+    expect(calls[0][1]?.cursor).toBeUndefined();
+  });
+
   it('fires nothing while the scope is null', () => {
     renderHook(() => useEventsExplorer(null, { timeRange: '24h' }), {
       wrapper: createWrapper(),
