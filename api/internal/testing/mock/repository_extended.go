@@ -634,7 +634,9 @@ func (m *MockTriggerInvitationRepository) GetByToken(ctx context.Context, token 
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if invitation, ok := m.byToken[token]; ok {
-		return invitation, nil
+		// Return a copy: MarkUsed mutates the stored value under the lock.
+		cp := *invitation
+		return &cp, nil
 	}
 	return nil, nil
 }
