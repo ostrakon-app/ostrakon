@@ -26,6 +26,8 @@ http://localhost:3000/api/v1
 
 ### Triggers
 - `GET /api/v1/triggers` — List triggers
+  - Without `owner`: the caller's personal triggers and those shared with it by grant (unchanged). `owner=personal` / `owner=tenant:<id>` list one workspace (`tags` is ignored).
+  - `owner=all`: everything the caller sees, the same set as `scope=all` of `GET /events` (read access instead of stats): personal triggers, triggers of every organization it is a member of (any role, a viewer included) and triggers shared by grant. Third-party public triggers are NOT included. A left organization is absent. API key: an organization's triggers only with `tenant:read:<id>`; grants to the account are not a key's. `tags` applies (a trigger with at least one of them, after the cap). Same response fields as today (`public_quota`, `total_events`), plus `owner_name` (organization name, empty for a personal trigger). Order `(created_at, id)`, capped at 10000: past the cap the list is cut and the response carries the header `X-Truncated: true`. The body stays a JSON array like the other values; a header avoids a wrapper only this value would have. An invalid `owner` is `400`.
 - `POST /api/v1/triggers` — Create trigger
 - `GET /api/v1/triggers/:id` — Get trigger
 - `PATCH /api/v1/triggers/:id` — Update trigger
@@ -87,6 +89,7 @@ http://localhost:3000/api/v1
 
 ### Groups
 - `GET /api/v1/groups` — List groups
+  - Without `owner`: the personal groups (unchanged). `owner=all`: the personal groups plus those of every organization the caller is a member of (any role, like reading a group; API key: needs `tenant:read:<id>`), with `owner_name` for an organization group. Groups have no grants, so none are shared by grant. No cap.
 - `POST /api/v1/groups` — Create group
 - `GET /api/v1/groups/:id` — Get group
 - `PATCH /api/v1/groups/:id` — Update group

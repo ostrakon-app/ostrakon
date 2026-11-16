@@ -32,13 +32,13 @@ func NewGroupHandler(groupService *service.GroupService, eventRepo port.EventRep
 
 // List handles GET /api/v1/groups
 // @Summary      List groups
-// @Description  Returns all groups for the authenticated account with trigger and event counts
+// @Description  Returns all groups for the authenticated account with trigger and event counts. owner=all returns the personal groups and those of every organization the account is a member of (an API key needs tenant:read on it), with owner_name naming the organization.
 // @Tags         Groups
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner  query     string              false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'"
+// @Param        owner  query     string              false  "Scope the list to an owner workspace: 'personal', 'tenant:<id>' or 'all'"
 // @Success      200    {array}   dto.GroupResponse   "List of groups"
 // @Failure      400    {object}  dto.ErrorResponse   "Invalid owner filter"
 // @Failure      401    {object}  dto.ErrorResponse   "Unauthorized"
@@ -53,13 +53,14 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 		})
 	}
 
-	ownerFilter, err := service.ParseOwnerFilter(c.Query("owner"), auth.AccountID)
+	ownerFilter, err := service.ParseOwnerListFilter(c.Query("owner"), auth.AccountID)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
+			Message: "invalid owner filter (expected 'personal', 'tenant:<id>' or 'all')",
 		})
 	}
+	listAll := ownerFilter != nil && ownerFilter.All
 
 	// Tenant-scoped lists require the credential's tenant:read:<id> scope in
 	// addition to the service-level membership check. JWTs have full access, so
@@ -75,7 +76,13 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 	}
 
 	var groups []*domain.Group
-	if ownerFilter != nil {
+	var tenantNames map[uuid.UUID]string
+	if listAll {
+		var all *service.AllGroups
+		if all, err = h.groupService.ListAll(c.Context(), service.NewAuthSubjectFromContext(auth)); err == nil {
+			groups, tenantNames = all.Groups, all.TenantNames
+		}
+	} else if ownerFilter != nil {
 		groups, err = h.groupService.ListByOwner(c.Context(), auth.AccountID, ownerFilter)
 	} else {
 		groups, err = h.groupService.List(c.Context(), auth.AccountID)
@@ -100,7 +107,9 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 	for i, group := range groups {
 		var triggers []*domain.Trigger
 		var groupErr error
-		if ownerFilter != nil {
+		if listAll {
+			triggers, groupErr = h.groupService.GetTriggersForOwner(c.Context(), group.ID, group.OwnerType, group.OwnerID)
+		} else if ownerFilter != nil {
 			triggers, groupErr = h.groupService.GetTriggersForOwner(c.Context(), group.ID, ownerFilter.OwnerType, ownerFilter.OwnerID)
 		} else {
 			triggers, groupErr = h.groupService.GetTriggers(c.Context(), auth.AccountID, group.ID)
@@ -125,6 +134,9 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 		}
 
 		response[i] = dto.NewGroupResponse(group, triggerCount, totalEvents)
+		if listAll && group.OwnerType == domain.OwnerTypeTenant {
+			response[i].OwnerName = tenantNames[group.OwnerID]
+		}
 	}
 
 	return c.JSON(response)

@@ -93,6 +93,7 @@ type TriggerResponse struct {
 	MaxBatchSize      *int                 `json:"max_batch_size,omitempty" example:"50"`
 	PublicQuota       *PublicQuotaResponse `json:"public_quota,omitempty"`
 	GroupID           *uuid.UUID           `json:"group_id,omitempty"`
+	OwnerName         string               `json:"owner_name,omitempty" example:"Acme"` // organization name, only set by owner=all
 	TotalEvents       *int64               `json:"total_events,omitempty" example:"15234"`
 	CreatedAt         time.Time            `json:"created_at" example:"2024-01-15T10:30:00Z"`
 }

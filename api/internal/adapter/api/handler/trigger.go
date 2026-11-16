@@ -75,14 +75,14 @@ func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
 
 // List handles GET /api/v1/triggers
 // @Summary      Lister les triggers
-// @Description  Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner.
+// @Description  Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit (personnel, organisations dont il est membre, triggers partagés par accès), sans les triggers publics de tiers, trié par (created_at, id) et plafonné à 10000 : la réponse porte alors l'en-tête X-Truncated: true si le plafond est atteint, et owner_name nomme l'organisation. Les tags s'appliquent aussi à owner=all.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        tags   query     string               false  "Filtrer par tags (comma-separated)"
-// @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal' or 'tenant:<id>'. Takes precedence over tags when both are set."
+// @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal', 'tenant:<id>' or 'all'. personal and tenant take precedence over tags when both are set; all applies tags."
 // @Success      200    {array}   dto.TriggerResponse  "Liste des triggers"
 // @Failure      400    {object}  dto.ErrorResponse    "Filtre owner invalide"
 // @Failure      401    {object}  dto.ErrorResponse    "Non autorisé"
@@ -97,12 +97,16 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 		})
 	}
 
-	ownerFilter, err := service.ParseOwnerFilter(c.Query("owner"), auth.AccountID)
+	ownerFilter, err := service.ParseOwnerListFilter(c.Query("owner"), auth.AccountID)
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
+			Message: "invalid owner filter (expected 'personal', 'tenant:<id>' or 'all')",
 		})
+	}
+
+	if ownerFilter != nil && ownerFilter.All {
+		return h.listAll(c, auth)
 	}
 
 	// Tenant-scoped lists require the credential's tenant:read:<id> scope in
@@ -181,6 +185,50 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 		response[i] = dto.NewTriggerResponse(trigger, quotas[trigger.ID], totalEvents)
 	}
 
+	return c.JSON(response)
+}
+
+// listAll answers GET /api/v1/triggers?owner=all. The body stays an array like
+// the other owner values; truncation is the X-Truncated response header.
+func (h *TriggerHandler) listAll(c *fiber.Ctx, auth *domain.AuthContext) error {
+	var tags []string
+	if q := c.Query("tags"); q != "" {
+		tags = strings.Split(q, ",")
+		for i := range tags {
+			tags[i] = strings.TrimSpace(tags[i])
+		}
+	}
+
+	result, err := h.triggerService.ListAll(c.Context(), service.NewAuthSubjectFromContext(auth), tags)
+	if err != nil {
+		slog.Error("list all triggers failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "fetch_failed",
+			Message: "failed to list triggers",
+		})
+	}
+
+	triggerIDs := make([]uuid.UUID, len(result.Triggers))
+	for i, trigger := range result.Triggers {
+		triggerIDs[i] = trigger.ID
+	}
+	eventCounts, _ := h.eventRepo.CountByTriggerIDs(c.Context(), triggerIDs)
+
+	response := make([]*dto.TriggerResponse, len(result.Triggers))
+	for i, trigger := range result.Triggers {
+		var totalEvents *int64
+		if count, ok := eventCounts[trigger.ID]; ok {
+			totalEvents = &count
+		}
+		response[i] = dto.NewTriggerResponse(trigger, result.Quotas[trigger.ID], totalEvents)
+		if trigger.OwnerType == domain.OwnerTypeTenant {
+			response[i].OwnerName = result.TenantNames[trigger.OwnerID]
+		}
+	}
+
+	if result.Truncated {
+		c.Set("X-Truncated", "true")
+	}
 	return c.JSON(response)
 }
 

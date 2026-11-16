@@ -51,6 +51,7 @@ type TriggerService struct {
 	tenantMemberRepo  port.TenantMemberRepository
 	tenantRepo        port.TenantRepository
 	streams           port.StreamRegistry
+	scopeResolver     *ScopeResolver
 }
 
 // NewTriggerService creates a new trigger service
@@ -116,6 +117,12 @@ func (s *TriggerService) WithGroupRepo(repo port.GroupRepository) *TriggerServic
 // WithTenantMemberRepo sets the tenant member repository for owner-scoped lists.
 func (s *TriggerService) WithTenantMemberRepo(repo port.TenantMemberRepository) *TriggerService {
 	s.tenantMemberRepo = repo
+	return s
+}
+
+// WithScopeResolver sets the resolver behind GET /triggers?owner=all.
+func (s *TriggerService) WithScopeResolver(resolver *ScopeResolver) *TriggerService {
+	s.scopeResolver = resolver
 	return s
 }
 

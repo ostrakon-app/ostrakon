@@ -19,6 +19,9 @@ var ErrInvalidOwnerFilter = errors.New("invalid owner filter")
 // OwnerFilter scopes a list endpoint to a single owner workspace: a personal
 // account or a tenant. A nil filter means "no owner scoping" (current behavior).
 type OwnerFilter struct {
+	// All is set only by ParseOwnerListFilter for "all": every workspace the
+	// caller sees. OwnerType and OwnerID are then empty.
+	All       bool
 	OwnerType domain.OwnerType
 	OwnerID   uuid.UUID
 }
@@ -46,6 +49,17 @@ func ParseOwnerFilter(raw string, callerID uuid.UUID) (*OwnerFilter, error) {
 	default:
 		return nil, ErrInvalidOwnerFilter
 	}
+}
+
+// ParseOwnerListFilter parses the owner query parameter of a list endpoint. It
+// accepts what ParseOwnerFilter does plus "all", which returns a filter with All
+// set: everything the caller sees. Kept apart from ParseOwnerFilter so that
+// "all" stays invalid where one workspace is required (create, SSE).
+func ParseOwnerListFilter(raw string, callerID uuid.UUID) (*OwnerFilter, error) {
+	if strings.TrimSpace(raw) == "all" {
+		return &OwnerFilter{All: true}, nil
+	}
+	return ParseOwnerFilter(raw, callerID)
 }
 
 // requireTenantMembership fails closed when the caller is not a member of the

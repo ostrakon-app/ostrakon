@@ -32,6 +32,7 @@ type GroupResponse struct {
 	Icon         string    `json:"icon"`
 	OwnerType    string    `json:"owner_type"`
 	OwnerID      uuid.UUID `json:"owner_id"`
+	OwnerName    string    `json:"owner_name,omitempty" example:"Acme"` // organization name, only set by owner=all
 	TriggerCount int       `json:"trigger_count"`
 	TotalEvents  int64     `json:"total_events"`
 	CreatedAt    time.Time `json:"created_at"`

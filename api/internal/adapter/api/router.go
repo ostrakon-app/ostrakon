@@ -184,7 +184,7 @@ func (r *Router) setupMiddleware() {
 		AllowMethods:     "GET,POST,PATCH,DELETE,OPTIONS",
 		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-API-Key",
 		AllowCredentials: true, // Required for HttpOnly cookies
-		ExposeHeaders:    "Content-Type",
+		ExposeHeaders:    "Content-Type, X-Truncated",
 		MaxAge:           86400, // Cache preflight for 24 hours
 	}))
 

@@ -878,7 +878,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns all groups for the authenticated account with trigger and event counts",
+                "description": "Returns all groups for the authenticated account with trigger and event counts. owner=all returns the personal groups and those of every organization the account is a member of (an API key needs tenant:read on it), with owner_name naming the organization.",
                 "consumes": [
                     "application/json"
                 ],
@@ -892,7 +892,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "description": "Scope the list to an owner workspace: 'personal', 'tenant:\u003cid\u003e' or 'all'",
                         "name": "owner",
                         "in": "query"
                     }
@@ -4019,7 +4019,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner.",
+                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit (personnel, organisations dont il est membre, triggers partagés par accès), sans les triggers publics de tiers, trié par (created_at, id) et plafonné à 10000 : la réponse porte alors l'en-tête X-Truncated: true si le plafond est atteint, et owner_name nomme l'organisation. Les tags s'appliquent aussi à owner=all.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4039,7 +4039,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Scope the list to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'. Takes precedence over tags when both are set.",
+                        "description": "Scope the list to an owner workspace: 'personal', 'tenant:\u003cid\u003e' or 'all'. personal and tenant take precedence over tags when both are set; all applies tags.",
                         "name": "owner",
                         "in": "query"
                     }
@@ -6229,6 +6229,11 @@ const docTemplate = `{
                 "owner_id": {
                     "type": "string"
                 },
+                "owner_name": {
+                    "description": "organization name, only set by owner=all",
+                    "type": "string",
+                    "example": "Acme"
+                },
                 "owner_type": {
                     "type": "string"
                 },
@@ -7150,6 +7155,11 @@ const docTemplate = `{
                 "owner_id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_name": {
+                    "description": "organization name, only set by owner=all",
+                    "type": "string",
+                    "example": "Acme"
                 },
                 "owner_type": {
                     "type": "string",

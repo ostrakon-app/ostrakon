@@ -97,6 +97,17 @@ func NewScopeResolver(
 // is ErrScopeNotFound. Queries issued: scope=all 3 (memberships, grants,
 // triggers); owner 1 to 3; group 2 to 4; trigger_ids 1 to 3.
 func (r *ScopeResolver) Resolve(ctx context.Context, subject *AuthSubject, spec ScopeSpec) (*ResolvedScope, error) {
+	return r.resolve(ctx, subject, spec, domain.ActionStats)
+}
+
+// ResolveAllReadable returns the triggers scope=all covers, filtered on read
+// access instead of stats: the set a trigger list shows. Same candidates, same
+// organization rule for API keys, same cap and order as Resolve.
+func (r *ScopeResolver) ResolveAllReadable(ctx context.Context, subject *AuthSubject) (*ResolvedScope, error) {
+	return r.resolve(ctx, subject, ScopeSpec{All: true}, domain.ActionRead)
+}
+
+func (r *ScopeResolver) resolve(ctx context.Context, subject *AuthSubject, spec ScopeSpec, action domain.Action) (*ResolvedScope, error) {
 	if !subject.IsAuthenticated() {
 		return nil, fmt.Errorf("scope.Resolve: %w", ErrUnauthorized)
 	}
@@ -104,7 +115,7 @@ func (r *ScopeResolver) Resolve(ctx context.Context, subject *AuthSubject, spec 
 		return nil, fmt.Errorf("scope.Resolve: %w", err)
 	}
 
-	st := &scopeState{r: r, subject: subject}
+	st := &scopeState{r: r, subject: subject, action: action}
 	var (
 		candidates []*domain.Trigger
 		limit      = MaxScopeTriggers
@@ -269,6 +280,8 @@ func (r *ScopeResolver) groupTriggers(ctx context.Context, st *scopeState, group
 type scopeState struct {
 	r       *ScopeResolver
 	subject *AuthSubject
+	// action is what the subject must be allowed on a trigger to keep it.
+	action domain.Action
 
 	members map[uuid.UUID]*domain.TenantMember
 	grants  map[uuid.UUID]*domain.TriggerAccess
@@ -389,7 +402,7 @@ func (st *scopeState) allowed(t *domain.Trigger) (ok, publicOnly bool) {
 			return st.grants[t.ID], true
 		},
 	}
-	ok, publicOnly = evalTriggerAccessVia(st.subject, t, domain.ActionStats, lookups)
+	ok, publicOnly = evalTriggerAccessVia(st.subject, t, st.action, lookups)
 	if !ok {
 		return false, false
 	}

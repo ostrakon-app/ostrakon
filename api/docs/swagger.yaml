@@ -457,6 +457,10 @@ definitions:
         type: string
       owner_id:
         type: string
+      owner_name:
+        description: organization name, only set by owner=all
+        example: Acme
+        type: string
       owner_type:
         type: string
       total_events:
@@ -1123,6 +1127,10 @@ definitions:
         type: string
       owner_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      owner_name:
+        description: organization name, only set by owner=all
+        example: Acme
         type: string
       owner_type:
         enum:
@@ -1853,9 +1861,12 @@ paths:
       consumes:
       - application/json
       description: Returns all groups for the authenticated account with trigger and
-        event counts
+        event counts. owner=all returns the personal groups and those of every organization
+        the account is a member of (an API key needs tenant:read on it), with owner_name
+        naming the organization.
       parameters:
-      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>'''
+      - description: 'Scope the list to an owner workspace: ''personal'', ''tenant:<id>''
+          or ''all'''
         in: query
         name: owner
         type: string
@@ -3928,15 +3939,21 @@ paths:
     get:
       consumes:
       - application/json
-      description: Retourne tous les triggers du compte authentifié. Optionnellement
-        filtrer par tags ou par owner.
+      description: 'Retourne tous les triggers du compte authentifié. Optionnellement
+        filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit
+        (personnel, organisations dont il est membre, triggers partagés par accès),
+        sans les triggers publics de tiers, trié par (created_at, id) et plafonné
+        à 10000 : la réponse porte alors l''en-tête X-Truncated: true si le plafond
+        est atteint, et owner_name nomme l''organisation. Les tags s''appliquent aussi
+        à owner=all.'
       parameters:
       - description: Filtrer par tags (comma-separated)
         in: query
         name: tags
         type: string
-      - description: 'Scope the list to an owner workspace: ''personal'' or ''tenant:<id>''.
-          Takes precedence over tags when both are set.'
+      - description: 'Scope the list to an owner workspace: ''personal'', ''tenant:<id>''
+          or ''all''. personal and tenant take precedence over tags when both are
+          set; all applies tags.'
         in: query
         name: owner
         type: string

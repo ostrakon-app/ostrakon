@@ -29,6 +29,13 @@ type GroupService struct {
 	triggerRepo      port.TriggerRepository
 	eventRepo        port.EventRepository
 	tenantMemberRepo port.TenantMemberRepository
+	tenantRepo       port.TenantRepository
+}
+
+// WithTenantRepo sets the tenant repository that names the organizations of an owner=all list.
+func (s *GroupService) WithTenantRepo(repo port.TenantRepository) *GroupService {
+	s.tenantRepo = repo
+	return s
 }
 
 func NewGroupService(groupRepo port.GroupRepository, triggerRepo port.TriggerRepository, eventRepo port.EventRepository) *GroupService {
