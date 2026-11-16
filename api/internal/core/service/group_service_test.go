@@ -187,3 +187,69 @@ func TestGroupService_GetTriggersForOwner(t *testing.T) {
 		assert.ErrorIs(t, err, ErrGroupNotFound)
 	})
 }
+
+func TestGroupService_GetTriggers_OwnerAware(t *testing.T) {
+	ctx := context.Background()
+
+	setup := func(t *testing.T) (*GroupService, *mock.MockTenantMemberRepository, *domain.Group, uuid.UUID, []*domain.Trigger) {
+		t.Helper()
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, mock.NewMockEventRepository()).WithTenantMemberRepo(memberRepo)
+
+		tenantID := uuid.New()
+		creator := uuid.New()
+		group := domain.NewTenantGroup(tenantID, "org", "#00ff00", "folder")
+		require.NoError(t, groupRepo.Create(ctx, group))
+
+		triggers := make([]*domain.Trigger, 0, 2)
+		for i := 0; i < 2; i++ {
+			trigger := factory.TenantTrigger(tenantID, creator)
+			trigger.GroupID = &group.ID
+			require.NoError(t, triggerRepo.Create(ctx, trigger))
+			triggers = append(triggers, trigger)
+		}
+		return svc, memberRepo, group, tenantID, triggers
+	}
+
+	t.Run("tenant member gets the tenant's triggers", func(t *testing.T) {
+		svc, memberRepo, group, tenantID, triggers := setup(t)
+		member := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, member, domain.TenantRoleMember)))
+
+		got, err := svc.GetTriggers(ctx, member, group.ID)
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		assert.ElementsMatch(t, []uuid.UUID{triggers[0].ID, triggers[1].ID}, []uuid.UUID{got[0].ID, got[1].ID})
+	})
+
+	t.Run("non-member gets not found", func(t *testing.T) {
+		svc, _, group, _, _ := setup(t)
+
+		got, err := svc.GetTriggers(ctx, uuid.New(), group.ID)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+
+	t.Run("personal group still resolves to the account's triggers", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, mock.NewMockEventRepository())
+
+		accountID := uuid.New()
+		group := domain.NewGroup(accountID, "mine", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(ctx, group))
+		trigger := factory.ValidTrigger(accountID)
+		trigger.GroupID = &group.ID
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+
+		got, err := svc.GetTriggers(ctx, accountID, group.ID)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+
+		got, err = svc.GetTriggers(ctx, uuid.New(), group.ID)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+}

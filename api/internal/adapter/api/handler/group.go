@@ -448,6 +448,37 @@ func (h *GroupHandler) Delete(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// requireGroupReadScope checks that the caller can read the group and, for a
+// tenant group, that the credential carries tenant:read:<id>. Membership is
+// checked first so a non-member sees a 404 rather than a scope error. It
+// returns a non-nil response error when the request was answered.
+func (h *GroupHandler) requireGroupReadScope(c *fiber.Ctx, auth *domain.AuthContext, id uuid.UUID) (bool, error) {
+	group, err := h.groupService.GetAccessibleByID(c.Context(), id, auth.AccountID)
+	if err != nil {
+		if errors.Is(err, service.ErrGroupNotFound) {
+			return true, c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "group not found",
+			})
+		}
+		slog.Error("get group failed", "error", err, "group_id", id)
+		return true, c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "fetch_failed",
+			Message: "failed to get group",
+		})
+	}
+	if group.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantRead(group.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return true, c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
+	}
+	return false, nil
+}
+
 // GetTriggers handles GET /api/v1/groups/:id/triggers
 // @Summary      Get group triggers
 // @Description  Returns all triggers in a group with event counts
@@ -478,6 +509,10 @@ func (h *GroupHandler) GetTriggers(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "invalid group ID",
 		})
+	}
+
+	if done, err := h.requireGroupReadScope(c, auth, id); done {
+		return err
 	}
 
 	triggers, err := h.groupService.GetTriggers(c.Context(), auth.AccountID, id)
@@ -584,6 +619,10 @@ func (h *GroupHandler) GetStats(c *fiber.Ctx) error {
 		}
 	}
 
+	if done, err := h.requireGroupReadScope(c, auth, id); done {
+		return err
+	}
+
 	result, err := h.groupService.GetStats(c.Context(), auth.AccountID, id, req.From, req.To, req.Interval, filter)
 	if err != nil {
 		if errors.Is(err, service.ErrGroupNotFound) {
@@ -659,6 +698,10 @@ func (h *GroupHandler) GetGeo(c *fiber.Ctx) error {
 				Message: "invalid filter format",
 			})
 		}
+	}
+
+	if done, err := h.requireGroupReadScope(c, auth, id); done {
+		return err
 	}
 
 	result, err := h.groupService.GetGeo(c.Context(), auth.AccountID, id, req.From, req.To, filter)

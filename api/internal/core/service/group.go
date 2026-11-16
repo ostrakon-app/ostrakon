@@ -202,13 +202,43 @@ func (s *GroupService) Delete(ctx context.Context, accountID uuid.UUID, groupID 
 	return nil
 }
 
-// GetTriggers returns all triggers that belong to the group
-func (s *GroupService) GetTriggers(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error) {
-	if _, err := s.GetByIDForAccount(ctx, groupID, accountID); err != nil {
+// GetAccessibleByID returns a group the account can read: its own personal
+// group, or a tenant group when the account is a member of that tenant.
+// Returns ErrGroupNotFound for missing and inaccessible groups (404-on-403).
+func (s *GroupService) GetAccessibleByID(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Group, error) {
+	group, err := s.GetByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 
-	triggers, err := s.triggerRepo.GetByOwnerAndGroup(ctx, string(domain.OwnerTypeAccount), accountID, groupID)
+	switch group.OwnerType {
+	case domain.OwnerTypeAccount:
+		if group.OwnerID != accountID {
+			return nil, ErrGroupNotFound
+		}
+	case domain.OwnerTypeTenant:
+		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, group.OwnerID); err != nil {
+			if errors.Is(err, ErrTenantForbidden) {
+				return nil, ErrGroupNotFound
+			}
+			return nil, err
+		}
+	default:
+		return nil, ErrGroupNotFound
+	}
+
+	return group, nil
+}
+
+// GetTriggers returns all triggers that belong to the group. Personal groups
+// resolve to the account's triggers, tenant groups to the tenant's triggers.
+func (s *GroupService) GetTriggers(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error) {
+	group, err := s.GetAccessibleByID(ctx, groupID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	triggers, err := s.triggerRepo.GetByOwnerAndGroup(ctx, string(group.OwnerType), group.OwnerID, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get triggers for group: %w", err)
 	}

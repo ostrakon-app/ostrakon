@@ -410,3 +410,90 @@ func TestGroupHandler_GetGeo(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusOK, resp)
 	})
 }
+
+func TestGroupHandler_OrgGroup(t *testing.T) {
+	setup := func(t *testing.T) (*handler.GroupHandler, *mock.MockEventRepository, *domain.Group, uuid.UUID, uuid.UUID, []*domain.Trigger) {
+		t.Helper()
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		tenantID := uuid.New()
+		memberID := uuid.New()
+		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, memberID, domain.TenantRoleMember)))
+
+		group := domain.NewTenantGroup(tenantID, "org", "#00ff00", "folder")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+
+		triggers := make([]*domain.Trigger, 0, 2)
+		for i := 0; i < 2; i++ {
+			trigger := factory.TenantTrigger(tenantID, uuid.New())
+			trigger.GroupID = &group.ID
+			require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+			triggers = append(triggers, trigger)
+		}
+		return newGroupHandler(groupService, eventRepo), eventRepo, group, tenantID, memberID, triggers
+	}
+
+	register := func(testApp *testutil.TestApp, h *handler.GroupHandler) {
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/geo", h.GetGeo)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/stats", h.GetStats)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/triggers", h.GetTriggers)
+	}
+
+	t.Run("member sees the tenant triggers, stats and geo", func(t *testing.T) {
+		groupHandler, eventRepo, group, _, memberID, triggers := setup(t)
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(memberID)
+		register(testApp, groupHandler)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		assert.ElementsMatch(t, []uuid.UUID{triggers[0].ID, triggers[1].ID}, eventRepo.LastGeoQuery.TriggerIDs)
+
+		resp = testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/stats"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		resp = testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/triggers"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result []*dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Len(t, result, 2)
+	})
+
+	t.Run("non-member gets 404", func(t *testing.T) {
+		groupHandler, _, group, _, _, _ := setup(t)
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(uuid.New())
+		register(testApp, groupHandler)
+
+		for _, suffix := range []string{"/geo", "/stats", "/triggers"} {
+			resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + suffix))
+			testutil.AssertStatus(t, http.StatusNotFound, resp)
+			resp.Body.Close()
+		}
+	})
+
+	t.Run("api key without tenant:read is refused", func(t *testing.T) {
+		groupHandler, _, group, tenantID, memberID, _ := setup(t)
+		testApp := testutil.NewTestApp()
+		register(testApp, groupHandler)
+
+		testApp.SetAPIKeyAuth(memberID, []string{domain.ScopeGroupReadAll(), domain.ScopeGroupStatsAll()})
+		for _, suffix := range []string{"/geo", "/stats", "/triggers"} {
+			resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + suffix))
+			testutil.AssertStatus(t, http.StatusForbidden, resp)
+			resp.Body.Close()
+		}
+
+		testApp.SetAPIKeyAuth(memberID, []string{domain.ScopeGroupReadAll(), domain.ScopeGroupStatsAll(), domain.ScopeTenantRead(tenantID.String())})
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+	})
+}
