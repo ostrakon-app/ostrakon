@@ -65,7 +65,7 @@ export const GroupDetailsPage: React.FC = () => {
   );
 
   const groupTriggerIds = useMemo(() => groupTriggers.map((trigger) => trigger.id), [groupTriggers]);
-  useGroupLiveEvents(id, groupTriggerIds);
+  useGroupLiveEvents(group, groupTriggerIds);
 
   // Fetch 24h stats for the group's triggers only, not every trigger in the account.
   const triggerStatsQueries = useQueries({

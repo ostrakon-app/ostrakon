@@ -9,6 +9,7 @@ import type { SSEBatchEventData, SSEEventData } from '@/domain/entities/SSEEvent
 import type { Trigger } from '@/domain/entities/Trigger';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
+import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { GroupDetailsPage } from '../GroupDetailsPage';
 
 const mocks = vi.hoisted(() => ({
@@ -132,6 +133,7 @@ describe('GroupDetailsPage live updates', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useSSEStatusStore.getState().reset();
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
     useAuthStore.setState({
       accessToken: 'token',
       tokenExpiry: Date.now() + 3_600_000,
@@ -172,6 +174,25 @@ describe('GroupDetailsPage live updates', () => {
 
     expect(mocks.allEvents).toHaveBeenCalledTimes(1);
     expect(fakeClient.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('streams with the owner of an org group while another workspace is active', async () => {
+    mocks.getGroup.mockResolvedValue({ ...group, ownerType: 'tenant', ownerId: 'tenant-7' });
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
+
+    renderPage();
+    await waitForLoaded();
+
+    expect(streamConfig().owner).toBe('tenant:tenant-7');
+  });
+
+  it('streams with owner=personal for a personal group while an org workspace is active', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace('tenant-7');
+
+    renderPage();
+    await waitForLoaded();
+
+    expect(streamConfig().owner).toBe('personal');
   });
 
   it('applies a batch of a group trigger to the total, today, chart and table', async () => {

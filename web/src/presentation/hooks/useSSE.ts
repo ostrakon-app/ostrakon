@@ -42,6 +42,8 @@ interface UseSSEOptions {
  * notifications to consumers. The other hooks process batch events internally
  * but never forward them, so `onBatchEvent` must not sit on the shared type. */
 interface UseSSEAllEventsOptions extends UseSSEOptions {
+  /** Owner filter (`personal` or `tenant:<id>`); wins over the active workspace. */
+  owner?: string;
   /** Aggregated notifications: the ingest worker emits one `batch_event` per trigger per flush. */
   onBatchEvent?: (event: TriggerBatchEvent) => void;
 }
@@ -178,11 +180,11 @@ function useSSEBase(
  * Updates React Query cache for all triggers in real-time
  */
 export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSEResult {
-  const { enabled = true, onEvent, onBatchEvent, onConnectionChange } = options;
+  const { enabled = true, onEvent, onBatchEvent, onConnectionChange, owner: ownerOverride } = options;
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => !!s.accessToken && !!(s.tokenExpiry && Date.now() < s.tokenExpiry - 60000));
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  const owner = ownerFilterFromWorkspace(activeWorkspaceId);
+  const owner = ownerOverride ?? ownerFilterFromWorkspace(activeWorkspaceId);
 
   const handleEvent = useCallback(
     (data: SSEEventData, base: BaseHandlers) => {

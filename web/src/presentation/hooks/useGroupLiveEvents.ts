@@ -5,6 +5,8 @@ import { TriggerBatchEvent, TriggerEvent } from '../../domain/entities/SSEEvent'
 import { StatsResponse } from '../../domain/entities/Stats';
 import { Trigger } from '../../domain/entities/Trigger';
 import { INTERVAL_MS, StatsInterval } from '../../shared/constants/config';
+import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
+import { PERSONAL_WORKSPACE_ID } from '../../shared/workspace';
 import { useAuthStore } from '../stores/authStore';
 import { useSSEAllEvents } from './useSSE';
 
@@ -75,7 +77,8 @@ function applyToGroupCaches(
  * client-side to the group's triggers. `useSSEAllEvents` keeps the shared
  * trigger caches current; this adds the group-scoped caches.
  */
-export function useGroupLiveEvents(groupId: string | undefined, triggerIds: string[]) {
+export function useGroupLiveEvents(group: Group | undefined, triggerIds: string[]) {
+  const groupId = group?.id;
   const queryClient = useQueryClient();
   const triggerIdsRef = useRef(new Set(triggerIds));
   useEffect(() => {
@@ -109,5 +112,18 @@ export function useGroupLiveEvents(groupId: string | undefined, triggerIds: stri
     [apply],
   );
 
-  return useSSEAllEvents({ enabled: !!groupId, onEvent: handleEvent, onBatchEvent: handleBatchEvent });
+  // The stream follows the group's workspace, not the active one: an org group
+  // opened while another workspace is active would otherwise never get events.
+  const owner = group
+    ? group.ownerType === 'tenant'
+      ? ownerFilterFromWorkspace(group.ownerId)
+      : ownerFilterFromWorkspace(PERSONAL_WORKSPACE_ID)
+    : undefined;
+
+  return useSSEAllEvents({
+    enabled: !!group,
+    owner,
+    onEvent: handleEvent,
+    onBatchEvent: handleBatchEvent,
+  });
 }
