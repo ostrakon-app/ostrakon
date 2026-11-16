@@ -257,6 +257,7 @@ func (r *Router) setupRoutes() {
 	triggers.Post("/:id/events/batch", r.rateLimiter.IngestMiddleware(), geo, middleware.RequireScopeForTrigger("hit"), r.eventHandler.CreateBatch)
 	triggers.Get("/:id/stats", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetStats)
 	triggers.Get("/:id/events", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetEvents)
+	triggers.Get("/:id/events/export", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.ExportEvents)
 	triggers.Get("/:id/metadata", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetMetadataSchema)
 	triggers.Get("/:id/geo", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetGeo)
 

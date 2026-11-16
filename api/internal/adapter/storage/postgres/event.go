@@ -54,7 +54,7 @@ func (r *EventRepository) BulkInsert(ctx context.Context, events []*domain.Event
 // GetStats returns aggregated statistics for a trigger
 func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (*port.StatsResult, error) {
 	// Parse time range
-	from, to, err := parseTimeRange(query.From, query.To)
+	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
 		return nil, fmt.Errorf("invalid time range: %w", err)
 	}
@@ -139,7 +139,7 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 // GetEvents returns a paginated list of events for a trigger
 func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery) (*port.EventsResult, error) {
 	// Parse time range
-	from, to, err := parseTimeRange(query.From, query.To)
+	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
 		return nil, fmt.Errorf("invalid time range: %w", err)
 	}
@@ -152,36 +152,9 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 	// Fetch one extra to detect hasMore
 	fetchLimit := limit + 1
 
-	// Build query
-	baseQuery := `
-		SELECT time, trigger_id, metadata, expires_at
-		FROM events
-		WHERE trigger_id = $1
-		  AND time >= $2
-		  AND time <= $3
-	`
-	args := []interface{}{query.TriggerID, from, to}
-	argIndex := 4
-
-	// Add cursor condition
-	if query.Cursor != nil {
-		if query.SortOrder == "asc" {
-			baseQuery += fmt.Sprintf(" AND time > $%d", argIndex)
-		} else {
-			baseQuery += fmt.Sprintf(" AND time < $%d", argIndex)
-		}
-		args = append(args, *query.Cursor)
-		argIndex++
-	}
-
-	// Add metadata filter
-	if len(query.Filter) > 0 {
-		baseQuery += fmt.Sprintf(" AND metadata @> $%d", argIndex)
-		filterJSON, err := encodeFilter(query.Filter)
-		if err != nil {
-			return nil, fmt.Errorf("invalid filter: %w", err)
-		}
-		args = append(args, filterJSON)
+	baseQuery, args, err := buildEventsSelect(query, from, to)
+	if err != nil {
+		return nil, err
 	}
 
 	// Add sorting and limit
@@ -229,6 +202,81 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 		NextCursor: nextCursor,
 		HasMore:    hasMore,
 	}, nil
+}
+
+// buildEventsSelect builds the events SELECT with the range, cursor and
+// metadata filter conditions, without ORDER BY or LIMIT. Shared by GetEvents
+// and ExportEvents so both apply the exact same filtering.
+func buildEventsSelect(query port.EventsQuery, from, to time.Time) (string, []interface{}, error) {
+	baseQuery := `
+		SELECT time, trigger_id, metadata, expires_at
+		FROM events
+		WHERE trigger_id = $1
+		  AND time >= $2
+		  AND time <= $3
+	`
+	args := []interface{}{query.TriggerID, from, to}
+	argIndex := 4
+
+	// Add cursor condition
+	if query.Cursor != nil {
+		if query.SortOrder == "asc" {
+			baseQuery += fmt.Sprintf(" AND time > $%d", argIndex)
+		} else {
+			baseQuery += fmt.Sprintf(" AND time < $%d", argIndex)
+		}
+		args = append(args, *query.Cursor)
+		argIndex++
+	}
+
+	// Add metadata filter
+	if len(query.Filter) > 0 {
+		baseQuery += fmt.Sprintf(" AND metadata @> $%d", argIndex)
+		filterJSON, err := encodeFilter(query.Filter)
+		if err != nil {
+			return "", nil, fmt.Errorf("invalid filter: %w", err)
+		}
+		args = append(args, filterJSON)
+	}
+
+	return baseQuery, args, nil
+}
+
+// ExportEvents streams every event matching the query in ascending time order,
+// calling fn for each row. Rows are read from the connection as they arrive, so
+// memory stays flat whatever the volume. Limit and Cursor are ignored.
+func (r *EventRepository) ExportEvents(ctx context.Context, query port.EventsQuery, fn func(*domain.Event) error) error {
+	from, to, err := port.ParseTimeRange(query.From, query.To)
+	if err != nil {
+		return fmt.Errorf("invalid time range: %w", err)
+	}
+
+	query.Cursor = nil
+	query.SortOrder = "asc"
+	sql, args, err := buildEventsSelect(query, from, to)
+	if err != nil {
+		return err
+	}
+
+	rows, err := r.db.Pool.Query(ctx, sql+" ORDER BY time ASC", args...)
+	if err != nil {
+		return fmt.Errorf("failed to query events: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var e domain.Event
+		if err := rows.Scan(&e.Time, &e.TriggerID, &e.Metadata, &e.ExpiresAt); err != nil {
+			return fmt.Errorf("failed to scan event: %w", err)
+		}
+		if err := fn(&e); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("error iterating events: %w", err)
+	}
+	return nil
 }
 
 // DeleteExpired removes events past their expiration time using batched deletion
@@ -344,57 +392,6 @@ func (r *EventRepository) CountByAccountIDInPeriod(ctx context.Context, accountI
 	return count, nil
 }
 
-// parseTimeRange converts relative or absolute time strings to time.Time
-func parseTimeRange(from, to string) (time.Time, time.Time, error) {
-	now := time.Now()
-
-	fromTime, err := parseTimeString(from, now)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("%w: invalid 'from': %v", port.ErrInvalidTimeRange, err)
-	}
-
-	toTime, err := parseTimeString(to, now)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("%w: invalid 'to': %v", port.ErrInvalidTimeRange, err)
-	}
-
-	return fromTime, toTime, nil
-}
-
-// parseTimeString parses absolute (RFC3339) or relative (now-1h) time strings
-func parseTimeString(s string, now time.Time) (time.Time, error) {
-	if s == "" || s == "now" {
-		return now, nil
-	}
-
-	// Try relative format: now-1h, now-7d, now-30m
-	if len(s) > 4 && s[:4] == "now-" {
-		duration, err := time.ParseDuration(s[4:])
-		if err != nil {
-			// Try day format: 7d -> 168h
-			if s[len(s)-1] == 'd' {
-				days := s[4 : len(s)-1]
-				duration, err = time.ParseDuration(days + "h")
-				if err == nil {
-					// Convert to days
-					var d int
-					fmt.Sscanf(days, "%d", &d)
-					return now.Add(-time.Duration(d) * 24 * time.Hour), nil
-				}
-			}
-			return time.Time{}, fmt.Errorf("invalid relative time: %s", s)
-		}
-		return now.Add(-duration), nil
-	}
-
-	// Try absolute format
-	t, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid time format: %s", s)
-	}
-	return t, nil
-}
-
 // parseInterval converts interval string to PostgreSQL interval
 func parseInterval(s string) (string, error) {
 	if s == "" {
@@ -498,7 +495,7 @@ func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) 
 		return &port.GeoStatsResult{Countries: map[string]int64{}, Cities: []port.GeoCityCount{}}, nil
 	}
 
-	from, to, err := parseTimeRange(query.From, query.To)
+	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
 		return nil, fmt.Errorf("invalid time range: %w", err)
 	}
@@ -614,7 +611,7 @@ func (r *EventRepository) GetStatsByTriggerIDs(ctx context.Context, query port.G
 		return &port.GroupStatsResult{Buckets: []port.StatsBucket{}}, nil
 	}
 
-	from, to, err := parseTimeRange(query.From, query.To)
+	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
 		return nil, fmt.Errorf("invalid time range: %w", err)
 	}

@@ -1,6 +1,11 @@
 import { TriggerEventsResponse, TriggerEventsParams, MetadataSchemaResponse } from '../../domain/entities/Event';
 import { StatsResponse } from '../../domain/entities/Stats';
-import { EventRepository, StatsParams } from '../../domain/repositories/EventRepository';
+import {
+  EventRepository,
+  EventsCsvExport,
+  ExportEventsParams,
+  StatsParams,
+} from '../../domain/repositories/EventRepository';
 import { eventApi } from '../api/eventApi';
 
 export class EventRepositoryImpl implements EventRepository {
@@ -14,6 +19,10 @@ export class EventRepositoryImpl implements EventRepository {
 
   async getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {
     return eventApi.getEvents(triggerId, params);
+  }
+
+  async exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport> {
+    return eventApi.exportEventsCsv(triggerId, params);
   }
 
   async getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse> {

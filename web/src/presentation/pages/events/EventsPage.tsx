@@ -4,8 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MetadataFilters } from '@/domain/entities/Event';
+import { eventRepository } from '@/infrastructure/repositories';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { Button, ErrorState } from '@/presentation/components/ui';
+import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
+import { exportTriggerEventsUseCase } from '@/shared/useCases/events';
 import { buildEventsCsv, computeTableFields } from './eventsExplorerModel';
 import { EventsTable } from './EventsTable';
 import { MetadataFacets } from './MetadataFacets';
@@ -33,6 +36,8 @@ export const EventsPage: React.FC = () => {
   const [jsonText, setJsonText] = useState('');
   const [jsonFilter, setJsonFilter] = useState<MetadataFilters | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const exportTriggerEvents = exportTriggerEventsUseCase(eventRepository);
   const [facetFilters, setFacetFilters] = useState<MetadataFilters>({});
 
   const combinedFilter = useMemo<MetadataFilters>(
@@ -132,21 +137,48 @@ export const EventsPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const handleExport = () => {
+  const downloadBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExport = async () => {
+    // The export endpoint is trigger-scoped: a single scoped trigger exports the
+    // whole range server-side, whatever the explorer has loaded.
+    if (scopedTriggers.length === 1) {
+      setIsExporting(true);
+      try {
+        const filter = Object.keys(combinedFilter).length > 0 ? JSON.stringify(combinedFilter) : undefined;
+        const { blob, filename } = await exportTriggerEvents(scopedTriggers[0].id, {
+          from: TIME_RANGE_TO_FROM[EVENTS_TIME_RANGE],
+          to: 'now',
+          filter,
+        });
+        downloadBlob(blob, filename ?? `events-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`);
+        toast.success(t('export.downloaded'));
+      } catch {
+        toast.error(t('export.error'));
+      } finally {
+        setIsExporting(false);
+      }
+      return;
+    }
+
+    // Several triggers in scope: fall back to the loaded events.
     if (events.length === 0) {
       toast.error(t('export.empty'));
       return;
     }
 
-    // TODO(BEC-93): swap for the server-side CSV endpoint when it lands.
     const csv = buildEventsCsv(events, triggerNames);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `events-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      `events-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`,
+    );
     toast.success(t('export.success', { count: events.length }));
   };
 
@@ -216,7 +248,8 @@ export const EventsPage: React.FC = () => {
       <Button
         variant="outline"
         icon={<Download className="size-4" />}
-        onClick={handleExport}
+        onClick={() => void handleExport()}
+        isLoading={isExporting}
         className="px-3 py-1.5 text-xs"
       >
         {t('export.label')}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { TriggerEvent } from '@/domain/entities/Event';
@@ -295,5 +295,47 @@ describe('EventsPage', () => {
     // The field is open by default (first four are), and the null value is not
     // a clickable facet, so the panel has nothing to list.
     expect(screen.getByText('Not present in loaded events.')).toBeInTheDocument();
+  });
+});
+
+describe('EventsPage server-side CSV export', () => {
+  const exportCsv = vi.fn();
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
+    const { eventRepository } = await import('@/infrastructure/repositories');
+    vi.spyOn(eventRepository, 'exportEventsCsv').mockImplementation(exportCsv);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it('downloads the server CSV for the scoped trigger with the current range and filters', async () => {
+    exportCsv.mockResolvedValue({ blob: new Blob(['a']), filename: 'first-events.csv' });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderPage('/events?trigger=t1');
+
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(exportCsv).toHaveBeenCalledWith('t1', { from: 'now-24h', to: 'now', filter: undefined });
+    click.mockRestore();
+  });
+
+  it('forwards the active filters to the export', async () => {
+    exportCsv.mockResolvedValue({ blob: new Blob(['a']), filename: null });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderPage('/events?trigger=t1');
+
+    fireEvent.click(screen.getByRole('button', { name: /cron/ }));
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+
+    await waitFor(() => expect(exportCsv).toHaveBeenCalled());
+    expect(exportCsv).toHaveBeenCalledWith('t1', {
+      from: 'now-24h',
+      to: 'now',
+      filter: JSON.stringify({ source: 'cron' }),
+    });
+    click.mockRestore();
   });
 });

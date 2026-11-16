@@ -104,3 +104,10 @@ type GeoRequest struct {
 type CreateBatchEventRequest struct {
 	Events []CreateEventRequest `json:"events"`
 }
+
+// EventsExportRequest represents the CSV export query parameters
+type EventsExportRequest struct {
+	From   string `query:"from" example:"now-24h"`
+	To     string `query:"to" example:"now"`
+	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
+}

@@ -125,3 +125,21 @@ describe('eventApi', () => {
     });
   });
 });
+
+describe('eventApi.exportEventsCsv', () => {
+  it('downloads through the authenticated client with range and filter', async () => {
+    const getBlob = vi.fn().mockResolvedValue({ blob: new Blob(['x']), filename: 'f.csv' });
+    (httpClient as unknown as { getBlob: unknown }).getBlob = getBlob;
+
+    const result = await eventApi.exportEventsCsv('trig-1', {
+      from: 'now-24h',
+      to: 'now',
+      filter: '{"a":1}',
+    });
+
+    expect(getBlob).toHaveBeenCalledWith(
+      '/triggers/trig-1/events/export?from=now-24h&to=now&filter=%7B%22a%22%3A1%7D',
+    );
+    expect(result.filename).toBe('f.csv');
+  });
+});

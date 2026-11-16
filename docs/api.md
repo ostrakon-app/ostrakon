@@ -36,6 +36,7 @@ http://localhost:3000/api/v1
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
 - `GET /api/v1/triggers/:id/events` — List events for a trigger
+- `GET /api/v1/triggers/:id/events/export` — Export events as CSV (streamed, `from`/`to`/`filter` as the list, range capped at 31 days, scope `stats`)
 - `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
 
 ### Trigger Transfer

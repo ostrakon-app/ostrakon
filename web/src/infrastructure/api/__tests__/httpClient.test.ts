@@ -152,3 +152,23 @@ describe('HttpClient 401 handling', () => {
     window.removeEventListener('auth:logout', onLogout);
   });
 });
+
+describe('HttpClient.getBlob', () => {
+  it('sends the bearer token in the header, not the URL, and reads the filename', async () => {
+    const blob = new Blob(['a,b']);
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'Content-Disposition': 'attachment; filename="t-events.csv"' }),
+      blob: async () => blob,
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await httpClient.getBlob('/triggers/t1/events/export');
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).not.toContain('old-token');
+    expect(authHeader(init)).toBe('Bearer old-token');
+    expect(result).toEqual({ blob, filename: 't-events.csv' });
+  });
+});

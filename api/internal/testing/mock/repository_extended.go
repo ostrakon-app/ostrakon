@@ -248,6 +248,7 @@ type MockEventRepository struct {
 	BulkInsertErr    error
 	GetStatsErr      error
 	GetEventsErr     error
+	ExportEventsErr  error
 	GetGeoStatsErr   error
 	DeleteExpiredErr error
 
@@ -315,6 +316,22 @@ func (m *MockEventRepository) GetEvents(ctx context.Context, query port.EventsQu
 		NextCursor: nil,
 		HasMore:    false,
 	}, nil
+}
+
+func (m *MockEventRepository) ExportEvents(ctx context.Context, query port.EventsQuery, fn func(*domain.Event) error) error {
+	m.LastEventsQuery = query
+	if m.ExportEventsErr != nil {
+		return m.ExportEventsErr
+	}
+	if m.EventsResult == nil {
+		return nil
+	}
+	for _, e := range m.EventsResult.Events {
+		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *MockEventRepository) DeleteExpired(ctx context.Context) (int64, error) {

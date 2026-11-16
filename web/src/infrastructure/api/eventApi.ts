@@ -7,7 +7,11 @@ import {
   MetadataFieldType,
 } from '../../domain/entities/Event';
 import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
-import { StatsParams } from '../../domain/repositories/EventRepository';
+import {
+  EventsCsvExport,
+  ExportEventsParams,
+  StatsParams,
+} from '../../domain/repositories/EventRepository';
 import { httpClient } from './httpClient';
 
 // API response type (snake_case from backend)
@@ -115,6 +119,16 @@ export const eventApi = {
     const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
     const response = await httpClient.get<APITriggerEventsResponse>(`/triggers/${triggerId}/events${query}`);
     return mapEventsResponse(response);
+  },
+
+  exportEventsCsv: async (triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport> => {
+    const queryParams = new URLSearchParams();
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
+    if (params?.filter) queryParams.append('filter', params.filter);
+
+    const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    return httpClient.getBlob(`/triggers/${triggerId}/events/export${query}`);
   },
 
   getMetadataSchema: async (triggerId: string): Promise<MetadataSchemaResponse> => {

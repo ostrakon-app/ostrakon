@@ -55,7 +55,9 @@
     "label": "Export CSV",
     "empty": "No events to export",
     "success_one": "{{count}} event exported",
-    "success_other": "{{count}} events exported"
+    "success_other": "{{count}} events exported",
+    "downloaded": "CSV export downloaded",
+    "error": "Could not export events"
   },
   "errors": {
     "triggers": "Could not load triggers",

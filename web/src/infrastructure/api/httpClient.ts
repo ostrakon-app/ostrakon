@@ -73,7 +73,9 @@ class HttpClient {
     return headers;
   }
 
-  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  // Sends an authenticated request (with the 401 refresh/retry) and returns the
+  // raw response once it is known to be ok.
+  private async send(endpoint: string, options: RequestOptions = {}): Promise<Response> {
     const { method = 'GET', body, headers = {}, skipAuth = false } = options;
 
     // The token this request is authenticated with. A 401 coming back after
@@ -128,12 +130,27 @@ class HttpClient {
       throw error;
     }
 
+    return response;
+  }
+
+  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.send(endpoint, options);
+
     // Handle 204 No Content
     if (response.status === 204) {
       return {} as T;
     }
 
     return response.json();
+  }
+
+  // Downloads a binary/text body through the authenticated client, so the token
+  // stays in the Authorization header and never in a URL.
+  async getBlob(endpoint: string): Promise<{ blob: Blob; filename: string | null }> {
+    const response = await this.send(endpoint, { method: 'GET' });
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="([^"]+)"/.exec(disposition);
+    return { blob: await response.blob(), filename: match ? match[1] : null };
   }
 
   async get<T>(endpoint: string, skipAuth: boolean = false): Promise<T> {

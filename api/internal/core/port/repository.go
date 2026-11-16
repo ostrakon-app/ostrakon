@@ -186,6 +186,9 @@ type EventRepository interface {
 	GetStats(ctx context.Context, query StatsQuery) (*StatsResult, error)
 	// GetEvents returns a paginated list of events for a trigger
 	GetEvents(ctx context.Context, query EventsQuery) (*EventsResult, error)
+	// ExportEvents streams all events matching the query (ascending time, no
+	// limit/cursor) to fn without loading them in memory. A fn error stops the stream.
+	ExportEvents(ctx context.Context, query EventsQuery, fn func(*domain.Event) error) error
 	DeleteExpired(ctx context.Context) (int64, error)
 	// CountByAccountIDInPeriod counts events for all triggers owned by an account within a time period
 	CountByAccountIDInPeriod(ctx context.Context, accountID uuid.UUID, from, to time.Time) (int64, error)

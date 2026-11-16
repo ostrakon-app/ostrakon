@@ -26,6 +26,8 @@ var (
 	ErrReservedMetadataFilter = errors.New("filter on reserved metadata fields is not allowed")
 	// ErrInvalidTimeRange maps an unparseable from/to query to a client error.
 	ErrInvalidTimeRange = errors.New("invalid time range")
+	// ErrExportRangeTooLarge rejects CSV exports wider than MaxExportRange.
+	ErrExportRangeTooLarge = errors.New("export range exceeds 31 days")
 )
 
 // MaxBatchSize is the global maximum batch size
@@ -798,4 +800,68 @@ func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID
 	}
 
 	return false
+}
+
+// MaxExportRange is the widest time range a single CSV export may cover.
+const MaxExportRange = 31 * 24 * time.Hour
+
+// EventsExport is a validated export ready to be streamed. It carries what the
+// caller needs to build response headers before the first row is written.
+type EventsExport struct {
+	TriggerName string
+	From        time.Time
+	To          time.Time
+
+	repo  port.EventRepository
+	query port.EventsQuery
+}
+
+// Stream calls fn for every event in the export range, oldest first.
+func (e *EventsExport) Stream(ctx context.Context, fn func(*domain.Event) error) error {
+	if err := e.repo.ExportEvents(ctx, e.query, fn); err != nil {
+		return fmt.Errorf("event.ExportEvents: %w", err)
+	}
+	return nil
+}
+
+// PrepareEventsExport checks access and bounds for a CSV export of a trigger's
+// events. Everything that can fail with a client error fails here, before any
+// byte is streamed.
+func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}) (*EventsExport, error) {
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, ErrTriggerForbidden
+	}
+
+	fromTime, toTime, err := port.ParseTimeRange(from, to)
+	if err != nil {
+		return nil, ErrInvalidTimeRange
+	}
+	if toTime.Before(fromTime) {
+		return nil, ErrInvalidTimeRange
+	}
+	if toTime.Sub(fromTime) > MaxExportRange {
+		return nil, ErrExportRangeTooLarge
+	}
+
+	return &EventsExport{
+		TriggerName: trigger.Name,
+		From:        fromTime,
+		To:          toTime,
+		repo:        s.eventRepo,
+		// Absolute bounds so the repository queries exactly the range validated here.
+		query: port.EventsQuery{
+			TriggerID: triggerID,
+			From:      fromTime.UTC().Format(time.RFC3339Nano),
+			To:        toTime.UTC().Format(time.RFC3339Nano),
+			Filter:    filter,
+		},
+	}, nil
 }
