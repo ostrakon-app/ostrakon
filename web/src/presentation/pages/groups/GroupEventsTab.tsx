@@ -12,7 +12,6 @@ import { EventsTable } from '@/presentation/pages/events/EventsTable';
 import { MetadataFacets } from '@/presentation/pages/events/MetadataFacets';
 import { useGroupEventsExplorer } from './useGroupEventsExplorer';
 
-const PAGE_SIZE = 50;
 const EVENTS_RANGE = '24h' as const;
 
 interface GroupEventsTabProps {
@@ -23,7 +22,6 @@ interface GroupEventsTabProps {
 /** The group's event explorer: the shared explorer scoped to the group triggers. */
 export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupName }) => {
   const { t } = useTranslation(['triggers', 'events']);
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const [jsonText, setJsonText] = useState('');
   const [jsonFilter, setJsonFilter] = useState<MetadataFilters | null>(null);
   const [jsonError, setJsonError] = useState<string | null>(null);
@@ -34,8 +32,18 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
     [jsonFilter, facetFilters],
   );
 
-  const { triggers, events, schema, isLoading, hasMore, failedTriggerIds, refetch } =
-    useGroupEventsExplorer(groupId, { filter: combinedFilter, limitPerTrigger: limit });
+  const {
+    triggers,
+    events,
+    schema,
+    isLoading,
+    isFetchingNextPage,
+    isPlaceholderData,
+    hasMore,
+    loadMore,
+    failedTriggerIds,
+    refetch,
+  } = useGroupEventsExplorer(groupId, { filter: combinedFilter });
 
   const triggerNames = useMemo(
     () => Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.name])),
@@ -254,11 +262,11 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
           triggerColors={triggerColors}
           nextCursor={null}
           isLoading={isLoading}
-          isFetchingNextPage={false}
-          isPlaceholderData={false}
+          isFetchingNextPage={isFetchingNextPage}
+          isPlaceholderData={isPlaceholderData}
           hasMore={hasMore}
           error={null}
-          onLoadMore={() => setLimit((previous) => previous + PAGE_SIZE)}
+          onLoadMore={loadMore}
           onRetry={refetch}
         />
       </div>

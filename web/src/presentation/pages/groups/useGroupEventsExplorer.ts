@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
   MetadataFilters,
@@ -16,11 +16,20 @@ import {
 import { getMetadataSchemaUseCase, getTriggerEventsUseCase } from '@/shared/useCases/events';
 
 // The REST API is trigger-scoped, so a group explorer fans out one query per
-// group trigger and merges the pages, like the global events explorer.
+// group trigger and merges the pages, like the global events explorer. Each
+// trigger keeps its own cursor; "Load more" advances every trigger that has more.
 const GROUP_EVENTS_FROM = 'now-24h';
 const DEFAULT_LIMIT_PER_TRIGGER = 50;
 
 const NO_TRIGGERS: Trigger[] = [];
+
+interface GroupEventsPage {
+  events: TriggerEvent[];
+  /** Per-trigger cursor; `null` means the trigger is exhausted. */
+  cursors: Record<string, string | null>;
+  hasMore: boolean;
+  failedTriggerIds: string[];
+}
 
 export interface UseGroupEventsExplorerParams {
   filter?: MetadataFilters;
@@ -32,7 +41,10 @@ export interface UseGroupEventsExplorerResult {
   events: TriggerEvent[];
   schema: MetadataSchemaResponse;
   isLoading: boolean;
+  isFetchingNextPage: boolean;
+  isPlaceholderData: boolean;
   hasMore: boolean;
+  loadMore: () => void;
   /** Triggers whose events query failed; the rest of the group still renders. */
   failedTriggerIds: string[];
   refetch: () => void;
@@ -59,18 +71,57 @@ export function useGroupEventsExplorer(
   const filterJson =
     filterEntries.length > 0 ? JSON.stringify(Object.fromEntries(filterEntries)) : undefined;
 
-  const eventQueries = useQueries({
-    queries: triggers.map((trigger) => ({
-      queryKey: ['group', groupId, 'events', trigger.id, GROUP_EVENTS_FROM, filterJson, limitPerTrigger],
-      queryFn: () =>
-        getEvents(trigger.id, {
-          from: GROUP_EVENTS_FROM,
-          filter: filterJson,
-          sort: 'desc' as const,
-          limit: limitPerTrigger,
-        }),
-      enabled: !!groupId,
-    })),
+  const triggerIdsKey = triggers.map((trigger) => trigger.id).join(',');
+
+  // The query key carries the range and filter, so changing either starts a
+  // fresh query and the per-trigger cursors reset with it.
+  const eventsQuery = useInfiniteQuery({
+    queryKey: ['group', groupId, 'events', triggerIdsKey, GROUP_EVENTS_FROM, filterJson, limitPerTrigger],
+    queryFn: async ({ pageParam }): Promise<GroupEventsPage> => {
+      const cursors = pageParam;
+      const targets = cursors
+        ? triggers.filter((trigger) => cursors[trigger.id] !== null)
+        : triggers;
+
+      const settled = await Promise.allSettled(
+        targets.map(async (trigger) => ({
+          triggerId: trigger.id,
+          response: await getEvents(trigger.id, {
+            from: GROUP_EVENTS_FROM,
+            filter: filterJson,
+            sort: 'desc',
+            limit: limitPerTrigger,
+            cursor: cursors?.[trigger.id] ?? undefined,
+          }),
+        })),
+      );
+
+      // A failing trigger is marked exhausted so the rest of the group still pages.
+      const nextCursors: Record<string, string | null> = {};
+      for (const trigger of triggers) nextCursors[trigger.id] = null;
+
+      const pageEvents: TriggerEvent[] = [];
+      const failed: string[] = [];
+      let hasMore = false;
+      settled.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          failed.push(targets[index].id);
+          return;
+        }
+        const { triggerId, response } = result.value;
+        pageEvents.push(...response.events);
+        if (response.hasMore && response.nextCursor) {
+          nextCursors[triggerId] = response.nextCursor;
+          hasMore = true;
+        }
+      });
+
+      return { events: pageEvents, cursors: nextCursors, hasMore, failedTriggerIds: failed };
+    },
+    initialPageParam: null as Record<string, string | null> | null,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.cursors : undefined),
+    enabled: !!groupId && triggers.length > 0,
+    placeholderData: keepPreviousData,
   });
 
   const schemaQueries = useQueries({
@@ -82,8 +133,8 @@ export function useGroupEventsExplorer(
   });
 
   const events = useMemo(
-    () => sortEventsByTimeDesc(eventQueries.flatMap((query) => query.data?.events ?? [])),
-    [eventQueries],
+    () => sortEventsByTimeDesc(eventsQuery.data?.pages.flatMap((page) => page.events) ?? []),
+    [eventsQuery.data],
   );
 
   const schema = useMemo<MetadataSchemaResponse>(() => {
@@ -95,19 +146,28 @@ export function useGroupEventsExplorer(
     };
   }, [schemaQueries, groupId]);
 
-  const failedTriggerIds = triggers
-    .filter((_, index) => eventQueries[index]?.isError)
-    .map((trigger) => trigger.id);
+  // While placeholder data is shown, `hasNextPage` still reflects the previous
+  // query; using it would fire "Load more" with a stale cursor map.
+  const isPlaceholderData = eventsQuery.isPlaceholderData;
+  const failedTriggerIds = isPlaceholderData
+    ? []
+    : [...new Set(eventsQuery.data?.pages.flatMap((page) => page.failedTriggerIds) ?? [])];
 
   return {
     triggers,
     events,
     schema,
-    isLoading: isLoadingTriggers || eventQueries.some((query) => query.isLoading),
-    hasMore: eventQueries.some((query) => query.data?.hasMore),
+    isLoading: isLoadingTriggers || eventsQuery.isLoading,
+    isFetchingNextPage: eventsQuery.isFetchingNextPage,
+    isPlaceholderData,
+    hasMore: (eventsQuery.hasNextPage ?? false) && !isPlaceholderData,
+    loadMore: () => {
+      if (eventsQuery.isPlaceholderData) return;
+      void eventsQuery.fetchNextPage();
+    },
     failedTriggerIds,
     refetch: () => {
-      void Promise.all(eventQueries.map((query) => query.refetch()));
+      void eventsQuery.refetch();
     },
   };
 }
