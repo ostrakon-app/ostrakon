@@ -26,6 +26,7 @@ import {
 import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
 import { useBatchedTriggerEvent } from '@/presentation/hooks/useBatchedTriggerEvent';
 import { useChartControls } from '@/presentation/hooks/useChartControls';
+import { useGroupLiveEvents } from '@/presentation/hooks/useGroupLiveEvents';
 import { useGroup, useGroupStats, useGroupTriggers } from '@/presentation/hooks/useGroups';
 import { INTERVAL_MS, TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
 import { formatDateForInput } from '@/shared/types/dateRange';
@@ -62,6 +63,9 @@ export const GroupDetailsPage: React.FC = () => {
     () => (groupTriggerList ?? []).filter((trigger) => trigger.groupId === id),
     [groupTriggerList, id],
   );
+
+  const groupTriggerIds = useMemo(() => groupTriggers.map((trigger) => trigger.id), [groupTriggers]);
+  useGroupLiveEvents(id, groupTriggerIds);
 
   // Fetch 24h stats for the group's triggers only, not every trigger in the account.
   const triggerStatsQueries = useQueries({

@@ -58,6 +58,9 @@ vi.mock('@/presentation/hooks/useConfirm', () => ({
   useConfirm: () => ({ confirm: mocks.confirm }),
 }));
 
+// Live updates have their own test file; here the page is rendered without a stream.
+vi.mock('@/presentation/hooks/useGroupLiveEvents', () => ({ useGroupLiveEvents: vi.fn() }));
+
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock('@/presentation/components/features/GeoStatsMap', () => ({

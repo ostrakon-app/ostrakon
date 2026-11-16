@@ -328,4 +328,19 @@ describe('AppShell', () => {
 
     expect(badge.className).toContain(expected);
   });
+
+  it('hides the live badge when no stream is open', () => {
+    renderShell();
+
+    expect(screen.queryByTitle('Offline')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Error')).not.toBeInTheDocument();
+  });
+
+  it('shows Offline for an opened stream that is disconnected', () => {
+    useSSEStatusStore.setState({ streams: { 'stream-1': SSEConnectionState.DISCONNECTED } });
+
+    renderShell();
+
+    expect(screen.getByTitle('Offline')).toBeInTheDocument();
+  });
 });

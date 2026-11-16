@@ -89,6 +89,9 @@ const LiveBadge: React.FC = () => {
   const connectionState = useSSEStatusStore((s) =>
     reduceConnectionState(Object.values(s.streams)),
   );
+  // No stream open (a page without live data): nothing is down, so show nothing
+  // rather than "Offline", which is reserved for a stream that failed or closed.
+  const hasStream = useSSEStatusStore((s) => Object.keys(s.streams).length > 0);
   const eventTimestamps = useSSEStatusStore((s) => s.eventTimestamps);
   const [now, setNow] = useState(() => Date.now());
 
@@ -99,6 +102,8 @@ const LiveBadge: React.FC = () => {
   }, []);
 
   const ratePerMinute = computeEventsPerMinute(eventTimestamps, now);
+
+  if (!hasStream) return null;
 
   const isConnected = connectionState === SSEConnectionState.CONNECTED;
   const isBusy =
