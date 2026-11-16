@@ -403,6 +403,13 @@ func (s *TriggerService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Tri
 
 // GetByIDForAccount returns a trigger by ID, verifying it belongs to the account or is shared with them
 func (s *TriggerService) GetByIDForAccount(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Trigger, error) {
+	return s.getForAction(ctx, id, accountID, domain.ActionRead)
+}
+
+// getForAction returns a trigger by ID if the account may perform the action on it.
+// Mutations must go through here with ActionManage: read access (public trigger,
+// read grant, tenant viewer) is not enough to modify or delete a trigger.
+func (s *TriggerService) getForAction(ctx context.Context, id uuid.UUID, accountID uuid.UUID, action domain.Action) (*domain.Trigger, error) {
 	trigger, err := s.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -414,7 +421,7 @@ func (s *TriggerService) GetByIDForAccount(ctx context.Context, id uuid.UUID, ac
 			Type:      "account",
 			AccountID: accountID,
 		}
-		canAccess, err := s.authzService.CanAccessTrigger(ctx, subject, id, domain.ActionRead)
+		canAccess, err := s.authzService.CanAccessTrigger(ctx, subject, id, action)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check access: %w", err)
 		}
@@ -430,7 +437,7 @@ func (s *TriggerService) GetByIDForAccount(ctx context.Context, id uuid.UUID, ac
 	}
 
 	if s.triggerAccessRepo != nil {
-		hasAccess, err := s.triggerAccessRepo.CheckPermission(ctx, id, domain.SubjectTypeAccount, accountID, domain.PermissionRead)
+		hasAccess, err := s.triggerAccessRepo.CheckPermission(ctx, id, domain.SubjectTypeAccount, accountID, actionToPermission(action))
 		if err != nil {
 			return nil, fmt.Errorf("failed to check permissions: %w", err)
 		}
@@ -444,8 +451,8 @@ func (s *TriggerService) GetByIDForAccount(ctx context.Context, id uuid.UUID, ac
 
 // Update updates a trigger's name, slug, tags, color, description and public settings
 func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, name *string, slug **string, tags *[]string, color **string, description **string, allowPublicEvents *bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize **int, groupID **uuid.UUID) (*domain.Trigger, error) {
-	// Get and verify ownership
-	trigger, err := s.GetByIDForAccount(ctx, triggerID, accountID)
+	// Get and verify manage access
+	trigger, err := s.getForAction(ctx, triggerID, accountID, domain.ActionManage)
 	if err != nil {
 		return nil, err
 	}
@@ -593,8 +600,8 @@ func (s *TriggerService) GetQuotasBatch(ctx context.Context, triggerIDs []uuid.U
 
 // Delete deletes a trigger
 func (s *TriggerService) Delete(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID) error {
-	// Verify ownership
-	_, err := s.GetByIDForAccount(ctx, triggerID, accountID)
+	// Verify manage access
+	_, err := s.getForAction(ctx, triggerID, accountID, domain.ActionManage)
 	if err != nil {
 		return err
 	}

@@ -777,3 +777,37 @@ func TestTriggerService_Delete(t *testing.T) {
 		assert.ErrorIs(t, err, ErrTriggerForbidden)
 	})
 }
+
+// Without the authorization service the legacy fallback must also demand manage
+// access for mutations: a read grant is not enough.
+func TestTriggerService_UpdateDelete_FallbackRequiresManageGrant(t *testing.T) {
+	newSvc := func(t *testing.T, perms []string) (*TriggerService, *domain.Trigger, uuid.UUID) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		accessRepo := mock.NewMockTriggerAccessRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTriggerAccessRepo(accessRepo)
+
+		owner := seedAccount(accountRepo, domain.PlanFree)
+		grantee := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(owner.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+		require.NoError(t, accessRepo.Grant(context.Background(), factory.ValidTriggerAccess(trigger.ID, grantee.ID, owner.ID, perms)))
+		return svc, trigger, grantee.ID
+	}
+
+	t.Run("read grant is refused", func(t *testing.T) {
+		svc, trigger, grantee := newSvc(t, []string{domain.PermissionRead})
+		name := "renamed"
+		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+		assert.ErrorIs(t, svc.Delete(context.Background(), grantee, trigger.ID), ErrTriggerForbidden)
+	})
+
+	t.Run("manage grant is accepted", func(t *testing.T) {
+		svc, trigger, grantee := newSvc(t, []string{domain.PermissionManage})
+		name := "renamed"
+		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		assert.NoError(t, err)
+		assert.NoError(t, svc.Delete(context.Background(), grantee, trigger.ID))
+	})
+}
