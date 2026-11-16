@@ -5,13 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/middleware"
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 )
 
@@ -1048,7 +1050,7 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 // @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées"
 // @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
 // @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
-// @Param        cursor  query     string                    false  "Curseur pour pagination (timestamp RFC3339)"
+// @Param        cursor  query     string                    false  "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)"
 // @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
 // @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
 // @Failure      401     {object}  dto.ErrorResponse         "Non autorisé"
@@ -1120,20 +1122,16 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 	}
 
 	// Parse cursor if provided
-	var cursor *time.Time
+	var cursor *domain.EventCursor
 	if req.Cursor != "" {
-		t, err := time.Parse(time.RFC3339Nano, req.Cursor)
+		parsed, err := domain.ParseEventCursor(req.Cursor)
 		if err != nil {
-			// Try RFC3339 without nanoseconds
-			t, err = time.Parse(time.RFC3339, req.Cursor)
-			if err != nil {
-				return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-					Error:   "invalid_request",
-					Message: "invalid cursor format (use RFC3339)",
-				})
-			}
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid cursor format (pass back next_cursor as received)",
+			})
 		}
-		cursor = &t
+		cursor = parsed
 	}
 
 	// Get events
@@ -1161,6 +1159,185 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 	return c.JSON(dto.NewEventsListResponse(result))
 }
 
+// ListEvents handles GET /api/v1/events
+// @Summary      Lister les événements d'un ensemble de triggers
+// @Description  Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre.
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
+// @Param        scope        query     string  false  "Périmètre: all"
+// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
+// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
+// @Param        from         query     string  false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
+// @Param        to           query     string  false  "Fin (défaut: now). Supporte temps relatif"
+// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées"
+// @Param        sort         query     string  false  "Ordre de tri: asc ou desc (défaut: desc)"
+// @Param        limit        query     int     false  "Nombre max d'événements (défaut: 100, max: 200)"
+// @Param        cursor       query     string  false  "Curseur opaque de pagination: valeur next_cursor de la page précédente"
+// @Success      200          {object}  dto.ScopedEventsListResponse  "Page d'événements"
+// @Failure      400          {object}  dto.ErrorResponse             "Requête invalide"
+// @Failure      401          {object}  dto.ErrorResponse             "Non autorisé"
+// @Failure      404          {object}  dto.ErrorResponse             "Owner ou groupe introuvable"
+// @Failure      429          {object}  dto.ErrorResponse             "Trop de listings simultanés"
+// @Failure      500          {object}  dto.ErrorResponse             "Erreur interne"
+// @Failure      503          {object}  dto.ErrorResponse             "Délai dépassé"
+// @Router       /events [get]
+func (h *EventHandler) ListEvents(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	var req dto.ScopedEventsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	spec, msg := parseScopeSpec(c, &req, auth.AccountID)
+	if msg != "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: msg,
+		})
+	}
+
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Sort == "" {
+		req.Sort = "desc"
+	}
+	if req.Sort != "asc" && req.Sort != "desc" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "sort must be 'asc' or 'desc'",
+		})
+	}
+
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	var cursor *domain.EventCursor
+	if req.Cursor != "" {
+		parsed, err := domain.ParseEventCursor(req.Cursor)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid cursor format (pass back next_cursor as received)",
+			})
+		}
+		cursor = parsed
+	}
+
+	result, err := h.eventService.GetScopedEvents(c.Context(), service.NewAuthSubjectFromContext(auth), *spec, req.From, req.To, filter, req.Sort, req.Limit, cursor)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrScopeNotFound):
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "scope not found",
+			})
+		case errors.Is(err, service.ErrInvalidScope):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid scope",
+			})
+		case errors.Is(err, service.ErrInvalidTimeRange):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		case errors.Is(err, service.ErrTooManyScopedEvents):
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "too_many_requests",
+				Message: "too many concurrent event listings",
+			})
+		case errors.Is(err, service.ErrScopedEventsTimeout):
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "events_timeout",
+				Message: "event listing timed out, narrow the window or the scope",
+			})
+		}
+		slog.Error("list scoped events failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "events_failed",
+			Message: "failed to get events",
+		})
+	}
+
+	page := &port.EventsResult{Events: result.Events, NextCursor: result.NextCursor, HasMore: result.HasMore}
+	return c.JSON(dto.NewScopedEventsListResponse(page, result.SkippedTriggerIDs, result.Truncated))
+}
+
+// parseScopeSpec reads the scope of GET /events: exactly one of owner, scope,
+// group_id and trigger_ids. It returns a client-facing message when invalid. A
+// parameter counts as given even when empty, so `owner=` is refused instead of
+// silently widening to nothing, and no parameter at all is never scope=all.
+func parseScopeSpec(c *fiber.Ctx, req *dto.ScopedEventsRequest, callerID uuid.UUID) (*service.ScopeSpec, string) {
+	args := c.Context().QueryArgs()
+	given := 0
+	for _, name := range []string{"owner", "scope", "group_id", "trigger_ids"} {
+		if args.Has(name) {
+			given++
+		}
+	}
+	if given != 1 {
+		return nil, "exactly one of owner, scope, group_id and trigger_ids is required"
+	}
+
+	switch {
+	case args.Has("owner"):
+		owner, err := service.ParseOwnerFilter(req.Owner, callerID)
+		if err != nil || owner == nil {
+			return nil, "invalid owner (personal or tenant:<id>)"
+		}
+		return &service.ScopeSpec{Owner: owner}, ""
+	case args.Has("scope"):
+		if req.Scope != "all" {
+			return nil, "invalid scope (all)"
+		}
+		return &service.ScopeSpec{All: true}, ""
+	case args.Has("group_id"):
+		id, err := uuid.Parse(req.GroupID)
+		if err != nil {
+			return nil, "invalid group_id"
+		}
+		return &service.ScopeSpec{GroupID: &id}, ""
+	default:
+		parts := strings.Split(req.TriggerIDs, ",")
+		if len(parts) > service.MaxScopeTriggerIDs {
+			return nil, fmt.Sprintf("trigger_ids holds at most %d ids", service.MaxScopeTriggerIDs)
+		}
+		ids := make([]uuid.UUID, 0, len(parts))
+		for _, p := range parts {
+			id, err := uuid.Parse(strings.TrimSpace(p))
+			if err != nil {
+				return nil, "invalid trigger_ids (comma separated UUIDs)"
+			}
+			ids = append(ids, id)
+		}
+		return &service.ScopeSpec{TriggerIDs: ids}, ""
+	}
+}
+
 // GetEventsPublic handles GET /api/v1/public/triggers/:id/events
 // @Summary      Lister les événements publics
 // @Description  Retourne une liste paginée d'événements pour un trigger public (sans authentification)
@@ -1173,7 +1350,7 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 // @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
 // @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
 // @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
-// @Param        cursor  query     string                    false  "Curseur pour pagination (timestamp RFC3339)"
+// @Param        cursor  query     string                    false  "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)"
 // @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
 // @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
 // @Failure      404     {object}  dto.ErrorResponse         "Trigger non trouvé ou non public"
@@ -1235,20 +1412,16 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 	}
 
 	// Parse cursor if provided
-	var cursor *time.Time
+	var cursor *domain.EventCursor
 	if req.Cursor != "" {
-		t, err := time.Parse(time.RFC3339Nano, req.Cursor)
+		parsed, err := domain.ParseEventCursor(req.Cursor)
 		if err != nil {
-			// Try RFC3339 without nanoseconds
-			t, err = time.Parse(time.RFC3339, req.Cursor)
-			if err != nil {
-				return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-					Error:   "invalid_request",
-					Message: "invalid cursor format (use RFC3339)",
-				})
-			}
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid cursor format (pass back next_cursor as received)",
+			})
 		}
-		cursor = &t
+		cursor = parsed
 	}
 
 	// Get events using public method

@@ -223,10 +223,11 @@ type EventResponse struct {
 
 // EventsListResponse represents a paginated list of events
 type EventsListResponse struct {
-	TriggerID  uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	Events     []EventResponse `json:"events"`
-	NextCursor *string         `json:"next_cursor,omitempty" example:"2024-01-15T10:29:00Z"`
-	HasMore    bool            `json:"has_more" example:"true"`
+	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Events    []EventResponse `json:"events"`
+	// NextCursor is opaque: pass it back as the cursor query parameter.
+	NextCursor *string `json:"next_cursor,omitempty" example:"2024-01-15T10:29:00Z|48213"`
+	HasMore    bool    `json:"has_more" example:"true"`
 }
 
 // NewEventsListResponse creates an events list response from port result
@@ -242,7 +243,7 @@ func NewEventsListResponse(result *port.EventsResult) *EventsListResponse {
 
 	var nextCursor *string
 	if result.NextCursor != nil {
-		cursor := result.NextCursor.Format(time.RFC3339Nano)
+		cursor := result.NextCursor.String()
 		nextCursor = &cursor
 	}
 
@@ -251,6 +252,51 @@ func NewEventsListResponse(result *port.EventsResult) *EventsListResponse {
 		Events:     events,
 		NextCursor: nextCursor,
 		HasMore:    result.HasMore,
+	}
+}
+
+// ScopedEventsListResponse is one page of the events of a scope of triggers.
+type ScopedEventsListResponse struct {
+	// Events carry their trigger_id, in global (time, id) order.
+	Events []EventResponse `json:"events"`
+	// NextCursor is opaque: pass it back as the cursor query parameter.
+	NextCursor *string `json:"next_cursor,omitempty" example:"2024-01-15T10:29:00Z|48213"`
+	HasMore    bool    `json:"has_more" example:"true"`
+	// SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the
+	// caller may not read (the two cases are not told apart). Empty for the other scopes.
+	SkippedTriggerIDs []uuid.UUID `json:"skipped_trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000"`
+	// Truncated is true when the scope holds more readable triggers than the cap
+	// (10000 for scope=all, 500 otherwise): only the oldest ones are read.
+	Truncated bool `json:"truncated" example:"false"`
+}
+
+// NewScopedEventsListResponse creates a scoped events response from a page of events
+func NewScopedEventsListResponse(result *port.EventsResult, skipped []uuid.UUID, truncated bool) *ScopedEventsListResponse {
+	events := make([]EventResponse, len(result.Events))
+	for i, e := range result.Events {
+		events[i] = EventResponse{
+			Time:      e.Time,
+			TriggerID: e.TriggerID,
+			Metadata:  e.Metadata,
+		}
+	}
+
+	var nextCursor *string
+	if result.NextCursor != nil {
+		cursor := result.NextCursor.String()
+		nextCursor = &cursor
+	}
+
+	if skipped == nil {
+		skipped = []uuid.UUID{}
+	}
+
+	return &ScopedEventsListResponse{
+		Events:            events,
+		NextCursor:        nextCursor,
+		HasMore:           result.HasMore,
+		SkippedTriggerIDs: skipped,
+		Truncated:         truncated,
 	}
 }
 

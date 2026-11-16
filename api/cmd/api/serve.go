@@ -102,6 +102,13 @@ func runServe(cmd *cobra.Command, args []string) error {
 		)
 	}
 
+	// The events pagination reads events.id, which is only NOT NULL and indexed
+	// once the whole BEC-202 migration chain ran. Refuse to serve before that
+	// (deployment order: docs/features/events-id-cursor.md).
+	if err := postgres.NewEventRepository(db).CheckEventIDsReady(ctx); err != nil {
+		return fmt.Errorf("events schema check failed (run `becounted migrate up`, after `migrate backfill-event-ids` on an existing database): %w", err)
+	}
+
 	// Initialize Redis connection
 	redisClient, err := redisAdapter.New(ctx, cfg.Redis)
 	if err != nil {
@@ -174,6 +181,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Wire authorization service to event, permission, and API key services
 	eventService.WithAuthorizationService(authorizationService)
+	eventService.WithScopeResolver(service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo))
 	permissionService.WithAuthorizationService(authorizationService)
 	apiKeyService.WithAuthorizationService(authorizationService)
 

@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -40,6 +41,14 @@ func (db *DB) getMigrate() (*migrate.Migrate, error) {
 
 // MigrateUp applies all pending database migrations
 func (db *DB) MigrateUp() error {
+	latest, err := LatestMigrationVersion()
+	if err != nil {
+		return err
+	}
+	if err := db.requireEventIDBackfill(latest); err != nil {
+		return err
+	}
+
 	m, err := db.getMigrate()
 	if err != nil {
 		return err
@@ -83,6 +92,27 @@ func (db *DB) MigrateStatus() (version uint, dirty bool, err error) {
 	return version, dirty, err
 }
 
+// MigrateTo migrates up or down to exactly the given version. Used to stop a
+// rollout between two migrations that must not run back to back (BEC-202:
+// events.id column, then the backfill, then NOT NULL).
+func (db *DB) MigrateTo(version uint) error {
+	if err := db.requireEventIDBackfill(version); err != nil {
+		return err
+	}
+
+	m, err := db.getMigrate()
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+
+	if err := m.Migrate(version); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("migration to %d failed: %w", version, err)
+	}
+
+	return nil
+}
+
 // MigrateForce sets the migration version without running migrations
 // Use this to fix a dirty database state
 func (db *DB) MigrateForce(version int) error {
@@ -96,5 +126,51 @@ func (db *DB) MigrateForce(version int) error {
 		return fmt.Errorf("migration force failed: %w", err)
 	}
 
+	return nil
+}
+
+// eventIDNotNullMigration is the migration that makes events.id NOT NULL.
+const eventIDNotNullMigration uint = 36
+
+// requireEventIDBackfill refuses to cross migration 36 while events rows
+// without an id exist. The migration would fail anyway, but golang-migrate then
+// leaves the database dirty; checking first keeps the schema clean and tells the
+// operator what to run. An empty events table (fresh install, tests) passes.
+func (db *DB) requireEventIDBackfill(target uint) error {
+	if target < eventIDNotNullMigration {
+		return nil
+	}
+	applied, dirty, err := db.MigrateStatus()
+	if err != nil {
+		return err
+	}
+	if dirty || applied >= eventIDNotNullMigration {
+		return nil
+	}
+
+	ctx := context.Background()
+	var hasTable, hasID bool
+	err = db.Pool.QueryRow(ctx, `
+		SELECT to_regclass('events') IS NOT NULL,
+		       EXISTS (SELECT 1 FROM pg_attribute
+		               WHERE attrelid = to_regclass('events') AND attname = 'id' AND NOT attisdropped)`).Scan(&hasTable, &hasID)
+	if err != nil {
+		return fmt.Errorf("failed to inspect events.id: %w", err)
+	}
+	if !hasTable {
+		return nil
+	}
+	query := `SELECT count(*) FROM events`
+	if hasID {
+		query += ` WHERE id IS NULL`
+	}
+
+	var pending int64
+	if err := db.Pool.QueryRow(ctx, query).Scan(&pending); err != nil {
+		return fmt.Errorf("failed to count events without id: %w", err)
+	}
+	if pending > 0 {
+		return fmt.Errorf("%d event row(s) have no id: run `becounted migrate up --to 35`, then `becounted migrate backfill-event-ids`, then `becounted migrate up`", pending)
+	}
 	return nil
 }

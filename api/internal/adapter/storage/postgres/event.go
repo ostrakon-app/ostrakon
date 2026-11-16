@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,6 +16,9 @@ import (
 
 type EventRepository struct {
 	db *DB
+	// idsReady caches a successful CheckEventIDsReady: the schema only moves
+	// forward while a binary runs, so a pass never needs to be repeated.
+	idsReady atomic.Bool
 }
 
 func NewEventRepository(db *DB) *EventRepository {
@@ -136,8 +140,14 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 	}, nil
 }
 
-// GetEvents returns a paginated list of events for a trigger
+// GetEvents returns a keyset-paginated list of events for one or several
+// triggers, ordered by (time, id). It refuses to run before the events.id
+// migrations are complete (see CheckEventIDsReady).
 func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery) (*port.EventsResult, error) {
+	if err := r.ensureEventIDsReady(ctx); err != nil {
+		return nil, err
+	}
+
 	// Parse time range
 	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
@@ -152,17 +162,14 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 	// Fetch one extra to detect hasMore
 	fetchLimit := limit + 1
 
-	baseQuery, args, err := buildEventsSelect(query, from, to)
-	if err != nil {
-		return nil, err
-	}
-
-	// Add sorting and limit
 	sortOrder := "DESC"
 	if query.SortOrder == "asc" {
 		sortOrder = "ASC"
 	}
-	baseQuery += fmt.Sprintf(" ORDER BY time %s LIMIT %d", sortOrder, fetchLimit)
+	baseQuery, args, err := buildEventsPage(query, from, to, sortOrder, fetchLimit)
+	if err != nil {
+		return nil, err
+	}
 
 	rows, err := r.db.Pool.Query(ctx, baseQuery, args...)
 	if err != nil {
@@ -173,7 +180,7 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 	events := make([]*domain.Event, 0, limit)
 	for rows.Next() {
 		var e domain.Event
-		if err := rows.Scan(&e.Time, &e.TriggerID, &e.Metadata, &e.ExpiresAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Time, &e.TriggerID, &e.Metadata, &e.ExpiresAt); err != nil {
 			return nil, fmt.Errorf("failed to scan event: %w", err)
 		}
 		events = append(events, &e)
@@ -190,10 +197,10 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 	}
 
 	// Calculate next cursor
-	var nextCursor *time.Time
+	var nextCursor *domain.EventCursor
 	if hasMore && len(events) > 0 {
 		lastEvent := events[len(events)-1]
-		nextCursor = &lastEvent.Time
+		nextCursor = &domain.EventCursor{Time: lastEvent.Time, ID: &lastEvent.ID}
 	}
 
 	return &port.EventsResult{
@@ -207,29 +214,105 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 // exportStatementTimeout caps one export query on the database side.
 const exportStatementTimeout = 5 * time.Minute
 
+// lateralMaxTriggers is the largest trigger set GetEvents serves with one index
+// probe per trigger (LATERAL) and a merge. Measured on 1M events with a 30 day
+// window (BEC202 bench, TestEventMultiTriggerBench): for 3 and 10 rare triggers
+// the probes take 0.9 and 1.7 ms against 23 and 8 ms for `trigger_id = ANY`,
+// but from 30 triggers up ANY wins (1.8 ms against 6 ms at 30, 1 ms against
+// 33 ms at 500, 2 ms against 520 ms at 10000, where every probe returns up to
+// LIMIT rows to merge). The threshold sits between the two measured points.
+const lateralMaxTriggers = 16
+
+// eventTriggerIDs returns the triggers an events query covers.
+func eventTriggerIDs(query port.EventsQuery) []uuid.UUID {
+	if len(query.TriggerIDs) == 0 {
+		return []uuid.UUID{query.TriggerID}
+	}
+	return query.TriggerIDs
+}
+
+// buildEventsPage builds the page query of GetEvents: the select of
+// buildEventsSelect, ordered by (time, id), at most fetchLimit rows. A small set
+// of several triggers is read with one index probe per trigger, merged globally.
+func buildEventsPage(query port.EventsQuery, from, to time.Time, dir string, fetchLimit int) (string, []interface{}, error) {
+	ids := eventTriggerIDs(query)
+	if len(ids) < 2 || len(ids) > lateralMaxTriggers {
+		sql, args, err := buildEventsSelect(query, from, to, true)
+		if err != nil {
+			return "", nil, err
+		}
+		return fmt.Sprintf("%s ORDER BY time %s, id %s LIMIT %d", sql, dir, dir, fetchLimit), args, nil
+	}
+
+	inner, args, err := buildEventsSelectFor(query, from, to, true, "trigger_id = t.tid", ids)
+	if err != nil {
+		return "", nil, err
+	}
+	return fmt.Sprintf(`SELECT e.id, e.time, e.trigger_id, e.metadata, e.expires_at
+		FROM unnest($1::uuid[]) AS t(tid), LATERAL (%s ORDER BY time %s, id %s LIMIT %d) e
+		ORDER BY e.time %s, e.id %s LIMIT %d`,
+		inner, dir, dir, fetchLimit, dir, dir, fetchLimit), args, nil
+}
+
 // buildEventsSelect builds the events SELECT with the range, cursor and
 // metadata filter conditions, without ORDER BY or LIMIT. Shared by GetEvents
-// and ExportEvents so both apply the exact same filtering.
-func buildEventsSelect(query port.EventsQuery, from, to time.Time) (string, []interface{}, error) {
-	baseQuery := `
-		SELECT time, trigger_id, metadata, expires_at
+// and ExportEvents so both apply the exact same filtering. withID adds the id
+// column first in the select list (GetEvents only: export never reads id).
+func buildEventsSelect(query port.EventsQuery, from, to time.Time, withID bool) (string, []interface{}, error) {
+	triggerIDs := eventTriggerIDs(query)
+	// One trigger keeps the scalar equality: the planner serves it from the
+	// (trigger_id, time DESC, id DESC) index, whereas `= ANY(array)` is filtered
+	// over the time index, which degrades on a sparse trigger of a busy table.
+	triggerCond := "trigger_id = ANY($1)"
+	var triggerArg interface{} = triggerIDs
+	if len(triggerIDs) == 1 {
+		triggerCond = "trigger_id = $1"
+		triggerArg = triggerIDs[0]
+	}
+	return buildEventsSelectFor(query, from, to, withID, triggerCond, triggerArg)
+}
+
+// buildEventsSelectFor is buildEventsSelect with the trigger condition and its
+// $1 argument chosen by the caller.
+func buildEventsSelectFor(query port.EventsQuery, from, to time.Time, withID bool, triggerCond string, triggerArg interface{}) (string, []interface{}, error) {
+	columns := "time, trigger_id, metadata, expires_at"
+	if withID {
+		columns = "id, " + columns
+	}
+	baseQuery := fmt.Sprintf(`
+		SELECT %s
 		FROM events
-		WHERE trigger_id = $1
+		WHERE %s
 		  AND time >= $2
 		  AND time <= $3
-	`
-	args := []interface{}{query.TriggerID, from, to}
+	`, columns, triggerCond)
+	args := []interface{}{triggerArg, from, to}
 	argIndex := 4
 
-	// Add cursor condition
-	if query.Cursor != nil {
-		if query.SortOrder == "asc" {
+	// Add cursor condition. With an id the position is the (time, id) pair; the
+	// explicit time bound lets the planner exclude chunks, which the row
+	// comparison alone does not. Without an id (legacy time-only cursor) the
+	// old strict time comparison applies.
+	if c := query.Cursor; c != nil {
+		asc := query.SortOrder == "asc"
+		switch {
+		case c.ID == nil && asc:
 			baseQuery += fmt.Sprintf(" AND time > $%d", argIndex)
-		} else {
+			args = append(args, c.Time)
+			argIndex++
+		case c.ID == nil:
 			baseQuery += fmt.Sprintf(" AND time < $%d", argIndex)
+			args = append(args, c.Time)
+			argIndex++
+		case asc:
+			baseQuery += fmt.Sprintf(" AND time >= $%d AND (time, id) > ($%d, $%d)", argIndex, argIndex, argIndex+1)
+			args = append(args, c.Time, *c.ID)
+			argIndex += 2
+		default:
+			baseQuery += fmt.Sprintf(" AND time <= $%d AND (time, id) < ($%d, $%d)", argIndex, argIndex, argIndex+1)
+			args = append(args, c.Time, *c.ID)
+			argIndex += 2
 		}
-		args = append(args, *query.Cursor)
-		argIndex++
 	}
 
 	// Add metadata filter
@@ -256,7 +339,7 @@ func (r *EventRepository) ExportEvents(ctx context.Context, query port.EventsQue
 
 	query.Cursor = nil
 	query.SortOrder = "asc"
-	sql, args, err := buildEventsSelect(query, from, to)
+	sql, args, err := buildEventsSelect(query, from, to, false)
 	if err != nil {
 		return err
 	}

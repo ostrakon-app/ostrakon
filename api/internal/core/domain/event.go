@@ -2,12 +2,24 @@ package domain
 
 import (
 	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
+// ErrEventIDsNotReady is returned by the events repository when the database
+// schema has not reached the migration that makes events.id NOT NULL and
+// indexed. Reading id before that point could return NULL ids.
+var ErrEventIDsNotReady = errors.New("events.id schema not ready: apply the events id migrations and backfill first")
+
 type Event struct {
+	// ID breaks ties between events sharing a timestamp. Assigned by the
+	// database (events_id_seq); never exposed by the API, only used to build
+	// the pagination cursor.
+	ID              int64           `json:"-"`
 	Time            time.Time       `json:"time"`
 	TriggerID       uuid.UUID       `json:"trigger_id"`
 	Metadata        json.RawMessage `json:"metadata"`
@@ -111,4 +123,42 @@ func MergeMetadata(defaults DefaultMetadata, userMetadata json.RawMessage) (json
 	}
 
 	return json.Marshal(result)
+}
+
+// EventCursor is the keyset position of an events page. (Time, ID) is used
+// because time alone is not unique and would drop events sharing a timestamp.
+// A nil ID is the legacy time-only cursor, accepted for one version: it
+// reproduces the old strict time comparison.
+type EventCursor struct {
+	Time time.Time
+	ID   *int64
+}
+
+// ParseEventCursor decodes the opaque "<RFC3339Nano>|<id>" cursor produced by
+// next_cursor, or the deprecated bare RFC3339 timestamp.
+func ParseEventCursor(raw string) (*EventCursor, error) {
+	timePart, idPart, hasID := strings.Cut(raw, "|")
+
+	t, err := time.Parse(time.RFC3339Nano, timePart)
+	if err != nil {
+		return nil, errors.New("malformed cursor")
+	}
+	if !hasID {
+		return &EventCursor{Time: t}, nil
+	}
+
+	id, err := strconv.ParseInt(idPart, 10, 64)
+	if err != nil || id <= 0 {
+		return nil, errors.New("malformed cursor")
+	}
+	return &EventCursor{Time: t, ID: &id}, nil
+}
+
+// String encodes the cursor as sent to clients.
+func (c EventCursor) String() string {
+	s := c.Time.UTC().Format(time.RFC3339Nano)
+	if c.ID != nil {
+		s += "|" + strconv.FormatInt(*c.ID, 10)
+	}
+	return s
 }

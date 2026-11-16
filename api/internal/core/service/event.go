@@ -33,6 +33,10 @@ var (
 	ErrExportRangeTooLarge = errors.New("export range exceeds 31 days")
 	// ErrTooManyExports rejects a CSV export when the account already runs MaxConcurrentExports.
 	ErrTooManyExports = errors.New("too many concurrent exports")
+	// ErrTooManyScopedEvents rejects a multi-trigger listing when the account already runs MaxConcurrentScopedEvents.
+	ErrTooManyScopedEvents = errors.New("too many concurrent event listings")
+	// ErrScopedEventsTimeout reports a multi-trigger listing that exceeded ScopedEventsTimeout.
+	ErrScopedEventsTimeout = errors.New("event listing timed out")
 )
 
 // MaxBatchSize is the global maximum batch size
@@ -59,7 +63,9 @@ type EventService struct {
 	quotaRepo         port.PublicEventQuotaRepository
 	triggerAccessRepo port.TriggerAccessRepository
 	authzService      *AuthorizationService
+	scopeResolver     *ScopeResolver
 	exports           exportLimiter
+	scopedListings    exportLimiter
 }
 
 // NewEventService creates a new event service
@@ -419,7 +425,7 @@ func (s *EventService) GetGeoPublic(ctx context.Context, triggerID uuid.UUID, fr
 }
 
 // GetEvents returns a paginated list of events for a trigger (authenticated)
-func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *time.Time) (*port.EventsResult, error) {
+func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*port.EventsResult, error) {
 	// Verify trigger exists
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
 	if err != nil {
@@ -455,7 +461,7 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 }
 
 // GetEventsPublic returns a paginated list of events for a public trigger
-func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *time.Time) (*port.EventsResult, error) {
+func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*port.EventsResult, error) {
 	if err := validatePublicFilter(filter); err != nil {
 		return nil, err
 	}
@@ -826,12 +832,16 @@ type exportLimiter struct {
 }
 
 func (l *exportLimiter) acquire(accountID uuid.UUID) bool {
+	return l.acquireUpTo(accountID, MaxConcurrentExports)
+}
+
+func (l *exportLimiter) acquireUpTo(accountID uuid.UUID, max int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.active == nil {
 		l.active = make(map[uuid.UUID]int)
 	}
-	if l.active[accountID] >= MaxConcurrentExports {
+	if l.active[accountID] >= max {
 		return false
 	}
 	l.active[accountID]++
@@ -1020,4 +1030,106 @@ func validFacetField(field string) bool {
 		}
 	}
 	return true
+}
+
+// Bounds of the multi-trigger event listing (GET /events).
+const (
+	// DefaultScopedEventsLimit and MaxScopedEventsLimit bound one page.
+	DefaultScopedEventsLimit = 100
+	MaxScopedEventsLimit     = 200
+	// MaxScopedEventsLookback is the widest window one call reads: a wider range is
+	// clamped to its last 30 days (like the facets and the geo aggregation), so an
+	// unbounded `from` cannot force a scan of the whole table.
+	MaxScopedEventsLookback = 30 * 24 * time.Hour
+	// ScopedEventsTimeout bounds one call, resolution and query. The context
+	// deadline makes the driver cancel the running statement on the server.
+	ScopedEventsTimeout = 10 * time.Second
+	// MaxConcurrentScopedEvents is the number of listings one account may run at
+	// once (per API instance).
+	MaxConcurrentScopedEvents = 4
+)
+
+// ScopedEvents is one page of the events of a scope of triggers.
+type ScopedEvents struct {
+	Events     []*domain.Event
+	NextCursor *domain.EventCursor
+	HasMore    bool
+	// SkippedTriggerIDs are the requested trigger_ids that were missing or denied.
+	SkippedTriggerIDs []uuid.UUID
+	// Truncated is true when the scope held more readable triggers than the cap.
+	Truncated bool
+}
+
+// WithScopeResolver sets the resolver GetScopedEvents needs.
+func (s *EventService) WithScopeResolver(resolver *ScopeResolver) *EventService {
+	s.scopeResolver = resolver
+	return s
+}
+
+// GetScopedEvents returns a page of the events of every trigger of a scope the
+// subject may read the data of, in one global (time, id) order. Triggers the
+// subject cannot read are left out (see ScopeResolver). The window is bounded to
+// MaxScopedEventsLookback and the call to ScopedEventsTimeout.
+func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject, spec ScopeSpec, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*ScopedEvents, error) {
+	fromTime, toTime, err := port.ParseTimeRange(from, to)
+	if err != nil || toTime.Before(fromTime) {
+		return nil, ErrInvalidTimeRange
+	}
+	if toTime.Sub(fromTime) > MaxScopedEventsLookback {
+		fromTime = toTime.Add(-MaxScopedEventsLookback)
+	}
+	if limit <= 0 {
+		limit = DefaultScopedEventsLimit
+	}
+	limit = min(limit, MaxScopedEventsLimit)
+
+	if !s.scopedListings.acquireUpTo(subject.AccountID, MaxConcurrentScopedEvents) {
+		return nil, ErrTooManyScopedEvents
+	}
+	defer s.scopedListings.release(subject.AccountID)
+
+	ctx, cancel := context.WithTimeout(ctx, ScopedEventsTimeout)
+	defer cancel()
+
+	resolved, err := s.scopeResolver.Resolve(ctx, subject, spec)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, ErrScopedEventsTimeout
+		}
+		return nil, fmt.Errorf("event.GetScopedEvents: %w", err)
+	}
+
+	result := &ScopedEvents{
+		Events:            []*domain.Event{},
+		SkippedTriggerIDs: resolved.SkippedTriggerIDs,
+		Truncated:         resolved.Truncated,
+	}
+	if len(resolved.Triggers) == 0 {
+		return result, nil
+	}
+
+	triggerIDs := make([]uuid.UUID, len(resolved.Triggers))
+	for i, t := range resolved.Triggers {
+		triggerIDs[i] = t.ID
+	}
+	page, err := s.eventRepo.GetEvents(ctx, port.EventsQuery{
+		TriggerIDs: triggerIDs,
+		// Absolute bounds so the repository queries exactly the window validated here.
+		From:      fromTime.UTC().Format(time.RFC3339Nano),
+		To:        toTime.UTC().Format(time.RFC3339Nano),
+		Filter:    filter,
+		SortOrder: sortOrder,
+		Limit:     limit,
+		Cursor:    cursor,
+	})
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, ErrScopedEventsTimeout
+		}
+		return nil, fmt.Errorf("event.GetScopedEvents: %w", err)
+	}
+	result.Events = page.Events
+	result.NextCursor = page.NextCursor
+	result.HasMore = page.HasMore
+	return result, nil
 }

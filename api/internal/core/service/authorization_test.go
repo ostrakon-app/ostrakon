@@ -68,18 +68,19 @@ func TestAuthorizationService_CanAccessTrigger_Owner(t *testing.T) {
 }
 
 func TestAuthorizationService_CanAccessTrigger_TenantRoles(t *testing.T) {
-	// read/stats: every member can read; stats is not mapped for tenant members
-	// (known inconsistency, out of scope here), so it is not asserted.
+	// Every member reads the data of the tenant's triggers: stats follows read
+	// (BEC-189, it used to be refused to every role).
 	cases := []struct {
 		role   domain.TenantRole
 		read   bool
+		stats  bool
 		hit    bool
 		manage bool
 	}{
-		{domain.TenantRoleOwner, true, true, true},
-		{domain.TenantRoleAdmin, true, true, true},
-		{domain.TenantRoleMember, true, true, true},
-		{domain.TenantRoleViewer, true, false, false},
+		{domain.TenantRoleOwner, true, true, true, true},
+		{domain.TenantRoleAdmin, true, true, true, true},
+		{domain.TenantRoleMember, true, true, true, true},
+		{domain.TenantRoleViewer, true, true, false, false},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.role), func(t *testing.T) {
@@ -90,6 +91,7 @@ func TestAuthorizationService_CanAccessTrigger_TenantRoles(t *testing.T) {
 
 			s := accountSubject(caller)
 			assert.Equal(t, tc.read, f.can(t, s, tr, domain.ActionRead))
+			assert.Equal(t, tc.stats, f.can(t, s, tr, domain.ActionStats))
 			assert.Equal(t, tc.hit, f.can(t, s, tr, domain.ActionHit))
 			assert.Equal(t, tc.manage, f.can(t, s, tr, domain.ActionManage))
 		})
@@ -199,4 +201,59 @@ func TestAuthorizationService_CanAccessTrigger_APIKeyScope(t *testing.T) {
 
 	wildcard := &AuthSubject{Type: "api_key", AccountID: owner, Scopes: []string{"trigger:manage:*"}}
 	assert.True(t, f.can(t, wildcard, other, domain.ActionManage))
+}
+
+// BEC-189: GetEffectivePermissions must say what CanAccessTrigger says for a
+// tenant member, per role.
+func TestAuthorizationService_GetEffectivePermissions_TenantRoles(t *testing.T) {
+	all := []domain.Action{
+		domain.ActionRead, domain.ActionWrite, domain.ActionDelete, domain.ActionHit,
+		domain.ActionStats, domain.ActionShare, domain.ActionManage, domain.ActionTransfer,
+	}
+	cases := []struct {
+		role domain.TenantRole
+		want []domain.Action
+	}{
+		{domain.TenantRoleOwner, all},
+		{domain.TenantRoleAdmin, all},
+		{domain.TenantRoleMember, all},
+		{domain.TenantRoleViewer, []domain.Action{domain.ActionRead, domain.ActionStats}},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.role), func(t *testing.T) {
+			f := newAuthzFixture()
+			tenantID, caller := uuid.New(), uuid.New()
+			tr := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).Build())
+			require.NoError(t, f.members.Create(context.Background(), factory.ValidTenantMember(tenantID, caller, tc.role)))
+
+			got, err := f.authz.GetEffectivePermissions(context.Background(), accountSubject(caller), tr.ID)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tc.want, got)
+
+			// The two entry points agree on every action.
+			for _, action := range all {
+				assert.Equal(t, containsAction(got, action), f.can(t, accountSubject(caller), tr, action), action)
+			}
+		})
+	}
+
+	t.Run("viewer with a read grant gets no duplicate", func(t *testing.T) {
+		f := newAuthzFixture()
+		tenantID, caller := uuid.New(), uuid.New()
+		tr := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).Build())
+		require.NoError(t, f.members.Create(context.Background(), factory.ValidTenantMember(tenantID, caller, domain.TenantRoleViewer)))
+		require.NoError(t, f.access.Grant(context.Background(), factory.ValidTriggerAccess(tr.ID, caller, uuid.New(), []string{domain.PermissionRead})))
+
+		got, err := f.authz.GetEffectivePermissions(context.Background(), accountSubject(caller), tr.ID)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []domain.Action{domain.ActionRead, domain.ActionStats}, got)
+	})
+
+	t.Run("non-member", func(t *testing.T) {
+		f := newAuthzFixture()
+		tr := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(uuid.New(), uuid.New()).Build())
+		got, err := f.authz.GetEffectivePermissions(context.Background(), accountSubject(uuid.New()), tr.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
 }

@@ -600,6 +600,135 @@ const docTemplate = `{
                 }
             }
         },
+        "/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Lister les événements d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max d'événements (défaut: 100, max: 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page d'événements",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedEventsListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de listings simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/events/stream": {
             "get": {
                 "security": [
@@ -2367,7 +2496,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Curseur pour pagination (timestamp RFC3339)",
+                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)",
                         "name": "cursor",
                         "in": "query"
                     }
@@ -4273,7 +4402,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Curseur pour pagination (timestamp RFC3339)",
+                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)",
                         "name": "cursor",
                         "in": "query"
                     }
@@ -5766,8 +5895,9 @@ const docTemplate = `{
                     "example": true
                 },
                 "next_cursor": {
+                    "description": "NextCursor is opaque: pass it back as the cursor query parameter.",
                     "type": "string",
-                    "example": "2024-01-15T10:29:00Z"
+                    "example": "2024-01-15T10:29:00Z|48213"
                 },
                 "trigger_id": {
                     "type": "string",
@@ -6381,6 +6511,42 @@ const docTemplate = `{
                 "osp": {
                     "type": "string",
                     "example": "9x8y7z6w5v4u3t2s"
+                }
+            }
+        },
+        "dto.ScopedEventsListResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "description": "Events carry their trigger_id, in global (time, id) order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.EventResponse"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "next_cursor": {
+                    "description": "NextCursor is opaque: pass it back as the cursor query parameter.",
+                    "type": "string",
+                    "example": "2024-01-15T10:29:00Z|48213"
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },

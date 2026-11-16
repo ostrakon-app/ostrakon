@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -23,6 +24,15 @@ var migrateUpCmd = &cobra.Command{
 	Short: "Apply all pending migrations",
 	Long:  `Apply all pending database migrations to bring the schema up to date.`,
 	RunE:  runMigrateUp,
+}
+
+var migrateBackfillEventIDsCmd = &cobra.Command{
+	Use:   "backfill-event-ids",
+	Short: "Assign ids to existing events (BEC-202 step b)",
+	Long: `Assign an id to every live event that has none, one day per transaction,
+then verify no NULL id remains and vacuum. Run it after migration 35 and before
+migration 36. Idempotent and resumable. Expired events are deleted, not backfilled.`,
+	RunE: runMigrateBackfillEventIDs,
 }
 
 var migrateDownCmd = &cobra.Command{
@@ -47,8 +57,14 @@ var migrateForceCmd = &cobra.Command{
 	RunE:  runMigrateForce,
 }
 
+// migrateUpTo stops `migrate up` at a version (0 = latest).
+var migrateUpTo uint
+
 func init() {
+	migrateUpCmd.Flags().UintVar(&migrateUpTo, "to", 0, "migrate up to this version only (default: latest)")
+
 	rootCmd.AddCommand(migrateCmd)
+	migrateCmd.AddCommand(migrateBackfillEventIDsCmd)
 	migrateCmd.AddCommand(migrateUpCmd)
 	migrateCmd.AddCommand(migrateDownCmd)
 	migrateCmd.AddCommand(migrateStatusCmd)
@@ -79,7 +95,11 @@ func runMigrateUp(cmd *cobra.Command, args []string) error {
 
 	slog.Info("applying migrations...")
 
-	if err := db.MigrateUp(); err != nil {
+	if migrateUpTo > 0 {
+		if err := db.MigrateTo(migrateUpTo); err != nil {
+			return fmt.Errorf("migration failed: %w", err)
+		}
+	} else if err := db.MigrateUp(); err != nil {
 		return fmt.Errorf("migration failed: %w", err)
 	}
 
@@ -89,6 +109,28 @@ func runMigrateUp(cmd *cobra.Command, args []string) error {
 	}
 
 	slog.Info("migrations applied successfully", "version", version, "dirty", dirty)
+	return nil
+}
+
+func runMigrateBackfillEventIDs(cmd *cobra.Command, args []string) error {
+	db, err := getDB()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	slog.Info("backfilling events.id...")
+
+	err = db.BackfillEventIDs(cmd.Context(), func(day time.Time, assigned, purged int64) {
+		if assigned > 0 || purged > 0 {
+			slog.Info("day processed", "day", day.Format(time.DateOnly), "assigned", assigned, "purged_expired", purged)
+		}
+	})
+	if err != nil {
+		return fmt.Errorf("backfill failed: %w", err)
+	}
+
+	slog.Info("events.id backfill complete; apply the remaining migrations with `migrate up`")
 	return nil
 }
 

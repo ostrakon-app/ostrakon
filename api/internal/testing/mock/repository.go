@@ -457,6 +457,7 @@ type MockTriggerRepository struct {
 	DeleteErr                      error
 	GetByOwnerErr                  error
 	GetByOwnerAndGroupErr          error
+	GetByAccessSetErr              error
 	GetPublicByIDErr               error
 	ListPublicErr                  error
 	ListPublicFilteredErr          error
@@ -640,6 +641,28 @@ func (m *MockTriggerRepository) GetByOwner(ctx context.Context, ownerType string
 	result := make([]*domain.Trigger, 0)
 	for _, trigger := range m.triggers {
 		if string(trigger.OwnerType) == ownerType && trigger.OwnerID == ownerID {
+			result = append(result, trigger)
+		}
+	}
+	return result, nil
+}
+
+func (m *MockTriggerRepository) GetByAccessSet(ctx context.Context, accountID uuid.UUID, tenantIDs []uuid.UUID, ids []uuid.UUID) ([]*domain.Trigger, error) {
+	if m.GetByAccessSetErr != nil {
+		return nil, m.GetByAccessSetErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	result := make([]*domain.Trigger, 0)
+	for _, trigger := range m.triggers {
+		match := trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID
+		for _, id := range tenantIDs {
+			match = match || (trigger.OwnerType == domain.OwnerTypeTenant && trigger.OwnerID == id)
+		}
+		for _, id := range ids {
+			match = match || trigger.ID == id
+		}
+		if match {
 			result = append(result, trigger)
 		}
 	}

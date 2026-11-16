@@ -270,6 +270,12 @@ func (r *Router) setupRoutes() {
 	triggers.Get("/:id/metadata/facets", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetMetadataFacets)
 	triggers.Get("/:id/geo", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetGeo)
 
+	// Events of a scope of triggers (owner, all, group or explicit ids). Authenticated
+	// only: the stats scope is checked per trigger by the ScopeResolver, not by a
+	// route-level RequireScope. Registered outside the SSE block so it never depends
+	// on the stream being enabled.
+	v1.Get("/events", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.eventHandler.ListEvents)
+
 	// SSE routes (JWT or API Key auth with scopes)
 	if r.sseHandler != nil {
 		events := v1.Group("/events", r.authMiddleware.Required())

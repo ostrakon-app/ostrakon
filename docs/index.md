@@ -28,6 +28,8 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 
 ## Features
 
+- [Events id and cursor](./features/events-id-cursor.md) — `(time, id)` pagination cursor and its migration rollout
+
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)
 - [Dashboard](./features/dashboard.md)

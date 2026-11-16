@@ -148,6 +148,9 @@ type TriggerRepository interface {
 	// Owner methods (for account or tenant owned triggers)
 	GetByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) ([]*domain.Trigger, error)
 	GetByOwnerAndGroup(ctx context.Context, ownerType string, ownerID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error)
+	// GetByAccessSet returns, in one query, the triggers owned by the account, owned by
+	// one of the tenants, or listed in ids, ordered by (created_at, id).
+	GetByAccessSet(ctx context.Context, accountID uuid.UUID, tenantIDs []uuid.UUID, ids []uuid.UUID) ([]*domain.Trigger, error)
 	// Public trigger methods
 	GetPublicByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error)
 	ListPublic(ctx context.Context, limit, offset int) ([]*domain.Trigger, error)
@@ -249,20 +252,23 @@ type StatsBucket struct {
 // EventsQuery represents parameters for listing events
 type EventsQuery struct {
 	TriggerID uuid.UUID
-	From      string                 // ISO date or relative (now-1h)
-	To        string                 // ISO date or relative (now)
-	Filter    map[string]interface{} // JSONB filter
-	SortOrder string                 // "asc" or "desc" (default: "desc")
-	Limit     int                    // Max events (default: 100, max: 1000)
-	Cursor    *time.Time             // Cursor-based pagination
+	// TriggerIDs, when non-empty, takes precedence over TriggerID and lists
+	// events of several triggers in one (time, id) ordered stream.
+	TriggerIDs []uuid.UUID
+	From       string                 // ISO date or relative (now-1h)
+	To         string                 // ISO date or relative (now)
+	Filter     map[string]interface{} // JSONB filter
+	SortOrder  string                 // "asc" or "desc" (default: "desc")
+	Limit      int                    // Max events (default: 100, max: 1000)
+	Cursor     *domain.EventCursor    // Keyset pagination position (time, id)
 }
 
 // EventsResult represents a paginated list of events
 type EventsResult struct {
-	TriggerID  uuid.UUID       `json:"trigger_id"`
-	Events     []*domain.Event `json:"events"`
-	NextCursor *time.Time      `json:"next_cursor,omitempty"`
-	HasMore    bool            `json:"has_more"`
+	TriggerID  uuid.UUID           `json:"trigger_id"`
+	Events     []*domain.Event     `json:"events"`
+	NextCursor *domain.EventCursor `json:"next_cursor,omitempty"`
+	HasMore    bool                `json:"has_more"`
 }
 
 // GeoQuery represents parameters for geo aggregation

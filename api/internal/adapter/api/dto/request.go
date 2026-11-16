@@ -92,7 +92,22 @@ type EventsRequest struct {
 	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
 	Sort   string `query:"sort" example:"desc" enums:"asc,desc"`
 	Limit  int    `query:"limit" example:"100"`
-	Cursor string `query:"cursor" example:"2024-01-15T10:30:00Z"` // RFC3339 timestamp
+	Cursor string `query:"cursor" example:"2024-01-15T10:30:00Z|48213"` // opaque next_cursor value; a bare RFC3339 timestamp is deprecated
+}
+
+// ScopedEventsRequest represents the query parameters of GET /events. Exactly one
+// of owner, scope, group_id and trigger_ids selects the triggers.
+type ScopedEventsRequest struct {
+	Owner      string `query:"owner" example:"tenant:550e8400-e29b-41d4-a716-446655440000"` // "personal" or "tenant:<id>"
+	Scope      string `query:"scope" example:"all" enums:"all"`
+	GroupID    string `query:"group_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerIDs string `query:"trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000,6ba7b810-9dad-11d1-80b4-00c04fd430c8"` // comma separated, at most 50
+	From       string `query:"from" example:"now-1h"`
+	To         string `query:"to" example:"now"`
+	Filter     string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
+	Sort       string `query:"sort" example:"desc" enums:"asc,desc"`
+	Limit      int    `query:"limit" example:"100"`
+	Cursor     string `query:"cursor" example:"2024-01-15T10:30:00Z|48213"` // opaque next_cursor value
 }
 
 // GeoRequest represents the geo aggregation query parameters

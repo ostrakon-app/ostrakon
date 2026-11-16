@@ -36,6 +36,11 @@ http://localhost:3000/api/v1
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
 - `GET /api/v1/triggers/:id/events` — List events for a trigger
+  - Query: `from`, `to`, `filter`, `sort` (`asc`/`desc`), `limit` (default 100, max 1000), `cursor`
+  - Pagination is keyset on `(time, id)`: events sharing a timestamp are neither skipped nor repeated. `next_cursor` (present when `has_more`) is opaque (`<RFC3339Nano>|<id>`): pass it back unchanged as `cursor`. The event `id` itself is not exposed.
+  - A bare RFC3339 `cursor` (the former format) is still accepted for one version and behaves as before (strict `time <` / `time >`, so events sharing the cursor instant are skipped). Deprecated: use `next_cursor`.
+  - An event inserted after a page was served, with a position the cursor already passed, does not show up in that pagination: restart from the first page to see it.
+  - A malformed cursor returns `400`.
 - `GET /api/v1/triggers/:id/events/export` — Export events as CSV (streamed, `from`/`to`/`filter` as the list, range capped at 31 days, scope `stats`)
 - `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
 - `GET /api/v1/triggers/:id/metadata/facets` — Facets of one metadata field over all the events of the range (scope `stats`, not public)
@@ -89,6 +94,20 @@ http://localhost:3000/api/v1
 - `GET /api/v1/groups/:id/geo` — Get group geo breakdown (countries + cities, `from`/`to`/`filter`)
 
 ### SSE (Server-Sent Events, authenticated)
+- `GET /api/v1/events` — List the events of a scope of several triggers, in one global `(time, id)` order (JWT or API key, no route-level scope: `stats` is checked per trigger)
+  - Scope: exactly one of `owner`, `scope=all`, `group_id`, `trigger_ids`; none or several is `400`. No scope parameter is never `scope=all`, and an empty value (`owner=`) is `400`.
+    - `owner=personal` or `owner=tenant:<id>`: the triggers owned by that workspace, like `GET /triggers?owner=`. Triggers shared with the caller by grant are NOT included (use `scope=all` or `trigger_ids`). A tenant needs membership (any role, a viewer included).
+    - `scope=all`: everything the caller sees: personal, organizations the caller belongs to, triggers shared by grant.
+    - `group_id=<id>`: the triggers of the group (personal group, or group of an organization the caller belongs to).
+    - `trigger_ids=a,b,c`: explicit list, at most 50.
+  - Query: `from` (default `now-1h`), `to`, `filter` (same JSON as `/triggers/:id/events`), `sort`, `limit` (default 100, max 200), `cursor` (same `next_cursor` as the per-trigger endpoint, legacy bare timestamp accepted)
+  - Window: at most 30 days. A `from` older than `to - 30d` is clamped (no error), like facets and geo.
+  - Response: `events` (each with its `trigger_id`), `next_cursor`, `has_more`, `skipped_trigger_ids`, `truncated`
+  - Triggers the caller may not read (`stats`) are left out. With `trigger_ids` they come back in `skipped_trigger_ids`; a nonexistent id and a denied one are not told apart. Other scopes leave it empty. A group, or an `owner=tenant:` workspace, the caller cannot see (missing included) is `404`.
+  - API key: needs `trigger:stats` on each trigger (a key limited to one trigger reads that trigger), and `tenant:read:<id>` for `owner=tenant:<id>` and for each organization trigger inside `scope=all`, `group_id` and `trigger_ids` (without it the trigger is skipped; for `owner`/`group_id` the whole scope is `404`).
+  - Cap, applied after the access filter: 10000 triggers for `scope=all`, 500 for `owner` and `group_id`. Beyond it the response sets `truncated: true` (never a `400`) and covers the oldest triggers by `(created_at, id)`: the set is the same from one call to the next, so pagination stays valid. Triggers created later sort last and are the ones left out.
+  - At most 4 concurrent listings per account and instance (`429`), each bounded to 10 s (`503`). Shares the `stats` rate limit.
+  - Query shape: up to 16 triggers use one index probe per trigger merged globally; more use `trigger_id = ANY` (see `docs/features/events-id-cursor.md`).
 - `GET /api/v1/events/stream` — Stream all events
 - `GET /api/v1/events/stream/:id` — Stream events for specific trigger
 

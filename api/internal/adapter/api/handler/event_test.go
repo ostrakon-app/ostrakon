@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -379,4 +380,60 @@ func TestEventHandler_GetGeoPublic_InvalidTimeRangeReturns400(t *testing.T) {
 		testutil.NewGetRequest("/public/triggers/" + trigger.ID.String() + "/geo?to=garbage"))
 	testutil.AssertStatus(t, http.StatusBadRequest, resp)
 	testutil.AssertErrorResponse(t, resp, "invalid_request")
+}
+
+// --- Events cursor (BEC-202) ---
+
+func TestEventHandler_GetEvents_Cursor(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	account := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), account))
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id/events", eventHandler.GetEvents)
+	path := "/triggers/" + trigger.ID.String() + "/events?cursor="
+
+	t.Run("time and id cursor reaches the repository", func(t *testing.T) {
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest(path + url.QueryEscape("2026-01-15T10:30:00.5Z|48213")))
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		c := testApp.EventRepo.LastEventsQuery.Cursor
+		require.NotNil(t, c)
+		require.NotNil(t, c.ID)
+		assert.Equal(t, int64(48213), *c.ID)
+		assert.Equal(t, 500000000, c.Time.Nanosecond())
+	})
+
+	t.Run("legacy timestamp cursor has no id", func(t *testing.T) {
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest(path + url.QueryEscape("2026-01-15T10:30:00Z")))
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		c := testApp.EventRepo.LastEventsQuery.Cursor
+		require.NotNil(t, c)
+		assert.Nil(t, c.ID)
+	})
+
+	for _, bad := range []string{"garbage", "2026-01-15T10:30:00Z|abc", "2026-01-15T10:30:00Z|"} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			resp := testApp.PerformRequestNoError(testutil.NewGetRequest(path + url.QueryEscape(bad)))
+			testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		})
+	}
+
+	t.Run("next_cursor is time|id", func(t *testing.T) {
+		id := int64(9)
+		testApp.EventRepo.EventsResult = &port.EventsResult{
+			TriggerID:  trigger.ID,
+			Events:     []*domain.Event{factory.NewEventBuilder().WithTriggerID(trigger.ID).Build()},
+			NextCursor: &domain.EventCursor{Time: time.Date(2026, 1, 15, 10, 30, 0, 0, time.UTC), ID: &id},
+			HasMore:    true,
+		}
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/triggers/" + trigger.ID.String() + "/events"))
+		var body dto.EventsListResponse
+		testutil.ParseJSONResponse(t, resp, &body)
+		require.NotNil(t, body.NextCursor)
+		assert.Equal(t, "2026-01-15T10:30:00Z|9", *body.NextCursor)
+	})
 }

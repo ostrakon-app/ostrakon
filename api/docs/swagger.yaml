@@ -371,7 +371,8 @@ definitions:
         example: true
         type: boolean
       next_cursor:
-        example: "2024-01-15T10:29:00Z"
+        description: 'NextCursor is opaque: pass it back as the cursor query parameter.'
+        example: 2024-01-15T10:29:00Z|48213
         type: string
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
@@ -801,6 +802,36 @@ definitions:
       osp:
         example: 9x8y7z6w5v4u3t2s
         type: string
+    type: object
+  dto.ScopedEventsListResponse:
+    properties:
+      events:
+        description: Events carry their trigger_id, in global (time, id) order.
+        items:
+          $ref: '#/definitions/dto.EventResponse'
+        type: array
+      has_more:
+        example: true
+        type: boolean
+      next_cursor:
+        description: 'NextCursor is opaque: pass it back as the cursor query parameter.'
+        example: 2024-01-15T10:29:00Z|48213
+        type: string
+      skipped_trigger_ids:
+        description: |-
+          SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the
+          caller may not read (the two cases are not told apart). Empty for the other scopes.
+        example:
+        - 550e8400-e29b-41d4-a716-446655440000
+        items:
+          type: string
+        type: array
+      truncated:
+        description: |-
+          Truncated is true when the scope holds more readable triggers than the cap
+          (10000 for scope=all, 500 otherwise): only the oldest ones are read.
+        example: false
+        type: boolean
     type: object
   dto.SessionResponse:
     properties:
@@ -1593,6 +1624,102 @@ paths:
       summary: Revoke a session
       tags:
       - Auth
+  /events:
+    get:
+      consumes:
+      - application/json
+      description: 'Retourne une page d''événements de plusieurs triggers, dans un
+        ordre global (time, id). Exactement un paramètre de périmètre: owner (personal
+        ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers
+        partagés par accès), scope=all (personnel, organisations et triggers partagés),
+        group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs:
+        400. Les triggers que l''appelant ne peut pas lire sont ignorés; trigger_ids
+        renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas).
+        Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats
+        sur chaque trigger, et tenant:read:{id} pour les triggers d''une organisation.
+        Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours).
+        Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse
+        porte truncated=true et couvre les triggers les plus anciens, de façon stable
+        d''un appel à l''autre.'
+      parameters:
+      - description: 'Périmètre: personal ou tenant:{id}'
+        in: query
+        name: owner
+        type: string
+      - description: 'Périmètre: all'
+        in: query
+        name: scope
+        type: string
+      - description: 'Périmètre: ID du groupe (UUID)'
+        in: query
+        name: group_id
+        type: string
+      - description: 'Périmètre: IDs de triggers séparés par des virgules (50 max)'
+        in: query
+        name: trigger_ids
+        type: string
+      - description: 'Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now). Supporte temps relatif'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      - description: 'Ordre de tri: asc ou desc (défaut: desc)'
+        in: query
+        name: sort
+        type: string
+      - description: 'Nombre max d''événements (défaut: 100, max: 200)'
+        in: query
+        name: limit
+        type: integer
+      - description: 'Curseur opaque de pagination: valeur next_cursor de la page
+          précédente'
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Page d'événements
+          schema:
+            $ref: '#/definitions/dto.ScopedEventsListResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Owner ou groupe introuvable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Trop de listings simultanés
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Délai dépassé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Lister les événements d'un ensemble de triggers
+      tags:
+      - Events
   /events/stream:
     get:
       description: Établit une connexion SSE pour recevoir tous les événements des
@@ -2740,7 +2867,8 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Curseur pour pagination (timestamp RFC3339)
+      - description: 'Curseur opaque de pagination: valeur next_cursor de la page
+          précédente (un timestamp RFC3339 seul est déprécié)'
         in: query
         name: cursor
         type: string
@@ -3983,7 +4111,8 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Curseur pour pagination (timestamp RFC3339)
+      - description: 'Curseur opaque de pagination: valeur next_cursor de la page
+          précédente (un timestamp RFC3339 seul est déprécié)'
         in: query
         name: cursor
         type: string

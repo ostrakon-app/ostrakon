@@ -128,9 +128,50 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 	trigger *domain.Trigger,
 	action domain.Action,
 ) (bool, error) {
+	lookups := accessLookups{
+		tenantsAvailable: s.tenantMemberRepo != nil,
+		member: func() *domain.TenantMember {
+			member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
+			if err != nil {
+				return nil
+			}
+			return member
+		},
+		grant: func() (*domain.TriggerAccess, bool) {
+			access, err := s.triggerAccessRepo.GetAccess(ctx, trigger.ID, getSubjectType(subject), subject.AccountID)
+			// No access grant found
+			return access, err == nil
+		},
+	}
+	return evalTriggerAccess(subject, trigger, action, lookups), nil
+}
+
+// accessLookups gives evalTriggerAccess the two facts it may need beyond the
+// trigger itself, lazily: the caller's membership of the trigger's tenant and
+// the caller's grant on the trigger. AuthorizationService backs them with
+// repository reads, ScopeResolver with maps loaded once for a whole scope, so
+// both apply the exact same rules.
+type accessLookups struct {
+	// tenantsAvailable is false when no tenant repository is wired.
+	tenantsAvailable bool
+	// member returns the caller's membership of the trigger's tenant, or nil.
+	member func() *domain.TenantMember
+	// grant returns the caller's grant on the trigger (nil when none); false
+	// means the lookup failed and access is denied.
+	grant func() (*domain.TriggerAccess, bool)
+}
+
+// evalTriggerAccess is the one place that decides whether a subject may perform
+// an action on an already loaded trigger.
+func evalTriggerAccess(
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+	lookups accessLookups,
+) bool {
 	// 1. Check public access for public triggers
 	if subject.Type == "public" {
-		return s.checkPublicAccess(trigger, action), nil
+		return checkPublicAccess(trigger, action)
 	}
 
 	// 2. API keys: the scope must match BEFORE any ownership/membership/grant
@@ -138,35 +179,33 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 	if subject.Type == "api_key" {
 		requiredScope := domain.BuildScope(string(domain.ResourceTrigger), string(action), trigger.ID.String())
 		if !domain.MatchScope(subject.Scopes, requiredScope) {
-			return false, nil
+			return false
 		}
 		// Managing an org-owned trigger also needs write access on the tenant.
 		if action == domain.ActionManage && trigger.OwnerType == domain.OwnerTypeTenant {
 			tenantScope := domain.ScopeTenantWrite(trigger.OwnerID.String())
 			if !domain.MatchScope(subject.Scopes, tenantScope) {
-				return false, nil
+				return false
 			}
 		}
 	}
 
 	// 3. Check direct ownership for account-owned triggers
 	if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
-		return true, nil
+		return true
 	}
 
 	// 4. Check tenant membership for tenant-owned triggers
 	if trigger.OwnerType == domain.OwnerTypeTenant {
-		if s.tenantMemberRepo == nil {
+		if !lookups.tenantsAvailable {
 			// SECURITY: Tenant repo not initialized for tenant-owned trigger
 			// This indicates misconfiguration - deny access for safety
-			return false, nil
+			return false
 		}
-		member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
-		if err == nil && member != nil {
-			permissionNeeded := actionToPermission(action)
+		if member := lookups.member(); member != nil {
 			hasPermission := false
-			switch permissionNeeded {
-			case domain.PermissionRead:
+			switch actionToPermission(action) {
+			case domain.PermissionRead, domain.PermissionStats:
 				hasPermission = member.CanReadTriggers()
 			case domain.PermissionHit:
 				hasPermission = member.CanHitTriggers()
@@ -174,41 +213,38 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 				hasPermission = member.CanManageTriggers()
 			}
 			if hasPermission {
-				return true, nil
+				return true
 			}
 		}
 	}
 
 	// 5. Check TriggerAccess grants
-	access, err := s.triggerAccessRepo.GetAccess(ctx, trigger.ID, getSubjectType(subject), subject.AccountID)
-	if err != nil {
-		// No access grant found
-		return false, nil
+	access, ok := lookups.grant()
+	if !ok {
+		return false
 	}
-
 	if access != nil {
 		// Map domain.Action to permission string
-		permissionNeeded := actionToPermission(action)
-		if access.HasPermission(permissionNeeded) {
-			return true, nil
+		if access.HasPermission(actionToPermission(action)) {
+			return true
 		}
 
 		// Check permission hierarchy (manage implies all)
 		if access.CanManage() {
-			return true, nil
+			return true
 		}
 	}
 
 	// 6. Check public trigger visibility for authenticated users
 	if trigger.IsPublic() {
-		return s.checkPublicAccess(trigger, action), nil
+		return checkPublicAccess(trigger, action)
 	}
 
-	return false, nil
+	return false
 }
 
 // checkPublicAccess checks if the action is allowed for public triggers
-func (s *AuthorizationService) checkPublicAccess(trigger *domain.Trigger, action domain.Action) bool {
+func checkPublicAccess(trigger *domain.Trigger, action domain.Action) bool {
 	if !trigger.IsPublic() {
 		return false
 	}
@@ -379,6 +415,11 @@ func (s *AuthorizationService) GetEffectivePermissions(
 				domain.ActionTransfer,
 			}, nil
 		}
+		// A member without the manage role (viewer) still reads the data of the
+		// tenant's triggers, like canAccessTriggerInternal says (BEC-189).
+		if err == nil && member != nil && member.CanReadTriggers() {
+			actions = append(actions, domain.ActionRead, domain.ActionStats)
+		}
 	}
 
 	// Check access grants
@@ -386,13 +427,13 @@ func (s *AuthorizationService) GetEffectivePermissions(
 		access, err := s.triggerAccessRepo.GetAccess(ctx, trigger.ID, getSubjectType(subject), subject.AccountID)
 		if err == nil && access != nil {
 			if access.CanRead() || access.CanManage() {
-				actions = append(actions, domain.ActionRead, domain.ActionStats)
+				actions = appendMissingActions(actions, domain.ActionRead, domain.ActionStats)
 			}
 			if access.CanHit() || access.CanManage() {
-				actions = append(actions, domain.ActionHit)
+				actions = appendMissingActions(actions, domain.ActionHit)
 			}
 			if access.CanManage() {
-				actions = append(actions, domain.ActionWrite, domain.ActionDelete, domain.ActionShare)
+				actions = appendMissingActions(actions, domain.ActionWrite, domain.ActionDelete, domain.ActionShare)
 			}
 		}
 	}
@@ -477,6 +518,16 @@ func uniqueUUIDs(ids []uuid.UUID) []uuid.UUID {
 		}
 	}
 	return result
+}
+
+// appendMissingActions appends the actions that are not in the list yet.
+func appendMissingActions(actions []domain.Action, more ...domain.Action) []domain.Action {
+	for _, a := range more {
+		if !containsAction(actions, a) {
+			actions = append(actions, a)
+		}
+	}
+	return actions
 }
 
 func containsAction(actions []domain.Action, target domain.Action) bool {

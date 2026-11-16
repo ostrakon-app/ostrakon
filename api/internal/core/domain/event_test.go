@@ -359,3 +359,51 @@ func TestMergeMetadata_StripsUserGeoKeys(t *testing.T) {
 	assert.NotContains(t, metadata, "_geo_lon")
 	assert.Equal(t, "/home", metadata["page"])
 }
+
+func TestParseEventCursor(t *testing.T) {
+	ts := time.Date(2026, 1, 15, 10, 30, 0, 123456000, time.UTC)
+	id := int64(48213)
+
+	tests := []struct {
+		name    string
+		raw     string
+		want    *EventCursor
+		wantErr bool
+	}{
+		{name: "time and id", raw: "2026-01-15T10:30:00.123456Z|48213", want: &EventCursor{Time: ts, ID: &id}},
+		{name: "legacy bare timestamp", raw: "2026-01-15T10:30:00.123456Z", want: &EventCursor{Time: ts}},
+		{name: "legacy without fraction", raw: "2026-01-15T10:30:00Z", want: &EventCursor{Time: ts.Truncate(time.Second)}},
+		{name: "empty id", raw: "2026-01-15T10:30:00Z|", wantErr: true},
+		{name: "non numeric id", raw: "2026-01-15T10:30:00Z|abc", wantErr: true},
+		{name: "zero id", raw: "2026-01-15T10:30:00Z|0", wantErr: true},
+		{name: "negative id", raw: "2026-01-15T10:30:00Z|-4", wantErr: true},
+		{name: "bad time", raw: "yesterday|12", wantErr: true},
+		{name: "empty time", raw: "|12", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseEventCursor(tt.raw)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.True(t, tt.want.Time.Equal(got.Time))
+			assert.Equal(t, tt.want.ID, got.ID)
+		})
+	}
+}
+
+func TestEventCursor_StringRoundTrip(t *testing.T) {
+	id := int64(7)
+	c := EventCursor{Time: time.Date(2026, 1, 15, 11, 30, 0, 5000, time.FixedZone("x", 3600)), ID: &id}
+	assert.Equal(t, "2026-01-15T10:30:00.000005Z|7", c.String())
+
+	parsed, err := ParseEventCursor(c.String())
+	require.NoError(t, err)
+	assert.True(t, c.Time.Equal(parsed.Time))
+	assert.Equal(t, id, *parsed.ID)
+
+	legacy := EventCursor{Time: c.Time}
+	assert.Equal(t, "2026-01-15T10:30:00.000005Z", legacy.String())
+}

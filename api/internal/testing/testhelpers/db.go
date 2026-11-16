@@ -55,11 +55,17 @@ type TestDB struct {
 // integration tests should call StartTestDB once from TestMain and share the
 // result instead.
 func NewTestDB(t *testing.T) *TestDB {
+	return NewTestDBAt(t, 0)
+}
+
+// NewTestDBAt is NewTestDB but stops the migrations at the given version
+// (0 = apply all), so a test can drive the remaining migrations itself.
+func NewTestDBAt(t *testing.T, version uint) *TestDB {
 	t.Helper()
 
 	requireProviderHealthy(t)
 
-	db, cleanup, err := StartTestDB(context.Background())
+	db, cleanup, err := startTestDB(context.Background(), version)
 	require.NoError(t, err, "failed to start test database")
 
 	t.Cleanup(cleanup)
@@ -73,6 +79,10 @@ func NewTestDB(t *testing.T) *TestDB {
 // Unlike NewTestDB it does not depend on *testing.T, so it can be called from
 // TestMain.
 func StartTestDB(ctx context.Context) (*TestDB, func(), error) {
+	return startTestDB(ctx, 0)
+}
+
+func startTestDB(ctx context.Context, version uint) (*TestDB, func(), error) {
 	container, err := tcpostgres.Run(ctx, TimescaleDBImage,
 		tcpostgres.WithDatabase("becounted_test"),
 		tcpostgres.WithUsername("postgres"),
@@ -108,7 +118,13 @@ func StartTestDB(ctx context.Context) (*TestDB, func(), error) {
 	}
 
 	db := &postgres.DB{Pool: pool}
-	if err := db.MigrateUp(); err != nil {
+	var migrateErr error
+	if version > 0 {
+		migrateErr = db.MigrateTo(version)
+	} else {
+		migrateErr = db.MigrateUp()
+	}
+	if err := migrateErr; err != nil {
 		pool.Close()
 		terminate()
 		return nil, nil, fmt.Errorf("testhelpers.StartTestDB: apply migrations: %w", err)

@@ -404,6 +404,38 @@ func (r *TriggerRepository) GetByOwner(ctx context.Context, ownerType string, ow
 	return triggers, nil
 }
 
+// GetByAccessSet loads in one query every trigger a scope=all resolution may
+// grant: the account's own, those of the given tenants and the granted ones. The
+// (created_at, id) order is the stable order of ScopeResolver truncation.
+func (r *TriggerRepository) GetByAccessSet(ctx context.Context, accountID uuid.UUID, tenantIDs []uuid.UUID, ids []uuid.UUID) ([]*domain.Trigger, error) {
+	query := `SELECT ` + triggerColumns + ` FROM triggers
+		WHERE (owner_type = 'account' AND owner_id = $1)
+		   OR (owner_type = 'tenant' AND owner_id = ANY($2))
+		   OR id = ANY($3)
+		ORDER BY created_at, id`
+
+	rows, err := r.db.Pool.Query(ctx, query, accountID, tenantIDs, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query triggers by access set: %w", err)
+	}
+	defer rows.Close()
+
+	var triggers []*domain.Trigger
+	for rows.Next() {
+		trigger, err := scanTrigger(rows)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan trigger: %w", err)
+		}
+		triggers = append(triggers, trigger)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating triggers: %w", err)
+	}
+
+	return triggers, nil
+}
+
 func (r *TriggerRepository) GetByOwnerAndGroup(ctx context.Context, ownerType string, ownerID uuid.UUID, groupID uuid.UUID) ([]*domain.Trigger, error) {
 	query := `SELECT ` + triggerColumns + ` FROM triggers
 		WHERE owner_type = $1 AND owner_id = $2 AND group_id = $3
