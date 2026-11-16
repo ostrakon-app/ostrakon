@@ -22,6 +22,19 @@
     "line": "Line",
     "area": "Area"
   },
+  "chartControls": {
+    "range": "Time range",
+    "interval": "Interval",
+    "custom": "Custom",
+    "groups": {
+      "short": "Short",
+      "medium": "Medium",
+      "long": "Long"
+    },
+    "customFrom": "From",
+    "customTo": "To",
+    "customApply": "Apply"
+  },
   "iconPicker": {
     "label": "Pick an icon"
   },

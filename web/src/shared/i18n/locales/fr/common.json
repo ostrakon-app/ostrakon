@@ -22,6 +22,19 @@
     "line": "Ligne",
     "area": "Aire"
   },
+  "chartControls": {
+    "range": "Période",
+    "interval": "Intervalle",
+    "custom": "Personnalisé",
+    "groups": {
+      "short": "Court",
+      "medium": "Moyen",
+      "long": "Long"
+    },
+    "customFrom": "Du",
+    "customTo": "Au",
+    "customApply": "Appliquer"
+  },
   "iconPicker": {
     "label": "Choisir une icône"
   },

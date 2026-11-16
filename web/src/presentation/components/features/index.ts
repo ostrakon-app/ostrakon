@@ -7,6 +7,7 @@ export { EventRow } from './EventRow';
 export { LiveFeed } from './LiveFeed';
 export { EmptyState } from './EmptyState';
 export { StatsChart } from './StatsChart';
+export { ChartControls } from './ChartControls';
 export { EventsLog } from './EventsLog';
 export { IntegrationGuide } from './IntegrationGuide';
 export { PublicTriggerCard } from './PublicTriggerCard';
