@@ -38,7 +38,15 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div
+      className="min-h-screen bg-background flex flex-col"
+      style={
+        {
+          '--header-height': '4rem',
+          '--header-overlap': 'var(--header-height)',
+        } as React.CSSProperties
+      }
+    >
       <header className="fixed top-0 left-0 right-0 z-50 h-16 flex items-center px-6 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div
           role="button"

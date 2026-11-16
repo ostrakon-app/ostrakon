@@ -84,7 +84,12 @@
 
   /* Layout */
   --sidebar-width: 240px;
+  /* App shell top bar height (AppShell is 56px; MarketingShell overrides to 64px). */
   --header-height: 56px;
+  /* How much the header overlays the scroll area. 0 when the header is in-flow
+     and the page scrolls in a container below it (AppShell); a shell with a
+     fixed header overrides this to --header-height (MarketingShell). */
+  --header-overlap: 0px;
 }
 
 /* ============================================================

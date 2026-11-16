@@ -84,7 +84,7 @@ export const DocsPage: React.FC = () => {
         id="docs-sidebar"
         aria-hidden={sidebarHidden || undefined}
         inert={sidebarHidden}
-        className={`fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto border-r border-border bg-background px-3 pt-16 transition-transform md:sticky md:top-0 md:z-auto md:h-[calc(100vh-4rem)] md:w-48 md:flex-none md:translate-x-0 md:border-r-0 md:bg-transparent md:px-0 md:pt-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto border-r border-border bg-background px-3 pt-16 transition-transform md:sticky md:top-[var(--header-overlap)] md:z-auto md:max-h-[calc(100vh-var(--header-height))] md:w-48 md:flex-none md:self-start md:translate-x-0 md:border-r-0 md:bg-transparent md:px-0 md:pt-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
