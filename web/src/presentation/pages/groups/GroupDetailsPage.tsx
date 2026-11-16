@@ -11,6 +11,7 @@ import { enrichTriggerWithStats } from '@/domain/models/triggerModel';
 import { eventRepository } from '@/infrastructure/repositories';
 import { ChartControls } from '@/presentation/components/features/ChartControls';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
+import { GeoCard } from '@/presentation/components/features/GeoCard';
 import { groupIconNode } from '@/presentation/components/features/groupIcons';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
@@ -245,6 +246,8 @@ export const GroupDetailsPage: React.FC = () => {
               height={150}
             />
           </section>
+
+          <GeoCard scopeType="group" scopeId={group.id} controls={controls} />
 
           {isLoadingTriggers ? (
             <Skeleton className="h-40 w-full rounded-lg" />

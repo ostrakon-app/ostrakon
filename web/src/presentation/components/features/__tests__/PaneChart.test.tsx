@@ -8,6 +8,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
       options && 'hour' in options ? `${options.hour}h` : key,
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -33,6 +34,14 @@ vi.mock('@/presentation/components/ui/charts', () => ({
   StackedBars: ({ series, data }: { series: unknown[]; data: unknown[] }) => (
     <div data-testid="stack" data-series={series.length} data-count={data.length} />
   ),
+}));
+
+const geoMocks = vi.hoisted(() => ({ useGeoStats: vi.fn() }));
+
+vi.mock('@/presentation/hooks/useGeoStats', () => ({ useGeoStats: geoMocks.useGeoStats }));
+
+vi.mock('@/presentation/components/features/GeoMap', () => ({
+  GeoMap: () => <div data-testid="geo-map" />,
 }));
 
 vi.mock('@/presentation/components/ui/charts/chartTheme', () => ({
@@ -143,8 +152,44 @@ describe('PaneChart', () => {
     expect(screen.getByTestId('stack')).toHaveAttribute('data-series', '6');
   });
 
-  it('shows an unsupported note for map', () => {
-    render(<PaneChart events={events} config={config({ viz: 'map' })} />);
-    expect(screen.getByText('explore.unsupported')).toBeInTheDocument();
+  describe('map', () => {
+    beforeEach(() => {
+      geoMocks.useGeoStats.mockReset();
+      geoMocks.useGeoStats.mockReturnValue({
+        data: { countries: { FR: 1 }, cities: [] },
+        isLoading: false,
+        isError: false,
+      });
+    });
+
+    it('queries the trigger geo scope with the pane range and filters', () => {
+      render(
+        <PaneChart
+          events={[]}
+          config={config({ viz: 'map', range: '7d', filters: { env: 'prod' } })}
+          scope={{ type: 'trigger', id: 't1' }}
+        />,
+      );
+      expect(screen.getByTestId('geo-map')).toBeInTheDocument();
+      expect(screen.queryByText('explore.unsupported')).not.toBeInTheDocument();
+      expect(geoMocks.useGeoStats).toHaveBeenCalledWith('trigger', 't1', {
+        from: 'now-168h',
+        filter: '{"env":"prod"}',
+      });
+    });
+
+    it('queries the group geo scope for a group pane', () => {
+      render(
+        <PaneChart
+          events={events}
+          config={config({ viz: 'map' })}
+          scope={{ type: 'group', id: 'g1' }}
+        />,
+      );
+      expect(geoMocks.useGeoStats).toHaveBeenCalledWith('group', 'g1', {
+        from: 'now-24h',
+        filter: undefined,
+      });
+    });
   });
 });

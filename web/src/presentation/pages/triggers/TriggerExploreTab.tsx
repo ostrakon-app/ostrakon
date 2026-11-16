@@ -204,6 +204,7 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
         events={events}
         config={pane.config}
         color={color}
+        scope={{ type: pane.scopeType, id: pane.scopeId }}
         isLoading={isLoading}
         height={200}
       />
@@ -609,6 +610,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 events={events}
                 config={chartConfig}
                 color={color}
+                scope={scopeId ? { type: scopeType, id: scopeId } : undefined}
                 isLoading={isLoading}
                 height={240}
               />

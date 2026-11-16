@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerEvent } from '@/domain/entities/Event';
-import type { PaneConfig } from '@/domain/entities/Pane';
+import { PANE_RANGE_TO_FROM, type PaneConfig, type PaneScopeType } from '@/domain/entities/Pane';
+import { GeoStatsMap } from '@/presentation/components/features/GeoStatsMap';
 import {
   Bars,
   ChartTable,
@@ -30,6 +31,8 @@ interface PaneChartProps {
   color?: string;
   height?: number;
   isLoading?: boolean;
+  /** Trigger or group the pane belongs to; the map viz queries its geo endpoint. */
+  scope?: { type: PaneScopeType; id: string };
 }
 
 const MAX_BARS = 12;
@@ -76,6 +79,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   color = 'var(--color-primary)',
   height = 260,
   isLoading = false,
+  scope,
 }) => {
   const { t } = useTranslation('triggers');
 
@@ -94,6 +98,11 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     }),
     [t],
   );
+
+  const mapFilter =
+    config.filters && Object.keys(config.filters).length > 0
+      ? JSON.stringify(config.filters)
+      : undefined;
 
   const buckets = useMemo(
     () => aggregateEvents(events, config.dimension, labels),
@@ -184,6 +193,17 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     return { series, data };
   }, [events, config.cross, config.dimension, buckets, labels, t]);
 
+  // The map is fed by the geo endpoint, not by the raw events.
+  if (config.viz === 'map') {
+    return (
+      <GeoStatsMap
+        scopeType={scope?.type ?? 'trigger'}
+        scopeId={scope?.id}
+        params={{ from: PANE_RANGE_TO_FROM[config.range], filter: mapFilter }}
+      />
+    );
+  }
+
   if (isLoading) {
     return <p className="py-10 text-center text-sm text-text-muted">{t('explore.loading')}</p>;
   }
@@ -236,8 +256,6 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       ) : (
         <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
       );
-    case 'map':
-      return <p className="py-10 text-center text-sm text-text-muted">{t('explore.unsupported')}</p>;
     case 'bars':
     case 'cols':
     default:

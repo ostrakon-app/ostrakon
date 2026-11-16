@@ -52,7 +52,13 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
           )}
         </div>
       </div>
-      <PaneChart events={events} config={pane.config} isLoading={isLoading} height={200} />
+      <PaneChart
+        events={events}
+        config={pane.config}
+        scope={{ type: pane.scopeType, id: pane.scopeId }}
+        isLoading={isLoading}
+        height={200}
+      />
     </section>
   );
 };

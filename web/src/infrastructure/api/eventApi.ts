@@ -6,6 +6,7 @@ import {
   MetadataSchemaResponse,
   MetadataFieldType,
 } from '../../domain/entities/Event';
+import { GeoParams, GeoStats } from '../../domain/entities/Geo';
 import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
 import {
   EventsCsvExport,
@@ -83,6 +84,25 @@ const mapMetadataSchemaResponse = (api: APIMetadataSchemaResponse): MetadataSche
   totalEventsAnalyzed: api.total_events_analyzed,
 });
 
+// API response type shared by the trigger and group geo endpoints
+export interface APIGeoResponse {
+  countries: Record<string, number>;
+  cities: Array<{ name: string; lat: number; lon: number; count: number }>;
+}
+
+export const mapGeoResponse = (api: APIGeoResponse): GeoStats => ({
+  countries: api.countries ?? {},
+  cities: (api.cities ?? []).map((c) => ({ name: c.name, lat: c.lat, lon: c.lon, count: c.count })),
+});
+
+export const geoQueryString = (params?: GeoParams): string => {
+  const queryParams = new URLSearchParams();
+  if (params?.from) queryParams.append('from', params.from);
+  if (params?.to) queryParams.append('to', params.to);
+  if (params?.filter) queryParams.append('filter', params.filter);
+  return queryParams.toString() ? `?${queryParams.toString()}` : '';
+};
+
 export const eventApi = {
   create: async (triggerId: string, metadata?: Record<string, unknown>): Promise<void> => {
     await httpClient.post(`/triggers/${triggerId}/events`, { metadata });
@@ -134,5 +154,10 @@ export const eventApi = {
   getMetadataSchema: async (triggerId: string): Promise<MetadataSchemaResponse> => {
     const response = await httpClient.get<APIMetadataSchemaResponse>(`/triggers/${triggerId}/metadata`);
     return mapMetadataSchemaResponse(response);
+  },
+
+  getGeo: async (triggerId: string, params?: GeoParams): Promise<GeoStats> => {
+    const response = await httpClient.get<APIGeoResponse>(`/triggers/${triggerId}/geo${geoQueryString(params)}`);
+    return mapGeoResponse(response);
   },
 };

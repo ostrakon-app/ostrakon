@@ -8,3 +8,4 @@ export * from './SSEEvent';
 export * from './Invitation';
 export * from './TriggerAccess';
 export * from './Pane';
+export * from './Geo';

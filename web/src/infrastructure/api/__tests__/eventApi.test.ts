@@ -124,6 +124,24 @@ describe('eventApi', () => {
       expect(result.totalEventsAnalyzed).toBe(150);
     });
   });
+
+  describe('getGeo', () => {
+    it('calls GET /triggers/:id/geo with the range and filter', async () => {
+      mockGet.mockResolvedValue({
+        trigger_id: 'trig-1',
+        countries: { FR: 3 },
+        cities: [{ name: 'Rennes', lat: 48.1, lon: -1.6, count: 2 }],
+      });
+
+      const result = await eventApi.getGeo('trig-1', { from: 'now-24h', filter: '{"a":1}' });
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/triggers/trig-1/geo?from=now-24h&filter=%7B%22a%22%3A1%7D',
+      );
+      expect(result.countries).toEqual({ FR: 3 });
+      expect(result.cities[0]).toEqual({ name: 'Rennes', lat: 48.1, lon: -1.6, count: 2 });
+    });
+  });
 });
 
 describe('eventApi.exportEventsCsv', () => {

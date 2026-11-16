@@ -41,6 +41,12 @@ vi.mock('@/presentation/components/features/ChartControls', () => ({
   ),
 }));
 
+vi.mock('@/presentation/components/features/GeoCard', () => ({
+  GeoCard: ({ scopeType, scopeId }: { scopeType: string; scopeId: string }) => (
+    <div data-testid="geo-card" data-scope-type={scopeType} data-scope-id={scopeId} />
+  ),
+}));
+
 vi.mock('@/presentation/components/features/PaneChart', () => ({
   PaneChart: () => <div data-testid="pane-chart" />,
 }));
@@ -187,6 +193,13 @@ describe('TriggerOverviewTab', () => {
     expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-interval', '1h');
     expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-chart-type', 'bar');
     expect(screen.getByTestId('stats-chart')).toHaveAttribute('data-type', 'bar');
+  });
+
+  it('renders the Locations card for this trigger', () => {
+    renderTab();
+    const card = screen.getByTestId('geo-card');
+    expect(card).toHaveAttribute('data-scope-type', 'trigger');
+    expect(card).toHaveAttribute('data-scope-id', 'trigger-1');
   });
 
   it('renders only the pinned panes of this trigger', () => {

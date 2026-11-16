@@ -61,4 +61,15 @@ describe('groupApi', () => {
       });
     });
   });
+
+  describe('getGeo', () => {
+    it('calls GET /groups/:id/geo and maps the response', async () => {
+      mockGet.mockResolvedValue({ group_id: 'g1', countries: { US: 5 }, cities: [] });
+
+      const result = await groupApi.getGeo('g1', { from: 'now-7d', to: 'now' });
+
+      expect(mockGet).toHaveBeenCalledWith('/groups/g1/geo?from=now-7d&to=now');
+      expect(result).toEqual({ countries: { US: 5 }, cities: [] });
+    });
+  });
 });

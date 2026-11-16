@@ -1,4 +1,5 @@
 import { TriggerEventsResponse, TriggerEventsParams, MetadataSchemaResponse } from '../entities/Event';
+import { GeoParams, GeoStats } from '../entities/Geo';
 import { StatsResponse } from '../entities/Stats';
 
 export interface StatsParams {
@@ -26,4 +27,5 @@ export interface EventRepository {
   getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse>;
   getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse>;
   exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport>;
+  getGeo(triggerId: string, params?: GeoParams): Promise<GeoStats>;
 }

@@ -60,6 +60,12 @@ vi.mock('@/presentation/hooks/useConfirm', () => ({
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+vi.mock('@/presentation/components/features/GeoCard', () => ({
+  GeoCard: ({ scopeType, scopeId }: { scopeType: string; scopeId: string }) => (
+    <div data-testid="geo-card" data-scope-type={scopeType} data-scope-id={scopeId} />
+  ),
+}));
+
 vi.mock('@/presentation/components/features/PaneChart', () => ({
   PaneChart: () => <div data-testid="pane-chart" />,
 }));
@@ -171,6 +177,14 @@ describe('GroupDetailsPage', () => {
     expect(screen.getByRole('heading', { name: 'Homelab' })).toBeInTheDocument();
     expect(await screen.findByText('2 triggers · 15 events today')).toBeInTheDocument();
     expect(screen.getByText('1,000')).toBeInTheDocument();
+  });
+
+  it('renders the Locations card for the group', async () => {
+    renderPage();
+
+    const card = await screen.findByTestId('geo-card');
+    expect(card).toHaveAttribute('data-scope-type', 'group');
+    expect(card).toHaveAttribute('data-scope-id', 'group-1');
   });
 
   it('shows each trigger share of the group 24h total', async () => {

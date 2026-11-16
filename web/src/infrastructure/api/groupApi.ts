@@ -1,3 +1,4 @@
+import { GeoParams, GeoStats } from '../../domain/entities/Geo';
 import {
   Group,
   CreateGroupRequest,
@@ -5,6 +6,7 @@ import {
   GroupStatsResponse,
 } from '../../domain/entities/Group';
 import { Trigger } from '../../domain/entities/Trigger';
+import { APIGeoResponse, geoQueryString, mapGeoResponse } from './eventApi';
 import { httpClient } from './httpClient';
 import { APITriggerResponse, mapApiTriggerToDomain } from './triggerApi';
 
@@ -92,5 +94,9 @@ export const groupApi = {
     const qs = query.toString() ? `?${query.toString()}` : '';
     const response = await httpClient.get<APIGroupStatsResponse>(`/groups/${id}/stats${qs}`);
     return mapApiGroupStatsToDomain(response);
+  },
+  getGeo: async (id: string, params?: GeoParams): Promise<GeoStats> => {
+    const response = await httpClient.get<APIGeoResponse>(`/groups/${id}/geo${geoQueryString(params)}`);
+    return mapGeoResponse(response);
   },
 };

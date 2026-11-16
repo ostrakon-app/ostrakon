@@ -680,5 +680,18 @@
     "lastMinute": "DERNIÈRE MINUTE",
     "noEvents": "Aucun événement",
     "earlier": "Plus tôt"
+  },
+  "geo": {
+    "title": "Localisations",
+    "empty": "Aucun événement géolocalisé sur cette période",
+    "loading": "Chargement des localisations…",
+    "error": "Impossible de charger les localisations",
+    "topCountries": "Pays principaux",
+    "mapLabel": "Carte du monde des localisations des événements",
+    "legendLow": "Moins d’événements",
+    "legendHigh": "Plus d’événements",
+    "cities": "Villes",
+    "events_one": "{{count}} événement",
+    "events_other": "{{count}} événements"
   }
 }

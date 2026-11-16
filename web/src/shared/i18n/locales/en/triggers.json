@@ -680,5 +680,18 @@
     "lastMinute": "LAST MINUTE",
     "noEvents": "No events yet",
     "earlier": "Earlier"
+  },
+  "geo": {
+    "title": "Locations",
+    "empty": "No geolocated events in this range",
+    "loading": "Loading locations…",
+    "error": "Could not load locations",
+    "topCountries": "Top countries",
+    "mapLabel": "World map of event locations",
+    "legendLow": "Fewer events",
+    "legendHigh": "More events",
+    "cities": "Cities",
+    "events_one": "{{count}} event",
+    "events_other": "{{count}} events"
   }
 }
