@@ -18,6 +18,10 @@ interface AuthState {
   attemptRefresh: () => Promise<boolean>;
 }
 
+// In-flight cookie refresh, shared by every caller (PrivateRoute, PublicShell,
+// rehydration) so concurrent attempts coalesce into a single request.
+let refreshInFlight: Promise<boolean> | null = null;
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -61,25 +65,33 @@ export const useAuthStore = create<AuthState>()(
       },
 
       attemptRefresh: async () => {
-        set({ isRefreshing: true });
-        try {
-          const response = await fetch(`${API_CONFIG.BASE_URL}/auth/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-          });
+        if (refreshInFlight) return refreshInFlight;
 
-          if (response.ok) {
-            const data = await response.json();
-            get().setTokens(data.access_token, data.expires_in);
-            return true;
+        refreshInFlight = (async () => {
+          set({ isRefreshing: true });
+          try {
+            const response = await fetch(`${API_CONFIG.BASE_URL}/auth/refresh`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              get().setTokens(data.access_token, data.expires_in);
+              return true;
+            }
+          } catch {
+            // Refresh failed
           }
-        } catch {
-          // Refresh failed
-        }
 
-        get().logout();
-        return false;
+          get().logout();
+          return false;
+        })().finally(() => {
+          refreshInFlight = null;
+        });
+
+        return refreshInFlight;
       },
     }),
     {

@@ -104,4 +104,28 @@ describe('useAuthStore', () => {
       expect(useAuthStore.getState().account).toEqual(account);
     });
   });
+
+  describe('attemptRefresh', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('coalesces concurrent attempts into a single request', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ access_token: 'fresh', expires_in: 900 }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const [first, second] = await Promise.all([
+        useAuthStore.getState().attemptRefresh(),
+        useAuthStore.getState().attemptRefresh(),
+      ]);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(first).toBe(true);
+      expect(second).toBe(true);
+      expect(useAuthStore.getState().accessToken).toBe('fresh');
+    });
+  });
 });

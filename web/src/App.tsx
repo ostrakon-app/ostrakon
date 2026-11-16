@@ -2,11 +2,11 @@ import React, { useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from './presentation/components/layout/AppShell';
 import { MarketingShell } from './presentation/components/layout/MarketingShell';
+import { PublicShell } from './presentation/components/layout/PublicShell';
 import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
 import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary } from './presentation/components/ui';
 import { useAuthListener } from './presentation/hooks/useAuth';
-import { useIsAuthenticated } from './presentation/hooks/useIsAuthenticated';
 import {
   LandingPage,
   AuthPage,
@@ -40,13 +40,6 @@ function AuthManager() {
 function RouterErrorBoundary({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   return <ErrorBoundary key={location.key}>{children}</ErrorBoundary>;
-}
-
-// Public pages that need AppShell for authenticated users, MarketingShell for guests
-function PublicShell({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useIsAuthenticated();
-  if (isAuthenticated) return <AppShell>{children}</AppShell>;
-  return <MarketingShell>{children}</MarketingShell>;
 }
 
 function App() {
