@@ -20,6 +20,13 @@ type Client struct {
 	closeOnce  sync.Once
 	closed     atomic.Bool
 
+	// scoped is true when the client is constrained to a single owner workspace
+	// (the authenticated all-events stream with an `owner` filter). A scoped
+	// client's trigger set is resolved once at connect, so it must not be
+	// updated by account-level subscription pushes, which do not carry the
+	// trigger's owner and would leak events from another workspace into it.
+	scoped bool
+
 	// Metrics
 	dropped     atomic.Int64
 	lastDropped atomic.Value // time.Time
@@ -53,6 +60,16 @@ func (c *Client) ID() string {
 // AccountID returns the account ID (nil for public clients)
 func (c *Client) AccountID() *uuid.UUID {
 	return c.accountID
+}
+
+// SetScoped marks the client as constrained to a single owner workspace.
+func (c *Client) SetScoped() {
+	c.scoped = true
+}
+
+// Scoped reports whether the client is constrained to a single owner workspace.
+func (c *Client) Scoped() bool {
+	return c.scoped
 }
 
 // Triggers returns the list of trigger IDs this client is subscribed to

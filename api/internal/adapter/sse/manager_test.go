@@ -410,6 +410,44 @@ func TestManager_UnsubscribeAccountFromTrigger(t *testing.T) {
 	}
 }
 
+// TestManager_SubscribeAccountToTrigger_SkipsScopedClients covers BEC-153: the
+// account-level push is owner-agnostic, so a workspace-scoped stream must not
+// pick up a trigger that may belong to another workspace.
+func TestManager_SubscribeAccountToTrigger_SkipsScopedClients(t *testing.T) {
+	mgr := newTestManager()
+	accountID := uuid.New()
+	newTrigger := uuid.New()
+
+	scoped := sse.NewClient(&accountID, nil, 4)
+	scoped.SetScoped()
+	unscoped := sse.NewClient(&accountID, nil, 4)
+	require.NoError(t, mgr.RegisterClient(scoped))
+	require.NoError(t, mgr.RegisterClient(unscoped))
+
+	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, newTrigger))
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(newTrigger))
+	assert.NotContains(t, scoped.Triggers(), newTrigger)
+	assert.Contains(t, unscoped.Triggers(), newTrigger)
+}
+
+func TestManager_UnsubscribeAccountFromTrigger_SkipsScopedClients(t *testing.T) {
+	mgr := newTestManager()
+	accountID := uuid.New()
+	triggerID := uuid.New()
+
+	scoped := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	scoped.SetScoped()
+	unscoped := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(scoped))
+	require.NoError(t, mgr.RegisterClient(unscoped))
+	require.Equal(t, 2, mgr.ClientCountForTrigger(triggerID))
+
+	assert.Equal(t, 1, mgr.UnsubscribeAccountFromTrigger(accountID, triggerID))
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID))
+	assert.Contains(t, scoped.Triggers(), triggerID)
+	assert.NotContains(t, unscoped.Triggers(), triggerID)
+}
+
 // TestManager_RefreshClientSubscriptions covers the connect-time race: the
 // subscription set is resolved before the client is registered, so it is
 // re-applied once the client exists.

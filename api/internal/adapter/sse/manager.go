@@ -196,6 +196,10 @@ func (m *Manager) RefreshClientSubscriptions(clientID string, triggers []uuid.UU
 // trigger and returns how many streams were updated. A trigger created while
 // the account is connected must reach the open streams, which resolved their
 // subscriptions at connect and would otherwise stay silent for it.
+//
+// Scoped streams are skipped: their trigger set is fixed at connect and an
+// account-level push cannot tell the trigger's owner, so it could leak a
+// trigger from another workspace into a scoped stream.
 func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
@@ -204,6 +208,9 @@ func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int 
 	m.clients.Range(func(_, clientVal interface{}) bool {
 		client := clientVal.(*Client)
 		if client.AccountID() == nil || *client.AccountID() != accountID {
+			return true
+		}
+		if client.Scoped() {
 			return true
 		}
 
@@ -218,6 +225,10 @@ func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int 
 
 // UnsubscribeAccountFromTrigger removes the trigger from every stream owned by
 // the account and returns how many streams were updated.
+//
+// Scoped streams are skipped for the same reason as SubscribeAccountToTrigger:
+// their trigger set is fixed at connect, and a stale subscription to a deleted
+// trigger is harmless because nothing is distributed for it anymore.
 func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int {
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
@@ -226,6 +237,9 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 	m.clients.Range(func(_, clientVal interface{}) bool {
 		client := clientVal.(*Client)
 		if client.AccountID() == nil || *client.AccountID() != accountID {
+			return true
+		}
+		if client.Scoped() {
 			return true
 		}
 

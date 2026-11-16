@@ -129,7 +129,7 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 		return resolve()
 	}
 
-	return h.streamEvents(c, &auth.AccountID, triggerIDs, refresh)
+	return h.streamEvents(c, &auth.AccountID, triggerIDs, ownerFilter, refresh)
 }
 
 // StreamTrigger handles GET /api/v1/events/stream/:id
@@ -188,7 +188,7 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 		})
 	}
 
-	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil)
+	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil, nil)
 }
 
 // StreamPublic handles GET /api/v1/public/events/stream/:id
@@ -229,7 +229,7 @@ func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
 	}
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{triggerID}, nil)
+	return h.streamEvents(c, nil, []uuid.UUID{triggerID}, nil, nil)
 }
 
 // StreamPublicBySlug handles GET /api/v1/public/events/stream/trigger/:slug
@@ -274,13 +274,16 @@ func (h *SSEHandler) StreamPublicBySlug(c *fiber.Ctx) error {
 	)
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID}, nil)
+	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID}, nil, nil)
 }
 
 // streamEvents establishes an SSE connection and streams events
-func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID, refresh func() ([]uuid.UUID, error)) error {
+func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID, ownerFilter *service.OwnerFilter, refresh func() ([]uuid.UUID, error)) error {
 	// Create SSE client
 	client := sse.NewClient(accountID, triggers, h.manager.Config().ClientBufferSize)
+	if ownerFilter != nil {
+		client.SetScoped()
+	}
 
 	// Register client
 	if err := h.manager.RegisterClient(client); err != nil {

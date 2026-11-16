@@ -305,3 +305,36 @@ func TestSSEHandler_StreamAll_OwnerMalformedBadRequest(t *testing.T) {
 	testutil.AssertStatus(t, http.StatusBadRequest, resp)
 	testutil.AssertErrorResponse(t, resp, "invalid_request")
 }
+
+// TestSSEHandler_StreamAll_ScopedStreamIgnoresAccountPush covers BEC-153: a
+// trigger created by the account while a workspace-scoped stream is open must
+// not be pushed into that stream when it belongs to another workspace.
+func TestSSEHandler_StreamAll_ScopedStreamIgnoresAccountPush(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	sseHandler, manager := newSSETestHandler(testApp)
+	accountID := uuid.New()
+	tenantID := uuid.New()
+
+	ownTrigger := factory.NewTriggerBuilder().WithAccountID(accountID).Build()
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), ownTrigger))
+
+	require.NoError(t, testApp.TenantMemberRepo.Create(
+		context.Background(),
+		domain.NewTenantMember(tenantID, accountID, domain.TenantRoleMember, nil),
+	))
+	tenantTrigger := factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).Build()
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), tenantTrigger))
+
+	withStreamAllQuery(t, testApp, sseHandler, jwtAuth(accountID), "owner=personal", func(connected dto.SSEConnectedEvent) {
+		assert.Equal(t, []string{ownTrigger.ID.String()}, connected.Subscriptions)
+
+		// Simulate a trigger created by the account while the scoped stream is
+		// open: the owner-agnostic account push must not leak a tenant trigger
+		// into the personal-scoped stream.
+		manager.SubscribeAccountToTrigger(accountID, tenantTrigger.ID)
+
+		assert.Equal(t, 0, manager.ClientCountForTrigger(tenantTrigger.ID),
+			"the personal-scoped stream must not pick up a tenant trigger via the account push")
+		assert.Equal(t, 1, manager.ClientCountForTrigger(ownTrigger.ID))
+	})
+}
