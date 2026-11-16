@@ -42,6 +42,14 @@ func (t *Tenant) GetLimits() PlanLimits {
 
 // CanCreateTrigger checks if this tenant can create a new trigger given current count
 func (t *Tenant) CanCreateTrigger(currentCount int) bool {
-	limits := t.GetLimits()
+	return canCreateTrigger(t.GetLimits(), currentCount)
+}
+
+// canCreateTrigger reports whether a trigger may be created under the given
+// limits. A negative MaxTriggers or the unlimited flag both mean no limit.
+func canCreateTrigger(limits PlanLimits, currentCount int) bool {
+	if limits.IsUnlimited {
+		return true
+	}
 	return limits.MaxTriggers < 0 || currentCount < limits.MaxTriggers
 }
