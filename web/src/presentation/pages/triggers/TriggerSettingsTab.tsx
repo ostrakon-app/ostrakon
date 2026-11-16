@@ -832,14 +832,16 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     <Select
                       value={accessAccountId}
                       onChange={setAccessAccountId}
-                      options={grantCandidates.map((candidate) => ({
-                        value: candidate.accountId,
-                        label: candidate.tenantName
-                          ? `${candidate.accountId} · ${candidate.tenantName}`
-                          : candidate.accountId,
-                      }))}
+                      options={[
+                        { value: '', label: t('settings.access.accountPlaceholder') },
+                        ...grantCandidates.map((candidate) => ({
+                          value: candidate.accountId,
+                          label: candidate.tenantName
+                            ? `${candidate.accountId} · ${candidate.tenantName}`
+                            : candidate.accountId,
+                        })),
+                      ]}
                       aria-label={t('settings.access.accountId')}
-                      placeholder={t('settings.access.accountPlaceholder')}
                       className="min-w-[180px] flex-1"
                     />
                   ) : (
@@ -1122,9 +1124,11 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     <Select
                       value={transferTenantId}
                       onChange={setTransferTenantId}
-                      options={tenants.map((tenant) => ({ value: tenant.id, label: tenant.name }))}
+                      options={[
+                        { value: '', label: t('settings.ownership.selectTenant') },
+                        ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.name })),
+                      ]}
                       aria-label={t('settings.ownership.selectTenant')}
-                      placeholder={t('settings.ownership.selectTenant')}
                       className="min-w-[180px]"
                     />
                   ) : (

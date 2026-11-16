@@ -46,10 +46,12 @@ export const TriggerGroupSelector: React.FC<TriggerGroupSelectorProps> = ({
         <Select
           value={currentGroupId ?? ''}
           onChange={handleChange}
-          options={(groups ?? []).map((group) => ({ value: group.id, label: group.name }))}
+          options={[
+            { value: '', label: '—' },
+            ...(groups ?? []).map((group) => ({ value: group.id, label: group.name })),
+          ]}
           aria-label={t('groups.title')}
           disabled={isLoading || updateMutation.isPending}
-          placeholder="—"
           className="w-full"
           leading={
             selectedGroupColor ? (
@@ -60,15 +62,18 @@ export const TriggerGroupSelector: React.FC<TriggerGroupSelectorProps> = ({
               />
             ) : undefined
           }
-          footer={
+          footer={(close) => (
             <button
               type="button"
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => {
+                close();
+                setIsCreateModalOpen(true);
+              }}
               className="text-text-secondary hover:bg-surface-hover hover:text-text-primary flex w-full items-center gap-2 px-3 py-2 text-sm"
             >
               + {t('groups.create.createNew')}
             </button>
-          }
+          )}
         />
       </label>
 

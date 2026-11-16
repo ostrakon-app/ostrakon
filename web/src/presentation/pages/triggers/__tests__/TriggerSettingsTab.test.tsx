@@ -173,6 +173,10 @@ describe('TriggerSettingsTab', () => {
     expect(
       screen.getByRole('option', { name: 'acc-other-987654 · Homelab' })
     ).toBeInTheDocument();
+    // The empty option stays available so the field can be cleared again.
+    expect(
+      screen.getByRole('option', { name: 'settings.access.accountPlaceholder' })
+    ).toBeInTheDocument();
     // The account that already has access is not offered again.
     expect(
       screen.queryByRole('option', { name: 'acc-member-123456 · Homelab' })
@@ -245,6 +249,19 @@ describe('TriggerSettingsTab', () => {
     rerender(<TriggerSettingsTab trigger={buildTrigger('trigger-2')} canManageAccess />);
 
     expect(screen.queryByText('settings.ownership.confirmMessage')).not.toBeInTheDocument();
+  });
+
+  it('clears the transfer tenant through the empty option', () => {
+    render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+    const select = screen.getByRole('combobox', { name: 'settings.ownership.selectTenant' });
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole('option', { name: 'Homelab' }));
+    expect(screen.getByRole('button', { name: 'settings.ownership.transfer' })).toBeEnabled();
+
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole('option', { name: 'settings.ownership.selectTenant' }));
+    expect(screen.getByRole('button', { name: 'settings.ownership.transfer' })).toBeDisabled();
   });
 
   it('hides owner-only sections from a manage grantee', () => {

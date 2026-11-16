@@ -234,6 +234,28 @@ describe('Select', () => {
     expect(screen.getByRole('button', { name: 'Custom range' })).toBeInTheDocument();
   });
 
+  it('passes a close callback to a footer render prop', () => {
+    render(
+      <Select
+        aria-label="Time range"
+        value=""
+        onChange={vi.fn()}
+        options={options}
+        footer={(close) => (
+          <button type="button" aria-label="Custom range" onClick={close} />
+        )}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Custom range' }));
+
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
   it('shows the placeholder when no value is selected', () => {
     render(
       <Select

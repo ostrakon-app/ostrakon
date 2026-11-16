@@ -29,7 +29,7 @@ interface SelectProps {
   'aria-label': string;
   size?: 'sm' | 'md';
   placeholder?: string;
-  footer?: React.ReactNode;
+  footer?: React.ReactNode | ((close: () => void) => React.ReactNode);
   disabled?: boolean;
   className?: string;
   leading?: React.ReactNode;
@@ -125,6 +125,10 @@ export const Select: React.FC<SelectProps> = ({
     setIsOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
   };
+
+  // Footer slots may need to close the popover without restoring focus (the
+  // follow-up action, e.g. opening a modal, takes focus instead).
+  const closePopover = useCallback(() => setIsOpen(false), []);
 
   const selectIndex = (index: number) => {
     const option = flat[index];
@@ -367,7 +371,11 @@ export const Select: React.FC<SelectProps> = ({
               );
             })}
           </div>
-          {footer && <div className="border-border border-t">{footer}</div>}
+          {footer && (
+            <div className="border-border border-t">
+              {typeof footer === 'function' ? footer(closePopover) : footer}
+            </div>
+          )}
         </div>
       )}
     </div>
