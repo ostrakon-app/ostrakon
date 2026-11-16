@@ -24,11 +24,13 @@ func TestAccountPurgeWorker_PurgesOnlyPendingAccounts(t *testing.T) {
 
 	w := worker.NewAccountPurgeWorker(repo, time.Hour)
 	w.Start()
-	w.Stop() // the first cycle runs at start; Stop waits for it
+	// The first cycle runs asynchronously at start: wait for its effect.
+	require.Eventually(t, func() bool {
+		gone, err := repo.GetByID(ctx, pending.ID)
+		return err == nil && gone == nil
+	}, 5*time.Second, 5*time.Millisecond, "the pending account is purged")
+	w.Stop()
 
-	gone, err := repo.GetByID(ctx, pending.ID)
-	require.NoError(t, err)
-	assert.Nil(t, gone, "the pending account is purged")
 	kept, err := repo.GetByID(ctx, live.ID)
 	require.NoError(t, err)
 	assert.NotNil(t, kept, "a live account is never purged")

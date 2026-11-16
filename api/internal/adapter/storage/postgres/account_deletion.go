@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,40 +44,19 @@ func (r *AccountRepository) RequestDeletion(ctx context.Context, id uuid.UUID) e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Lock every tenant owned by the account before checking its members. An
-	// INSERT into tenant_members takes a FOR KEY SHARE lock on the tenant row,
-	// which conflicts with FOR UPDATE: a concurrent join either commits before
-	// this lock (and the check below sees it) or waits for this transaction to
-	// end. Without the lock the check would be a time-of-check/time-of-use race.
-	tenantRows, err := tx.Query(ctx, `SELECT id FROM tenants WHERE owner_id = $1 FOR UPDATE`, id)
-	if err != nil {
-		return fmt.Errorf("failed to lock owned tenants: %w", err)
-	}
-	// Drain the rows: the lock is taken on read, the IDs themselves are not
-	// needed. The rows must be closed before the next statement on this
-	// connection.
-	for tenantRows.Next() {
-	}
-	tenantRows.Close()
-	if err := tenantRows.Err(); err != nil {
-		return fmt.Errorf("failed to lock owned tenants: %w", err)
+	if err := lockOwnedTenantsRefuseShared(ctx, tx, id); err != nil {
+		return err
 	}
 
-	// Refuse to destroy a shared workspace: the owner must transfer or delete
-	// the tenant first.
-	var sharedTenant bool
-	err = tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM tenants t
-			JOIN tenant_members m ON m.tenant_id = t.id
-			WHERE t.owner_id = $1 AND m.account_id <> $1
-		)`, id).Scan(&sharedTenant)
-	if err != nil {
-		return fmt.Errorf("failed to check tenant ownership: %w", err)
-	}
-	if sharedTenant {
-		return port.ErrSharedTenantOwned
+	// Open invitations would let a third party join a tenant that is about to be
+	// destroyed: a join already past the lock above either made the check refuse,
+	// or waits for this transaction and then finds no invitation. A join that
+	// read its invitation earlier but inserts later is caught by the purge's own
+	// check.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM tenant_invitations
+		WHERE tenant_id IN (SELECT id FROM tenants WHERE owner_id = $1)`, id); err != nil {
+		return fmt.Errorf("failed to delete owned tenant invitations: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -204,12 +184,22 @@ func (r *AccountRepository) PurgeAccount(ctx context.Context, id uuid.UUID) (boo
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Re-run the ownership check under lock: a member who joined after the
+	// request (an accept already in flight) must not lose their workspace. Abort
+	// and leave the account pending for an operator to look at.
+	if err := lockOwnedTenantsRefuseShared(ctx, tx, id); err != nil {
+		if errors.Is(err, port.ErrSharedTenantOwned) {
+			slog.Error("account purge aborted: an owned tenant gained members after the deletion request",
+				"account_id", id)
+		}
+		return false, err
+	}
 	if err := deleteAccountOwnedRows(ctx, tx, id); err != nil {
 		return false, err
 	}
 	// The account row cascades to refresh tokens, API keys, sessions, login
 	// events, panes, tenant memberships and owned tenants.
-	if _, err := tx.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, id); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM accounts WHERE id = $1 AND deletion_requested_at IS NOT NULL`, id); err != nil {
 		return false, fmt.Errorf("failed to delete account: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -305,6 +295,47 @@ func deleteAccountOwnedRows(ctx context.Context, q execer, id uuid.UUID) error {
 		DELETE FROM groups
 		WHERE owner_type = 'account' AND owner_id = $1`, id); err != nil {
 		return fmt.Errorf("failed to delete groups: %w", err)
+	}
+	return nil
+}
+
+// lockOwnedTenantsRefuseShared locks every tenant owned by the account, then
+// returns ErrSharedTenantOwned if any of them has another member.
+//
+// An INSERT into tenant_members takes a FOR KEY SHARE lock on the tenant row,
+// which conflicts with FOR UPDATE: a concurrent join either commits before this
+// lock (and the check sees it) or waits for the transaction to end. Without the
+// lock the check would be a time-of-check/time-of-use race.
+func lockOwnedTenantsRefuseShared(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	tenantRows, err := tx.Query(ctx, `SELECT id FROM tenants WHERE owner_id = $1 FOR UPDATE`, id)
+	if err != nil {
+		return fmt.Errorf("failed to lock owned tenants: %w", err)
+	}
+	// Drain the rows: the lock is taken on read, the IDs themselves are not
+	// needed. The rows must be closed before the next statement on this
+	// connection.
+	for tenantRows.Next() {
+	}
+	tenantRows.Close()
+	if err := tenantRows.Err(); err != nil {
+		return fmt.Errorf("failed to lock owned tenants: %w", err)
+	}
+
+	// Refuse to destroy a shared workspace: the owner must transfer or delete
+	// the tenant first.
+	var sharedTenant bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM tenants t
+			JOIN tenant_members m ON m.tenant_id = t.id
+			WHERE t.owner_id = $1 AND m.account_id <> $1
+		)`, id).Scan(&sharedTenant)
+	if err != nil {
+		return fmt.Errorf("failed to check tenant ownership: %w", err)
+	}
+	if sharedTenant {
+		return port.ErrSharedTenantOwned
 	}
 	return nil
 }

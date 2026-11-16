@@ -15,6 +15,7 @@ import (
 
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/testing/testhelpers"
 )
 
@@ -203,5 +204,75 @@ func TestAccountRepository_PurgeAccount(t *testing.T) {
 		assert.False(t, purged)
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, account.ID))
 		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM events WHERE trigger_id = $1`, trigger.ID))
+	})
+}
+
+// TestAccountRepository_DeletionVsTenantJoin covers the race between an account
+// deletion and a third party joining a tenant the account owns: the purge
+// destroys owned tenants, so nobody may join one once the request is in.
+func TestAccountRepository_DeletionVsTenantJoin(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	tenantRepo := postgres.NewTenantRepository(db.DB)
+	memberRepo := postgres.NewTenantMemberRepository(db.DB)
+	invitationRepo := postgres.NewTenantInvitationRepository(db.DB)
+
+	// newOwnedTenant creates a solo tenant owned by a fresh account, with an
+	// open invitation on it.
+	newOwnedTenant := func(t *testing.T) (*domain.Account, *domain.Tenant, *domain.TenantInvitation) {
+		t.Helper()
+		owner := newIntegrationAccount(t, accountRepo, "join-owner")
+		tenant := domain.NewTenant(owner.ID, "Owned", "owned-"+uuid.NewString()[:8], nil)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, owner.ID, domain.TenantRoleOwner, nil)))
+		invitation, err := domain.NewTenantInvitation(tenant.ID, domain.TenantRoleMember, owner.ID, time.Hour)
+		require.NoError(t, err)
+		require.NoError(t, invitationRepo.Create(ctx, invitation))
+		return owner, tenant, invitation
+	}
+
+	t.Run("the request removes the open invitations so they can no longer be accepted", func(t *testing.T) {
+		owner, _, invitation := newOwnedTenant(t)
+
+		require.NoError(t, accountRepo.RequestDeletion(ctx, owner.ID))
+
+		found, err := invitationRepo.GetByToken(ctx, invitation.Token)
+		require.NoError(t, err)
+		assert.Nil(t, found, "an acceptance after the request must find no invitation")
+	})
+
+	t.Run("a member who joined before the request makes it refuse and keeps the invitations", func(t *testing.T) {
+		owner, tenant, invitation := newOwnedTenant(t)
+		joiner := newIntegrationAccount(t, accountRepo, "join-member")
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, joiner.ID, domain.TenantRoleMember, &owner.ID)))
+
+		err := accountRepo.RequestDeletion(ctx, owner.ID)
+
+		require.ErrorIs(t, err, port.ErrSharedTenantOwned)
+		found, err := invitationRepo.GetByToken(ctx, invitation.Token)
+		require.NoError(t, err)
+		assert.NotNil(t, found, "a refused request changes nothing")
+	})
+
+	t.Run("the purge aborts when a member joined after the request", func(t *testing.T) {
+		owner, tenant, _ := newOwnedTenant(t)
+		require.NoError(t, accountRepo.RequestDeletion(ctx, owner.ID))
+
+		// An accept that read its invitation before the request but inserted
+		// the membership after it.
+		joiner := newIntegrationAccount(t, accountRepo, "late-member")
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, joiner.ID, domain.TenantRoleMember, &owner.ID)))
+
+		purged, err := accountRepo.PurgeAccount(ctx, owner.ID)
+
+		require.ErrorIs(t, err, port.ErrSharedTenantOwned)
+		assert.False(t, purged)
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, tenant.ID),
+			"the shared workspace survives")
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE tenant_id = $1 AND account_id = $2`,
+			tenant.ID, joiner.ID))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, owner.ID))
 	})
 }
