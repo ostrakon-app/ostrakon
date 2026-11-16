@@ -56,6 +56,7 @@ export interface CreateTriggerRequest {
   event_mode?: EventMode;
   max_batch_size?: number | null;
   group_id?: string;
+  owner?: string;
 }
 
 export interface PublicQuotaRequest {

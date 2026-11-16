@@ -105,6 +105,7 @@ type TriggerRepository interface {
 	GetByAccountIDWithQuotas(ctx context.Context, accountID uuid.UUID) ([]*domain.Trigger, map[uuid.UUID]*domain.PublicEventQuota, error)
 	GetByAccountIDWithTags(ctx context.Context, accountID uuid.UUID, tags []string) ([]*domain.Trigger, error)
 	GetByAccountIDAndName(ctx context.Context, accountID uuid.UUID, name string) (*domain.Trigger, error)
+	GetByOwnerAndName(ctx context.Context, ownerType string, ownerID uuid.UUID, name string) (*domain.Trigger, error)
 	CountByAccountID(ctx context.Context, accountID uuid.UUID) (int, error)
 	Update(ctx context.Context, trigger *domain.Trigger) error
 	Delete(ctx context.Context, id uuid.UUID) error

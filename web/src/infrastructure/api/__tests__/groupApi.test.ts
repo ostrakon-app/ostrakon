@@ -13,6 +13,7 @@ vi.mock('../httpClient', () => ({
 }));
 
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
+const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,6 +40,25 @@ describe('groupApi', () => {
       await groupApi.list('personal');
 
       expect(mockGet).toHaveBeenCalledWith('/groups?owner=personal');
+    });
+  });
+
+  describe('create', () => {
+    it('forwards the owner workspace in the request body', async () => {
+      mockPost.mockResolvedValue({});
+      await groupApi.create({
+        name: 'Prod',
+        color: '#00ff00',
+        icon: 'folder',
+        owner: 'tenant:acme',
+      });
+
+      expect(mockPost).toHaveBeenCalledWith('/groups', {
+        name: 'Prod',
+        color: '#00ff00',
+        icon: 'folder',
+        owner: 'tenant:acme',
+      });
     });
   });
 });

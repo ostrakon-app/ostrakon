@@ -185,7 +185,7 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 
 // Create handles POST /api/v1/triggers
 // @Summary      Créer un trigger
-// @Description  Crée un nouveau trigger. Nécessite le scope trigger:manage:* pour les clés API.
+// @Description  Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>") rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>. Nécessite trigger:manage:* pour les clés API.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
@@ -195,7 +195,7 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 // @Success      201      {object}  dto.TriggerResponse       "Trigger créé"
 // @Failure      400      {object}  dto.ErrorResponse         "Requête invalide"
 // @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
-// @Failure      403      {object}  dto.ErrorResponse         "Limite atteinte ou permissions insuffisantes"
+// @Failure      403      {object}  dto.ErrorResponse         "Limite atteinte, non membre du tenant ou permissions insuffisantes"
 // @Failure      409      {object}  dto.ErrorResponse         "Nom de trigger déjà existant"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers [post]
@@ -228,6 +228,26 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 		tags = []string{}
 	}
 
+	ownerFilter, err := service.ParseOwnerFilter(req.Owner, auth.AccountID)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid owner (expected 'personal' or 'tenant:<id>')",
+		})
+	}
+
+	// Tenant-owned creation requires the credential's tenant:write:<id> scope in
+	// addition to the service-level membership check. JWTs have full access.
+	if ownerFilter != nil && ownerFilter.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantWrite(ownerFilter.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
+	}
+
 	// Convert PublicQuota DTO to service params
 	var quotaParams *service.PublicQuotaParams
 	if req.PublicQuota != nil {
@@ -243,8 +263,14 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 		allowPublicEvents = *req.AllowPublicEvents
 	}
 
-	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, req.Name, req.Slug, tags, req.Color, req.Description, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, req.GroupID)
+	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, ownerFilter, req.Name, req.Slug, tags, req.Color, req.Description, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, req.GroupID)
 	if err != nil {
+		if errors.Is(err, service.ErrTenantForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "not a member of this tenant",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerLimitReached) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "limit_reached",

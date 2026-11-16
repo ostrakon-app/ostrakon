@@ -813,7 +813,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new group for organizing triggers",
+                "description": "Creates a new group for organizing triggers. The optional owner (\"personal\" or \"tenant:\u003cid\u003e\") attaches the group to a tenant, which requires the tenant:write:\u003cid\u003e scope.",
                 "consumes": [
                     "application/json"
                 ],
@@ -850,6 +850,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant or insufficient permissions",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3656,7 +3662,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Crée un nouveau trigger. Nécessite le scope trigger:manage:* pour les clés API.",
+                "description": "Crée un nouveau trigger. L'owner optionnel (\"personal\" ou \"tenant:\u003cid\u003e\") rattache le trigger à un tenant, ce qui exige la scope tenant:write:\u003cid\u003e. Nécessite trigger:manage:* pour les clés API.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3698,7 +3704,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Limite atteinte ou permissions insuffisantes",
+                        "description": "Limite atteinte, non membre du tenant ou permissions insuffisantes",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5236,6 +5242,14 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Claude Code"
+                },
+                "owner": {
+                    "type": "string",
+                    "enum": [
+                        "personal",
+                        "tenant:\u003cid\u003e"
+                    ],
+                    "example": "personal"
                 }
             }
         },
@@ -5356,6 +5370,14 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "user-signups"
+                },
+                "owner": {
+                    "type": "string",
+                    "enum": [
+                        "personal",
+                        "tenant:\u003cid\u003e"
+                    ],
+                    "example": "personal"
                 },
                 "public_quota": {
                     "$ref": "#/definitions/dto.PublicQuotaRequest"

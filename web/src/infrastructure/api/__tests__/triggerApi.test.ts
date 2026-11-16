@@ -161,8 +161,23 @@ describe('triggerApi', () => {
         event_mode: undefined,
         max_batch_size: undefined,
         group_id: null,
+        owner: undefined,
       });
       expect(result.id).toBe('trig-1');
+    });
+
+    it('forwards the owner workspace in the request body', async () => {
+      mockPost.mockResolvedValue(apiTrigger);
+      await triggerApi.create({
+        name: 'New',
+        color: '#00FF00',
+        owner: 'tenant:acme',
+      });
+
+      expect(mockPost).toHaveBeenCalledWith(
+        '/triggers',
+        expect.objectContaining({ owner: 'tenant:acme' }),
+      );
     });
   });
 

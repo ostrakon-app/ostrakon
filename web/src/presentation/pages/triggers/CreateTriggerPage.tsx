@@ -7,7 +7,9 @@ import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { Modal } from '@/presentation/components/ui/Modal';
 import { Toggle } from '@/presentation/components/ui/Toggle';
 import { useGroups } from '@/presentation/hooks/useGroups';
+import { useTenants } from '@/presentation/hooks/useTenants';
 import { useCreateTriggerModalStore } from '@/presentation/stores/createTriggerModalStore';
+import { PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { useCreateTriggerViewModel } from '@/presentation/viewModels/useCreateTriggerViewModel';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
 import { slugify } from './triggerUtils';
@@ -24,7 +26,14 @@ export const CreateTriggerModal: React.FC = () => {
   const { t } = useTranslation('triggers');
   const { isOpen, close } = useCreateTriggerModalStore();
   const { data: groups, isLoading: groupsLoading } = useGroups();
+  const { data: tenants = [] } = useTenants();
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
+
+  const workspaceLabel =
+    activeWorkspaceId === PERSONAL_WORKSPACE_ID
+      ? t('create.ownerPersonal')
+      : tenants.find((tenant) => tenant.id === activeWorkspaceId)?.name ?? activeWorkspaceId;
 
   const {
     name,
@@ -107,6 +116,10 @@ export const CreateTriggerModal: React.FC = () => {
         }
       >
           <div className="flex min-w-[280px] flex-1 flex-col gap-3.5 p-[18px]">
+            <p className="text-xs text-text-muted">
+              {t('create.ownerLabel')} · <span className="text-text-primary">{workspaceLabel}</span>
+            </p>
+
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">{t('create.name')}</span>
               <input

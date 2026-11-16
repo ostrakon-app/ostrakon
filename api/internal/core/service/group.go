@@ -41,8 +41,10 @@ func (s *GroupService) WithTenantMemberRepo(repo port.TenantMemberRepository) *G
 	return s
 }
 
-// Create creates a new group owned by an account
-func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, name, color, icon string) (*domain.Group, error) {
+// Create creates a new group. A nil owner (or an account owner) keeps the
+// legacy personal behavior; a tenant owner creates a tenant-owned group after
+// verifying the caller is a member of that tenant.
+func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name, color, icon string) (*domain.Group, error) {
 	if !hexColorRegex.MatchString(color) {
 		return nil, ErrGroupInvalidColor
 	}
@@ -50,7 +52,18 @@ func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, name, co
 		return nil, ErrGroupInvalidIcon
 	}
 
-	existing, err := s.groupRepo.GetByOwnerAndName(ctx, string(domain.OwnerTypeAccount), accountID, name)
+	ownerType := domain.OwnerTypeAccount
+	ownerID := accountID
+
+	if owner != nil && owner.OwnerType == domain.OwnerTypeTenant {
+		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
+			return nil, err
+		}
+		ownerType = domain.OwnerTypeTenant
+		ownerID = owner.OwnerID
+	}
+
+	existing, err := s.groupRepo.GetByOwnerAndName(ctx, string(ownerType), ownerID, name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check existing group: %w", err)
 	}
@@ -58,7 +71,12 @@ func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, name, co
 		return nil, ErrGroupNameExists
 	}
 
-	group := domain.NewGroup(accountID, name, color, icon)
+	var group *domain.Group
+	if ownerType == domain.OwnerTypeTenant {
+		group = domain.NewTenantGroup(ownerID, accountID, name, color, icon)
+	} else {
+		group = domain.NewGroup(accountID, name, color, icon)
+	}
 
 	if err := s.groupRepo.Create(ctx, group); err != nil {
 		return nil, fmt.Errorf("failed to create group: %w", err)

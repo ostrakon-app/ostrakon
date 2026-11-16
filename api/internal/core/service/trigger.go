@@ -116,29 +116,44 @@ func (s *TriggerService) WithTenantMemberRepo(repo port.TenantMemberRepository) 
 	return s
 }
 
-// Create creates a new trigger for an account
-func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name string, slug *string, tags []string, color *string, description *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
-	// Get account to check plan limits
-	account, err := s.accountRepo.GetByID(ctx, accountID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get account: %w", err)
-	}
-	if account == nil {
-		return nil, ErrAccountNotFound
+// Create creates a new trigger. A nil owner (or an account owner) keeps the
+// legacy personal behavior; a tenant owner creates a tenant-owned trigger after
+// verifying the caller is a member of that tenant.
+func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name string, slug *string, tags []string, color *string, description *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
+	ownerType := domain.OwnerTypeAccount
+	ownerID := accountID
+
+	if owner != nil && owner.OwnerType == domain.OwnerTypeTenant {
+		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
+			return nil, err
+		}
+		ownerType = domain.OwnerTypeTenant
+		ownerID = owner.OwnerID
 	}
 
-	// Check trigger count limit
-	count, err := s.triggerRepo.CountByAccountID(ctx, accountID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to count triggers: %w", err)
+	if ownerType == domain.OwnerTypeAccount {
+		// Get account to check plan limits
+		account, err := s.accountRepo.GetByID(ctx, accountID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get account: %w", err)
+		}
+		if account == nil {
+			return nil, ErrAccountNotFound
+		}
+
+		// Check trigger count limit
+		count, err := s.triggerRepo.CountByAccountID(ctx, accountID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to count triggers: %w", err)
+		}
+
+		if !account.CanCreateTrigger(count) {
+			return nil, ErrTriggerLimitReached
+		}
 	}
 
-	if !account.CanCreateTrigger(count) {
-		return nil, ErrTriggerLimitReached
-	}
-
-	// Check if name already exists
-	existing, err := s.triggerRepo.GetByAccountIDAndName(ctx, accountID, name)
+	// Check if name already exists within the owner scope
+	existing, err := s.triggerRepo.GetByOwnerAndName(ctx, string(ownerType), ownerID, name)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check existing trigger: %w", err)
 	}
@@ -163,7 +178,12 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name s
 	}
 
 	// Create trigger
-	trigger := domain.NewTrigger(accountID, name, tags, color, description)
+	var trigger *domain.Trigger
+	if ownerType == domain.OwnerTypeTenant {
+		trigger = domain.NewTenantTrigger(ownerID, accountID, name, tags, color, description)
+	} else {
+		trigger = domain.NewTrigger(accountID, name, tags, color, description)
+	}
 	trigger.EventMode = mode
 	trigger.MaxBatchSize = maxBatchSize
 
@@ -173,7 +193,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, name s
 			return nil, err
 		}
 		// Check slug uniqueness within owner scope
-		exists, err := s.triggerRepo.SlugExists(ctx, *slug, string(domain.OwnerTypeAccount), accountID)
+		exists, err := s.triggerRepo.SlugExists(ctx, *slug, string(ownerType), ownerID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check slug: %w", err)
 		}

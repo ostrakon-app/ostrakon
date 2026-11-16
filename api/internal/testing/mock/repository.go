@@ -343,6 +343,7 @@ type MockTriggerRepository struct {
 	GetByAccountIDWithQuotasErr    error
 	GetByAccountIDWithTagsErr      error
 	GetByAccountIDAndNameErr       error
+	GetByOwnerAndNameErr           error
 	CountByAccountIDErr            error
 	UpdateErr                      error
 	DeleteErr                      error
@@ -460,6 +461,20 @@ func (m *MockTriggerRepository) GetByAccountIDAndName(ctx context.Context, accou
 	defer m.mu.RUnlock()
 	for _, trigger := range m.triggers {
 		if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == accountID && trigger.Name == name {
+			return trigger, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *MockTriggerRepository) GetByOwnerAndName(ctx context.Context, ownerType string, ownerID uuid.UUID, name string) (*domain.Trigger, error) {
+	if m.GetByOwnerAndNameErr != nil {
+		return nil, m.GetByOwnerAndNameErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, trigger := range m.triggers {
+		if string(trigger.OwnerType) == ownerType && trigger.OwnerID == ownerID && trigger.Name == name {
 			return trigger, nil
 		}
 	}
@@ -698,6 +713,7 @@ func (m *MockTriggerRepository) Reset() {
 	m.GetByAccountIDWithQuotasErr = nil
 	m.GetByAccountIDWithTagsErr = nil
 	m.GetByAccountIDAndNameErr = nil
+	m.GetByOwnerAndNameErr = nil
 	m.CountByAccountIDErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil

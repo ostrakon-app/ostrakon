@@ -508,6 +508,109 @@ func TestTriggerHandler_Create(t *testing.T) {
 	})
 }
 
+func TestTriggerHandler_Create_Tenant(t *testing.T) {
+	setup := func(t *testing.T, withMembership bool) (*handler.TriggerHandler, *domain.Account, uuid.UUID) {
+		t.Helper()
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		tenantID := uuid.New()
+		if withMembership {
+			require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+		}
+
+		return triggerHandler, account, tenantID
+	}
+
+	t.Run("member creates a tenant-owned trigger", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:  "tenant-trigger",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Equal(t, "tenant-trigger", result.Name)
+		assert.Equal(t, "tenant", result.OwnerType)
+		assert.Equal(t, tenantID, result.OwnerID)
+		assert.Equal(t, uuid.Nil, result.AccountID)
+	})
+
+	t.Run("non-member gets 403", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t, false)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:  "tenant-trigger",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key without tenant:write scope gets 403", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeTriggerWriteAll()})
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:  "tenant-trigger",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key with tenant:write scope creates the trigger", func(t *testing.T) {
+		triggerHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeTriggerWriteAll(), domain.ScopeTenantWrite(tenantID.String())})
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name:  "tenant-trigger",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, tenantID, result.OwnerID)
+		assert.Equal(t, uuid.Nil, result.AccountID)
+	})
+}
+
 func TestTriggerHandler_Update(t *testing.T) {
 	t.Run("updates trigger name successfully", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()

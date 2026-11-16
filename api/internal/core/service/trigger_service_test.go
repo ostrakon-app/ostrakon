@@ -37,7 +37,7 @@ func TestTriggerService_Create(t *testing.T) {
 		account := seedAccount(accountRepo, domain.PlanFree)
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "my-trigger",
+			context.Background(), account.ID, nil, "my-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -69,7 +69,7 @@ func TestTriggerService_Create(t *testing.T) {
 		}
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "one-too-many",
+			context.Background(), account.ID, nil, "one-too-many",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -92,7 +92,7 @@ func TestTriggerService_Create(t *testing.T) {
 
 		// Try to create with same name
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "unique-name",
+			context.Background(), account.ID, nil, "unique-name",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -110,7 +110,7 @@ func TestTriggerService_Create(t *testing.T) {
 
 		invalidMode := "invalid-mode"
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "trigger",
+			context.Background(), account.ID, nil, "trigger",
 			nil, nil, nil, nil,
 			false, nil, &invalidMode, nil, nil,
 		)
@@ -125,7 +125,7 @@ func TestTriggerService_Create(t *testing.T) {
 		svc := setupTriggerService(triggerRepo, accountRepo)
 
 		trigger, err := svc.Create(
-			context.Background(), uuid.New(), "trigger",
+			context.Background(), uuid.New(), nil, "trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -142,7 +142,7 @@ func TestTriggerService_Create(t *testing.T) {
 		account := seedAccount(accountRepo, domain.PlanFree)
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "public-trigger",
+			context.Background(), account.ID, nil, "public-trigger",
 			nil, []string{"public"}, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -161,7 +161,7 @@ func TestTriggerService_Create(t *testing.T) {
 		for _, mode := range []string{"click", "batch", "both"} {
 			m := mode
 			trigger, err := svc.Create(
-				context.Background(), account.ID, fmt.Sprintf("trigger-%s", mode),
+				context.Background(), account.ID, nil, fmt.Sprintf("trigger-%s", mode),
 				nil, nil, nil, nil,
 				false, nil, &m, nil, nil,
 			)
@@ -184,7 +184,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		require.NoError(t, groupRepo.Create(context.Background(), group))
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "grouped-trigger",
+			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, &group.ID,
 		)
@@ -205,7 +205,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		require.NoError(t, groupRepo.Create(context.Background(), foreignGroup))
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "grouped-trigger",
+			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, &foreignGroup.ID,
 		)
@@ -224,7 +224,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		groupID := uuid.New()
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "grouped-trigger",
+			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, &groupID,
 		)
@@ -242,7 +242,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		account := seedAccount(accountRepo, domain.PlanFree)
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "ungrouped-trigger",
+			context.Background(), account.ID, nil, "ungrouped-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, nil,
 		)
@@ -260,13 +260,100 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		groupID := uuid.New()
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, "grouped-trigger",
+			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
 			false, nil, nil, nil, &groupID,
 		)
 
 		assert.Nil(t, trigger)
 		assert.Error(t, err)
+	})
+}
+
+func TestTriggerService_Create_Tenant(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("creates a tenant-owned trigger for a member", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "tenant-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.OwnerTypeTenant, trigger.OwnerType)
+		assert.Equal(t, tenantID, trigger.OwnerID)
+		assert.Equal(t, uuid.Nil, trigger.AccountID)
+		assert.Equal(t, domain.VisibilityTenant, trigger.Visibility)
+		assert.Equal(t, account.ID, trigger.CreatedBy)
+	})
+
+	t.Run("non-member gets forbidden", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()}, "tenant-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+
+	t.Run("tenant create fails closed without member repo", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()}, "tenant-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+
+	t.Run("duplicate name within tenant is rejected", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+
+		existing := factory.TenantTrigger(tenantID, account.ID)
+		existing.Name = "taken"
+		require.NoError(t, triggerRepo.Create(ctx, existing))
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "taken",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
 	})
 }
 

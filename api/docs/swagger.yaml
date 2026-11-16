@@ -205,6 +205,12 @@ definitions:
       name:
         example: Claude Code
         type: string
+      owner:
+        enum:
+        - personal
+        - tenant:<id>
+        example: personal
+        type: string
     type: object
   dto.CreateInvitationRequest:
     properties:
@@ -293,6 +299,12 @@ definitions:
         type: integer
       name:
         example: user-signups
+        type: string
+      owner:
+        enum:
+        - personal
+        - tenant:<id>
+        example: personal
         type: string
       public_quota:
         $ref: '#/definitions/dto.PublicQuotaRequest'
@@ -1623,7 +1635,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new group for organizing triggers
+      description: Creates a new group for organizing triggers. The optional owner
+        ("personal" or "tenant:<id>") attaches the group to a tenant, which requires
+        the tenant:write:<id> scope.
       parameters:
       - description: Group details
         in: body
@@ -1644,6 +1658,10 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not a member of this tenant or insufficient permissions
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":
@@ -3470,8 +3488,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Crée un nouveau trigger. Nécessite le scope trigger:manage:* pour
-        les clés API.
+      description: Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>")
+        rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>.
+        Nécessite trigger:manage:* pour les clés API.
       parameters:
       - description: Détails du trigger
         in: body
@@ -3495,7 +3514,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "403":
-          description: Limite atteinte ou permissions insuffisantes
+          description: Limite atteinte, non membre du tenant ou permissions insuffisantes
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":

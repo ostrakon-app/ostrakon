@@ -15,6 +15,7 @@ export interface CreateGroupRequest {
   name: string;
   color: string;
   icon: string;
+  owner?: string;
 }
 
 export interface UpdateGroupRequest {

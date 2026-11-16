@@ -79,6 +79,72 @@ func TestGroupService_ListByOwner(t *testing.T) {
 	})
 }
 
+func TestGroupService_Create(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("creates a personal group by default", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo)
+
+		accountID := uuid.New()
+
+		group, err := svc.Create(ctx, accountID, nil, "personal", "#ff0000", "server")
+		require.NoError(t, err)
+		assert.Equal(t, domain.OwnerTypeAccount, group.OwnerType)
+		assert.Equal(t, accountID, group.OwnerID)
+	})
+
+	t.Run("creates a tenant-owned group for a member", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, domain.TenantRoleMember)))
+
+		group, err := svc.Create(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "tenant", "#00ff00", "folder")
+		require.NoError(t, err)
+		assert.Equal(t, domain.OwnerTypeTenant, group.OwnerType)
+		assert.Equal(t, tenantID, group.OwnerID)
+	})
+
+	t.Run("non-member gets forbidden", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		accountID := uuid.New()
+
+		group, err := svc.Create(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()}, "tenant", "#00ff00", "folder")
+		assert.Nil(t, group)
+		assert.ErrorIs(t, err, ErrTenantForbidden)
+	})
+
+	t.Run("duplicate name within tenant is rejected", func(t *testing.T) {
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		svc := setupGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+
+		accountID := uuid.New()
+		tenantID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, domain.TenantRoleMember)))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, accountID, "taken", "#00ff00", "folder")))
+
+		group, err := svc.Create(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "taken", "#00ff00", "folder")
+		assert.Nil(t, group)
+		assert.ErrorIs(t, err, ErrGroupNameExists)
+	})
+}
+
 func TestGroupService_GetTriggersForOwner(t *testing.T) {
 	ctx := context.Background()
 

@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
+import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useCreateTrigger } from '../hooks/useTriggers';
+import { useWorkspaceStore } from '../stores/workspaceStore';
 
 interface CreateTriggerViewModelOptions {
   onSuccess?: () => void;
@@ -14,6 +16,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   const { onSuccess, onCancel } = options;
   const { t } = useTranslation('triggers');
   const createMutation = useCreateTrigger();
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(AVAILABLE_COLORS[1].hex); // Default blue
@@ -99,6 +102,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
         event_mode: eventMode,
         max_batch_size: parsedMaxBatchSize,
         group_id: groupId,
+        owner: ownerFilterFromWorkspace(activeWorkspaceId),
       });
       onSuccess?.();
     } catch {

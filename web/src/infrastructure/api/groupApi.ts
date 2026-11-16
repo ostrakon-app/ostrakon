@@ -62,7 +62,12 @@ export const groupApi = {
     return mapApiGroupToDomain(response);
   },
   create: async (data: CreateGroupRequest): Promise<Group> => {
-    const response = await httpClient.post<APIGroupResponse>('/groups', data);
+    const response = await httpClient.post<APIGroupResponse>('/groups', {
+      name: data.name,
+      color: data.color,
+      icon: data.icon,
+      owner: data.owner,
+    });
     return mapApiGroupToDomain(response);
   },
   update: async (id: string, data: UpdateGroupRequest): Promise<Group> => {

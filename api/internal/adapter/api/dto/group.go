@@ -14,6 +14,7 @@ type CreateGroupRequest struct {
 	Name  string `json:"name" example:"Claude Code"`
 	Color string `json:"color" example:"#a855f7"`
 	Icon  string `json:"icon" example:"bot"`
+	Owner string `json:"owner,omitempty" example:"personal" enums:"personal,tenant:<id>"`
 }
 
 // UpdateGroupRequest represents the update group request body

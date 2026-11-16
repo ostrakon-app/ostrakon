@@ -327,6 +327,21 @@ func (r *TriggerRepository) GetByAccountIDAndName(ctx context.Context, accountID
 	return trigger, nil
 }
 
+func (r *TriggerRepository) GetByOwnerAndName(ctx context.Context, ownerType string, ownerID uuid.UUID, name string) (*domain.Trigger, error) {
+	query := `SELECT ` + triggerColumns + ` FROM triggers
+		WHERE owner_type = $1 AND owner_id = $2 AND name = $3`
+
+	trigger, err := scanTrigger(r.db.Pool.QueryRow(ctx, query, ownerType, ownerID, name))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+
+	return trigger, nil
+}
+
 func (r *TriggerRepository) CountByAccountID(ctx context.Context, accountID uuid.UUID) (int, error) {
 	query := `SELECT COUNT(*) FROM triggers WHERE owner_type = 'account' AND owner_id = $1`
 

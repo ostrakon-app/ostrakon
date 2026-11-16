@@ -132,7 +132,7 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 
 // Create handles POST /api/v1/groups
 // @Summary      Create a group
-// @Description  Creates a new group for organizing triggers
+// @Description  Creates a new group for organizing triggers. The optional owner ("personal" or "tenant:<id>") attaches the group to a tenant, which requires the tenant:write:<id> scope.
 // @Tags         Groups
 // @Accept       json
 // @Produce      json
@@ -142,6 +142,7 @@ func (h *GroupHandler) List(c *fiber.Ctx) error {
 // @Success      201      {object}  dto.GroupResponse       "Group created"
 // @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
 // @Failure      401      {object}  dto.ErrorResponse       "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse       "Not a member of this tenant or insufficient permissions"
 // @Failure      409      {object}  dto.ErrorResponse       "Name already exists"
 // @Failure      500      {object}  dto.ErrorResponse       "Internal error"
 // @Router       /groups [post]
@@ -168,8 +169,34 @@ func (h *GroupHandler) Create(c *fiber.Ctx) error {
 		})
 	}
 
-	group, err := h.groupService.Create(c.Context(), auth.AccountID, req.Name, req.Color, req.Icon)
+	ownerFilter, err := service.ParseOwnerFilter(req.Owner, auth.AccountID)
 	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid owner (expected 'personal' or 'tenant:<id>')",
+		})
+	}
+
+	// Tenant-owned creation requires the credential's tenant:write:<id> scope in
+	// addition to the service-level membership check. JWTs have full access.
+	if ownerFilter != nil && ownerFilter.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantWrite(ownerFilter.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
+	}
+
+	group, err := h.groupService.Create(c.Context(), auth.AccountID, ownerFilter, req.Name, req.Color, req.Icon)
+	if err != nil {
+		if errors.Is(err, service.ErrTenantForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "not a member of this tenant",
+			})
+		}
 		if errors.Is(err, service.ErrGroupNameExists) {
 			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
 				Error:   "name_exists",

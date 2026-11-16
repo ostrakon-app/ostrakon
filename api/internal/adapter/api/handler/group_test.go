@@ -207,3 +207,111 @@ func TestGroupHandler_ListOwnerFilter_APIScope(t *testing.T) {
 		require.Len(t, result, 1)
 	})
 }
+
+func TestGroupHandler_Create_Tenant(t *testing.T) {
+	setup := func(t *testing.T, withMembership bool) (*handler.GroupHandler, *domain.Account, uuid.UUID) {
+		t.Helper()
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo).WithTenantMemberRepo(memberRepo)
+		groupHandler := newGroupHandler(groupService, eventRepo)
+
+		account := factory.ValidAccount()
+
+		tenantID := uuid.New()
+		if withMembership {
+			require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
+		}
+
+		return groupHandler, account, tenantID
+	}
+
+	t.Run("member creates a tenant-owned group", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/groups", groupHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/groups", dto.CreateGroupRequest{
+			Name:  "tenant-group",
+			Color: "#00ff00",
+			Icon:  "folder",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.GroupResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+
+		assert.Equal(t, "tenant-group", result.Name)
+		assert.Equal(t, "tenant", result.OwnerType)
+		assert.Equal(t, tenantID, result.OwnerID)
+	})
+
+	t.Run("non-member gets 403", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t, false)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/groups", groupHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/groups", dto.CreateGroupRequest{
+			Name:  "tenant-group",
+			Color: "#00ff00",
+			Icon:  "folder",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key without tenant:write scope gets 403", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupManage()})
+		testApp.RegisterProtectedRoute(http.MethodPost, "/groups", groupHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/groups", dto.CreateGroupRequest{
+			Name:  "tenant-group",
+			Color: "#00ff00",
+			Icon:  "folder",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("api key with tenant:write scope creates the group", func(t *testing.T) {
+		groupHandler, account, tenantID := setup(t, true)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupManage(), domain.ScopeTenantWrite(tenantID.String())})
+		testApp.RegisterProtectedRoute(http.MethodPost, "/groups", groupHandler.Create)
+
+		req := testutil.NewPostRequest(t, "/groups", dto.CreateGroupRequest{
+			Name:  "tenant-group",
+			Color: "#00ff00",
+			Icon:  "folder",
+			Owner: "tenant:" + tenantID.String(),
+		})
+		resp := testApp.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.GroupResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, tenantID, result.OwnerID)
+	})
+}
