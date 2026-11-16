@@ -227,7 +227,7 @@ func (h *GroupHandler) Create(c *fiber.Ctx) error {
 
 // Get handles GET /api/v1/groups/:id
 // @Summary      Get a group
-// @Description  Returns details of a specific group with trigger and event counts
+// @Description  Returns details of a specific group with trigger and event counts. Personal groups belong to their owner; tenant groups are readable by any tenant member (tenant:read:<id> scope for API keys).
 // @Tags         Groups
 // @Accept       json
 // @Produce      json
@@ -237,7 +237,8 @@ func (h *GroupHandler) Create(c *fiber.Ctx) error {
 // @Success      200  {object}  dto.GroupResponse    "Group details"
 // @Failure      400  {object}  dto.ErrorResponse    "Invalid group ID"
 // @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
-// @Failure      404  {object}  dto.ErrorResponse    "Group not found"
+// @Failure      403  {object}  dto.ErrorResponse    "Credential lacks tenant:read:<id> for a tenant group"
+// @Failure      404  {object}  dto.ErrorResponse    "Group not found or not accessible"
 // @Failure      500  {object}  dto.ErrorResponse    "Internal error"
 // @Router       /groups/{id} [get]
 func (h *GroupHandler) Get(c *fiber.Ctx) error {
@@ -255,6 +256,10 @@ func (h *GroupHandler) Get(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "invalid group ID",
 		})
+	}
+
+	if done, err := h.requireGroupReadScope(c, auth, id); done {
+		return err
 	}
 
 	group, err := h.groupService.GetByIDForAccount(c.Context(), id, auth.AccountID)
@@ -297,7 +302,7 @@ func (h *GroupHandler) Get(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/groups/:id
 // @Summary      Update a group
-// @Description  Updates a group's name, color, or icon
+// @Description  Updates a group's name, color, or icon. Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:<id> scope.
 // @Tags         Groups
 // @Accept       json
 // @Produce      json
@@ -342,6 +347,10 @@ func (h *GroupHandler) Update(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "at least one field (name, color, icon) is required",
 		})
+	}
+
+	if done, err := h.requireGroupWriteScope(c, auth, id); done {
+		return err
 	}
 
 	group, err := h.groupService.Update(c.Context(), auth.AccountID, id, req.Name, req.Color, req.Icon)
@@ -401,7 +410,7 @@ func (h *GroupHandler) Update(c *fiber.Ctx) error {
 
 // Delete handles DELETE /api/v1/groups/:id
 // @Summary      Delete a group
-// @Description  Deletes a group (triggers are ungrouped, not deleted)
+// @Description  Deletes a group (triggers are ungrouped, not deleted). Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:<id> scope.
 // @Tags         Groups
 // @Produce      json
 // @Security     BearerAuth
@@ -410,7 +419,8 @@ func (h *GroupHandler) Update(c *fiber.Ctx) error {
 // @Success      204  "No Content"
 // @Failure      400  {object}  dto.ErrorResponse    "Invalid group ID"
 // @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
-// @Failure      404  {object}  dto.ErrorResponse    "Group not found"
+// @Failure      403  {object}  dto.ErrorResponse    "Credential lacks tenant:write:<id> for a tenant group"
+// @Failure      404  {object}  dto.ErrorResponse    "Group not found or not manageable (non-member, viewer)"
 // @Failure      500  {object}  dto.ErrorResponse    "Internal error"
 // @Router       /groups/{id} [delete]
 func (h *GroupHandler) Delete(c *fiber.Ctx) error {
@@ -428,6 +438,10 @@ func (h *GroupHandler) Delete(c *fiber.Ctx) error {
 			Error:   "invalid_request",
 			Message: "invalid group ID",
 		})
+	}
+
+	if done, err := h.requireGroupWriteScope(c, auth, id); done {
+		return err
 	}
 
 	err = h.groupService.Delete(c.Context(), auth.AccountID, id)
@@ -451,9 +465,26 @@ func (h *GroupHandler) Delete(c *fiber.Ctx) error {
 // requireGroupReadScope checks that the caller can read the group and, for a
 // tenant group, that the credential carries tenant:read:<id>. Membership is
 // checked first so a non-member sees a 404 rather than a scope error. It
-// returns a non-nil response error when the request was answered.
+// returns done=true with the response error when the request was answered.
 func (h *GroupHandler) requireGroupReadScope(c *fiber.Ctx, auth *domain.AuthContext, id uuid.UUID) (bool, error) {
-	group, err := h.groupService.GetAccessibleByID(c.Context(), id, auth.AccountID)
+	return h.requireGroupScope(c, auth, id, domain.ActionRead)
+}
+
+// requireGroupWriteScope checks that the caller may manage the group (a viewer
+// is refused with the same 404 as a non-member) and, for a tenant group, that
+// the credential carries tenant:write:<id>, like tenant-owned creation.
+func (h *GroupHandler) requireGroupWriteScope(c *fiber.Ctx, auth *domain.AuthContext, id uuid.UUID) (bool, error) {
+	return h.requireGroupScope(c, auth, id, domain.ActionManage)
+}
+
+func (h *GroupHandler) requireGroupScope(c *fiber.Ctx, auth *domain.AuthContext, id uuid.UUID, action domain.Action) (bool, error) {
+	var group *domain.Group
+	var err error
+	if action == domain.ActionManage {
+		group, err = h.groupService.GetManageableByID(c.Context(), id, auth.AccountID)
+	} else {
+		group, err = h.groupService.GetAccessibleByID(c.Context(), id, auth.AccountID)
+	}
 	if err != nil {
 		if errors.Is(err, service.ErrGroupNotFound) {
 			return true, c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -469,6 +500,9 @@ func (h *GroupHandler) requireGroupReadScope(c *fiber.Ctx, auth *domain.AuthCont
 	}
 	if group.OwnerType == domain.OwnerTypeTenant {
 		requiredScope := domain.ScopeTenantRead(group.OwnerID.String())
+		if action == domain.ActionManage {
+			requiredScope = domain.ScopeTenantWrite(group.OwnerID.String())
+		}
 		if !auth.HasScope(requiredScope) {
 			return true, c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",

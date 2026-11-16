@@ -64,3 +64,21 @@ func requireTenantMembership(ctx context.Context, repo port.TenantMemberReposito
 	}
 	return nil
 }
+
+// requireTenantManager fails closed unless the caller is a member of the tenant
+// with a role allowed to manage its triggers and groups (not a viewer). Both a
+// non-member and a viewer get ErrTenantForbidden so callers can map either to
+// the same refusal.
+func requireTenantManager(ctx context.Context, repo port.TenantMemberRepository, accountID, tenantID uuid.UUID) error {
+	if repo == nil {
+		return ErrTenantForbidden
+	}
+	member, err := repo.GetMembership(ctx, tenantID, accountID)
+	if err != nil {
+		return fmt.Errorf("failed to check tenant membership: %w", err)
+	}
+	if member == nil || !member.CanManageTriggers() {
+		return ErrTenantForbidden
+	}
+	return nil
+}

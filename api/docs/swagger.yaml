@@ -1731,7 +1731,9 @@ paths:
       - Groups
   /groups/{id}:
     delete:
-      description: Deletes a group (triggers are ungrouped, not deleted)
+      description: Deletes a group (triggers are ungrouped, not deleted). Tenant groups
+        need a role that can manage triggers (not viewer) and the tenant:write:<id>
+        scope.
       parameters:
       - description: Group ID (UUID)
         in: path
@@ -1751,8 +1753,12 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Credential lacks tenant:write:<id> for a tenant group
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
-          description: Group not found
+          description: Group not found or not manageable (non-member, viewer)
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
@@ -1768,7 +1774,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns details of a specific group with trigger and event counts
+      description: Returns details of a specific group with trigger and event counts.
+        Personal groups belong to their owner; tenant groups are readable by any tenant
+        member (tenant:read:<id> scope for API keys).
       parameters:
       - description: Group ID (UUID)
         in: path
@@ -1790,8 +1798,12 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Credential lacks tenant:read:<id> for a tenant group
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
-          description: Group not found
+          description: Group not found or not accessible
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
@@ -1807,7 +1819,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates a group's name, color, or icon
+      description: Updates a group's name, color, or icon. Tenant groups need a role
+        that can manage triggers (not viewer) and the tenant:write:<id> scope.
       parameters:
       - description: Group ID (UUID)
         in: path

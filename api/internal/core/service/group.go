@@ -43,7 +43,7 @@ func (s *GroupService) WithTenantMemberRepo(repo port.TenantMemberRepository) *G
 
 // Create creates a new group. A nil owner (or an account owner) keeps the
 // legacy personal behavior; a tenant owner creates a tenant-owned group after
-// verifying the caller is a member of that tenant.
+// verifying the caller may manage that tenant's groups (not a viewer).
 func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name, color, icon string) (*domain.Group, error) {
 	if !hexColorRegex.MatchString(color) {
 		return nil, ErrGroupInvalidColor
@@ -56,7 +56,7 @@ func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, owner *O
 	ownerID := accountID
 
 	if owner != nil && owner.OwnerType == domain.OwnerTypeTenant {
-		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
+		if err := requireTenantManager(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
 			return nil, err
 		}
 		ownerType = domain.OwnerTypeTenant
@@ -97,15 +97,47 @@ func (s *GroupService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Group
 	return group, nil
 }
 
-// GetByIDForAccount returns a group by ID, verifying ownership.
-// Returns ErrGroupNotFound for both missing and unauthorized groups (404-on-403).
+// GetByIDForAccount returns a group the account can read: its own personal
+// group, or a tenant group when the account is a member of that tenant.
+// Returns ErrGroupNotFound for missing and inaccessible groups (404-on-403).
 func (s *GroupService) GetByIDForAccount(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Group, error) {
+	return s.getForAction(ctx, id, accountID, domain.ActionRead)
+}
+
+// GetManageableByID returns a group the account may modify: its own personal
+// group, or a tenant group when the account holds a role allowed to manage the
+// tenant's groups (owner, admin, member; not viewer). Returns ErrGroupNotFound
+// for missing and refused groups (404-on-403).
+func (s *GroupService) GetManageableByID(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Group, error) {
+	return s.getForAction(ctx, id, accountID, domain.ActionManage)
+}
+
+// getForAction returns a group by ID if the account may perform the action on it.
+// Mutations must go through here with ActionManage: tenant membership alone
+// (a viewer) is not enough to modify or delete a tenant group.
+func (s *GroupService) getForAction(ctx context.Context, id uuid.UUID, accountID uuid.UUID, action domain.Action) (*domain.Group, error) {
 	group, err := s.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	if group.OwnerType != domain.OwnerTypeAccount || group.OwnerID != accountID {
+	switch group.OwnerType {
+	case domain.OwnerTypeAccount:
+		if group.OwnerID != accountID {
+			return nil, ErrGroupNotFound
+		}
+	case domain.OwnerTypeTenant:
+		check := requireTenantMembership
+		if action == domain.ActionManage {
+			check = requireTenantManager
+		}
+		if err := check(ctx, s.tenantMemberRepo, accountID, group.OwnerID); err != nil {
+			if errors.Is(err, ErrTenantForbidden) {
+				return nil, ErrGroupNotFound
+			}
+			return nil, err
+		}
+	default:
 		return nil, ErrGroupNotFound
 	}
 
@@ -149,7 +181,7 @@ func (s *GroupService) ListByOwner(ctx context.Context, accountID uuid.UUID, fil
 
 // Update partially updates a group's name, color, and/or icon
 func (s *GroupService) Update(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID, name *string, color *string, icon *string) (*domain.Group, error) {
-	group, err := s.GetByIDForAccount(ctx, groupID, accountID)
+	group, err := s.GetManageableByID(ctx, groupID, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -188,9 +220,9 @@ func (s *GroupService) Update(ctx context.Context, accountID uuid.UUID, groupID 
 	return group, nil
 }
 
-// Delete deletes a group after verifying ownership
+// Delete deletes a group after verifying the account may manage it
 func (s *GroupService) Delete(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID) error {
-	_, err := s.GetByIDForAccount(ctx, groupID, accountID)
+	_, err := s.GetManageableByID(ctx, groupID, accountID)
 	if err != nil {
 		return err
 	}
@@ -202,32 +234,10 @@ func (s *GroupService) Delete(ctx context.Context, accountID uuid.UUID, groupID 
 	return nil
 }
 
-// GetAccessibleByID returns a group the account can read: its own personal
-// group, or a tenant group when the account is a member of that tenant.
-// Returns ErrGroupNotFound for missing and inaccessible groups (404-on-403).
+// GetAccessibleByID returns a group the account can read. It is the read
+// counterpart of GetManageableByID and shares its rules with GetByIDForAccount.
 func (s *GroupService) GetAccessibleByID(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Group, error) {
-	group, err := s.GetByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-
-	switch group.OwnerType {
-	case domain.OwnerTypeAccount:
-		if group.OwnerID != accountID {
-			return nil, ErrGroupNotFound
-		}
-	case domain.OwnerTypeTenant:
-		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, group.OwnerID); err != nil {
-			if errors.Is(err, ErrTenantForbidden) {
-				return nil, ErrGroupNotFound
-			}
-			return nil, err
-		}
-	default:
-		return nil, ErrGroupNotFound
-	}
-
-	return group, nil
+	return s.getForAction(ctx, id, accountID, domain.ActionRead)
 }
 
 // GetTriggers returns all triggers that belong to the group. Personal groups

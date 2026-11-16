@@ -253,3 +253,49 @@ func TestGroupService_GetTriggers_OwnerAware(t *testing.T) {
 		assert.ErrorIs(t, err, ErrGroupNotFound)
 	})
 }
+
+func TestGroupService_GetManageableByID(t *testing.T) {
+	ctx := context.Background()
+
+	groupRepo := mock.NewMockGroupRepository()
+	memberRepo := mock.NewMockTenantMemberRepository()
+	svc := setupGroupService(groupRepo, mock.NewMockTriggerRepository(), mock.NewMockEventRepository()).WithTenantMemberRepo(memberRepo)
+
+	tenantID := uuid.New()
+	group := domain.NewTenantGroup(tenantID, "org", "#00ff00", "folder")
+	require.NoError(t, groupRepo.Create(ctx, group))
+
+	roles := map[domain.TenantRole]bool{
+		domain.TenantRoleOwner:  true,
+		domain.TenantRoleAdmin:  true,
+		domain.TenantRoleMember: true,
+		domain.TenantRoleViewer: false,
+	}
+	for role, canManage := range roles {
+		accountID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, role)))
+
+		got, err := svc.GetByIDForAccount(ctx, group.ID, accountID)
+		require.NoError(t, err, "%s reads", role)
+		assert.Equal(t, group.ID, got.ID)
+
+		got, err = svc.GetManageableByID(ctx, group.ID, accountID)
+		if canManage {
+			require.NoError(t, err, "%s manages", role)
+			assert.Equal(t, group.ID, got.ID)
+		} else {
+			assert.ErrorIs(t, err, ErrGroupNotFound, "%s must not manage", role)
+		}
+	}
+
+	_, err := svc.GetByIDForAccount(ctx, group.ID, uuid.New())
+	assert.ErrorIs(t, err, ErrGroupNotFound)
+	_, err = svc.GetManageableByID(ctx, group.ID, uuid.New())
+	assert.ErrorIs(t, err, ErrGroupNotFound)
+
+	t.Run("without a member repository a tenant group is refused", func(t *testing.T) {
+		bare := setupGroupService(groupRepo, mock.NewMockTriggerRepository(), mock.NewMockEventRepository())
+		_, err := bare.GetManageableByID(ctx, group.ID, uuid.New())
+		assert.ErrorIs(t, err, ErrGroupNotFound)
+	})
+}

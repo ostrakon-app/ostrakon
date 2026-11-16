@@ -403,3 +403,26 @@ func TestPaneService_ListPinned(t *testing.T) {
 	require.Len(t, panes, 1)
 	assert.Equal(t, pinned.ID, panes[0].ID)
 }
+
+func TestPaneService_TenantGroupScope(t *testing.T) {
+	ctx := context.Background()
+
+	svc, _, _, groupRepo := setupPaneService()
+	memberRepo := mock.NewMockTenantMemberRepository()
+	svc.WithTenantMemberRepo(memberRepo)
+
+	tenantID := uuid.New()
+	group := domain.NewTenantGroup(tenantID, "org", "#00ff00", "folder")
+	require.NoError(t, groupRepo.Create(ctx, group))
+
+	for _, role := range []domain.TenantRole{domain.TenantRoleOwner, domain.TenantRoleAdmin, domain.TenantRoleMember, domain.TenantRoleViewer} {
+		accountID := uuid.New()
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, role)))
+
+		_, err := svc.Create(ctx, accountID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+		assert.NoError(t, err, "%s may attach a pane to a tenant group", role)
+	}
+
+	_, err := svc.Create(ctx, uuid.New(), domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+	assert.ErrorIs(t, err, ErrPaneForbidden, "a non-member is refused")
+}

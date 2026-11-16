@@ -25,6 +25,8 @@ type PaneService struct {
 	paneRepo  port.PaneRepository
 	authz     *AuthorizationService
 	groupRepo port.GroupRepository
+
+	tenantMemberRepo port.TenantMemberRepository
 }
 
 // NewPaneService creates a new PaneService.
@@ -34,6 +36,13 @@ func NewPaneService(paneRepo port.PaneRepository, authz *AuthorizationService, g
 		authz:     authz,
 		groupRepo: groupRepo,
 	}
+}
+
+// WithTenantMemberRepo sets the tenant member repository so tenant members can
+// attach panes to their tenant's groups.
+func (s *PaneService) WithTenantMemberRepo(repo port.TenantMemberRepository) *PaneService {
+	s.tenantMemberRepo = repo
+	return s
 }
 
 // Create creates a pane on a trigger or group the account can access.
@@ -171,11 +180,11 @@ func (s *PaneService) ListPinned(ctx context.Context, accountID uuid.UUID) ([]*d
 	return panes, nil
 }
 
-// authorizeScope checks that the account can read the trigger or own the group.
+// authorizeScope checks that the account can read the trigger or the group.
 //
-// Group panes mirror the existing group endpoints: only account-owned groups are
-// supported. Tenant-owned groups are rejected (403) until the group endpoints
-// themselves grant tenant members access.
+// Panes are the account's own view configuration, so attaching one is a read
+// action, like for triggers: the owner of a personal group or any member of the
+// tenant owning a tenant group (viewers included) may do it.
 func (s *PaneService) authorizeScope(ctx context.Context, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) error {
 	switch scopeType {
 	case domain.PaneScopeTrigger:
@@ -196,7 +205,22 @@ func (s *PaneService) authorizeScope(ctx context.Context, accountID uuid.UUID, s
 		if err != nil {
 			return fmt.Errorf("pane.authorizeScope: %w", err)
 		}
-		if group == nil || group.OwnerType != domain.OwnerTypeAccount || group.OwnerID != accountID {
+		if group == nil {
+			return ErrPaneForbidden
+		}
+		switch group.OwnerType {
+		case domain.OwnerTypeAccount:
+			if group.OwnerID != accountID {
+				return ErrPaneForbidden
+			}
+		case domain.OwnerTypeTenant:
+			if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, group.OwnerID); err != nil {
+				if errors.Is(err, ErrTenantForbidden) {
+					return ErrPaneForbidden
+				}
+				return fmt.Errorf("pane.authorizeScope: %w", err)
+			}
+		default:
 			return ErrPaneForbidden
 		}
 		return nil

@@ -885,7 +885,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns details of a specific group with trigger and event counts",
+                "description": "Returns details of a specific group with trigger and event counts. Personal groups belong to their owner; tenant groups are readable by any tenant member (tenant:read:\u003cid\u003e scope for API keys).",
                 "consumes": [
                     "application/json"
                 ],
@@ -924,8 +924,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Credential lacks tenant:read:\u003cid\u003e for a tenant group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "404": {
-                        "description": "Group not found",
+                        "description": "Group not found or not accessible",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -947,7 +953,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Deletes a group (triggers are ungrouped, not deleted)",
+                "description": "Deletes a group (triggers are ungrouped, not deleted). Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:\u003cid\u003e scope.",
                 "produces": [
                     "application/json"
                 ],
@@ -980,8 +986,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "403": {
+                        "description": "Credential lacks tenant:write:\u003cid\u003e for a tenant group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "404": {
-                        "description": "Group not found",
+                        "description": "Group not found or not manageable (non-member, viewer)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1003,7 +1015,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Updates a group's name, color, or icon",
+                "description": "Updates a group's name, color, or icon. Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:\u003cid\u003e scope.",
                 "consumes": [
                     "application/json"
                 ],
