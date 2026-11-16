@@ -2,7 +2,7 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { Group, GroupStatsResponse } from '../../domain/entities/Group';
 import { TriggerBatchEvent, TriggerEvent } from '../../domain/entities/SSEEvent';
-import { StatsResponse } from '../../domain/entities/Stats';
+import { ScopedStats } from '../../domain/entities/Stats';
 import { Trigger } from '../../domain/entities/Trigger';
 import { INTERVAL_MS, StatsInterval } from '../../shared/constants/config';
 import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
@@ -42,15 +42,19 @@ function applyToGroupCaches(
     ),
   );
 
-  // Per-trigger 24h stats (hourly buckets): feeds the table and "events today".
-  queryClient.setQueriesData<StatsResponse>(
-    { queryKey: ['group', groupId, 'trigger-stats', triggerId] },
+  // Per-trigger 24h stats (hourly buckets, one map for the whole group): feeds
+  // the table and "events today". A trigger with no entry was skipped by the
+  // API: it stays unknown, a live event must not turn it into a 0-based line.
+  queryClient.setQueriesData<ScopedStats>(
+    { queryKey: ['group', groupId, 'trigger-stats'] },
     (old) =>
-      old
+      old?.triggers[triggerId]
         ? {
             ...old,
-            total: old.total + count,
-            buckets: bumpBuckets(old.buckets, eventTime, INTERVAL_MS['1h'], count),
+            triggers: {
+              ...old.triggers,
+              [triggerId]: bumpBuckets(old.triggers[triggerId], eventTime, INTERVAL_MS['1h'], count),
+            },
           }
         : old,
   );

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
-import { DataTable } from '../Table';
+import '@/shared/i18n';
+import { DataTable, SparklineCell } from '../Table';
 
 const columns = [
   { id: 'name', label: 'Name', sortable: true },
@@ -44,5 +45,19 @@ describe('DataTable', () => {
 
     const table = screen.getByRole('table');
     expect(within(table).getByText('Nothing here')).toBeInTheDocument();
+  });
+});
+
+describe('SparklineCell', () => {
+  it('draws no line and labels the cell when the stats are unavailable', () => {
+    render(<SparklineCell data={[0, 0, 0]} unavailable />);
+
+    expect(screen.getByLabelText('Stats unavailable for this trigger')).toHaveTextContent('—');
+  });
+
+  it('stays a plain chart container when the stats are available', () => {
+    render(<SparklineCell data={[0, 0, 0]} />);
+
+    expect(screen.queryByLabelText('Stats unavailable for this trigger')).not.toBeInTheDocument();
   });
 });

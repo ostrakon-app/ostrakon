@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Zap } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,25 +67,33 @@ export const GroupDetailsPage: React.FC = () => {
   const groupTriggerIds = useMemo(() => groupTriggers.map((trigger) => trigger.id), [groupTriggers]);
   useGroupLiveEvents(group, groupTriggerIds);
 
-  // Fetch 24h stats for the group's triggers only, not every trigger in the account.
-  const triggerStatsQueries = useQueries({
-    queries: groupTriggers.map((trigger) => ({
-      queryKey: ['group', id, 'trigger-stats', trigger.id, TRIGGER_STATS],
-      queryFn: () => eventRepository.getStats(trigger.id, TRIGGER_STATS),
-      enabled: !!id,
-    })),
+  // 24h stats of the group's triggers in ONE call (group scope, by trigger).
+  // The data is a map by trigger id that useGroupLiveEvents patches in place.
+  const {
+    data: triggerStats,
+    isLoading: isLoadingTriggerStats,
+    isError: isTriggerStatsError,
+    refetch: refetchTriggerStats,
+  } = useQuery({
+    queryKey: ['group', id, 'trigger-stats', TRIGGER_STATS],
+    queryFn: () => eventRepository.getScopedStats({ groupId: id ?? '' }, TRIGGER_STATS),
+    enabled: !!id,
   });
 
+  // A trigger with no entry (skipped, or past the cap, or the call failed) is
+  // unknown: flagged, never drawn as 0 events.
   const triggers: TriggerWithStats[] = useMemo(
     () =>
-      groupTriggers.map((trigger, index) =>
-        enrichTriggerWithStats(trigger, triggerStatsQueries[index]?.data?.buckets ?? []),
-      ),
-    [groupTriggers, triggerStatsQueries],
+      groupTriggers.map((trigger) => {
+        const buckets = triggerStats?.triggers[trigger.id];
+        return buckets
+          ? enrichTriggerWithStats(trigger, buckets)
+          : { ...enrichTriggerWithStats(trigger, []), statsUnavailable: true };
+      }),
+    [groupTriggers, triggerStats],
   );
 
-  const isLoadingTriggers =
-    isLoadingGroupTriggers || triggerStatsQueries.some((query) => query.isLoading);
+  const isLoadingTriggers = isLoadingGroupTriggers || isLoadingTriggerStats;
 
   // Align the moving edge to the bucket grid so the axis only moves when a new
   // bucket starts, and span the whole window (24 hourly slots for 24h/1h).
@@ -189,6 +197,7 @@ export const GroupDetailsPage: React.FC = () => {
       trend: (
         <SparklineCell
           data={buildSparkline(trigger.buckets, nowMs, 12)}
+          unavailable={trigger.statsUnavailable}
           color={trigger.strokeColor || 'var(--color-primary)'}
         />
       ),
@@ -257,12 +266,29 @@ export const GroupDetailsPage: React.FC = () => {
               <EmptyState title={t('groups.details.noTriggers')} />
             </div>
           ) : (
-            <DataTable
-              columns={columns}
-              rows={rows}
-              rowKey={(row) => String(row.id)}
-              onRowClick={(row) => navigate(`/trigger/${String(row.id)}`)}
-            />
+            <>
+              {isTriggerStatsError && (
+                <div
+                  role="alert"
+                  className="border-error/40 bg-error/10 text-error flex items-center gap-3 rounded-lg border px-3 py-2 text-xs"
+                >
+                  <span className="flex-1">{t('groups.details.statsError')}</span>
+                  <button
+                    type="button"
+                    onClick={() => refetchTriggerStats()}
+                    className="focus-visible:ring-error rounded font-medium underline outline-none focus-visible:ring-2"
+                  >
+                    {t('common:errorState.retry')}
+                  </button>
+                </div>
+              )}
+              <DataTable
+                columns={columns}
+                rows={rows}
+                rowKey={(row) => String(row.id)}
+                onRowClick={(row) => navigate(`/trigger/${String(row.id)}`)}
+              />
+            </>
           )}
 
           <PinnedPanes
@@ -313,7 +339,8 @@ export const GroupDetailsPage: React.FC = () => {
   ];
 
   const requestedTab = searchParams.get('tab');
-  const activeTab = requestedTab === 'events' || requestedTab === 'explore' ? requestedTab : 'overview';
+  const activeTab =
+    requestedTab === 'events' || requestedTab === 'explore' ? requestedTab : 'overview';
 
   const handleTabChange = (value: string) => {
     if (value === 'settings') {

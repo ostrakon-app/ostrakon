@@ -1,5 +1,6 @@
 {
   "unlimited": "Unlimited",
+  "statsUnavailable": "Stats unavailable for this trigger",
   "errorState": {
     "retry": "Retry"
   },

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Line, LineChart, ResponsiveContainer } from 'recharts';
 
 export interface TableColumn {
@@ -157,13 +158,30 @@ interface SparklineCellProps {
   data: number[];
   color?: string;
   className?: string;
+  /** No stats for this row (skipped by the API): a dash, never a flat line that reads as 0 events. */
+  unavailable?: boolean;
 }
 
 export const SparklineCell: React.FC<SparklineCellProps> = ({
   data,
   color = 'var(--color-primary)',
   className = 'w-20',
+  unavailable = false,
 }) => {
+  const { t } = useTranslation('common');
+
+  if (unavailable) {
+    return (
+      <div
+        className={`text-text-muted flex h-6 items-center justify-center text-xs ${className}`}
+        title={t('statsUnavailable')}
+        aria-label={t('statsUnavailable')}
+      >
+        —
+      </div>
+    );
+  }
+
   const points = data.map((value, index) => ({ index, value }));
 
   return (

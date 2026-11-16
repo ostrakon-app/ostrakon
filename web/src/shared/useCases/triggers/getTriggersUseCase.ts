@@ -15,23 +15,27 @@ export const getTriggersUseCase = (
     const triggers = await triggerRepository.getAll(tags, owner);
 
     // No stats params means callers only need the trigger list (e.g. the app
-    // shell). Skip the per-trigger stats fan-out entirely.
+    // shell). Skip the stats call entirely.
     if (!statsParams) {
       return triggers.map((trigger) => enrichTriggerWithStats(trigger, []));
     }
+    if (triggers.length === 0) return [];
 
-    const triggersWithStats = await Promise.all(
-      triggers.map(async (trigger) => {
-        try {
-          const stats = await eventRepository.getStats(trigger.id, statsParams);
-          return enrichTriggerWithStats(trigger, stats.buckets);
-        } catch {
-          console.warn(`Failed to fetch stats for trigger ${trigger.id}`);
-          return enrichTriggerWithStats(trigger, []);
-        }
-      })
+    // One call for the whole list, scoped like the list itself (the workspace
+    // owner, or every workspace for the unscoped list). A failure is not
+    // swallowed: the query errors instead of showing flat sparklines.
+    const stats = await eventRepository.getScopedStats(
+      owner ? { owner } : { scope: 'all' },
+      statsParams
     );
 
-    return triggersWithStats;
+    // A trigger the call returned no entry for (skipped, or past the cap) is
+    // unknown, not a trigger with 0 events.
+    return triggers.map((trigger) => {
+      const buckets = stats.triggers[trigger.id];
+      return buckets
+        ? enrichTriggerWithStats(trigger, buckets)
+        : { ...enrichTriggerWithStats(trigger, []), statsUnavailable: true };
+    });
   };
 };

@@ -78,7 +78,18 @@ export const PublicTriggerCard: React.FC<PublicTriggerCardProps> = ({
           {trigger.totalEvents.toLocaleString()}
         </p>
         <span className="text-right font-mono text-xs text-text-muted">
-          {showInRange && <>{trigger.count.toLocaleString()} · </>}
+          {showInRange && (
+            <>
+              {trigger.statsUnavailable ? (
+                <span title={t('statsUnavailable')} aria-label={t('statsUnavailable')}>
+                  —
+                </span>
+              ) : (
+                trigger.count.toLocaleString()
+              )}{' '}
+              ·{' '}
+            </>
+          )}
           {t('explore.byOwner', { owner: trigger.owner })}
         </span>
       </div>

@@ -5,6 +5,7 @@ import { getTriggerEventsUseCase } from '../getTriggerEventsUseCase';
 const makeEventRepo = (overrides: Partial<EventRepository> = {}): EventRepository => ({
   create: vi.fn(),
   getStats: vi.fn(),
+  getScopedStats: vi.fn(),
   getEvents: vi.fn(),
   getMetadataSchema: vi.fn(),
   exportEventsCsv: vi.fn(),

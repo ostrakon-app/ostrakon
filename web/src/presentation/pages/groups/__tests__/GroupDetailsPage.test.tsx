@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   useGroup: vi.fn(),
   useGroupStats: vi.fn(),
   useGroupTriggers: vi.fn(),
-  getStats: vi.fn(),
+  getScopedStats: vi.fn(),
   getEvents: vi.fn(),
   getMetadataSchema: vi.fn(),
   fire: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
 
 vi.mock('@/infrastructure/repositories', () => ({
   eventRepository: {
-    getStats: mocks.getStats,
+    getScopedStats: mocks.getScopedStats,
     getEvents: mocks.getEvents,
     getMetadataSchema: mocks.getMetadataSchema,
   },
@@ -110,7 +110,7 @@ const bucketTime = new Date().toISOString();
 
 const renderPage = (initialEntry = '/group/group-1') =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/group/:id" element={<GroupDetailsPage />} />
@@ -139,15 +139,14 @@ describe('GroupDetailsPage', () => {
       ],
       isLoading: false,
     });
-    mocks.getStats.mockImplementation((triggerId: string) =>
-      Promise.resolve({
-        triggerId,
-        total: 0,
-        from: 'now-24h',
-        to: '',
-        buckets: [{ time: bucketTime, count: triggerId === 'trigger-1' ? 9 : 6 }],
-      }),
-    );
+    mocks.getScopedStats.mockResolvedValue({
+      triggers: {
+        'trigger-1': [{ time: bucketTime, count: 9 }],
+        'trigger-2': [{ time: bucketTime, count: 6 }],
+      },
+      skippedTriggerIds: [],
+      truncated: false,
+    });
     mocks.getEvents.mockImplementation((triggerId: string) =>
       Promise.resolve({
         triggerId,
@@ -201,10 +200,42 @@ describe('GroupDetailsPage', () => {
 
     expect(await screen.findByText('nas-cron')).toBeInTheDocument();
     expect(screen.queryByText('other-group')).not.toBeInTheDocument();
-    expect(mocks.getStats.mock.calls.map(([triggerId]) => triggerId)).toEqual([
-      'trigger-1',
-      'trigger-2',
-    ]);
+  });
+
+  it('loads the stats of the group triggers with one group-scoped request', async () => {
+    renderPage();
+
+    expect(await screen.findByText('nas-cron')).toBeInTheDocument();
+    expect(mocks.getScopedStats).toHaveBeenCalledTimes(1);
+    expect(mocks.getScopedStats).toHaveBeenCalledWith(
+      { groupId: 'group-1' },
+      { from: 'now-24h', interval: '1h' },
+    );
+  });
+
+  it('flags a skipped trigger as unavailable instead of drawing 0 events', async () => {
+    mocks.getScopedStats.mockResolvedValue({
+      triggers: { 'trigger-1': [{ time: bucketTime, count: 9 }] },
+      skippedTriggerIds: ['trigger-2'],
+      truncated: false,
+    });
+    renderPage();
+
+    expect(await screen.findByText('2 triggers · 9 events today')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Stats unavailable for this trigger')).toHaveLength(1);
+  });
+
+  it('shows a visible error with a retry when the stats request fails', async () => {
+    mocks.getScopedStats.mockRejectedValueOnce(new Error('boom'));
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the stats of the triggers.');
+    expect(screen.getAllByLabelText('Stats unavailable for this trigger')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(mocks.getScopedStats).toHaveBeenCalledTimes(2);
   });
 
   it('fires an event for the selected trigger', async () => {

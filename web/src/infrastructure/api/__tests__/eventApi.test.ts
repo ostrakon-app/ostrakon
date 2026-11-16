@@ -90,6 +90,39 @@ describe('eventApi', () => {
     });
   });
 
+  describe('getScopedStats', () => {
+    const apiResponse = {
+      triggers: { 'trig-1': { buckets: [{ time: '2024-01-01T00:00:00Z', count: 3 }] }, 'trig-2': { buckets: [] } },
+      skipped_trigger_ids: ['trig-3'],
+      truncated: true,
+    };
+
+    it('calls GET /stats with the owner scope, by=trigger and the window', async () => {
+      mockGet.mockResolvedValue(apiResponse);
+
+      const result = await eventApi.getScopedStats({ owner: 'tenant:acme' }, { from: 'now-24h', interval: '1h' });
+
+      expect(mockGet).toHaveBeenCalledWith('/stats?owner=tenant%3Aacme&by=trigger&from=now-24h&interval=1h');
+      expect(result).toEqual({
+        triggers: { 'trig-1': [{ time: '2024-01-01T00:00:00Z', count: 3 }], 'trig-2': [] },
+        skippedTriggerIds: ['trig-3'],
+        truncated: true,
+      });
+    });
+
+    it.each([
+      [{ scope: 'all' as const }, 'scope=all'],
+      [{ groupId: 'g-1' }, 'group_id=g-1'],
+      [{ triggerIds: ['a', 'b'] }, 'trigger_ids=a%2Cb'],
+    ])('sends exactly one scope selector (%j)', async (scope, expected) => {
+      mockGet.mockResolvedValue({ triggers: {}, skipped_trigger_ids: [], truncated: false });
+
+      await eventApi.getScopedStats(scope);
+
+      expect(mockGet).toHaveBeenCalledWith(`/stats?${expected}&by=trigger`);
+    });
+  });
+
   describe('getEvents', () => {
     it('calls GET /triggers/:id/events with params', async () => {
       mockGet.mockResolvedValue({

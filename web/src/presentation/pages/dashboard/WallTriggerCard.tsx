@@ -65,7 +65,12 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
           className="text-kpi-lg font-bold leading-none tracking-tight tabular-nums"
           defaultColorClass="text-text-primary"
         />
-        <SparklineCell data={trend12h} color={color} className="w-16" />
+        <SparklineCell
+          data={trend12h}
+          color={color}
+          className="w-16"
+          unavailable={trigger.statsUnavailable}
+        />
       </div>
 
       <div className="text-xs text-text-secondary">

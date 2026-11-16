@@ -209,6 +209,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                     </div>
                     <SparklineCell
                       data={triggerRow.trend12h}
+                      unavailable={triggerRow.trigger.statsUnavailable}
                       color={triggerRow.trigger.strokeColor || 'var(--color-primary)'}
                     />
                     <div className="text-right text-text-secondary tabular-nums">

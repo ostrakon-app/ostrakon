@@ -1,5 +1,5 @@
 import { TriggerEventsParams, TriggerEventsResponse } from '../../domain/entities/Event';
-import { StatsResponse } from '../../domain/entities/Stats';
+import { ScopedStats, StatsResponse } from '../../domain/entities/Stats';
 import {
   PublicTrigger,
   PublicTriggerListResponse,
@@ -9,6 +9,8 @@ import {
 import { StatsParams } from '../../domain/repositories/EventRepository';
 import { PublicTriggerRepository } from '../../domain/repositories/PublicTriggerRepository';
 import { publicTriggerApi } from '../api/publicTriggerApi';
+
+const MAX_PUBLIC_STATS_IDS = 50;
 
 export class PublicTriggerRepositoryImpl implements PublicTriggerRepository {
   async getAll(params?: PublicTriggerListParams): Promise<PublicTriggerListResponse> {
@@ -21,6 +23,18 @@ export class PublicTriggerRepositoryImpl implements PublicTriggerRepository {
 
   async getStats(id: string, params?: StatsParams): Promise<StatsResponse> {
     return publicTriggerApi.getStats(id, params);
+  }
+
+  /** The API takes 50 ids per call: a list of 50 or fewer is one request, more is one per chunk of 50. */
+  async getScopedStats(triggerIds: string[], params?: StatsParams): Promise<ScopedStats> {
+    const merged: ScopedStats = { triggers: {}, skippedTriggerIds: [], truncated: false };
+    for (let i = 0; i < triggerIds.length; i += MAX_PUBLIC_STATS_IDS) {
+      const chunk = await publicTriggerApi.getScopedStats(triggerIds.slice(i, i + MAX_PUBLIC_STATS_IDS), params);
+      Object.assign(merged.triggers, chunk.triggers);
+      merged.skippedTriggerIds.push(...chunk.skippedTriggerIds);
+      merged.truncated = merged.truncated || chunk.truncated;
+    }
+    return merged;
   }
 
   async getEvents(id: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {

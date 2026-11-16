@@ -17,7 +17,7 @@ export interface PublicTriggersWithPagination {
 export interface GetPublicTriggersOptions {
   params?: PublicTriggerListParams;
   timeRange?: TimeRange;
-  /** Skip the per-trigger stats call (the "all time" window: the count is `totalEvents`). */
+  /** Skip the stats call (the "all time" window: the count is `totalEvents`). */
   skipStats?: boolean;
 }
 
@@ -49,25 +49,27 @@ export const getPublicTriggersUseCase = (
     const interval = timeRange && timeRange !== 'custom' ? TIME_RANGE_TO_INTERVAL[timeRange] : (statsInterval || '1h');
     const from = timeRange && timeRange !== 'custom' ? TIME_RANGE_TO_FROM[timeRange] : undefined;
 
-    const triggersWithStats = await Promise.all(
-      response.triggers.map(async (trigger) => {
-        // Unbounded window: the payload already carries the all-time count, so
-        // skip one stats aggregation per card.
-        if (skipStats) {
-          return { ...enrichPublicTriggerWithStats(trigger, []), count: trigger.totalEvents };
-        }
-        try {
-          const stats = await publicTriggerRepository.getStats(trigger.id, {
-            interval,
-            from,
-          });
-          return enrichPublicTriggerWithStats(trigger, stats.buckets);
-        } catch {
-          console.warn(`Failed to fetch stats for public trigger ${trigger.id}`);
-          return enrichPublicTriggerWithStats(trigger, []);
-        }
-      })
-    );
+    // Unbounded window: the payload already carries the all-time count, so
+    // skip the stats call. Otherwise one call for the whole page; a failure is
+    // not swallowed, the query errors instead of showing flat sparklines.
+    const stats =
+      skipStats || response.triggers.length === 0
+        ? null
+        : await publicTriggerRepository.getScopedStats(
+            response.triggers.map((trigger) => trigger.id),
+            { interval, from }
+          );
+
+    const triggersWithStats = response.triggers.map((trigger) => {
+      if (!stats) {
+        return { ...enrichPublicTriggerWithStats(trigger, []), count: trigger.totalEvents };
+      }
+      // A trigger the call skipped has no entry: unknown, not 0 events.
+      const buckets = stats.triggers[trigger.id];
+      return buckets
+        ? enrichPublicTriggerWithStats(trigger, buckets)
+        : { ...enrichPublicTriggerWithStats(trigger, []), statsUnavailable: true };
+    });
 
     return {
       triggers: triggersWithStats,

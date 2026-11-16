@@ -52,6 +52,7 @@
       "explore": "Explorer",
       "triggers": "Triggers",
       "noTriggers": "Aucun trigger dans ce groupe.",
+      "statsError": "Impossible de charger les statistiques des triggers.",
       "settings": "Paramètres",
       "summary": "{{count}} triggers · {{today}} événements aujourd'hui",
       "chart": {

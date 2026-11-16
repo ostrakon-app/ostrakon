@@ -6,12 +6,13 @@ import {
   MetadataFacets,
   MetadataFacetsParams,
 } from '../../domain/entities/Event';
-import { StatsResponse } from '../../domain/entities/Stats';
+import { ScopedStats, StatsResponse } from '../../domain/entities/Stats';
 import {
   EventRepository,
   EventsCsvExport,
   ExportEventsParams,
   StatsParams,
+  StatsScope,
 } from '../../domain/repositories/EventRepository';
 import { eventApi } from '../api/eventApi';
 
@@ -22,6 +23,10 @@ export class EventRepositoryImpl implements EventRepository {
 
   async getStats(triggerId: string, params?: StatsParams): Promise<StatsResponse> {
     return eventApi.getStats(triggerId, params);
+  }
+
+  async getScopedStats(scope: StatsScope, params?: StatsParams): Promise<ScopedStats> {
+    return eventApi.getScopedStats(scope, params);
   }
 
   async getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {

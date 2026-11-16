@@ -52,6 +52,7 @@
       "explore": "Explore",
       "triggers": "Triggers",
       "noTriggers": "No triggers in this group yet.",
+      "statsError": "Could not load the stats of the triggers.",
       "settings": "Settings",
       "summary": "{{count}} triggers · {{today}} events today",
       "chart": {

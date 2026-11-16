@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   getGroup: vi.fn(),
   getTriggers: vi.fn(),
   getGroupStats: vi.fn(),
-  getStats: vi.fn(),
+  getScopedStats: vi.fn(),
 }));
 
 vi.mock('@/infrastructure/api/sseClient', async (importOriginal) => {
@@ -34,7 +34,7 @@ vi.mock('@/infrastructure/api/groupApi', () => ({
 }));
 
 vi.mock('@/infrastructure/repositories', () => ({
-  eventRepository: { getStats: mocks.getStats },
+  eventRepository: { getScopedStats: mocks.getScopedStats },
 }));
 
 vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
@@ -153,15 +153,14 @@ describe('GroupDetailsPage live updates', () => {
       total: 15,
       buckets: [{ time: hour, count: 15 }],
     });
-    mocks.getStats.mockImplementation((triggerId: string) =>
-      Promise.resolve({
-        triggerId,
-        total: 0,
-        from: '',
-        to: '',
-        buckets: [{ time: hour, count: triggerId === 'trigger-1' ? 9 : 6 }],
-      }),
-    );
+    mocks.getScopedStats.mockResolvedValue({
+      triggers: {
+        'trigger-1': [{ time: hour, count: 9 }],
+        'trigger-2': [{ time: hour, count: 6 }],
+      },
+      skippedTriggerIds: [],
+      truncated: false,
+    });
   });
 
   const waitForLoaded = async () => {
@@ -229,6 +228,22 @@ describe('GroupDetailsPage live updates', () => {
     expect(screen.getByText(/15 events today/)).toBeInTheDocument();
     expect(screen.getByText((1000).toLocaleString())).toBeInTheDocument();
     expect(screen.getByTestId('stats-chart')).toHaveTextContent('15');
+  });
+
+  it('keeps a skipped trigger unavailable when a live event arrives for it', async () => {
+    mocks.getScopedStats.mockResolvedValue({
+      triggers: { 'trigger-1': [{ time: hour, count: 9 }] },
+      skippedTriggerIds: ['trigger-2'],
+      truncated: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/9 events today/)).toBeInTheDocument());
+
+    act(() => streamConfig().onBatchEvent(batch('trigger-2', 4)));
+
+    await waitFor(() => expect(screen.getByText((404).toLocaleString())).toBeInTheDocument());
+    expect(screen.getByText(/9 events today/)).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Stats unavailable for this trigger')).toHaveLength(1);
   });
 
   it('does not double count our own JWT events', async () => {

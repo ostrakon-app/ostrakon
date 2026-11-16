@@ -17,6 +17,7 @@ vi.mock('@/infrastructure/repositories', () => ({
   },
   eventRepository: {
     getStats: vi.fn(),
+    getScopedStats: vi.fn(),
     create: vi.fn(),
   },
   apiKeyRepository: {},
@@ -81,7 +82,11 @@ describe('useTriggers', () => {
 
   it('fetches triggers with stats when stats params are given', async () => {
     vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
-    vi.mocked(eventRepository.getStats).mockResolvedValue({ triggerId: 'trigger-1', total: 5, from: '', to: '', buckets: [{ time: '2024-01-01', count: 5 }] });
+    vi.mocked(eventRepository.getScopedStats).mockResolvedValue({
+      triggers: { 'trigger-1': [{ time: '2024-01-01', count: 5 }] },
+      skippedTriggerIds: [],
+      truncated: false,
+    });
 
     const { result } = renderHook(() => useTriggers(undefined, { interval: '1h' }), {
       wrapper: createWrapper(),
@@ -90,7 +95,8 @@ describe('useTriggers', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(1);
     expect(result.current.data![0].id).toBe('trigger-1');
-    expect(eventRepository.getStats).toHaveBeenCalledTimes(1);
+    expect(result.current.data![0].buckets).toEqual([{ time: '2024-01-01', count: 5 }]);
+    expect(eventRepository.getScopedStats).toHaveBeenCalledTimes(1);
   });
 
   it('skips stats when no stats params are given', async () => {
@@ -102,7 +108,7 @@ describe('useTriggers', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(1);
-    expect(eventRepository.getStats).not.toHaveBeenCalled();
+    expect(eventRepository.getScopedStats).not.toHaveBeenCalled();
   });
 
   it('handles empty triggers list', async () => {
@@ -129,12 +135,10 @@ describe('useTriggers', () => {
 
   it('passes statsParams to the event repository', async () => {
     vi.mocked(triggerRepository.getAll).mockResolvedValue([mockTrigger]);
-    vi.mocked(eventRepository.getStats).mockResolvedValue({
-      triggerId: 'trigger-1',
-      total: 5,
-      from: '',
-      to: '',
-      buckets: [{ time: '2024-01-01', count: 5 }],
+    vi.mocked(eventRepository.getScopedStats).mockResolvedValue({
+      triggers: { 'trigger-1': [{ time: '2024-01-01', count: 5 }] },
+      skippedTriggerIds: [],
+      truncated: false,
     });
 
     const { result } = renderHook(
@@ -143,10 +147,10 @@ describe('useTriggers', () => {
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(eventRepository.getStats).toHaveBeenCalledWith('trigger-1', {
-      from: 'now-24h',
-      interval: '1h',
-    });
+    expect(eventRepository.getScopedStats).toHaveBeenCalledWith(
+      { owner: 'personal' },
+      { from: 'now-24h', interval: '1h' },
+    );
   });
 
   it('scopes the query to the active workspace owner', async () => {

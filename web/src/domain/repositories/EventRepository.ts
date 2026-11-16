@@ -6,7 +6,7 @@ import {
   MetadataFacets,
   MetadataFacetsParams,
 } from '../entities/Event';
-import { StatsResponse } from '../entities/Stats';
+import { ScopedStats, StatsResponse } from '../entities/Stats';
 
 export interface StatsParams {
   from?: string;
@@ -14,6 +14,13 @@ export interface StatsParams {
   interval?: string;
   filter?: string;
 }
+
+/** Exactly one selector of the triggers read by `getScopedStats` (`trigger_ids`: 50 max). */
+export type StatsScope =
+  | { owner: string }
+  | { scope: 'all' }
+  | { groupId: string }
+  | { triggerIds: string[] };
 
 export interface ExportEventsParams {
   from?: string;
@@ -30,6 +37,7 @@ export interface EventsCsvExport {
 export interface EventRepository {
   create(triggerId: string, metadata?: Record<string, unknown>): Promise<void>;
   getStats(triggerId: string, params?: StatsParams): Promise<StatsResponse>;
+  getScopedStats(scope: StatsScope, params?: StatsParams): Promise<ScopedStats>;
   getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse>;
   getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse>;
   exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport>;

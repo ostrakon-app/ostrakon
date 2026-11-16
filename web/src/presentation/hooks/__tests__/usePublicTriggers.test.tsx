@@ -19,6 +19,7 @@ vi.mock('@/infrastructure/repositories', () => ({
     getAll: vi.fn(),
     getById: vi.fn(),
     getStats: vi.fn(),
+    getScopedStats: vi.fn(),
     getEvents: vi.fn(),
     createEvent: vi.fn(),
   },
@@ -109,6 +110,7 @@ describe('usePublicTriggers', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
+    expect(publicTriggerRepository.getScopedStats).not.toHaveBeenCalled();
     expect(publicTriggerRepository.getStats).not.toHaveBeenCalled();
     expect(result.current.data?.pages[0].triggers[0].count).toBe(10);
   });

@@ -9,11 +9,12 @@ import {
   MetadataFacetsParams,
 } from '../../domain/entities/Event';
 import { GeoParams, GeoStats } from '../../domain/entities/Geo';
-import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
+import { StatsResponse, BucketResponse, ScopedStats } from '../../domain/entities/Stats';
 import {
   EventsCsvExport,
   ExportEventsParams,
   StatsParams,
+  StatsScope,
 } from '../../domain/repositories/EventRepository';
 import { httpClient } from './httpClient';
 
@@ -40,6 +41,33 @@ const mapStatsResponse = (api: APIStatsResponse): StatsResponse => ({
     count: b.count,
   })),
 });
+
+// API response of GET /stats and GET /public/stats
+export interface APIScopedStatsResponse {
+  triggers: Record<string, { buckets: Array<{ time: string; count: number }> | null }>;
+  skipped_trigger_ids: string[] | null;
+  truncated: boolean;
+}
+
+export const mapScopedStatsResponse = (api: APIScopedStatsResponse): ScopedStats => ({
+  triggers: Object.fromEntries(
+    Object.entries(api.triggers ?? {}).map(([id, entry]) => [
+      id,
+      (entry.buckets ?? []).map((b): BucketResponse => ({ time: b.time, count: b.count })),
+    ]),
+  ),
+  skippedTriggerIds: api.skipped_trigger_ids ?? [],
+  truncated: api.truncated ?? false,
+});
+
+export const statsQueryParams = (params?: StatsParams): URLSearchParams => {
+  const queryParams = new URLSearchParams();
+  if (params?.from) queryParams.append('from', params.from);
+  if (params?.to) queryParams.append('to', params.to);
+  if (params?.interval) queryParams.append('interval', params.interval);
+  if (params?.filter) queryParams.append('filter', params.filter);
+  return queryParams;
+};
 
 export interface BatchEventResponse {
   accepted: number;
@@ -148,6 +176,20 @@ export const eventApi = {
     const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
     const response = await httpClient.get<APIStatsResponse>(`/triggers/${triggerId}/stats${query}`);
     return mapStatsResponse(response);
+  },
+
+  // One call for the sparklines of a whole list: exactly one scope selector, by=trigger.
+  getScopedStats: async (scope: StatsScope, params?: StatsParams): Promise<ScopedStats> => {
+    const queryParams = new URLSearchParams();
+    if ('owner' in scope) queryParams.append('owner', scope.owner);
+    else if ('scope' in scope) queryParams.append('scope', scope.scope);
+    else if ('groupId' in scope) queryParams.append('group_id', scope.groupId);
+    else queryParams.append('trigger_ids', scope.triggerIds.join(','));
+    queryParams.append('by', 'trigger');
+    statsQueryParams(params).forEach((value, key) => queryParams.append(key, value));
+
+    const response = await httpClient.get<APIScopedStatsResponse>(`/stats?${queryParams.toString()}`);
+    return mapScopedStatsResponse(response);
   },
 
   getEvents: async (triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> => {

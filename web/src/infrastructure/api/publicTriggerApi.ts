@@ -6,7 +6,7 @@ import {
   MetadataSchemaResponse,
   MetadataFieldType,
 } from '../../domain/entities/Event';
-import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
+import { StatsResponse, BucketResponse, ScopedStats } from '../../domain/entities/Stats';
 import {
   PublicTrigger,
   PublicTriggerListResponse,
@@ -14,6 +14,7 @@ import {
   CreateEventRequest,
 } from '../../domain/entities/Trigger';
 import { StatsParams } from '../../domain/repositories/EventRepository';
+import { APIScopedStatsResponse, mapScopedStatsResponse, statsQueryParams } from './eventApi';
 import { httpClient } from './httpClient';
 
 // API response types (snake_case from backend)
@@ -158,6 +159,15 @@ export const publicTriggerApi = {
     const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
     const response = await httpClient.get<APIStatsResponse>(`/public/triggers/${id}/stats${query}`, true);
     return mapStatsResponse(response);
+  },
+
+  // Sparklines of several public triggers in one call (50 ids max per call).
+  getScopedStats: async (triggerIds: string[], params?: StatsParams): Promise<ScopedStats> => {
+    const queryParams = new URLSearchParams({ trigger_ids: triggerIds.join(',') });
+    statsQueryParams(params).forEach((value, key) => queryParams.append(key, value));
+
+    const response = await httpClient.get<APIScopedStatsResponse>(`/public/stats?${queryParams.toString()}`, true);
+    return mapScopedStatsResponse(response);
   },
 
   createEvent: async (id: string, data?: CreateEventRequest): Promise<void> => {
