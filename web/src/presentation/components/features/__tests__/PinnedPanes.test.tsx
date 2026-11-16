@@ -5,6 +5,7 @@ import { PinnedPanes } from '../PinnedPanes';
 
 const mocks = vi.hoisted(() => ({
   usePinnedPanes: vi.fn(),
+  usePanes: vi.fn(),
   usePaneEvents: vi.fn(),
   navigate: vi.fn(),
   pinMutate: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
+  usePanes: mocks.usePanes,
   usePaneEvents: mocks.usePaneEvents,
   usePinPane: () => ({ mutate: mocks.pinMutate }),
 }));
@@ -161,16 +163,31 @@ describe('PinnedPanes', () => {
     expect(screen.queryByText('pinned.scopeTrigger')).not.toBeInTheDocument();
   });
 
-  it('filters panes by scope type and id', () => {
+  it('reads the scope pane list, pinned panes only, when a scope is given', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+    mocks.usePanes.mockReturnValue({
+      isLoading: false,
+      data: [triggerPane, { ...triggerPane, id: 'pane-9', name: 'Unpinned', pinned: false }],
+    });
+
+    render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
+
+    expect(mocks.usePanes).toHaveBeenCalledWith('trigger', 'trigger-1');
+    expect(mocks.usePinnedPanes).toHaveBeenCalledWith({ enabled: false });
+    expect(screen.getByText('Hourly activity')).toBeInTheDocument();
+    expect(screen.queryByText('Unpinned')).not.toBeInTheDocument();
+  });
+
+  it('keeps the account-wide pinned list without a scope', () => {
     mocks.usePinnedPanes.mockReturnValue({
       isLoading: false,
       data: [triggerPane, otherTriggerPane, groupPane],
     });
 
-    render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
+    render(<PinnedPanes />);
 
-    expect(screen.getByText('Hourly activity')).toBeInTheDocument();
-    expect(screen.queryByText('Other trigger activity')).not.toBeInTheDocument();
-    expect(screen.queryByText('Group activity')).not.toBeInTheDocument();
+    expect(mocks.usePinnedPanes).toHaveBeenCalledWith({ enabled: true });
+    expect(screen.getByText('Other trigger activity')).toBeInTheDocument();
+    expect(screen.getByText('Group activity')).toBeInTheDocument();
   });
 });

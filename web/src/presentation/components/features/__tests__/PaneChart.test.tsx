@@ -14,7 +14,11 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/presentation/components/ui/charts', () => ({
   Bars: ({ data }: { data: unknown[] }) => (
-    <div data-testid="bars" data-count={data.length} />
+    <div
+      data-testid="bars"
+      data-count={data.length}
+      data-labels={JSON.stringify(data.map((bucket) => (bucket as { label: string }).label))}
+    />
   ),
   ChartTable: ({ rows }: { rows: unknown[] }) => (
     <div data-testid="table" data-count={rows.length} />
@@ -25,9 +29,7 @@ vi.mock('@/presentation/components/ui/charts', () => ({
   Heatmap: ({ columns, rows }: { columns: string[]; rows: unknown[] }) => (
     <div data-testid="heatmap" data-columns={columns.length} data-rows={rows.length} />
   ),
-  LineChart: ({ data }: { data: unknown[] }) => (
-    <div data-testid="line" data-count={data.length} />
-  ),
+  LineChart: ({ data }: { data: unknown[] }) => <div data-testid="line" data-count={data.length} />,
   Punchcard: ({ rows }: { rows: unknown[] }) => (
     <div data-testid="punchcard" data-count={rows.length} />
   ),
@@ -82,6 +84,19 @@ describe('PaneChart', () => {
   it('renders bars for the bars viz', () => {
     render(<PaneChart events={events} config={config({ viz: 'bars' })} />);
     expect(screen.getByTestId('bars')).toHaveAttribute('data-count', '2');
+  });
+
+  it('shows country names, not ISO codes, for the @country dimension', () => {
+    const located = [
+      makeEvent({ _geo_country: 'FR' }),
+      makeEvent({ _geo_country: 'FR' }),
+      makeEvent({ _geo_country: 'DE' }),
+    ];
+    render(<PaneChart events={located} config={config({ viz: 'bars', dimension: '@country' })} />);
+    expect(screen.getByTestId('bars')).toHaveAttribute(
+      'data-labels',
+      JSON.stringify(['France', 'Germany']),
+    );
   });
 
   it('renders cols as bars', () => {

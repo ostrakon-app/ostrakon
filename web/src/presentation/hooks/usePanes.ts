@@ -35,10 +35,11 @@ export function usePanes(scopeType: PaneScopeType, scopeId: string | undefined) 
   });
 }
 
-export function usePinnedPanes() {
+export function usePinnedPanes(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: PINNED_PANES_QUERY_KEY,
     queryFn: () => paneRepository.listPinned(),
+    enabled: options.enabled ?? true,
   });
 }
 

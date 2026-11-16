@@ -268,7 +268,10 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const activeDimension = dimensions.includes(dimension) ? dimension : 'hour';
   const activeCross =
     cross && dimensions.includes(cross) && cross !== activeDimension ? cross : null;
-  const crossOptions = dimensions.filter((key) => key !== activeDimension);
+  // `@country` is never offered as a breakdown: the map and its sibling views are X-only.
+  const crossOptions = dimensions.filter(
+    (key) => key !== activeDimension && key !== COUNTRY_DIMENSION,
+  );
 
   const builderViz = VISUALIZATION_TO_VIZ[visualization];
   const builderConfig: PaneConfig = {

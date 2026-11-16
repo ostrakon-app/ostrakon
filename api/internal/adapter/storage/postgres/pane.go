@@ -207,6 +207,61 @@ func (r *PaneRepository) ListPinnedByAccount(ctx context.Context, accountID uuid
 	return panes, nil
 }
 
+func (r *PaneRepository) HasDefaultsApplied(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) (bool, error) {
+	query := `SELECT EXISTS (
+		SELECT 1 FROM pane_defaults_applied
+		WHERE account_id = $1 AND scope_type = $2 AND scope_id = $3)`
+
+	var applied bool
+	if err := r.db.Pool.QueryRow(ctx, query, accountID, scopeType, scopeID).Scan(&applied); err != nil {
+		return false, fmt.Errorf("failed to check pane defaults trace: %w", err)
+	}
+	return applied, nil
+}
+
+// ApplyDefaults inserts the trace and the panes in one transaction. The trace
+// primary key arbitrates concurrent callers: a concurrent INSERT of the same
+// key blocks until the winner commits, then affects zero rows and returns
+// false without touching panes.
+func (r *PaneRepository) ApplyDefaults(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID, panes []*domain.Pane) (bool, error) {
+	tx, err := r.db.Pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to begin pane defaults transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO pane_defaults_applied (account_id, scope_type, scope_id)
+		VALUES ($1, $2, $3)
+		ON CONFLICT DO NOTHING`, accountID, scopeType, scopeID)
+	if err != nil {
+		return false, fmt.Errorf("failed to record pane defaults trace: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return false, nil
+	}
+
+	for _, pane := range panes {
+		config, err := json.Marshal(pane.Config)
+		if err != nil {
+			return false, fmt.Errorf("failed to marshal pane config: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			pane.ID, pane.AccountID, pane.ScopeType, pane.ScopeID, pane.Name, config,
+			pane.Pinned, pane.CreatedAt, pane.UpdatedAt,
+		); err != nil {
+			return false, fmt.Errorf("failed to create default pane: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("failed to commit pane defaults: %w", err)
+	}
+	return true, nil
+}
+
 // getOwned returns a pane only when it belongs to accountID.
 func (r *PaneRepository) getOwned(ctx context.Context, id uuid.UUID, accountID uuid.UUID) (*domain.Pane, error) {
 	query := `SELECT ` + paneColumns + ` FROM panes WHERE id = $1 AND account_id = $2`

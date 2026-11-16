@@ -6,7 +6,7 @@ import type { ChartControlsState } from '@/presentation/hooks/useChartControls';
 import { TriggerOverviewTab } from '../TriggerOverviewTab';
 
 const mocks = vi.hoisted(() => ({
-  usePinnedPanes: vi.fn(),
+  usePanes: vi.fn(),
   usePaneEvents: vi.fn(),
 }));
 
@@ -26,7 +26,8 @@ vi.mock('react-router-dom', () => ({
 }));
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
-  usePinnedPanes: mocks.usePinnedPanes,
+  usePanes: mocks.usePanes,
+  usePinnedPanes: () => ({ data: undefined, isLoading: false, isError: false }),
   usePaneEvents: mocks.usePaneEvents,
   usePinPane: () => ({ mutate: vi.fn() }),
 }));
@@ -42,10 +43,8 @@ vi.mock('@/presentation/components/features/ChartControls', () => ({
   ),
 }));
 
-vi.mock('@/presentation/components/features/GeoCard', () => ({
-  GeoCard: ({ scopeType, scopeId }: { scopeType: string; scopeId: string }) => (
-    <div data-testid="geo-card" data-scope-type={scopeType} data-scope-id={scopeId} />
-  ),
+vi.mock('@/presentation/components/features/GeoStatsMap', () => ({
+  GeoStatsMap: () => <div data-testid="geo-stats-map" />,
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
@@ -154,7 +153,7 @@ const renderTab = ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
-  mocks.usePinnedPanes.mockReturnValue({ data: [triggerPane], isLoading: false, isError: false });
+  mocks.usePanes.mockReturnValue({ data: [triggerPane], isLoading: false, isError: false });
   mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false });
 });
 
@@ -196,15 +195,14 @@ describe('TriggerOverviewTab', () => {
     expect(screen.getByTestId('stats-chart')).toHaveAttribute('data-type', 'bar');
   });
 
-  it('renders the Locations card for this trigger', () => {
+  it('has no Locations card: the map comes from the default pane', () => {
     renderTab();
-    const card = screen.getByTestId('geo-card');
-    expect(card).toHaveAttribute('data-scope-type', 'trigger');
-    expect(card).toHaveAttribute('data-scope-id', 'trigger-1');
+    expect(screen.queryByTestId('geo-stats-map')).not.toBeInTheDocument();
+    expect(screen.queryByText('geo.title')).not.toBeInTheDocument();
   });
 
   it('renders only the pinned panes of this trigger', () => {
-    mocks.usePinnedPanes.mockReturnValue({
+    mocks.usePanes.mockReturnValue({
       data: [triggerPane, otherPane],
       isLoading: false,
       isError: false,
@@ -217,7 +215,7 @@ describe('TriggerOverviewTab', () => {
   });
 
   it('links the empty state to the explore tab', () => {
-    mocks.usePinnedPanes.mockReturnValue({ data: [], isLoading: false, isError: false });
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false, isError: false });
 
     renderTab();
 

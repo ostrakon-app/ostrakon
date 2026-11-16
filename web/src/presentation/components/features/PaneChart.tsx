@@ -81,7 +81,15 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   isLoading = false,
   scope,
 }) => {
-  const { t } = useTranslation('triggers');
+  const { t, i18n } = useTranslation('triggers');
+
+  const regionNames = useMemo(() => {
+    try {
+      return new Intl.DisplayNames([i18n.language], { type: 'region' });
+    } catch {
+      return null;
+    }
+  }, [i18n.language]);
 
   const labels = useMemo<ExploreLabels>(
     () => ({
@@ -95,8 +103,16 @@ export const PaneChart: React.FC<PaneChartProps> = ({
         t('explore.weekdays.sun'),
       ],
       hour: (hour) => t('explore.hourLabel', { hour: String(hour).padStart(2, '0') }),
+      // ISO code -> country name; an unknown code stays as is.
+      country: (code) => {
+        try {
+          return regionNames?.of(code) ?? code;
+        } catch {
+          return code;
+        }
+      },
     }),
-    [t],
+    [t, regionNames],
   );
 
   const mapFilter =

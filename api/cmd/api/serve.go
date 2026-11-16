@@ -170,7 +170,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	// Wire authorization service to trigger service for enhanced permission checks
 	triggerService.WithAuthorizationService(authorizationService)
 
-	paneService := service.NewPaneService(paneRepo, authorizationService, groupRepo).WithTenantMemberRepo(tenantMemberRepo)
+	paneService := service.NewPaneService(paneRepo, authorizationService, groupRepo).WithTenantMemberRepo(tenantMemberRepo).WithDefaultPanes(eventRepo, triggerRepo)
 
 	// Wire authorization service to event, permission, and API key services
 	eventService.WithAuthorizationService(authorizationService)

@@ -685,11 +685,9 @@
     "earlier": "Plus tôt"
   },
   "geo": {
-    "title": "Localisations",
     "empty": "Aucun événement localisé sur cette période",
     "loading": "Chargement des localisations…",
     "error": "Impossible de charger les localisations",
-    "topCountries": "Pays principaux",
     "mapLabel": "Carte du monde des localisations des événements",
     "legendLow": "Moins d’événements",
     "legendHigh": "Plus d’événements",

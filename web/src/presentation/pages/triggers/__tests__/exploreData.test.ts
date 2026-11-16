@@ -136,3 +136,31 @@ describe('map visualization options', () => {
     expect(dimensionLabelKey('env')).toBeNull();
   });
 });
+
+describe('@country dimension labels', () => {
+  const labels = {
+    weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    hour: (hour: number) => `${hour}h`,
+    country: (code: string) => ({ FR: 'France', DE: 'Germany' })[code] ?? code,
+  };
+  const events = [
+    event('2026-11-16T09:30:00', { _geo_country: 'FR' }),
+    event('2026-11-16T10:30:00', { _geo_country: 'FR' }),
+    event('2026-11-16T11:30:00', { _geo_country: 'DE' }),
+  ];
+
+  it('resolves the ISO code to the country name', () => {
+    expect(dimensionValue(events[0], '@country', labels)).toBe('France');
+  });
+
+  it('aggregates by country name', () => {
+    expect(aggregateEvents(events, '@country', labels)).toEqual([
+      { label: 'France', value: 2 },
+      { label: 'Germany', value: 1 },
+    ]);
+  });
+
+  it('keeps the raw code without a country label', () => {
+    expect(dimensionValue(events[0], '@country')).toBe('FR');
+  });
+});

@@ -196,6 +196,17 @@ describe('TriggerExploreTab map visualization', () => {
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
   });
 
+  it('never offers @country as a breakdown', () => {
+    renderTab();
+
+    expect(
+      within(crossRow()).queryByRole('button', { name: 'explore.dimensions.country' }),
+    ).toBeNull();
+    expect(
+      within(crossRow()).getByRole('button', { name: 'explore.dimensions.weekday' }),
+    ).toBeInTheDocument();
+  });
+
   it('drops the map when a breakdown is added or the dimension changes', () => {
     renderTab();
     fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
@@ -387,9 +398,7 @@ describe('TriggerExploreTab panes', () => {
     renderTab();
 
     const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
-    fireEvent.click(
-      within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
-    );
+    fireEvent.click(within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
 
     expect(liveChart()).toHaveAttribute('data-cross', 'weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
@@ -404,15 +413,11 @@ describe('TriggerExploreTab panes', () => {
     renderTab();
 
     const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
-    fireEvent.click(
-      within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
-    );
+    fireEvent.click(within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
 
     const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
-    fireEvent.click(
-      within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
-    );
+    fireEvent.click(within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
 
     expect(liveChart()).toHaveAttribute('data-cross', '');
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
@@ -424,9 +429,7 @@ describe('TriggerExploreTab panes', () => {
 
     fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
-    fireEvent.click(
-      within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }),
-    );
+    fireEvent.click(within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
     fireEvent.click(screen.getByText('explore.panes.save'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(

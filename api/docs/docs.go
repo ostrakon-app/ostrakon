@@ -1173,7 +1173,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the authenticated account's Explore panes attached to a group",
+                "description": "Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5024,7 +5024,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the authenticated account's Explore panes attached to a trigger",
+                "description": "Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.",
                 "consumes": [
                     "application/json"
                 ],

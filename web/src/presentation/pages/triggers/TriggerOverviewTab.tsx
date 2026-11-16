@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { buildSlots } from '@/domain/models/chartSlots';
 import { ChartControls } from '@/presentation/components/features/ChartControls';
-import { GeoCard } from '@/presentation/components/features/GeoCard';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
 import { KpiCard } from '@/presentation/components/ui/KpiCard';
@@ -151,8 +150,6 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
           height={150}
         />
       </section>
-
-      <GeoCard scopeType="trigger" scopeId={trigger.id} controls={controls} />
 
       <PinnedPanes
         filter={{ scopeType: 'trigger', scopeId: trigger.id }}

@@ -27,6 +27,10 @@ type PaneService struct {
 	groupRepo port.GroupRepository
 
 	tenantMemberRepo port.TenantMemberRepository
+
+	// Optional, set by WithDefaultPanes: sources of the default Overview panes.
+	eventRepo   port.EventRepository
+	triggerRepo port.TriggerRepository
 }
 
 // NewPaneService creates a new PaneService.
@@ -42,6 +46,15 @@ func NewPaneService(paneRepo port.PaneRepository, authz *AuthorizationService, g
 // attach panes to their tenant's groups.
 func (s *PaneService) WithTenantMemberRepo(repo port.TenantMemberRepository) *PaneService {
 	s.tenantMemberRepo = repo
+	return s
+}
+
+// WithDefaultPanes enables the default Overview panes: the metadata schema of the
+// scope (read from the event repository, group triggers from the trigger
+// repository) picks the fields of the default bars and heatmap panes.
+func (s *PaneService) WithDefaultPanes(eventRepo port.EventRepository, triggerRepo port.TriggerRepository) *PaneService {
+	s.eventRepo = eventRepo
+	s.triggerRepo = triggerRepo
 	return s
 }
 
@@ -80,6 +93,10 @@ func (s *PaneService) ListByScope(
 	scopeID uuid.UUID,
 ) ([]*domain.Pane, error) {
 	if err := s.authorizeScope(ctx, accountID, scopeType, scopeID); err != nil {
+		return nil, err
+	}
+
+	if err := s.ensureDefaultPanes(ctx, accountID, scopeType, scopeID); err != nil {
 		return nil, err
 	}
 

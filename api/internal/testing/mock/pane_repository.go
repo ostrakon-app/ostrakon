@@ -19,6 +19,8 @@ import (
 type MockPaneRepository struct {
 	mu    sync.RWMutex
 	panes map[uuid.UUID]*domain.Pane
+	// defaultsApplied is the pane_defaults_applied trace, keyed account|scope.
+	defaultsApplied map[string]bool
 
 	// Error injection
 	CreateErr              error
@@ -28,11 +30,14 @@ type MockPaneRepository struct {
 	DeleteErr              error
 	SetPinnedErr           error
 	ListPinnedByAccountErr error
+	HasDefaultsAppliedErr  error
+	ApplyDefaultsErr       error
 }
 
 func NewMockPaneRepository() *MockPaneRepository {
 	return &MockPaneRepository{
-		panes: make(map[uuid.UUID]*domain.Pane),
+		panes:           make(map[uuid.UUID]*domain.Pane),
+		defaultsApplied: make(map[string]bool),
 	}
 }
 
@@ -158,6 +163,9 @@ func (m *MockPaneRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.panes = make(map[uuid.UUID]*domain.Pane)
+	m.defaultsApplied = make(map[string]bool)
+	m.HasDefaultsAppliedErr = nil
+	m.ApplyDefaultsErr = nil
 	m.CreateErr = nil
 	m.ListByScopeErr = nil
 	m.GetErr = nil
@@ -205,3 +213,33 @@ func cloneJSONValue(value any) any {
 
 // Ensure interface compliance
 var _ port.PaneRepository = (*MockPaneRepository)(nil)
+
+func defaultsKey(accountID uuid.UUID, scopeType string, scopeID uuid.UUID) string {
+	return accountID.String() + "|" + scopeType + "|" + scopeID.String()
+}
+
+func (m *MockPaneRepository) HasDefaultsApplied(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) (bool, error) {
+	if m.HasDefaultsAppliedErr != nil {
+		return false, m.HasDefaultsAppliedErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.defaultsApplied[defaultsKey(accountID, scopeType, scopeID)], nil
+}
+
+func (m *MockPaneRepository) ApplyDefaults(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID, panes []*domain.Pane) (bool, error) {
+	if m.ApplyDefaultsErr != nil {
+		return false, m.ApplyDefaultsErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := defaultsKey(accountID, scopeType, scopeID)
+	if m.defaultsApplied[key] {
+		return false, nil
+	}
+	m.defaultsApplied[key] = true
+	for _, pane := range panes {
+		m.panes[pane.ID] = clonePane(pane)
+	}
+	return true, nil
+}

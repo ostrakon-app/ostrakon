@@ -472,6 +472,14 @@ type PaneRepository interface {
 	// SetPinned sets the pinned state, or toggles it atomically when pinned is nil.
 	SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error)
 	ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error)
+	// HasDefaultsApplied reports whether the account already received the
+	// default panes of a scope (even if it deleted them since).
+	HasDefaultsApplied(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) (bool, error)
+	// ApplyDefaults records the once-only application of the default panes and
+	// inserts them, in one transaction. The trace insert is the arbiter: when it
+	// already exists (or a concurrent call won) nothing is inserted and false is
+	// returned.
+	ApplyDefaults(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID, panes []*domain.Pane) (bool, error)
 }
 
 // GroupStatsQuery represents parameters for aggregated group stats

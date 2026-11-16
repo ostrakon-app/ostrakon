@@ -12,6 +12,8 @@ export interface ExploreLabels {
   weekdays: readonly string[];
   /** Format an hour of the day (0-23). */
   hour: (hour: number) => string;
+  /** Display name of an ISO country code (`@country`); the raw code when absent. */
+  country?: (code: string) => string;
 }
 
 const DEFAULT_LABELS: ExploreLabels = {
@@ -78,6 +80,7 @@ export const dimensionValue = (
   }
   const value = event.metadata[dimension === COUNTRY_DIMENSION ? COUNTRY_METADATA_KEY : dimension];
   if (value === undefined || value === null || value === '') return null;
+  if (dimension === COUNTRY_DIMENSION && labels.country) return labels.country(String(value));
   return String(value);
 };
 

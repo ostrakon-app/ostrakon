@@ -6,7 +6,7 @@ import type { Pane, PaneScopeType } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
-import { usePaneEvents, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
+import { usePaneEvents, usePanes, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
 import { dimensionLabelKey } from '@/presentation/pages/triggers/exploreData';
 
 const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
@@ -116,10 +116,16 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
   showScopeBadge = true,
 }) => {
   const { t } = useTranslation('dashboard');
-  const { data: panes, isLoading, isError } = usePinnedPanes();
+  // A scoped view reads the scope's own pane list: that is the request that
+  // applies the default panes the first time an account opens the Overview.
+  const isScoped = !!filter?.scopeType && !!filter.scopeId;
+  const pinnedQuery = usePinnedPanes({ enabled: !isScoped });
+  const scopeQuery = usePanes(filter?.scopeType ?? 'trigger', isScoped ? filter?.scopeId : undefined);
+  const { data: panes, isLoading, isError } = isScoped ? scopeQuery : pinnedQuery;
 
   const visiblePanes = (panes ?? []).filter(
     (pane) =>
+      pane.pinned &&
       (!filter?.scopeType || pane.scopeType === filter.scopeType) &&
       (!filter?.scopeId || pane.scopeId === filter.scopeId),
   );
