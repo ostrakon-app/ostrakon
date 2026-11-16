@@ -64,6 +64,41 @@ func TestSubscriber_HandleControlMessages(t *testing.T) {
 	})
 }
 
+// TestSubscriber_HandleCloseTenant covers the cross-instance side of BEC-170:
+// the instance that did not handle the membership removal must close the
+// member's unscoped stream, which still holds the tenant's triggers, while
+// leaving a stream scoped to another workspace open.
+func TestSubscriber_HandleCloseTenant(t *testing.T) {
+	mgr := newControlTestManager()
+	sub := NewSubscriber(nil, mgr)
+
+	accountID := uuid.New()
+	tenantID := uuid.New()
+	triggerID := uuid.New()
+
+	unscoped := NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	personal := NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	personal.SetOwnerScope(domain.OwnerTypeAccount, accountID)
+	require.NoError(t, mgr.RegisterClient(unscoped))
+	require.NoError(t, mgr.RegisterClient(personal))
+
+	sub.handleMessage(&goredis.Message{
+		Channel: controlCloseTenantFmt + accountID.String() + ":" + tenantID.String(),
+	})
+
+	select {
+	case <-unscoped.Done():
+	default:
+		t.Fatal("a close-tenant control message must close the member's unscoped stream")
+	}
+	select {
+	case <-personal.Done():
+		t.Fatal("a close-tenant control message must leave a personal-scoped stream open")
+	default:
+	}
+	assert.Equal(t, 1, mgr.ClientCount(), "only the unscoped stream must be unregistered")
+}
+
 // TestPublisher_ControlMessagesReachTheSubscriber guards the channel format
 // shared by the publisher and the subscriber.
 func TestPublisher_ControlMessagesReachTheSubscriber(t *testing.T) {
@@ -201,10 +236,15 @@ func TestSubscriber_HandleSubscribeControl_LegacyTwoFields(t *testing.T) {
 
 // TestSubscriber_IgnoresMalformedControlMessages covers the rolling deploy
 // tolerance: a message the parser cannot understand is logged and ignored, never
-// a panic.
+// a panic, and never a side effect on a live client.
 func TestSubscriber_IgnoresMalformedControlMessages(t *testing.T) {
 	mgr := newControlTestManager()
 	sub := NewSubscriber(nil, mgr)
+
+	accountID := uuid.New()
+	triggerID := uuid.New()
+	client := NewClient(&accountID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(client))
 
 	assert.NotPanics(t, func() {
 		for _, channel := range []string{
@@ -219,5 +259,12 @@ func TestSubscriber_IgnoresMalformedControlMessages(t *testing.T) {
 		}
 	})
 
-	assert.Equal(t, 0, mgr.ClientCount())
+	assert.Equal(t, 1, mgr.ClientCount(), "a malformed message must not unregister a live client")
+	select {
+	case <-client.Done():
+		t.Fatal("a malformed message must not close a live client")
+	default:
+	}
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID),
+		"a malformed message must not alter a live client's subscriptions")
 }
