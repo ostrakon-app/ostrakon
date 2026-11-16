@@ -1640,7 +1640,13 @@ paths:
         Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours).
         Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse
         porte truncated=true et couvre les triggers les plus anciens, de façon stable
-        d''un appel à l''autre.'
+        d''un appel à l''autre. Les triggers publics d''un autre propriétaire, lus
+        uniquement grâce à leur visibilité publique, sont renvoyés sans les clés de
+        métadonnées générées par le serveur (préfixe _), comme pour un lecteur anonyme;
+        un filter sur une clé _ est alors refusé (400) pour tout l''appel dès que
+        le périmètre en contient un. Avec un cursor, le début de la fenêtre (asc)
+        ou sa fin (desc) est le curseur: un from/to relatif recalculé à chaque page
+        ne fait perdre aucun événement.'
       parameters:
       - description: 'Périmètre: personal ou tenant:{id}'
         in: query

@@ -68,3 +68,10 @@ func TestEventService_GetScopedEvents_TimeoutAndInvalidRange(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidTimeRange, tc)
 	}
 }
+
+func TestEventService_GetScopedEvents_WithoutResolverIsAnError(t *testing.T) {
+	es := NewEventService(nil, mock.NewMockTriggerRepository(), nil, mock.NewMockEventRepository(), nil)
+	_, err := es.GetScopedEvents(context.Background(), accountSubject(uuid.New()), ScopeSpec{All: true}, "now-1h", "now", nil, "desc", 10, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "scope resolver not configured")
+}

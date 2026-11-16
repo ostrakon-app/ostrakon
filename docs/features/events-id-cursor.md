@@ -41,6 +41,13 @@ Migrations 035 to 038 (034 is `034_pane_defaults_applied`, BEC-212, untouched).
 - Rollback: `migrate down` step by step (038 restores the old index, 037 drops the new one, 036
   drops NOT NULL, 035 drops column and sequence). Roll the binary back first.
 
+### Backfill sizing assumption
+
+The backfill updates one UTC day per transaction, so a very busy day is one big `UPDATE` (long
+row locks, a large WAL burst, one big dead-tuple batch). Production holds about 40 triggers and
+3.8 MB of events today, so a day is tiny. If a day ever grows (millions of rows), split the loop
+by hour (same statement with an hourly `time` range) before running it.
+
 ### Why a subcommand for the backfill
 
 A SQL loop in a migration file runs in golang-migrate's single implicit transaction. A

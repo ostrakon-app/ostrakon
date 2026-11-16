@@ -154,6 +154,8 @@ func (r *EventRepository) GetEvents(ctx context.Context, query port.EventsQuery)
 		return nil, fmt.Errorf("invalid time range: %w", err)
 	}
 
+	from, to = cursorWindow(from, to, query.Cursor, query.SortOrder == "asc")
+
 	// Validate and apply limits
 	limit := query.Limit
 	if limit <= 0 || limit > 1000 {
@@ -223,12 +225,38 @@ const exportStatementTimeout = 5 * time.Minute
 // LIMIT rows to merge). The threshold sits between the two measured points.
 const lateralMaxTriggers = 16
 
-// eventTriggerIDs returns the triggers an events query covers.
+// cursorWindow makes the cursor the start of the window: its time is the lower
+// bound when ascending, the upper bound when descending. A relative bound
+// ("now-1h") is recomputed on every page and would otherwise move past the
+// cursor and drop events; the cursor already says where the previous page
+// stopped.
+func cursorWindow(from, to time.Time, cursor *domain.EventCursor, asc bool) (time.Time, time.Time) {
+	if cursor == nil {
+		return from, to
+	}
+	if asc {
+		return cursor.Time, to
+	}
+	return from, cursor.Time
+}
+
+// eventTriggerIDs returns the triggers an events query covers, without
+// duplicates (a repeated id would make the per-trigger probes return its rows
+// twice).
 func eventTriggerIDs(query port.EventsQuery) []uuid.UUID {
 	if len(query.TriggerIDs) == 0 {
 		return []uuid.UUID{query.TriggerID}
 	}
-	return query.TriggerIDs
+	seen := make(map[uuid.UUID]struct{}, len(query.TriggerIDs))
+	ids := make([]uuid.UUID, 0, len(query.TriggerIDs))
+	for _, id := range query.TriggerIDs {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 // buildEventsPage builds the page query of GetEvents: the select of

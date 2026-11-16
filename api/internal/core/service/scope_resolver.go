@@ -57,6 +57,11 @@ type ResolvedScope struct {
 	SkippedTriggerIDs []uuid.UUID
 	// Truncated is true when more triggers were accessible than the cap kept.
 	Truncated bool
+	// PublicOnly holds the kept triggers the caller reads through their public
+	// visibility alone: not owner, not tenant member, not grantee. Their
+	// server-generated metadata (_source_ip, _user_agent, _geo_*) stays hidden, as
+	// for an anonymous reader. Computed from the same lookups as access, no query.
+	PublicOnly map[uuid.UUID]bool
 }
 
 // ScopeResolver turns a ScopeSpec into the triggers a subject may read the data
@@ -153,9 +158,15 @@ func (r *ScopeResolver) Resolve(ctx context.Context, subject *AuthSubject, spec 
 		return nil, err
 	}
 	allowed := make([]*domain.Trigger, 0, len(candidates))
+	publicOnly := map[uuid.UUID]bool{}
 	for _, t := range candidates {
-		if st.allowed(t) {
-			allowed = append(allowed, t)
+		ok, viaPublic := st.allowed(t)
+		if !ok {
+			continue
+		}
+		allowed = append(allowed, t)
+		if viaPublic {
+			publicOnly[t.ID] = true
 		}
 	}
 
@@ -166,10 +177,18 @@ func (r *ScopeResolver) Resolve(ctx context.Context, subject *AuthSubject, spec 
 		return bytes.Compare(allowed[i].ID[:], allowed[j].ID[:]) < 0
 	})
 
-	result := &ResolvedScope{Triggers: allowed, SkippedTriggerIDs: []uuid.UUID{}}
+	result := &ResolvedScope{Triggers: allowed, SkippedTriggerIDs: []uuid.UUID{}, PublicOnly: publicOnly}
 	if len(allowed) > limit {
 		result.Triggers = allowed[:limit]
 		result.Truncated = true
+		// Only the kept triggers count: a truncated one is never read.
+		publicOnly = map[uuid.UUID]bool{}
+		for _, t := range result.Triggers {
+			if result.PublicOnly[t.ID] {
+				publicOnly[t.ID] = true
+			}
+		}
+		result.PublicOnly = publicOnly
 	}
 
 	if requested != nil {
@@ -353,8 +372,14 @@ func (st *scopeState) prepare(ctx context.Context, candidates []*domain.Trigger)
 	return nil
 }
 
-// allowed reports whether the subject may read the data of the trigger.
-func (st *scopeState) allowed(t *domain.Trigger) bool {
+// allowed reports whether the subject may read the data of the trigger, and
+// whether that is through its public visibility alone (publicOnly).
+//
+// An API key is stricter than AuthorizationService.CanAccessTrigger(stats) on an
+// organization's trigger: it also needs tenant:read on the organization (the
+// same rule as the organization workspace scope), even when its trigger scope
+// matches. Kept on purpose: documented in docs/api.md.
+func (st *scopeState) allowed(t *domain.Trigger) (ok, publicOnly bool) {
 	lookups := accessLookups{
 		tenantsAvailable: st.r.tenantMemberRepo != nil,
 		member: func() *domain.TenantMember {
@@ -364,11 +389,12 @@ func (st *scopeState) allowed(t *domain.Trigger) bool {
 			return st.grants[t.ID], true
 		},
 	}
-	if !evalTriggerAccess(st.subject, t, domain.ActionStats, lookups) {
-		return false
+	ok, publicOnly = evalTriggerAccessVia(st.subject, t, domain.ActionStats, lookups)
+	if !ok {
+		return false, false
 	}
 	if t.OwnerType == domain.OwnerTypeTenant && !st.hasTenantReadScope(t.OwnerID) {
-		return false
+		return false, false
 	}
-	return true
+	return true, publicOnly
 }

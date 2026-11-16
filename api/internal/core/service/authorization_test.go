@@ -257,3 +257,29 @@ func TestAuthorizationService_GetEffectivePermissions_TenantRoles(t *testing.T) 
 		assert.Empty(t, got)
 	})
 }
+
+// A caller who qualifies several ways (tenant role, grant, public visibility)
+// still gets each action once, whatever the role.
+func TestAuthorizationService_GetEffectivePermissions_NoDuplicates(t *testing.T) {
+	for _, role := range []domain.TenantRole{domain.TenantRoleOwner, domain.TenantRoleAdmin, domain.TenantRoleMember, domain.TenantRoleViewer} {
+		t.Run(string(role), func(t *testing.T) {
+			f := newAuthzFixture()
+			tenantID, caller := uuid.New(), uuid.New()
+			tr := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).AsPublic().WithAllowPublicEvents(true).Build())
+			require.NoError(t, f.members.Create(context.Background(), factory.ValidTenantMember(tenantID, caller, role)))
+			require.NoError(t, f.access.Grant(context.Background(),
+				factory.ValidTriggerAccess(tr.ID, caller, uuid.New(), []string{domain.PermissionRead, domain.PermissionStats, domain.PermissionHit})))
+
+			got, err := f.authz.GetEffectivePermissions(context.Background(), accountSubject(caller), tr.ID)
+			require.NoError(t, err)
+			seen := map[domain.Action]int{}
+			for _, a := range got {
+				seen[a]++
+			}
+			for action, n := range seen {
+				assert.Equal(t, 1, n, "%s listed %d times", action, n)
+			}
+			assert.Contains(t, got, domain.ActionStats)
+		})
+	}
+}

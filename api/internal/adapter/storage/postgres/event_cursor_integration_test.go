@@ -279,3 +279,35 @@ func TestEventRepository_CheckEventIDsReady_ChecksTheColumn(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorIs(t, repo.CheckEventIDsReady(ctx), domain.ErrEventIDsNotReady)
 }
+
+// A repeated trigger id must not repeat its rows (the per-trigger probes would).
+func TestEventRepository_GetEvents_DuplicateTriggerIDsAreOneTrigger(t *testing.T) {
+	f := newCursorFixture(t)
+	ids := []uuid.UUID{f.all[0], f.all[1], f.all[0], f.all[1], f.all[2]}
+
+	got := pageAll(t, f.repo, port.EventsQuery{TriggerIDs: ids, From: "now-3h", To: "now", SortOrder: "desc", Limit: 5})
+	assert.Equal(t, globalOrder(t, f.db, f.all, "desc"), got)
+}
+
+// A relative from is recomputed on each page and may move past the cursor: the
+// cursor, not the new from, starts the window when ascending.
+func TestEventRepository_GetEvents_CursorStartsTheWindow(t *testing.T) {
+	f := newCursorFixture(t)
+	ctx := context.Background()
+
+	// Page 1 stops inside the old events (older than the tie instant).
+	first, err := f.repo.GetEvents(ctx, port.EventsQuery{
+		TriggerID: f.trA.ID, From: "now-3h", To: "now", SortOrder: "asc", Limit: 1,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, first.NextCursor)
+	require.True(t, first.NextCursor.Time.Before(f.tie))
+
+	// Page 2 asks with a from that moved past the cursor, past the tie group too.
+	later := f.tie.Add(30 * time.Second).Format(time.RFC3339Nano)
+	second, err := f.repo.GetEvents(ctx, port.EventsQuery{
+		TriggerID: f.trA.ID, From: later, To: "now", SortOrder: "asc", Limit: 100, Cursor: first.NextCursor,
+	})
+	require.NoError(t, err)
+	assert.Len(t, second.Events, 8, "every event after the cursor, none dropped by the moved from")
+}

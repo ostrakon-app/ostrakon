@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -278,4 +279,136 @@ func TestEventHandler_ListEvents_ResponseCarriesTriggerIDAndCursor(t *testing.T)
 	assert.EqualValues(t, 42, *env.app.EventRepo.LastEventsQuery.Cursor.ID)
 	testutil.AssertStatus(t, http.StatusOK, env.get("scope=all&cursor=2026-01-02T03:04:05Z"))
 	assert.Nil(t, env.app.EventRepo.LastEventsQuery.Cursor.ID)
+}
+
+// --- Public triggers of someone else: server-generated metadata stays hidden ---
+
+const scopedSystemMetadata = `{"_source_ip":"203.0.113.7","_user_agent":"curl/8.0","_geo_country":"FR","page":"/home"}`
+
+func (e *scopedEventsEnv) publicTrigger(t *testing.T, owner uuid.UUID) *domain.Trigger {
+	t.Helper()
+	tr := factory.NewTriggerBuilder().WithAccountID(owner).WithOwnerID(owner).AsPublic().Build()
+	require.NoError(t, e.app.TriggerRepo.Create(context.Background(), tr))
+	return tr
+}
+
+func (e *scopedEventsEnv) seedEvents(triggers ...*domain.Trigger) {
+	events := make([]*domain.Event, len(triggers))
+	for i, tr := range triggers {
+		events[i] = factory.NewEventBuilder().WithTriggerID(tr.ID).WithMetadata([]byte(scopedSystemMetadata)).Build()
+	}
+	e.app.EventRepo.EventsResult = &port.EventsResult{Events: events}
+}
+
+func metadataKeys(t *testing.T, ev dto.EventResponse) map[string]interface{} {
+	t.Helper()
+	var m map[string]interface{}
+	require.NoError(t, json.Unmarshal(ev.Metadata, &m))
+	return m
+}
+
+func TestEventHandler_ListEvents_PublicTriggerOfAStrangerHidesSystemMetadata(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	stranger := uuid.New()
+	pub := env.publicTrigger(t, stranger)
+	env.seedEvents(pub)
+
+	resp := env.get("trigger_ids=" + pub.ID.String())
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var body dto.ScopedEventsListResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	require.Len(t, body.Events, 1)
+	meta := metadataKeys(t, body.Events[0])
+	assert.Equal(t, "/home", meta["page"], "user metadata stays")
+	for _, key := range []string{"_source_ip", "_user_agent", "_geo_country"} {
+		assert.NotContains(t, meta, key)
+	}
+}
+
+func TestEventHandler_ListEvents_FilterOnSystemKeyRefusedWithAPublicTriggerOfAStranger(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	pub := env.publicTrigger(t, uuid.New())
+	mine := env.trigger(t, env.me)
+	env.seedEvents(pub)
+
+	filter := url.QueryEscape(`{"_source_ip":"203.0.113.7"}`)
+	resp := env.get("trigger_ids=" + pub.ID.String() + "&filter=" + filter)
+	testutil.AssertStatus(t, http.StatusBadRequest, resp)
+
+	// The whole call is refused as soon as the scope holds one such trigger.
+	resp = env.get("trigger_ids=" + pub.ID.String() + "," + mine.ID.String() + "&filter=" + filter)
+	testutil.AssertStatus(t, http.StatusBadRequest, resp)
+
+	// A filter on user metadata is fine.
+	resp = env.get("trigger_ids=" + pub.ID.String() + "&filter=" + url.QueryEscape(`{"page":"/home"}`))
+	testutil.AssertStatus(t, http.StatusOK, resp)
+}
+
+func TestEventHandler_ListEvents_OwnerOfAPublicTriggerStillSeesSystemMetadata(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	own := factory.NewTriggerBuilder().WithAccountID(env.me).WithOwnerID(env.me).AsPublic().Build()
+	require.NoError(t, env.app.TriggerRepo.Create(context.Background(), own))
+	env.seedEvents(own)
+
+	resp := env.get("trigger_ids=" + own.ID.String() + "&filter=" + url.QueryEscape(`{"_source_ip":"203.0.113.7"}`))
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var body dto.ScopedEventsListResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	require.Len(t, body.Events, 1)
+	assert.Equal(t, "203.0.113.7", metadataKeys(t, body.Events[0])["_source_ip"])
+}
+
+func TestEventHandler_ListEvents_GranteeOfAPublicTriggerStillSeesSystemMetadata(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	stranger := uuid.New()
+	pub := env.publicTrigger(t, stranger)
+	require.NoError(t, env.app.TriggerAccessRepo.Grant(context.Background(),
+		factory.ValidTriggerAccess(pub.ID, env.me, stranger, []string{domain.PermissionStats})))
+	env.seedEvents(pub)
+
+	resp := env.get("trigger_ids=" + pub.ID.String())
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var body dto.ScopedEventsListResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	require.Len(t, body.Events, 1)
+	assert.Contains(t, metadataKeys(t, body.Events[0]), "_source_ip")
+}
+
+// A mixed scope strips only the events of the public-only triggers.
+func TestEventHandler_ListEvents_MixedScopeStripsOnlyPublicOnlyTriggers(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	pub := env.publicTrigger(t, uuid.New())
+	mine := env.trigger(t, env.me)
+	env.seedEvents(pub, mine)
+
+	resp := env.get("trigger_ids=" + pub.ID.String() + "," + mine.ID.String())
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var body dto.ScopedEventsListResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	require.Len(t, body.Events, 2)
+	for _, ev := range body.Events {
+		meta := metadataKeys(t, ev)
+		if ev.TriggerID == pub.ID {
+			assert.NotContains(t, meta, "_source_ip")
+		} else {
+			assert.Contains(t, meta, "_source_ip")
+		}
+	}
+}
+
+// An organization viewer reads its triggers through membership, not visibility.
+func TestEventHandler_ListEvents_OrganizationMemberOfAPublicTriggerSeesSystemMetadata(t *testing.T) {
+	env := newScopedEventsEnv(t)
+	tenantID := uuid.New()
+	require.NoError(t, env.app.TenantMemberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, env.me, domain.TenantRoleViewer)))
+	org := factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).AsPublic().Build()
+	require.NoError(t, env.app.TriggerRepo.Create(context.Background(), org))
+	env.seedEvents(org)
+
+	resp := env.get("trigger_ids=" + org.ID.String())
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var body dto.ScopedEventsListResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	require.Len(t, body.Events, 1)
+	assert.Contains(t, metadataKeys(t, body.Events[0]), "_source_ip")
 }

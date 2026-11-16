@@ -369,3 +369,35 @@ func TestScopeResolver_ScopeAllCap(t *testing.T) {
 	assert.Len(t, res.Triggers, MaxScopeTriggersAll)
 	assert.True(t, res.Truncated)
 }
+
+// PublicOnly names the triggers read through their public visibility alone:
+// their server-generated metadata must stay hidden.
+func TestScopeResolver_PublicOnly(t *testing.T) {
+	f := newScopeFixture()
+	me, stranger, tenantID := uuid.New(), uuid.New(), uuid.New()
+	f.member(t, tenantID, me, domain.TenantRoleViewer)
+
+	public := func(owner uuid.UUID) *domain.Trigger {
+		return f.seed(t, factory.NewTriggerBuilder().WithAccountID(owner).WithOwnerID(owner).AsPublic().Build())
+	}
+	mine := public(me)                                                                                   // owner
+	foreign := public(stranger)                                                                          // visibility only
+	granted := public(stranger)                                                                          // grantee
+	private := f.seed(t, factory.ValidTrigger(stranger))                                                 // not readable
+	org := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(tenantID, uuid.New()).AsPublic().Build()) // member
+	foreignOrg := f.seed(t, factory.NewTriggerBuilder().AsTenantOwned(uuid.New(), uuid.New()).AsPublic().Build())
+	require.NoError(t, f.access.Grant(context.Background(),
+		factory.ValidTriggerAccess(granted.ID, me, stranger, []string{domain.PermissionStats})))
+
+	res := f.resolve(t, accountSubject(me), ScopeSpec{TriggerIDs: []uuid.UUID{
+		mine.ID, foreign.ID, granted.ID, private.ID, org.ID, foreignOrg.ID,
+	}})
+
+	assert.ElementsMatch(t, []uuid.UUID{mine.ID, foreign.ID, granted.ID, org.ID, foreignOrg.ID}, idsOf(res.Triggers))
+	assert.Equal(t, map[uuid.UUID]bool{foreign.ID: true, foreignOrg.ID: true}, res.PublicOnly)
+
+	t.Run("scope=all holds no public-only trigger of others", func(t *testing.T) {
+		all := f.resolve(t, accountSubject(me), ScopeSpec{All: true})
+		assert.Empty(t, all.PublicOnly)
+	})
+}

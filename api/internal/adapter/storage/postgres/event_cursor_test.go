@@ -105,3 +105,41 @@ func TestBuildEventsSelect_TriggerCondition(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, sql, "WHERE trigger_id = ANY($1)")
 }
+
+func TestCursorWindow(t *testing.T) {
+	base := time.Date(2026, 1, 15, 10, 0, 0, 0, time.UTC)
+	from, to := base.Add(-time.Hour), base.Add(time.Hour)
+	// A relative window recomputed on a later page: from has moved past the cursor.
+	movedFrom, movedTo := base.Add(30*time.Minute), base.Add(2*time.Hour)
+	cursor := &domain.EventCursor{Time: base}
+
+	tests := []struct {
+		name     string
+		from, to time.Time
+		cursor   *domain.EventCursor
+		asc      bool
+		wantFrom time.Time
+		wantTo   time.Time
+	}{
+		{"no cursor keeps the window", from, to, nil, true, from, to},
+		{"asc: the cursor replaces the start", movedFrom, movedTo, cursor, true, base, movedTo},
+		{"desc: the cursor replaces the end", from, movedTo, cursor, false, from, base},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotFrom, gotTo := cursorWindow(tt.from, tt.to, tt.cursor, tt.asc)
+			assert.True(t, tt.wantFrom.Equal(gotFrom))
+			assert.True(t, tt.wantTo.Equal(gotTo))
+		})
+	}
+}
+
+func TestEventTriggerIDs_DropsDuplicates(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	got := eventTriggerIDs(port.EventsQuery{TriggerIDs: []uuid.UUID{a, b, a, b, a}})
+	assert.Equal(t, []uuid.UUID{a, b}, got, "first occurrence order is kept")
+
+	_, args, err := buildEventsSelect(port.EventsQuery{TriggerIDs: []uuid.UUID{a, a}}, time.Now(), time.Now(), true)
+	require.NoError(t, err)
+	assert.Equal(t, a, args[0], "two identical ids are one trigger")
+}

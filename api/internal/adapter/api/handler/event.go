@@ -1161,13 +1161,13 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 
 // ListEvents handles GET /api/v1/events
 // @Summary      Lister les événements d'un ensemble de triggers
-// @Description  Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre.
+// @Description  Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, sont renvoyés sans les clés de métadonnées générées par le serveur (préfixe _), comme pour un lecteur anonyme; un filter sur une clé _ est alors refusé (400) pour tout l'appel dès que le périmètre en contient un. Avec un cursor, le début de la fenêtre (asc) ou sa fin (desc) est le curseur: un from/to relatif recalculé à chaque page ne fait perdre aucun événement.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
+// @Param        owner       query     string  false  "Périmètre: personal ou tenant:{id}"
 // @Param        scope        query     string  false  "Périmètre: all"
 // @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
 // @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
@@ -1259,6 +1259,11 @@ func (h *EventHandler) ListEvents(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "invalid scope",
+			})
+		case errors.Is(err, service.ErrReservedMetadataFilter):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "filter on reserved metadata fields is not allowed when the scope holds a public trigger of someone else",
 			})
 		case errors.Is(err, service.ErrInvalidTimeRange):
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{

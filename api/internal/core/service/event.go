@@ -1071,6 +1071,9 @@ func (s *EventService) WithScopeResolver(resolver *ScopeResolver) *EventService 
 // subject cannot read are left out (see ScopeResolver). The window is bounded to
 // MaxScopedEventsLookback and the call to ScopedEventsTimeout.
 func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject, spec ScopeSpec, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*ScopedEvents, error) {
+	if s.scopeResolver == nil {
+		return nil, errors.New("event.GetScopedEvents: scope resolver not configured")
+	}
 	fromTime, toTime, err := port.ParseTimeRange(from, to)
 	if err != nil || toTime.Before(fromTime) {
 		return nil, ErrInvalidTimeRange
@@ -1108,6 +1111,16 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 		return result, nil
 	}
 
+	// Triggers read through their public visibility alone follow the anonymous
+	// rules: server-generated metadata is stripped from their events, and a filter
+	// on such keys is refused for the whole call (it would be an oracle on a
+	// visitor's IP / user agent / location of any public trigger in the scope).
+	if len(resolved.PublicOnly) > 0 {
+		if err := validatePublicFilter(filter); err != nil {
+			return nil, err
+		}
+	}
+
 	triggerIDs := make([]uuid.UUID, len(resolved.Triggers))
 	for i, t := range resolved.Triggers {
 		triggerIDs[i] = t.ID
@@ -1129,6 +1142,19 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 		return nil, fmt.Errorf("event.GetScopedEvents: %w", err)
 	}
 	result.Events = page.Events
+	if len(resolved.PublicOnly) > 0 {
+		// Copies: the repository-owned page stays untouched.
+		result.Events = make([]*domain.Event, len(page.Events))
+		for i, event := range page.Events {
+			if !resolved.PublicOnly[event.TriggerID] {
+				result.Events[i] = event
+				continue
+			}
+			sanitized := *event
+			sanitized.Metadata = domain.StripSystemMetadataJSON(event.Metadata)
+			result.Events[i] = &sanitized
+		}
+	}
 	result.NextCursor = page.NextCursor
 	result.HasMore = page.HasMore
 	return result, nil

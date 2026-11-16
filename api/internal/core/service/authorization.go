@@ -169,9 +169,25 @@ func evalTriggerAccess(
 	action domain.Action,
 	lookups accessLookups,
 ) bool {
+	allowed, _ := evalTriggerAccessVia(subject, trigger, action, lookups)
+	return allowed
+}
+
+// evalTriggerAccessVia is evalTriggerAccess that also says whether the access
+// comes from the trigger's public visibility alone (publicOnly): the subject is
+// neither its owner, nor a tenant member allowed to read it, nor a grantee. Such
+// a reader must not see server-generated metadata (_source_ip, _user_agent,
+// _geo_*), exactly like an anonymous one.
+func evalTriggerAccessVia(
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+	lookups accessLookups,
+) (allowed, publicOnly bool) {
 	// 1. Check public access for public triggers
 	if subject.Type == "public" {
-		return checkPublicAccess(trigger, action)
+		ok := checkPublicAccess(trigger, action)
+		return ok, ok
 	}
 
 	// 2. API keys: the scope must match BEFORE any ownership/membership/grant
@@ -179,20 +195,20 @@ func evalTriggerAccess(
 	if subject.Type == "api_key" {
 		requiredScope := domain.BuildScope(string(domain.ResourceTrigger), string(action), trigger.ID.String())
 		if !domain.MatchScope(subject.Scopes, requiredScope) {
-			return false
+			return false, false
 		}
 		// Managing an org-owned trigger also needs write access on the tenant.
 		if action == domain.ActionManage && trigger.OwnerType == domain.OwnerTypeTenant {
 			tenantScope := domain.ScopeTenantWrite(trigger.OwnerID.String())
 			if !domain.MatchScope(subject.Scopes, tenantScope) {
-				return false
+				return false, false
 			}
 		}
 	}
 
 	// 3. Check direct ownership for account-owned triggers
 	if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
-		return true
+		return true, false
 	}
 
 	// 4. Check tenant membership for tenant-owned triggers
@@ -200,7 +216,7 @@ func evalTriggerAccess(
 		if !lookups.tenantsAvailable {
 			// SECURITY: Tenant repo not initialized for tenant-owned trigger
 			// This indicates misconfiguration - deny access for safety
-			return false
+			return false, false
 		}
 		if member := lookups.member(); member != nil {
 			hasPermission := false
@@ -213,7 +229,7 @@ func evalTriggerAccess(
 				hasPermission = member.CanManageTriggers()
 			}
 			if hasPermission {
-				return true
+				return true, false
 			}
 		}
 	}
@@ -221,26 +237,27 @@ func evalTriggerAccess(
 	// 5. Check TriggerAccess grants
 	access, ok := lookups.grant()
 	if !ok {
-		return false
+		return false, false
 	}
 	if access != nil {
 		// Map domain.Action to permission string
 		if access.HasPermission(actionToPermission(action)) {
-			return true
+			return true, false
 		}
 
 		// Check permission hierarchy (manage implies all)
 		if access.CanManage() {
-			return true
+			return true, false
 		}
 	}
 
 	// 6. Check public trigger visibility for authenticated users
 	if trigger.IsPublic() {
-		return checkPublicAccess(trigger, action)
+		ok := checkPublicAccess(trigger, action)
+		return ok, ok
 	}
 
-	return false
+	return false, false
 }
 
 // checkPublicAccess checks if the action is allowed for public triggers
