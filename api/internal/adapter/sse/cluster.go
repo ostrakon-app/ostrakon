@@ -44,8 +44,9 @@ func (c *ClusterStreams) CloseAccountStreams(accountID uuid.UUID) int {
 	return closed
 }
 
-// CloseTenantStreams closes the account's streams scoped to the tenant on this
-// instance and asks the other instances to close theirs.
+// CloseTenantStreams closes the account's streams that must stop receiving the
+// tenant's events (the tenant-scoped streams and the account's unscoped streams)
+// on this instance and asks the other instances to close theirs.
 func (c *ClusterStreams) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
 	closed := c.manager.CloseTenantStreams(accountID, tenantID)
 

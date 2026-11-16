@@ -42,8 +42,9 @@ type StreamRegistry interface {
 	// CloseAccountStreams closes every stream owned by the account and returns
 	// how many were closed.
 	CloseAccountStreams(accountID uuid.UUID) int
-	// CloseTenantStreams closes every stream owned by the account that is scoped
-	// to the tenant and returns how many were closed.
+	// CloseTenantStreams closes the account's streams that must stop receiving
+	// the tenant's events — the streams scoped to the tenant and the account's
+	// unscoped streams — and returns how many were closed.
 	CloseTenantStreams(accountID, tenantID uuid.UUID) int
 }
 

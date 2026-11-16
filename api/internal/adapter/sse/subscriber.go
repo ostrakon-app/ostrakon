@@ -185,8 +185,23 @@ func parseControlPair(channel, prefix string) (uuid.UUID, uuid.UUID, error) {
 
 // parseSubscribeControl extracts the account, trigger, and owner from a
 // {prefix}{account}:{trigger}:{owner-type}:{owner-id} subscribe control channel.
+//
+// It also accepts the pre-BEC-157 two-field form {prefix}{account}:{trigger},
+// which carries no owner. That form is an unscoped account-level push: an
+// instance from before scoped streams existed subscribes every stream of the
+// account, so the owner is left empty and the scoped streams are skipped. This
+// keeps subscriptions flowing during a mixed rolling deploy.
 func parseSubscribeControl(channel string) (uuid.UUID, uuid.UUID, domain.OwnerType, uuid.UUID, error) {
 	parts := strings.Split(strings.TrimPrefix(channel, controlSubscribeFmt), ":")
+
+	if len(parts) == 2 {
+		accountID, triggerID, err := parseControlPair(channel, controlSubscribeFmt)
+		if err != nil {
+			return uuid.Nil, uuid.Nil, "", uuid.Nil, err
+		}
+		return accountID, triggerID, "", uuid.Nil, nil
+	}
+
 	if len(parts) != 4 {
 		return uuid.Nil, uuid.Nil, "", uuid.Nil, fmt.Errorf("malformed subscribe control channel %q", channel)
 	}

@@ -608,6 +608,37 @@ func TestManager_CloseTenantStreams(t *testing.T) {
 	assert.Equal(t, 0, mgr.CloseTenantStreams(target, tenantA), "closing twice must not report the stream again")
 }
 
+// TestManager_CloseTenantStreams_ClosesUnscopedStreams covers BEC-170: an
+// unscoped stream resolved its subscription set at connect and still holds the
+// tenant's triggers, so it must be closed when the membership ends. Streams
+// scoped to another workspace and other accounts' streams stay open.
+func TestManager_CloseTenantStreams_ClosesUnscopedStreams(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	target, other := uuid.New(), uuid.New()
+	tenantA := uuid.New()
+
+	unscoped := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	personal := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	personal.SetOwnerScope(domain.OwnerTypeAccount, target)
+	otherUnscoped := sse.NewClient(&other, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgr.RegisterClient(unscoped))
+	require.NoError(t, mgr.RegisterClient(personal))
+	require.NoError(t, mgr.RegisterClient(otherUnscoped))
+
+	assert.Equal(t, 1, mgr.CloseTenantStreams(target, tenantA))
+
+	select {
+	case <-unscoped.Done():
+	default:
+		t.Fatal("the removed member's unscoped stream must be closed")
+	}
+	assertStreamOpen(t, personal)
+	assertStreamOpen(t, otherUnscoped)
+
+	assert.Equal(t, 2, mgr.ClientCount(), "only the removed member's unscoped stream must be unregistered")
+}
+
 func assertStreamOpen(t *testing.T, client *sse.Client) {
 	t.Helper()
 

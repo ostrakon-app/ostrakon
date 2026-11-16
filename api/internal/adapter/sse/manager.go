@@ -160,10 +160,17 @@ func (m *Manager) CloseAccountStreams(accountID uuid.UUID) int {
 	return len(owned)
 }
 
-// CloseTenantStreams closes every stream owned by the account that is scoped to
-// the given tenant, unregistering them and returning how many were closed. Used
-// when an account's membership in a tenant ends (removed or left): the member's
-// tenant-scoped streams must not keep receiving that tenant's events.
+// CloseTenantStreams closes every stream owned by the account that must stop
+// receiving the tenant's events, unregistering them and returning how many were
+// closed. Used when an account's membership in a tenant ends (removed or left).
+//
+// Two kinds of streams are closed: the streams scoped to the tenant, and the
+// account's unscoped streams. An unscoped stream resolves its subscription set
+// at connect, so it still holds the tenant's triggers and would keep receiving
+// them until it reconnects. Closing it makes the client reconnect and re-resolve
+// the accessible set, which no longer includes the tenant's triggers. Scoped
+// streams constrained to another workspace (personal or another tenant) carry no
+// trigger from this tenant and are left untouched.
 func (m *Manager) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
 	var owned []*Client
 	m.clients.Range(func(_, clientVal interface{}) bool {
@@ -171,8 +178,8 @@ func (m *Manager) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
 		if client.AccountID() == nil || *client.AccountID() != accountID {
 			return true
 		}
-		ownerType, ownerID, scoped := client.OwnerScope()
-		if !scoped || ownerType != domain.OwnerTypeTenant || ownerID != tenantID {
+		if ownerType, ownerID, scoped := client.OwnerScope(); scoped &&
+			(ownerType != domain.OwnerTypeTenant || ownerID != tenantID) {
 			return true
 		}
 		owned = append(owned, client)

@@ -130,3 +130,94 @@ func TestClusterStreams_AppliesLocallyWithoutPublisher(t *testing.T) {
 		t.Fatal("the stream must be closed")
 	}
 }
+
+// TestParseSubscribeControl covers the control-channel wire format across a
+// rolling deploy: the current four-field form and the pre-BEC-157 two-field
+// form, which carries no owner and is treated as an unscoped account-level push.
+func TestParseSubscribeControl(t *testing.T) {
+	accountID := uuid.New()
+	triggerID := uuid.New()
+	tenantID := uuid.New()
+
+	t.Run("four fields carry the owner", func(t *testing.T) {
+		channel := controlSubscribeFmt + accountID.String() + ":" + triggerID.String() + ":tenant:" + tenantID.String()
+		gotAccount, gotTrigger, ownerType, ownerID, err := parseSubscribeControl(channel)
+		require.NoError(t, err)
+		assert.Equal(t, accountID, gotAccount)
+		assert.Equal(t, triggerID, gotTrigger)
+		assert.Equal(t, domain.OwnerTypeTenant, ownerType)
+		assert.Equal(t, tenantID, ownerID)
+	})
+
+	t.Run("legacy two fields are an unscoped account-level push", func(t *testing.T) {
+		channel := controlSubscribeFmt + accountID.String() + ":" + triggerID.String()
+		gotAccount, gotTrigger, ownerType, ownerID, err := parseSubscribeControl(channel)
+		require.NoError(t, err)
+		assert.Equal(t, accountID, gotAccount)
+		assert.Equal(t, triggerID, gotTrigger)
+		assert.Equal(t, domain.OwnerType(""), ownerType, "a legacy message carries no owner")
+		assert.Equal(t, uuid.Nil, ownerID)
+	})
+
+	t.Run("malformed channels are rejected", func(t *testing.T) {
+		for _, channel := range []string{
+			controlSubscribeFmt + accountID.String() + ":" + triggerID.String() + ":tenant",
+			controlSubscribeFmt + "not-a-uuid:" + triggerID.String(),
+			controlSubscribeFmt + accountID.String() + ":not-a-uuid",
+			controlSubscribeFmt + accountID.String() + ":" + triggerID.String() + ":tenant:not-a-uuid",
+		} {
+			_, _, _, _, err := parseSubscribeControl(channel)
+			assert.Error(t, err, "channel %q must be rejected", channel)
+		}
+	})
+}
+
+// TestSubscriber_HandleSubscribeControl_LegacyTwoFields covers the rolling
+// deploy path: a two-field subscribe message emitted by a pre-BEC-157 instance
+// must subscribe the account's unscoped streams and leave scoped streams alone.
+func TestSubscriber_HandleSubscribeControl_LegacyTwoFields(t *testing.T) {
+	mgr := newControlTestManager()
+	sub := NewSubscriber(nil, mgr)
+
+	accountID := uuid.New()
+	tenantID := uuid.New()
+	triggerID := uuid.New()
+
+	unscoped := NewClient(&accountID, nil, 4)
+	scoped := NewClient(&accountID, nil, 4)
+	scoped.SetOwnerScope(domain.OwnerTypeTenant, tenantID)
+	require.NoError(t, mgr.RegisterClient(unscoped))
+	require.NoError(t, mgr.RegisterClient(scoped))
+
+	sub.handleMessage(&goredis.Message{
+		Channel: controlSubscribeFmt + accountID.String() + ":" + triggerID.String(),
+	})
+
+	assert.Contains(t, unscoped.Triggers(), triggerID)
+	assert.NotContains(t, scoped.Triggers(), triggerID,
+		"a legacy message carries no owner, so scoped streams must not pick it up")
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID))
+}
+
+// TestSubscriber_IgnoresMalformedControlMessages covers the rolling deploy
+// tolerance: a message the parser cannot understand is logged and ignored, never
+// a panic.
+func TestSubscriber_IgnoresMalformedControlMessages(t *testing.T) {
+	mgr := newControlTestManager()
+	sub := NewSubscriber(nil, mgr)
+
+	assert.NotPanics(t, func() {
+		for _, channel := range []string{
+			controlSubscribeFmt + "a:b:c",
+			controlSubscribeFmt + "not-a-uuid:also-not",
+			controlSubscribeFmt + uuid.New().String() + ":x:tenant:y",
+			controlCloseTenantFmt + "nope:still-nope",
+			controlCloseAccountFmt + "nope",
+			controlChannelPrefix + "unknown",
+		} {
+			sub.handleMessage(&goredis.Message{Channel: channel})
+		}
+	})
+
+	assert.Equal(t, 0, mgr.ClientCount())
+}
