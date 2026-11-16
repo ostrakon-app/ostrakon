@@ -38,6 +38,8 @@ export class EventRepositoryImpl implements EventRepository {
 
   async getGeo(triggerId: string, params?: GeoParams): Promise<GeoStats> {
     return eventApi.getGeo(triggerId, params);
+  }
+
   async getMetadataFacets(triggerId: string, params: MetadataFacetsParams): Promise<MetadataFacets> {
     return eventApi.getMetadataFacets(triggerId, params);
   }
