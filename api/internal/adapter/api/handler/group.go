@@ -601,3 +601,86 @@ func (h *GroupHandler) GetStats(c *fiber.Ctx) error {
 
 	return c.JSON(dto.NewGroupStatsResponse(id, result))
 }
+
+// GetGeo handles GET /api/v1/groups/:id/geo
+// @Summary      Get group geo breakdown
+// @Description  Returns event counts per country and per city across all triggers in a group
+// @Tags         Groups
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id      path      string  true   "Group ID (UUID)"
+// @Param        from    query     string  false  "Start time (default: now-24h). Supports relative time: now-1h, now-24h"
+// @Param        to      query     string  false  "End time (default: now). Supports relative time"
+// @Param        filter  query     string  false  "JSON metadata filter"
+// @Success      200     {object}  dto.GroupGeoStatsResponse  "Geographic breakdown of group events"
+// @Failure      400     {object}  dto.ErrorResponse          "Invalid request or filter format"
+// @Failure      401     {object}  dto.ErrorResponse          "Unauthorized"
+// @Failure      404     {object}  dto.ErrorResponse          "Group not found"
+// @Failure      500     {object}  dto.ErrorResponse          "Internal error"
+// @Router       /groups/{id}/geo [get]
+func (h *GroupHandler) GetGeo(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid group ID",
+		})
+	}
+
+	var req dto.GeoRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	if req.From == "" {
+		req.From = "now-24h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	result, err := h.groupService.GetGeo(c.Context(), auth.AccountID, id, req.From, req.To, filter)
+	if err != nil {
+		if errors.Is(err, service.ErrGroupNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "group not found",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		}
+		slog.Error("get group geo stats failed", "error", err, "group_id", id)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "geo_failed",
+			Message: "failed to get group geo stats",
+		})
+	}
+
+	return c.JSON(dto.NewGroupGeoStatsResponse(id, result))
+}

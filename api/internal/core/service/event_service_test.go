@@ -215,7 +215,7 @@ func TestEventService_GetGeo_ForwardsQueryAndReturnsAggregates(t *testing.T) {
 	require.Len(t, result.Cities, 1)
 	assert.Equal(t, "Rennes", result.Cities[0].Name)
 
-	assert.Equal(t, trigger.ID, eventRepo.LastGeoQuery.TriggerID)
+	assert.Equal(t, trigger.ID, eventRepo.LastGeoQuery.TriggerIDs[0])
 	assert.Equal(t, "now-24h", eventRepo.LastGeoQuery.From)
 	assert.Equal(t, "/home", eventRepo.LastGeoQuery.Filter["page"])
 }
@@ -259,7 +259,7 @@ func TestEventService_GetGeoPublic_ReturnsAggregates(t *testing.T) {
 	result, err := svc.GetGeoPublic(context.Background(), trigger.ID, "now-24h", "now", nil)
 	require.NoError(t, err)
 	assert.Equal(t, int64(5), result.Countries["FR"])
-	assert.Equal(t, trigger.ID, eventRepo.LastGeoQuery.TriggerID)
+	assert.Equal(t, trigger.ID, eventRepo.LastGeoQuery.TriggerIDs[0])
 }
 
 func TestEventService_GetGeoPublic_RejectsSystemMetadataFilter(t *testing.T) {

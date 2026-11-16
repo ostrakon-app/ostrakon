@@ -226,7 +226,7 @@ func TestEventHandler_GetGeo_ReturnsAggregates(t *testing.T) {
 	assert.Equal(t, "Rennes", body.Cities[0].Name)
 	assert.Equal(t, 48.1173, body.Cities[0].Lat)
 	assert.Equal(t, int64(9), body.Cities[0].Count)
-	assert.Equal(t, trigger.ID, testApp.EventRepo.LastGeoQuery.TriggerID)
+	assert.Equal(t, trigger.ID, testApp.EventRepo.LastGeoQuery.TriggerIDs[0])
 }
 
 func TestEventHandler_GetGeo_ForbiddenForNonOwner(t *testing.T) {

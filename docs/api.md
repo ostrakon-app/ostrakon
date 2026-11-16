@@ -77,6 +77,7 @@ http://localhost:3000/api/v1
 - `DELETE /api/v1/groups/:id` — Delete group
 - `GET /api/v1/groups/:id/triggers` — List triggers in group
 - `GET /api/v1/groups/:id/stats` — Get group statistics
+- `GET /api/v1/groups/:id/geo` — Get group geo breakdown (countries + cities, `from`/`to`/`filter`)
 
 ### SSE (Server-Sent Events, authenticated)
 - `GET /api/v1/events/stream` — Stream all events

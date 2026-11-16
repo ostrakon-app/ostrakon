@@ -364,10 +364,10 @@ func (s *EventService) GetGeo(ctx context.Context, accountID uuid.UUID, triggerI
 	}
 
 	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
-		TriggerID: triggerID,
-		From:      from,
-		To:        to,
-		Filter:    filter,
+		TriggerIDs: []uuid.UUID{triggerID},
+		From:       from,
+		To:         to,
+		Filter:     filter,
 	})
 	if err != nil {
 		if errors.Is(err, port.ErrInvalidTimeRange) {
@@ -395,10 +395,10 @@ func (s *EventService) GetGeoPublic(ctx context.Context, triggerID uuid.UUID, fr
 	}
 
 	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
-		TriggerID: triggerID,
-		From:      from,
-		To:        to,
-		Filter:    filter,
+		TriggerIDs: []uuid.UUID{triggerID},
+		From:       from,
+		To:         to,
+		Filter:     filter,
 	})
 	if err != nil {
 		if errors.Is(err, port.ErrInvalidTimeRange) {

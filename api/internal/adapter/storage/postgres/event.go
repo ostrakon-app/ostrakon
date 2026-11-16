@@ -491,9 +491,13 @@ func (r *EventRepository) GetMetadataSchema(ctx context.Context, triggerID uuid.
 	return fields, total, nil
 }
 
-// GetGeoStats returns event counts grouped by country and by city for a trigger.
-// Only events carrying server-injected _geo_* metadata are counted.
+// GetGeoStats returns event counts grouped by country and by city for one or more
+// triggers. Only events carrying server-injected _geo_* metadata are counted.
 func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) (*port.GeoStatsResult, error) {
+	if len(query.TriggerIDs) == 0 {
+		return &port.GeoStatsResult{Countries: map[string]int64{}, Cities: []port.GeoCityCount{}}, nil
+	}
+
 	from, to, err := parseTimeRange(query.From, query.To)
 	if err != nil {
 		return nil, fmt.Errorf("invalid time range: %w", err)
@@ -511,7 +515,7 @@ func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) 
 	const maxBuckets = 1000
 
 	filterClause := ""
-	args := []interface{}{query.TriggerID, from, to}
+	args := []interface{}{query.TriggerIDs, from, to}
 	if len(query.Filter) > 0 {
 		filterJSON, err := encodeFilter(query.Filter)
 		if err != nil {
@@ -524,7 +528,7 @@ func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) 
 	countriesQuery := `
 		SELECT metadata->>'_geo_country' AS country, COUNT(*) AS count
 		FROM events
-		WHERE trigger_id = $1
+		WHERE trigger_id = ANY($1)
 		  AND time >= $2
 		  AND time <= $3
 		  AND metadata ? '_geo_country'
@@ -566,7 +570,7 @@ func (r *EventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) 
 		       AVG((metadata->>'_geo_lon')::float8) AS lon,
 		       COUNT(*) AS count
 		FROM events
-		WHERE trigger_id = $1
+		WHERE trigger_id = ANY($1)
 		  AND time >= $2
 		  AND time <= $3
 		  AND metadata ? '_geo_city'

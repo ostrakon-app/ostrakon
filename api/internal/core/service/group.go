@@ -269,6 +269,34 @@ func (s *GroupService) GetStats(ctx context.Context, accountID uuid.UUID, groupI
 	return result, nil
 }
 
+// GetGeo returns event counts grouped by country and city across all triggers in a group
+func (s *GroupService) GetGeo(ctx context.Context, accountID uuid.UUID, groupID uuid.UUID, from, to string, filter map[string]interface{}) (*port.GeoStatsResult, error) {
+	triggers, err := s.GetTriggers(ctx, accountID, groupID)
+	if err != nil {
+		return nil, err
+	}
+
+	triggerIDs := make([]uuid.UUID, 0, len(triggers))
+	for _, t := range triggers {
+		triggerIDs = append(triggerIDs, t.ID)
+	}
+
+	result, err := s.eventRepo.GetGeoStats(ctx, port.GeoQuery{
+		TriggerIDs: triggerIDs,
+		From:       from,
+		To:         to,
+		Filter:     filter,
+	})
+	if err != nil {
+		if errors.Is(err, port.ErrInvalidTimeRange) {
+			return nil, ErrInvalidTimeRange
+		}
+		return nil, fmt.Errorf("failed to get group geo stats: %w", err)
+	}
+
+	return result, nil
+}
+
 // ValidateGroupAssignment checks that a trigger and group share the same owner
 func (s *GroupService) ValidateGroupAssignment(trigger *domain.Trigger, group *domain.Group) error {
 	if trigger.OwnerType != group.OwnerType || trigger.OwnerID != group.OwnerID {

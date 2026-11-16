@@ -11,7 +11,9 @@ import (
 
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/handler"
+	"github.com/hoka/becounted/internal/adapter/api/middleware"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
@@ -313,5 +315,98 @@ func TestGroupHandler_Create_Tenant(t *testing.T) {
 		var result dto.GroupResponse
 		testutil.ParseJSONResponse(t, resp, &result)
 		assert.Equal(t, tenantID, result.OwnerID)
+	})
+}
+
+func TestGroupHandler_GetGeo(t *testing.T) {
+	setup := func(t *testing.T) (*handler.GroupHandler, *mock.MockEventRepository, *domain.Account, *domain.Group, []*domain.Trigger) {
+		t.Helper()
+		groupRepo := mock.NewMockGroupRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		eventRepo := mock.NewMockEventRepository()
+		groupHandler := newGroupHandler(service.NewGroupService(groupRepo, triggerRepo, eventRepo), eventRepo)
+
+		account := factory.ValidAccount()
+		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+
+		triggers := make([]*domain.Trigger, 0, 3)
+		for i := 0; i < 3; i++ {
+			trigger := factory.ValidTrigger(account.ID)
+			if i < 2 {
+				trigger.GroupID = &group.ID
+			}
+			require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+			triggers = append(triggers, trigger)
+		}
+		return groupHandler, eventRepo, account, group, triggers
+	}
+
+	t.Run("aggregates over the group's triggers only", func(t *testing.T) {
+		groupHandler, eventRepo, account, group, triggers := setup(t)
+		eventRepo.GeoResult = &port.GeoStatsResult{
+			Countries: map[string]int64{"FR": 5},
+			Cities:    []port.GeoCityCount{{Name: "Rennes", Lat: 48.1, Lon: -1.6, Count: 5}},
+		}
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/geo", groupHandler.GetGeo)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo?filter=%7B%22page%22%3A%22%2Fhome%22%7D"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var body dto.GroupGeoStatsResponse
+		testutil.ParseJSONResponse(t, resp, &body)
+		assert.Equal(t, group.ID, body.GroupID)
+		assert.Equal(t, int64(5), body.Countries["FR"])
+		require.Len(t, body.Cities, 1)
+		assert.Equal(t, "Rennes", body.Cities[0].Name)
+
+		assert.ElementsMatch(t, []uuid.UUID{triggers[0].ID, triggers[1].ID}, eventRepo.LastGeoQuery.TriggerIDs)
+		assert.Equal(t, "now-24h", eventRepo.LastGeoQuery.From)
+		assert.Equal(t, "/home", eventRepo.LastGeoQuery.Filter["page"])
+	})
+
+	t.Run("group of another account gets 404", func(t *testing.T) {
+		groupHandler, _, _, group, _ := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(uuid.New())
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/geo", groupHandler.GetGeo)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusNotFound, resp)
+	})
+
+	t.Run("invalid filter gets 400", func(t *testing.T) {
+		groupHandler, _, account, group, _ := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/groups/:id/geo", groupHandler.GetGeo)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo?filter=notjson"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+
+	t.Run("group:stats scope is required", func(t *testing.T) {
+		groupHandler, _, account, group, _ := setup(t)
+
+		testApp := testutil.NewTestApp()
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupReadAll()})
+		testApp.RegisterRoute(http.MethodGet, "/groups/:id/geo", testApp.MockAuthRequired(), middleware.RequireScope(domain.ScopeGroupStatsAll()), groupHandler.GetGeo)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+
+		testApp.SetAPIKeyAuth(account.ID, []string{domain.ScopeGroupStatsAll()})
+		resp = testApp.PerformRequestNoError(testutil.NewGetRequest("/groups/" + group.ID.String() + "/geo"))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
 	})
 }

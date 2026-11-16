@@ -414,6 +414,24 @@ definitions:
     - account_id
     - permissions
     type: object
+  dto.GroupGeoStatsResponse:
+    properties:
+      cities:
+        items:
+          $ref: '#/definitions/dto.GeoCityResponse'
+        type: array
+      countries:
+        additionalProperties:
+          format: int64
+          type: integer
+        example:
+          FR: 120
+          US: 45
+        type: object
+      group_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
   dto.GroupResponse:
     properties:
       color:
@@ -1802,6 +1820,60 @@ paths:
       - BearerAuth: []
       - ApiKeyAuth: []
       summary: Update a group
+      tags:
+      - Groups
+  /groups/{id}/geo:
+    get:
+      consumes:
+      - application/json
+      description: Returns event counts per country and per city across all triggers
+        in a group
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Start time (default: now-24h). Supports relative time: now-1h,
+          now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'End time (default: now). Supports relative time'
+        in: query
+        name: to
+        type: string
+      - description: JSON metadata filter
+        in: query
+        name: filter
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Geographic breakdown of group events
+          schema:
+            $ref: '#/definitions/dto.GroupGeoStatsResponse'
+        "400":
+          description: Invalid request or filter format
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get group geo breakdown
       tags:
       - Groups
   /groups/{id}/panes:

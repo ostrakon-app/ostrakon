@@ -299,6 +299,7 @@ func (r *Router) setupRoutes() {
 		groups.Delete("/:id", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeGroupManage()), r.groupHandler.Delete)
 		groups.Get("/:id/triggers", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeGroupReadAll()), r.groupHandler.GetTriggers)
 		groups.Get("/:id/stats", r.rateLimiter.StatsMiddleware(), middleware.RequireScope(domain.ScopeGroupStatsAll()), r.groupHandler.GetStats)
+		groups.Get("/:id/geo", r.rateLimiter.StatsMiddleware(), middleware.RequireScope(domain.ScopeGroupStatsAll()), r.groupHandler.GetGeo)
 	}
 
 	// Panes routes (JWT only - API keys cannot manage Explore panes)

@@ -73,3 +73,20 @@ func NewGroupStatsResponse(groupID uuid.UUID, result *port.GroupStatsResult) *Gr
 		Buckets: result.Buckets,
 	}
 }
+
+// GroupGeoStatsResponse represents event counts grouped by country and by city for a group
+type GroupGeoStatsResponse struct {
+	GroupID   uuid.UUID         `json:"group_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Countries map[string]int64  `json:"countries" example:"FR:120,US:45"`
+	Cities    []GeoCityResponse `json:"cities"`
+}
+
+// NewGroupGeoStatsResponse creates a group geo stats response from the repository result
+func NewGroupGeoStatsResponse(groupID uuid.UUID, result *port.GeoStatsResult) *GroupGeoStatsResponse {
+	geo := NewGeoStatsResponse(groupID, result)
+	return &GroupGeoStatsResponse{
+		GroupID:   groupID,
+		Countries: geo.Countries,
+		Cities:    geo.Cities,
+	}
+}

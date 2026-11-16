@@ -183,7 +183,7 @@ type EventRepository interface {
 	CountByTriggerIDs(ctx context.Context, triggerIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 	// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events
 	GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]MetadataField, int64, error)
-	// GetGeoStats returns event counts grouped by country and by city for a trigger
+	// GetGeoStats returns event counts grouped by country and by city for one or more triggers
 	GetGeoStats(ctx context.Context, query GeoQuery) (*GeoStatsResult, error)
 	// GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query
 	GetStatsByTriggerIDs(ctx context.Context, query GroupStatsQuery) (*GroupStatsResult, error)
@@ -234,10 +234,10 @@ type EventsResult struct {
 
 // GeoQuery represents parameters for geo aggregation
 type GeoQuery struct {
-	TriggerID uuid.UUID
-	From      string                 // ISO date or relative (now-1h)
-	To        string                 // ISO date or relative (now)
-	Filter    map[string]interface{} // JSONB filter
+	TriggerIDs []uuid.UUID
+	From       string                 // ISO date or relative (now-1h)
+	To         string                 // ISO date or relative (now)
+	Filter     map[string]interface{} // JSONB filter
 }
 
 // GeoStatsResult represents event counts grouped by country and by city.
