@@ -279,7 +279,13 @@
     },
     "backToHome": "Back to home",
     "accountDeleted": "Your account is being deleted. This is permanent.",
-    "dismissNotice": "Dismiss"
+    "dismissNotice": "Dismiss",
+    "errors": {
+      "loginRejected": "Login failed. Check your OSP.",
+      "registerRejected": "Registration failed.",
+      "unavailable": "Server unavailable, try again in a moment.",
+      "rateLimited": "Too many attempts, try again later."
+    }
   },
   "appShell": {
     "newTrigger": "New trigger",

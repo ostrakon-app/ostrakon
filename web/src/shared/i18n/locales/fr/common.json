@@ -279,6 +279,12 @@
     },
     "accountDeleted": "Votre compte est en cours de suppression. Cette action est définitive.",
     "dismissNotice": "Fermer",
+    "errors": {
+      "loginRejected": "Échec de la connexion. Vérifiez votre OSP.",
+      "registerRejected": "Échec de la création du compte.",
+      "unavailable": "Serveur indisponible, réessayez dans un instant.",
+      "rateLimited": "Trop de tentatives, réessayez plus tard."
+    },
     "backToHome": "Retour à l'accueil"
   },
   "appShell": {

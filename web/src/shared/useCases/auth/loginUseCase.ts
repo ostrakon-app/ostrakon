@@ -1,4 +1,5 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
+import { AuthErrorKind, classifyAuthError } from './classifyAuthError';
 
 interface LoginResult {
   success: boolean;
@@ -6,6 +7,8 @@ interface LoginResult {
   refreshToken?: string;
   expiresIn?: number;
   error?: string;
+  // Set when the call itself failed; lets the UI pick a localized message.
+  errorKind?: AuthErrorKind;
 }
 
 export const loginUseCase = (authRepository: AuthRepository) => {
@@ -32,8 +35,12 @@ export const loginUseCase = (authRepository: AuthRepository) => {
       }
 
       return { success: false, error: 'No token returned.' };
-    } catch {
-      return { success: false, error: 'Login failed. Check your OSP.' };
+    } catch (err) {
+      return {
+        success: false,
+        error: 'Login failed. Check your OSP.',
+        errorKind: classifyAuthError(err),
+      };
     }
   };
 };

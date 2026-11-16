@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useRegister } from '../hooks/useAuth';
+import { authErrorKey } from './authErrorKey';
 
 export function useRegisterViewModel() {
   const navigate = useNavigate();
@@ -11,13 +12,17 @@ export function useRegisterViewModel() {
 
   const [osp, setOsp] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const handleGenerate = async () => {
+    setError('');
     const result = await registerMutation.mutateAsync();
 
     if (result.success && result.osp) {
       setOsp(result.osp);
       setAccountId(result.accountId || null);
+    } else if (result.errorKind) {
+      setError(t(authErrorKey('register', result.errorKind)));
     }
   };
 
@@ -41,6 +46,7 @@ export function useRegisterViewModel() {
   return {
     osp,
     accountId,
+    error,
     handleGenerate,
     copyOsp,
     goToLogin,

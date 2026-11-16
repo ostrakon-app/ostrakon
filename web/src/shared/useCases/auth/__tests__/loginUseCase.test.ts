@@ -85,4 +85,19 @@ describe('loginUseCase', () => {
     expect(result.success).toBe(false);
     expect(result.error).toBe('Login failed. Check your OSP.');
   });
+
+  it.each([
+    ['401', Object.assign(new Error('Invalid OSP'), { status: 401 }), 'rejected'],
+    ['500', Object.assign(new Error('Failed'), { status: 500 }), 'unavailable'],
+    ['network error', new TypeError('Failed to fetch'), 'unavailable'],
+    ['429', Object.assign(new Error('Slow down'), { status: 429 }), 'rateLimited'],
+  ])('classifies a %s failure', async (_name, err, kind) => {
+    const repo = makeAuthRepo({ login: vi.fn().mockRejectedValue(err) });
+
+    const result = await loginUseCase(repo)('osp');
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('Login failed. Check your OSP.');
+    expect(result.errorKind).toBe(kind);
+  });
 });

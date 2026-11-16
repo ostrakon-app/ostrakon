@@ -27,6 +27,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
 
   const {
     osp: generatedOsp,
+    error: registerError,
     handleGenerate,
     copyOsp,
     isLoading: isRegisterLoading,
@@ -171,6 +172,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
                   <p className="text-text-secondary text-sm font-sans text-center">
                     {t('auth.generate.description')}
                   </p>
+                  {registerError && (
+                    <p className="text-error text-sm text-center font-sans">{registerError}</p>
+                  )}
                   <Button
                     onClick={handleGenerate}
                     disabled={isRegisterLoading}

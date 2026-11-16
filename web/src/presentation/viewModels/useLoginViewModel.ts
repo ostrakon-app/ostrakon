@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useLogin } from '../hooks/useAuth';
+import { authErrorKey } from './authErrorKey';
 
 export function useLoginViewModel() {
   const navigate = useNavigate();
+  const { t } = useTranslation('common');
   const loginMutation = useLogin();
 
   const [osp, setOsp] = useState('');
@@ -15,7 +18,7 @@ export function useLoginViewModel() {
     const result = await loginMutation.mutateAsync(osp);
 
     if (!result.success && result.error) {
-      setError(result.error);
+      setError(result.errorKind ? t(authErrorKey('login', result.errorKind)) : result.error);
     }
   };
 
