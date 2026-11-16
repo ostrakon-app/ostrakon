@@ -140,6 +140,13 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 		if !domain.MatchScope(subject.Scopes, requiredScope) {
 			return false, nil
 		}
+		// Managing an org-owned trigger also needs write access on the tenant.
+		if action == domain.ActionManage && trigger.OwnerType == domain.OwnerTypeTenant {
+			tenantScope := domain.ScopeTenantWrite(trigger.OwnerID.String())
+			if !domain.MatchScope(subject.Scopes, tenantScope) {
+				return false, nil
+			}
+		}
 	}
 
 	// 3. Check direct ownership for account-owned triggers

@@ -144,3 +144,56 @@ func TestTriggerService_Update_APIKeyScopeEnforcedInService(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+// Managing an org-owned trigger with an API key needs tenant:write:<tenant_id>
+// on top of trigger:manage:<id>, enforced by the service itself.
+func TestTriggerService_APIKeyOrgTriggerNeedsTenantWrite(t *testing.T) {
+	f := newTriggerAuthzFixture()
+	tenantID, member := uuid.New(), uuid.New()
+	require.NoError(t, f.members.Create(context.Background(), factory.ValidTenantMember(tenantID, member, domain.TenantRoleAdmin)))
+	orgTrigger := factory.NewTriggerBuilder().AsTenantOwned(tenantID, member).WithName("org").Build()
+	require.NoError(t, f.triggers.Create(context.Background(), orgTrigger))
+
+	keyCtx := func(scopes ...string) context.Context {
+		return WithAuthSubject(context.Background(), &domain.AuthContext{
+			AccountID: member,
+			AuthType:  domain.AuthTypeAPIKey,
+			Scopes:    scopes,
+		})
+	}
+	manage := "trigger:manage:" + orgTrigger.ID.String()
+	tenantWrite := "tenant:write:" + tenantID.String()
+
+	t.Run("manage scope alone cannot PATCH", func(t *testing.T) {
+		_, err := f.rename(keyCtx(manage), member, orgTrigger.ID, "renamed")
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("manage scope alone cannot DELETE", func(t *testing.T) {
+		err := f.svc.Delete(keyCtx(manage), member, orgTrigger.ID)
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("tenant write for another tenant is not enough", func(t *testing.T) {
+		_, err := f.rename(keyCtx(manage, "tenant:write:"+uuid.New().String()), member, orgTrigger.ID, "renamed")
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("both scopes allow PATCH", func(t *testing.T) {
+		got, err := f.rename(keyCtx(manage, tenantWrite), member, orgTrigger.ID, "renamed")
+		require.NoError(t, err)
+		assert.Equal(t, "renamed", got.Name)
+	})
+
+	t.Run("both scopes allow DELETE", func(t *testing.T) {
+		require.NoError(t, f.svc.Delete(keyCtx(manage, tenantWrite), member, orgTrigger.ID))
+	})
+
+	t.Run("JWT is unaffected", func(t *testing.T) {
+		other := factory.NewTriggerBuilder().AsTenantOwned(tenantID, member).WithName("org2").Build()
+		require.NoError(t, f.triggers.Create(context.Background(), other))
+		jwt := WithAuthSubject(context.Background(), &domain.AuthContext{AccountID: member, AuthType: domain.AuthTypeJWT})
+		_, err := f.rename(jwt, member, other.ID, "renamed-jwt")
+		require.NoError(t, err)
+	})
+}

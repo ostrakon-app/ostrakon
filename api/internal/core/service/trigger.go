@@ -134,13 +134,13 @@ func (s *TriggerService) WithStreamRegistry(streams port.StreamRegistry) *Trigge
 
 // Create creates a new trigger. A nil owner (or an account owner) keeps the
 // legacy personal behavior; a tenant owner creates a tenant-owned trigger after
-// verifying the caller is a member of that tenant.
+// verifying the caller may manage that tenant's triggers (not a viewer).
 func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name string, slug *string, tags []string, color *string, description *string, visibility *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
 	ownerType := domain.OwnerTypeAccount
 	ownerID := accountID
 
 	if owner != nil && owner.OwnerType == domain.OwnerTypeTenant {
-		if err := requireTenantMembership(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
+		if err := requireTenantManager(ctx, s.tenantMemberRepo, accountID, owner.OwnerID); err != nil {
 			return nil, err
 		}
 		ownerType = domain.OwnerTypeTenant

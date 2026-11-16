@@ -989,3 +989,46 @@ func TestTriggerService_UpdateDelete_FallbackRequiresManageGrant(t *testing.T) {
 		assert.NoError(t, svc.Delete(context.Background(), grantee, trigger.ID))
 	})
 }
+
+func TestTriggerService_Create_TenantRole(t *testing.T) {
+	ctx := context.Background()
+
+	cases := []struct {
+		role    domain.TenantRole
+		allowed bool
+	}{
+		{domain.TenantRoleViewer, false},
+		{domain.TenantRoleMember, true},
+		{domain.TenantRoleAdmin, true},
+		{domain.TenantRoleOwner, true},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.role), func(t *testing.T) {
+			triggerRepo := mock.NewMockTriggerRepository()
+			accountRepo := mock.NewMockAccountRepository()
+			memberRepo := mock.NewMockTenantMemberRepository()
+			tenantRepo := mock.NewMockTenantRepository()
+			svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo).WithTenantRepo(tenantRepo)
+
+			account := seedAccount(accountRepo, domain.PlanFree)
+			tenantID := uuid.New()
+			require.NoError(t, tenantRepo.Create(ctx, factory.NewTenantBuilder().WithID(tenantID).WithOwnerID(account.ID).Build()))
+			require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, account.ID, tc.role)))
+
+			public := "public"
+			trigger, err := svc.Create(
+				ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "org-trigger",
+				nil, nil, nil, nil,
+				&public, false, nil, nil, nil, nil,
+			)
+
+			if tc.allowed {
+				require.NoError(t, err)
+				assert.Equal(t, tenantID, trigger.OwnerID)
+				return
+			}
+			assert.Nil(t, trigger)
+			assert.ErrorIs(t, err, ErrTenantForbidden)
+		})
+	}
+}
