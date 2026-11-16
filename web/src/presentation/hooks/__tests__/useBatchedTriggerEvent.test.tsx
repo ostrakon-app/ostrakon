@@ -156,4 +156,25 @@ describe('useBatchedTriggerEvent', () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('batch.partialSuccess'));
     expect(readCount(queryClient)).toBe(3);
   });
+
+  it('sums accepted events across split chunks and rolls back only the rejected ones', async () => {
+    vi.mocked(eventApi.createBatch).mockImplementation(async (_id, events) =>
+      events.length === 3
+        ? { accepted: 3, total: 3 }
+        : { accepted: 1, total: 2 },
+    );
+    const queryClient = newQueryClient();
+    seedTrigger(queryClient, 0, 0);
+
+    const { result } = renderHook(() => useBatchedTriggerEvent(0), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    act(() => fireMany(result, 5, 3));
+
+    await waitFor(() => expect(eventApi.createBatch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('batch.partialSuccess'));
+    // 5 optimistic + accepted(3 + 1) = 4, one rejected event rolled back.
+    expect(readCount(queryClient)).toBe(4);
+  });
 });

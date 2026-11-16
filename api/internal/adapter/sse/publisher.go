@@ -24,6 +24,7 @@ const (
 	// payload is empty: the channel itself carries the command.
 	controlChannelPrefix   = "sse:control:"
 	controlCloseAccountFmt = controlChannelPrefix + "close-account:"
+	controlCloseTenantFmt  = controlChannelPrefix + "close-tenant:"
 	controlSubscribeFmt    = controlChannelPrefix + "subscribe:"
 	controlUnsubscribeFmt  = controlChannelPrefix + "unsubscribe:"
 )
@@ -195,10 +196,18 @@ func (p *Publisher) PublishCloseAccountStreams(ctx context.Context, accountID uu
 	return p.publishControl(ctx, controlCloseAccountFmt+accountID.String())
 }
 
+// PublishCloseTenantStreams asks every instance to close the account's streams
+// scoped to the tenant. A membership removal handled by one instance must not
+// leave the member's tenant-scoped streams open on the others.
+func (p *Publisher) PublishCloseTenantStreams(ctx context.Context, accountID, tenantID uuid.UUID) error {
+	return p.publishControl(ctx, controlCloseTenantFmt+accountID.String()+":"+tenantID.String())
+}
+
 // PublishSubscribeAccountToTrigger asks every instance to subscribe the
-// account's streams to the trigger.
-func (p *Publisher) PublishSubscribeAccountToTrigger(ctx context.Context, accountID, triggerID uuid.UUID) error {
-	return p.publishControl(ctx, controlSubscribeFmt+accountID.String()+":"+triggerID.String())
+// account's streams to the trigger. The owner is carried so the other instances
+// can apply the same owner-aware scoping.
+func (p *Publisher) PublishSubscribeAccountToTrigger(ctx context.Context, accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) error {
+	return p.publishControl(ctx, controlSubscribeFmt+accountID.String()+":"+triggerID.String()+":"+string(ownerType)+":"+ownerID.String())
 }
 
 // PublishUnsubscribeAccountFromTrigger asks every instance to unsubscribe the

@@ -130,5 +130,15 @@ export function useCreatePublicEvent() {
     onSuccess: (_data, { triggerId }) => {
       queryClient.invalidateQueries({ queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, triggerId] });
     },
+
+    // The public stream is the single source of truth for the trigger payload and
+    // its stats while it is connected; when it is down those caches stay stale.
+    // Invalidate on settle so a disconnected client refetches the authoritative
+    // totals. This is a replace, not an optimistic increment, so it cannot
+    // double-count against the SSE batch_event when the stream is up.
+    onSettled: (_data, _error, { triggerId }) => {
+      queryClient.invalidateQueries({ queryKey: ['publicTrigger', triggerId] });
+      queryClient.invalidateQueries({ queryKey: ['publicTriggerStats', triggerId] });
+    },
   });
 }

@@ -42,6 +42,9 @@ type StreamRegistry interface {
 	// CloseAccountStreams closes every stream owned by the account and returns
 	// how many were closed.
 	CloseAccountStreams(accountID uuid.UUID) int
+	// CloseTenantStreams closes every stream owned by the account that is scoped
+	// to the tenant and returns how many were closed.
+	CloseTenantStreams(accountID, tenantID uuid.UUID) int
 }
 
 // StreamSubscriptions updates the trigger subscriptions of live streams.
@@ -49,8 +52,9 @@ type StreamRegistry interface {
 // deleted while the account is connected must be pushed to the open streams.
 type StreamSubscriptions interface {
 	// SubscribeAccountToTrigger subscribes every stream owned by the account to
-	// the trigger and returns how many streams were updated.
-	SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int
+	// the trigger and returns how many streams were updated. The trigger's owner
+	// is carried so scoped streams only pick up triggers from their workspace.
+	SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int
 	// UnsubscribeAccountFromTrigger removes the trigger from every stream owned
 	// by the account and returns how many streams were updated.
 	UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int

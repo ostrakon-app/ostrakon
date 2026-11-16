@@ -282,7 +282,7 @@ func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers [
 	// Create SSE client
 	client := sse.NewClient(accountID, triggers, h.manager.Config().ClientBufferSize)
 	if ownerFilter != nil {
-		client.SetScoped()
+		client.SetOwnerScope(ownerFilter.OwnerType, ownerFilter.OwnerID)
 	}
 
 	// Register client

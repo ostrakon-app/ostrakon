@@ -735,7 +735,7 @@ func TestTriggerHandler_UpdatesSSEStreamsOnTriggerChange(t *testing.T) {
 		testutil.ParseJSONResponse(t, resp, &created)
 
 		assert.Equal(t, []mock.TriggerSubscription{
-			{AccountID: account.ID, TriggerID: created.ID},
+			{AccountID: account.ID, TriggerID: created.ID, OwnerType: domain.OwnerTypeAccount, OwnerID: account.ID},
 		}, streams.Subscribed(), "the creator's streams must follow the new trigger")
 		assert.Empty(t, streams.Unsubscribed())
 	})

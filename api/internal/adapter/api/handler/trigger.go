@@ -41,17 +41,18 @@ func (h *TriggerHandler) WithStreamSubscriptions(subscriptions port.StreamSubscr
 // subscribeStreams adds a newly created trigger to the account's open streams.
 // A stream resolves its subscriptions once, at connect: without this, a trigger
 // created while the account is connected stays silent until the client
-// reconnects.
+// reconnects. The trigger's owner is carried so a workspace-scoped stream only
+// picks up triggers that belong to its workspace.
 //
 // Only the acting account's streams are updated. Other members of a tenant that
 // gains a tenant-owned trigger are not notified; they pick it up on their next
 // reconnect.
-func (h *TriggerHandler) subscribeStreams(accountID, triggerID uuid.UUID) {
+func (h *TriggerHandler) subscribeStreams(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) {
 	if h.subscriptions == nil {
 		return
 	}
 
-	if updated := h.subscriptions.SubscribeAccountToTrigger(accountID, triggerID); updated > 0 {
+	if updated := h.subscriptions.SubscribeAccountToTrigger(accountID, triggerID, ownerType, ownerID); updated > 0 {
 		slog.Debug("subscribed SSE streams to new trigger",
 			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
 	}
@@ -328,7 +329,7 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 
 	// The account's streams were subscribed before this trigger existed: push
 	// it to them so they start delivering without a reconnect.
-	h.subscribeStreams(auth.AccountID, trigger.ID)
+	h.subscribeStreams(auth.AccountID, trigger.ID, trigger.OwnerType, trigger.OwnerID)
 
 	// Fetch quota for response
 	quota, _ := h.triggerService.GetQuota(c.Context(), trigger.ID)

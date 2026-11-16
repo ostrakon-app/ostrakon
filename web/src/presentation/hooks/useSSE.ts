@@ -1,6 +1,5 @@
 import { useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useCallback, useId } from 'react';
-import { TriggerEventsResponse } from '../../domain/entities/Event';
 import { Group } from '../../domain/entities/Group';
 import {
   SSEConnectionState,
@@ -34,9 +33,15 @@ interface PublicTriggersWithPagination {
 interface UseSSEOptions {
   enabled?: boolean;
   onEvent?: (event: TriggerEvent) => void;
+  onConnectionChange?: (state: SSEConnectionState) => void;
+}
+
+/** Options for `useSSEAllEvents`: the only hook that surfaces aggregated batch
+ * notifications to consumers. The other hooks process batch events internally
+ * but never forward them, so `onBatchEvent` must not sit on the shared type. */
+interface UseSSEAllEventsOptions extends UseSSEOptions {
   /** Aggregated notifications: the ingest worker emits one `batch_event` per trigger per flush. */
   onBatchEvent?: (event: TriggerBatchEvent) => void;
-  onConnectionChange?: (state: SSEConnectionState) => void;
 }
 
 interface UseSSEResult {
@@ -162,7 +167,7 @@ function useSSEBase(
  * Hook for streaming all events (authenticated)
  * Updates React Query cache for all triggers in real-time
  */
-export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
+export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSEResult {
   const { enabled = true, onEvent, onBatchEvent, onConnectionChange } = options;
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => !!s.accessToken && !!(s.tokenExpiry && Date.now() < s.tokenExpiry - 60000));
@@ -458,60 +463,13 @@ export function useSSEPublicTriggerEvents(
   triggerId: string | undefined,
   options: UseSSEOptions = {}
 ): UseSSEResult {
-  const { enabled = true, onEvent, onConnectionChange } = options;
+  const { enabled = true, onConnectionChange } = options;
   const queryClient = useQueryClient();
   const invalidateRecentDebounced = useDebouncedInvalidation(2000);
 
-  const handleEvent = useCallback(
-    (data: SSEEventData, base: BaseHandlers) => {
-      const event = mapEventToDomain(data);
-      base.setLastEvent(event);
-      useSSEStatusStore.getState().recordEvent();
-
-      // For public triggers, we can't reliably identify our own events
-      // since public events may not have consistent account_id
-      // Apply all events - the Fire mutation no longer updates stats
-      // optimistically, so this stream is the single source of truth.
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['publicTriggerStats', event.triggerId] },
-        (old) => (old ? { ...old, total: old.total + 1 } : old)
-      );
-
-      // Keep the recent-events card live: prepend the streamed event.
-      queryClient.setQueriesData<TriggerEventsResponse>(
-        { queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, event.triggerId] },
-        (old) => {
-          if (!old) return old;
-          const nextEvent = {
-            time: event.eventTime,
-            triggerId: event.triggerId,
-            metadata: event.metadata,
-          };
-          return { ...old, events: [nextEvent, ...old.events].slice(0, 50) };
-        }
-      );
-
-      queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
-        { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              triggers: page.triggers.map((t: PublicTriggerWithStats) =>
-                t.id === event.triggerId ? { ...t, count: t.count + 1, totalEvents: t.totalEvents + 1 } : t
-              ),
-            })),
-          };
-        }
-      );
-
-      onEvent?.(event);
-    },
-    [queryClient, onEvent]
-  );
-
+  // The ingest worker only ever emits `batch_event` for the public stream, so a
+  // single-event handler here was dead code: every public event arrives through
+  // handleBatchEvent below.
   const handleBatchEvent = useCallback(
     (data: SSEBatchEventData) => {
       const batchEvent = mapBatchEventToDomain(data);
@@ -545,19 +503,18 @@ export function useSSEPublicTriggerEvents(
       }
 
       return createSSEClient.publicTriggerEvents(triggerId, {
-        onEvent: (data) => handleEvent(data, base),
         onBatchEvent: (data) => handleBatchEvent(data),
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
       });
     },
-    [enabled, triggerId, handleEvent, handleBatchEvent]
+    [enabled, triggerId, handleBatchEvent]
   );
 
   return useSSEBase(
     createClientFn,
-    [enabled, triggerId, handleEvent, handleBatchEvent],
+    [enabled, triggerId, handleBatchEvent],
     onConnectionChange,
     false, // no token refresh for public
   );

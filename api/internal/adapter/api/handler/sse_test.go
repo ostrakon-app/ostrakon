@@ -329,9 +329,9 @@ func TestSSEHandler_StreamAll_ScopedStreamIgnoresAccountPush(t *testing.T) {
 		assert.Equal(t, []string{ownTrigger.ID.String()}, connected.Subscriptions)
 
 		// Simulate a trigger created by the account while the scoped stream is
-		// open: the owner-agnostic account push must not leak a tenant trigger
-		// into the personal-scoped stream.
-		manager.SubscribeAccountToTrigger(accountID, tenantTrigger.ID)
+		// open: the owner-aware account push must not leak a tenant trigger into
+		// the personal-scoped stream.
+		manager.SubscribeAccountToTrigger(accountID, tenantTrigger.ID, tenantTrigger.OwnerType, tenantTrigger.OwnerID)
 
 		assert.Equal(t, 0, manager.ClientCountForTrigger(tenantTrigger.ID),
 			"the personal-scoped stream must not pick up a tenant trigger via the account push")

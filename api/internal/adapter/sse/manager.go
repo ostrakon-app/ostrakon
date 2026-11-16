@@ -160,6 +160,33 @@ func (m *Manager) CloseAccountStreams(accountID uuid.UUID) int {
 	return len(owned)
 }
 
+// CloseTenantStreams closes every stream owned by the account that is scoped to
+// the given tenant, unregistering them and returning how many were closed. Used
+// when an account's membership in a tenant ends (removed or left): the member's
+// tenant-scoped streams must not keep receiving that tenant's events.
+func (m *Manager) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
+	var owned []*Client
+	m.clients.Range(func(_, clientVal interface{}) bool {
+		client := clientVal.(*Client)
+		if client.AccountID() == nil || *client.AccountID() != accountID {
+			return true
+		}
+		ownerType, ownerID, scoped := client.OwnerScope()
+		if !scoped || ownerType != domain.OwnerTypeTenant || ownerID != tenantID {
+			return true
+		}
+		owned = append(owned, client)
+		return true
+	})
+
+	for _, client := range owned {
+		client.Close()
+		m.UnregisterClient(client.ID())
+	}
+
+	return len(owned)
+}
+
 // RefreshClientSubscriptions replaces a client's trigger subscriptions with the
 // given set and updates the trigger map. Returns false when the client is no
 // longer registered, so a caller that resolved the set before a disconnect does
@@ -197,10 +224,10 @@ func (m *Manager) RefreshClientSubscriptions(clientID string, triggers []uuid.UU
 // the account is connected must reach the open streams, which resolved their
 // subscriptions at connect and would otherwise stay silent for it.
 //
-// Scoped streams are skipped: their trigger set is fixed at connect and an
-// account-level push cannot tell the trigger's owner, so it could leak a
-// trigger from another workspace into a scoped stream.
-func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
+// Scoped streams are updated only when the trigger's owner matches the
+// workspace they are constrained to: an account-level push without this check
+// would leak a trigger from another workspace into a scoped stream.
+func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
 
@@ -210,7 +237,8 @@ func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int 
 		if client.AccountID() == nil || *client.AccountID() != accountID {
 			return true
 		}
-		if client.Scoped() {
+		if clientOwnerType, clientOwnerID, scoped := client.OwnerScope(); scoped &&
+			(clientOwnerType != ownerType || clientOwnerID != ownerID) {
 			return true
 		}
 
@@ -226,9 +254,8 @@ func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int 
 // UnsubscribeAccountFromTrigger removes the trigger from every stream owned by
 // the account and returns how many streams were updated.
 //
-// Scoped streams are skipped for the same reason as SubscribeAccountToTrigger:
-// their trigger set is fixed at connect, and a stale subscription to a deleted
-// trigger is harmless because nothing is distributed for it anymore.
+// Scoped streams are skipped: a stale subscription to a deleted trigger is
+// harmless because nothing is distributed for it anymore.
 func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) int {
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
@@ -239,7 +266,7 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 		if client.AccountID() == nil || *client.AccountID() != accountID {
 			return true
 		}
-		if client.Scoped() {
+		if _, _, scoped := client.OwnerScope(); scoped {
 			return true
 		}
 

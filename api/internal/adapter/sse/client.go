@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
 )
 
 // Client represents a connected SSE client
@@ -22,10 +24,15 @@ type Client struct {
 
 	// scoped is true when the client is constrained to a single owner workspace
 	// (the authenticated all-events stream with an `owner` filter). A scoped
-	// client's trigger set is resolved once at connect, so it must not be
-	// updated by account-level subscription pushes, which do not carry the
-	// trigger's owner and would leak events from another workspace into it.
+	// client's trigger set is resolved once at connect, so it must only be
+	// updated by owner-aware subscription pushes: an account-level push that
+	// does not carry the trigger's owner would leak events from another
+	// workspace into it.
 	scoped bool
+	// ownerType and ownerID describe the workspace a scoped client is
+	// constrained to. The zero values are used for unscoped clients.
+	ownerType domain.OwnerType
+	ownerID   uuid.UUID
 
 	// Metrics
 	dropped     atomic.Int64
@@ -62,14 +69,17 @@ func (c *Client) AccountID() *uuid.UUID {
 	return c.accountID
 }
 
-// SetScoped marks the client as constrained to a single owner workspace.
-func (c *Client) SetScoped() {
+// SetOwnerScope marks the client as constrained to a single owner workspace.
+func (c *Client) SetOwnerScope(ownerType domain.OwnerType, ownerID uuid.UUID) {
 	c.scoped = true
+	c.ownerType = ownerType
+	c.ownerID = ownerID
 }
 
-// Scoped reports whether the client is constrained to a single owner workspace.
-func (c *Client) Scoped() bool {
-	return c.scoped
+// OwnerScope returns the workspace the client is constrained to, and whether it
+// is scoped at all.
+func (c *Client) OwnerScope() (domain.OwnerType, uuid.UUID, bool) {
+	return c.ownerType, c.ownerID, c.scoped
 }
 
 // Triggers returns the list of trigger IDs this client is subscribed to

@@ -95,9 +95,8 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
         );
       };
 
+      setIsSending(true);
       try {
-        setIsSending(true);
-
         let accepted = 0;
 
         if (canBatch) {
@@ -136,11 +135,11 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
         // Invalidate group caches so group detail pages refetch with updated counts
         queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
         queryClient.invalidateQueries({ queryKey: ['group'] });
-      } catch (_error) {
-        // Full rollback on error - decrement count by batch size
-        rollback(batchSize);
-        toast.error(t('batch.sendFailed'));
       } finally {
+        // `Promise.allSettled` never rejects, so a catch here could only fire on
+        // an unexpected throw after events were already accepted (e.g. from
+        // invalidateQueries) and would over-rollback them. Keep the finally for
+        // the sending flag and drop the misleading catch.
         setIsSending(false);
       }
     },

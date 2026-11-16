@@ -89,7 +89,14 @@ export function useDashboardViewModel() {
 
   const handleSSEEvent = useCallback((event: TriggerEvent) => {
     setFeed((prev) => [event, ...prev].slice(0, FEED_LIMIT));
-    setLastSeenByTrigger((prev) => ({ ...prev, [event.triggerId]: event.eventTime }));
+    // Only advance the "last seen" timestamp when the event is newer: a batch
+    // can arrive after a fresher one (e.g. the own/public split of a mixed
+    // flush), and an older event must not drag the table label backwards.
+    setLastSeenByTrigger((prev) => {
+      const current = prev[event.triggerId];
+      if (current !== undefined && current >= event.eventTime) return prev;
+      return { ...prev, [event.triggerId]: event.eventTime };
+    });
   }, []);
 
   // The ingest worker aggregates events per trigger, so the all-events stream

@@ -233,6 +233,42 @@ func TestTenantServiceRemoveMemberHierarchy(t *testing.T) {
 	})
 }
 
+// TestTenantServiceRemoveMemberClosesTenantStreams covers BEC-157: a removed
+// member's tenant-scoped SSE streams must be closed so they stop receiving the
+// tenant's events without a reconnect.
+func TestTenantServiceRemoveMemberClosesTenantStreams(t *testing.T) {
+	ctx := context.Background()
+	f := newTenantFixture(t, domain.TenantRoleAdmin)
+
+	target := factory.ValidTenantMember(f.tenant.ID, uuid.New(), domain.TenantRoleMember)
+	require.NoError(t, f.memberRepo.Create(ctx, target))
+
+	streams := mock.NewMockStreamRegistry()
+	f.svc.WithStreamRegistry(streams)
+
+	require.NoError(t, f.svc.RemoveMember(ctx, f.requestor.ID, f.tenant.ID, target.ID))
+
+	assert.Equal(t, []mock.TenantStreamClose{
+		{AccountID: target.AccountID, TenantID: f.tenant.ID},
+	}, streams.ClosedTenants())
+}
+
+// TestTenantServiceLeaveTenantClosesTenantStreams covers the same guarantee on
+// the self-serve leave path.
+func TestTenantServiceLeaveTenantClosesTenantStreams(t *testing.T) {
+	ctx := context.Background()
+	f := newTenantFixture(t, domain.TenantRoleMember)
+
+	streams := mock.NewMockStreamRegistry()
+	f.svc.WithStreamRegistry(streams)
+
+	require.NoError(t, f.svc.LeaveTenant(ctx, f.requestor.ID, f.tenant.ID))
+
+	assert.Equal(t, []mock.TenantStreamClose{
+		{AccountID: f.requestor.ID, TenantID: f.tenant.ID},
+	}, streams.ClosedTenants())
+}
+
 // TestTenantServiceRevokeInvitationTenantScope ensures an invitation can only
 // be revoked through its own tenant (no cross-tenant IDOR).
 func TestTenantServiceRevokeInvitationTenantScope(t *testing.T) {

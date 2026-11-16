@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
 )
 
 func newControlTestManager() *Manager {
@@ -37,7 +38,7 @@ func TestSubscriber_HandleControlMessages(t *testing.T) {
 
 	newTrigger := uuid.New()
 	sub.handleMessage(&goredis.Message{
-		Channel: controlSubscribeFmt + accountID.String() + ":" + newTrigger.String(),
+		Channel: controlSubscribeFmt + accountID.String() + ":" + newTrigger.String() + ":account:" + accountID.String(),
 	})
 	assert.Equal(t, 1, mgr.ClientCountForTrigger(newTrigger),
 		"a subscribe control message must subscribe the account's streams")
@@ -58,6 +59,7 @@ func TestSubscriber_HandleControlMessages(t *testing.T) {
 	assert.NotPanics(t, func() {
 		sub.handleMessage(&goredis.Message{Channel: controlSubscribeFmt + "not-a-uuid:also-not"})
 		sub.handleMessage(&goredis.Message{Channel: controlCloseAccountFmt + "nope"})
+		sub.handleMessage(&goredis.Message{Channel: controlCloseTenantFmt + "nope:still-nope"})
 		sub.handleMessage(&goredis.Message{Channel: controlChannelPrefix + "unknown"})
 	})
 }
@@ -115,7 +117,7 @@ func TestClusterStreams_AppliesLocallyWithoutPublisher(t *testing.T) {
 	client := NewClient(&accountID, nil, 4)
 	require.NoError(t, mgr.RegisterClient(client))
 
-	assert.Equal(t, 1, streams.SubscribeAccountToTrigger(accountID, triggerID))
+	assert.Equal(t, 1, streams.SubscribeAccountToTrigger(accountID, triggerID, domain.OwnerTypeAccount, accountID))
 	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID))
 
 	assert.Equal(t, 1, streams.UnsubscribeAccountFromTrigger(accountID, triggerID))

@@ -372,7 +372,7 @@ func TestManager_SubscribeAccountToTrigger(t *testing.T) {
 	default:
 	}
 
-	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, newTrigger))
+	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, newTrigger, domain.OwnerTypeAccount, accountID))
 	assert.Equal(t, 1, mgr.ClientCountForTrigger(newTrigger))
 
 	mgr.Distribute(newTrigger, payload)
@@ -410,24 +410,57 @@ func TestManager_UnsubscribeAccountFromTrigger(t *testing.T) {
 	}
 }
 
-// TestManager_SubscribeAccountToTrigger_SkipsScopedClients covers BEC-153: the
-// account-level push is owner-agnostic, so a workspace-scoped stream must not
-// pick up a trigger that may belong to another workspace.
-func TestManager_SubscribeAccountToTrigger_SkipsScopedClients(t *testing.T) {
+// TestManager_SubscribeAccountToTrigger_ScopedStreamsFollowTheirOwner covers
+// BEC-157: a workspace-scoped stream must pick up a trigger created in its
+// workspace and skip a trigger from another workspace, while the unscoped
+// stream follows every trigger.
+func TestManager_SubscribeAccountToTrigger_ScopedStreamsFollowTheirOwner(t *testing.T) {
 	mgr := newTestManager()
 	accountID := uuid.New()
-	newTrigger := uuid.New()
+	tenantA, tenantB := uuid.New(), uuid.New()
 
-	scoped := sse.NewClient(&accountID, nil, 4)
-	scoped.SetScoped()
+	scopedA := sse.NewClient(&accountID, nil, 4)
+	scopedA.SetOwnerScope(domain.OwnerTypeTenant, tenantA)
+	scopedB := sse.NewClient(&accountID, nil, 4)
+	scopedB.SetOwnerScope(domain.OwnerTypeTenant, tenantB)
 	unscoped := sse.NewClient(&accountID, nil, 4)
-	require.NoError(t, mgr.RegisterClient(scoped))
+	require.NoError(t, mgr.RegisterClient(scopedA))
+	require.NoError(t, mgr.RegisterClient(scopedB))
 	require.NoError(t, mgr.RegisterClient(unscoped))
 
-	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, newTrigger))
-	assert.Equal(t, 1, mgr.ClientCountForTrigger(newTrigger))
-	assert.NotContains(t, scoped.Triggers(), newTrigger)
-	assert.Contains(t, unscoped.Triggers(), newTrigger)
+	// A trigger created in tenant A reaches the tenant-A stream and the
+	// unscoped stream, but not the tenant-B stream.
+	triggerA := uuid.New()
+	assert.Equal(t, 2, mgr.SubscribeAccountToTrigger(accountID, triggerA, domain.OwnerTypeTenant, tenantA))
+	assert.Contains(t, scopedA.Triggers(), triggerA)
+	assert.Contains(t, unscoped.Triggers(), triggerA)
+	assert.NotContains(t, scopedB.Triggers(), triggerA)
+
+	mgr.Distribute(triggerA, broadcastPayload(t, triggerA))
+	select {
+	case got := <-scopedA.Messages():
+		assert.Equal(t, triggerA, triggerIDOf(t, got))
+	default:
+		t.Fatal("the tenant-A scoped stream must receive the tenant-A trigger's event")
+	}
+	select {
+	case got := <-unscoped.Messages():
+		assert.Equal(t, triggerA, triggerIDOf(t, got))
+	default:
+		t.Fatal("the unscoped stream must receive the tenant-A trigger's event")
+	}
+	select {
+	case got := <-scopedB.Messages():
+		t.Fatalf("the tenant-B scoped stream must not receive the tenant-A trigger's event: %s", got)
+	default:
+	}
+
+	// A personal trigger reaches the unscoped stream only.
+	personal := uuid.New()
+	assert.Equal(t, 1, mgr.SubscribeAccountToTrigger(accountID, personal, domain.OwnerTypeAccount, accountID))
+	assert.Contains(t, unscoped.Triggers(), personal)
+	assert.NotContains(t, scopedA.Triggers(), personal)
+	assert.NotContains(t, scopedB.Triggers(), personal)
 }
 
 func TestManager_UnsubscribeAccountFromTrigger_SkipsScopedClients(t *testing.T) {
@@ -436,7 +469,7 @@ func TestManager_UnsubscribeAccountFromTrigger_SkipsScopedClients(t *testing.T) 
 	triggerID := uuid.New()
 
 	scoped := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
-	scoped.SetScoped()
+	scoped.SetOwnerScope(domain.OwnerTypeTenant, uuid.New())
 	unscoped := sse.NewClient(&accountID, []uuid.UUID{triggerID}, 4)
 	require.NoError(t, mgr.RegisterClient(scoped))
 	require.NoError(t, mgr.RegisterClient(unscoped))
@@ -502,7 +535,7 @@ func TestManager_ConcurrentSubscriptionUpdatesAndRegistration(t *testing.T) {
 			if err := mgr.RegisterClient(client); err != nil {
 				return
 			}
-			mgr.SubscribeAccountToTrigger(accountID, triggerID)
+			mgr.SubscribeAccountToTrigger(accountID, triggerID, domain.OwnerTypeAccount, accountID)
 			mgr.UnsubscribeAccountFromTrigger(accountID, triggerID)
 			mgr.UnregisterClient(client.ID())
 		}()
@@ -539,6 +572,40 @@ func TestManager_CloseAccountStreams(t *testing.T) {
 	assert.Equal(t, 2, mgr.ClientCount(), "the closed stream must be unregistered")
 	assert.Equal(t, 2, mgr.ClientCountForTrigger(triggerID))
 	assert.Equal(t, 0, mgr.CloseAccountStreams(target), "closing twice must not report the stream again")
+}
+
+func TestManager_CloseTenantStreams(t *testing.T) {
+	mgr := newTestManager()
+	triggerID := uuid.New()
+	target, other := uuid.New(), uuid.New()
+	tenantA, tenantB := uuid.New(), uuid.New()
+
+	scopedA := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	scopedA.SetOwnerScope(domain.OwnerTypeTenant, tenantA)
+	scopedOtherTenant := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	scopedOtherTenant.SetOwnerScope(domain.OwnerTypeTenant, tenantB)
+	personal := sse.NewClient(&target, []uuid.UUID{triggerID}, 4)
+	personal.SetOwnerScope(domain.OwnerTypeAccount, target)
+	otherAccount := sse.NewClient(&other, []uuid.UUID{triggerID}, 4)
+	otherAccount.SetOwnerScope(domain.OwnerTypeTenant, tenantA)
+	require.NoError(t, mgr.RegisterClient(scopedA))
+	require.NoError(t, mgr.RegisterClient(scopedOtherTenant))
+	require.NoError(t, mgr.RegisterClient(personal))
+	require.NoError(t, mgr.RegisterClient(otherAccount))
+
+	assert.Equal(t, 1, mgr.CloseTenantStreams(target, tenantA))
+
+	select {
+	case <-scopedA.Done():
+	default:
+		t.Fatal("the account's tenant-A stream must be closed")
+	}
+	assertStreamOpen(t, scopedOtherTenant)
+	assertStreamOpen(t, personal)
+	assertStreamOpen(t, otherAccount)
+
+	assert.Equal(t, 3, mgr.ClientCount(), "only the matching tenant stream must be unregistered")
+	assert.Equal(t, 0, mgr.CloseTenantStreams(target, tenantA), "closing twice must not report the stream again")
 }
 
 func assertStreamOpen(t *testing.T, client *sse.Client) {

@@ -52,6 +52,7 @@ type TenantService struct {
 	invitationRepo port.TenantInvitationRepository
 	accountRepo    port.AccountRepository
 	triggerRepo    port.TriggerRepository
+	streams        port.StreamRegistry
 }
 
 // NewTenantService creates a new tenant service
@@ -72,6 +73,13 @@ func NewTenantService(
 // WithTriggerRepo sets the trigger repository for transfer operations
 func (s *TenantService) WithTriggerRepo(repo port.TriggerRepository) *TenantService {
 	s.triggerRepo = repo
+	return s
+}
+
+// WithStreamRegistry enables closing a member's tenant-scoped SSE streams when
+// their membership ends (removed or left).
+func (s *TenantService) WithStreamRegistry(streams port.StreamRegistry) *TenantService {
+	s.streams = streams
 	return s
 }
 
@@ -422,6 +430,12 @@ func (s *TenantService) RemoveMember(ctx context.Context, accountID uuid.UUID, t
 		return fmt.Errorf("failed to remove member: %w", err)
 	}
 
+	// The removed member's tenant-scoped streams resolved their subscriptions at
+	// connect and would otherwise keep receiving this tenant's events.
+	if s.streams != nil {
+		s.streams.CloseTenantStreams(member.AccountID, tenantID)
+	}
+
 	return nil
 }
 
@@ -439,6 +453,12 @@ func (s *TenantService) LeaveTenant(ctx context.Context, accountID uuid.UUID, te
 
 	if err := s.memberRepo.Delete(ctx, member.ID); err != nil {
 		return fmt.Errorf("failed to leave tenant: %w", err)
+	}
+
+	// The leaver's tenant-scoped streams resolved their subscriptions at connect
+	// and would otherwise keep receiving this tenant's events.
+	if s.streams != nil {
+		s.streams.CloseTenantStreams(accountID, tenantID)
 	}
 
 	return nil

@@ -8,9 +8,9 @@ import type { PublicTrigger, TriggerWithStats } from '@/domain/entities/Trigger'
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
 import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
-import { useSSEAllEvents, useSSEPublicTriggerEvents } from '../useSSE';
+import { useSSEAllEvents, useSSEPublicTriggerEvents, useSSETriggerEvents } from '../useSSE';
 
-const mocks = vi.hoisted(() => ({ allEvents: vi.fn(), publicTriggerEvents: vi.fn() }));
+const mocks = vi.hoisted(() => ({ allEvents: vi.fn(), publicTriggerEvents: vi.fn(), triggerEvents: vi.fn() }));
 
 // Keep the real payload mappers, stub only the network client so the test can
 // drive the SSE callbacks by hand.
@@ -22,6 +22,7 @@ vi.mock('@/infrastructure/api/sseClient', async (importOriginal) => {
       ...actual.createSSEClient,
       allEvents: mocks.allEvents,
       publicTriggerEvents: mocks.publicTriggerEvents,
+      triggerEvents: mocks.triggerEvents,
     },
   };
 });
@@ -68,6 +69,7 @@ const createWrapper = () => {
 
 const lastClientConfig = () => mocks.allEvents.mock.calls.at(-1)?.[0];
 const lastPublicClientConfig = () => mocks.publicTriggerEvents.mock.calls.at(-1)?.[1];
+const lastTriggerClientConfig = () => mocks.triggerEvents.mock.calls.at(-1)?.[1];
 
 describe('useSSEAllEvents batch events', () => {
   beforeEach(() => {
@@ -238,5 +240,58 @@ describe('useSSEPublicTriggerEvents batch events', () => {
 
     expect(queryClient.getQueryData<PublicTrigger>(['publicTrigger', 'trigger-1'])?.totalEvents).toBe(13);
     expect(queryClient.getQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1'])?.total).toBe(13);
+  });
+});
+
+describe('useSSETriggerEvents batch events', () => {
+  const triggerSeed = (): TriggerWithStats => ({
+    id: 'trigger-1',
+    name: 'nas-cron',
+    slug: null,
+    color: null,
+    tags: [],
+    accountId: 'account-1',
+    createdAt: '2026-01-01T00:00:00Z',
+    allowPublicEvents: false,
+    eventMode: 'both',
+    maxBatchSize: null,
+    totalEvents: 5,
+    groupId: null,
+    count: 5,
+    trend: [5],
+    buckets: [{ time: '2026-11-15T13:00:00Z', count: 5 }],
+    totalTriggers: '1',
+    colorClass: '',
+    bgClass: '',
+    strokeColor: '#60a5fa',
+    icon: 'bolt',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.triggerEvents.mockReturnValue(fakeClient);
+    useSSEStatusStore.getState().reset();
+    useAuthStore.setState({
+      accessToken: 'token',
+      tokenExpiry: Date.now() + 3_600_000,
+      account,
+      _hasHydrated: true,
+    });
+  });
+
+  it('applies an external batch event to the trigger caches without a consumer callback', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['triggers'], [triggerSeed()]);
+    queryClient.setQueryData(['trigger', 'trigger-1'], triggerSeed());
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useSSETriggerEvents('trigger-1'), { wrapper });
+
+    act(() => lastTriggerClientConfig().onBatchEvent(batchPayload('account-2')));
+
+    expect(queryClient.getQueryData<TriggerWithStats[]>(['triggers'])?.[0].count).toBe(7);
+    expect(queryClient.getQueryData<TriggerWithStats>(['trigger', 'trigger-1'])?.totalEvents).toBe(7);
   });
 });

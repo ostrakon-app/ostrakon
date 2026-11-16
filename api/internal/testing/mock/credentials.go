@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
 )
 
 // DeniedAccount records a DenyAccount call and the TTL it was given.
@@ -93,6 +95,14 @@ func (m *MockCredentialCache) DeniedAccounts() []DeniedAccount {
 type TriggerSubscription struct {
 	AccountID uuid.UUID
 	TriggerID uuid.UUID
+	OwnerType domain.OwnerType
+	OwnerID   uuid.UUID
+}
+
+// TenantStreamClose records a close of an account's tenant-scoped streams.
+type TenantStreamClose struct {
+	AccountID uuid.UUID
+	TenantID  uuid.UUID
 }
 
 // MockStreamRegistry implements port.StreamRegistry and
@@ -101,6 +111,7 @@ type TriggerSubscription struct {
 type MockStreamRegistry struct {
 	mu               sync.Mutex
 	closedAccountIDs []uuid.UUID
+	closedTenants    []TenantStreamClose
 	subscribed       []TriggerSubscription
 	unsubscribed     []TriggerSubscription
 }
@@ -117,12 +128,21 @@ func (m *MockStreamRegistry) CloseAccountStreams(accountID uuid.UUID) int {
 	return 1
 }
 
-// SubscribeAccountToTrigger records the subscription push and reports one
-// updated stream.
-func (m *MockStreamRegistry) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
+// CloseTenantStreams records the account and tenant and reports one closed
+// stream.
+func (m *MockStreamRegistry) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.subscribed = append(m.subscribed, TriggerSubscription{AccountID: accountID, TriggerID: triggerID})
+	m.closedTenants = append(m.closedTenants, TenantStreamClose{AccountID: accountID, TenantID: tenantID})
+	return 1
+}
+
+// SubscribeAccountToTrigger records the subscription push and reports one
+// updated stream.
+func (m *MockStreamRegistry) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.subscribed = append(m.subscribed, TriggerSubscription{AccountID: accountID, TriggerID: triggerID, OwnerType: ownerType, OwnerID: ownerID})
 	return 1
 }
 
@@ -140,6 +160,14 @@ func (m *MockStreamRegistry) ClosedAccountIDs() []uuid.UUID {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]uuid.UUID(nil), m.closedAccountIDs...)
+}
+
+// ClosedTenants returns the account/tenant pairs whose scoped streams were
+// closed, in order.
+func (m *MockStreamRegistry) ClosedTenants() []TenantStreamClose {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]TenantStreamClose(nil), m.closedTenants...)
 }
 
 // Subscribed returns the subscription pushes, in order.

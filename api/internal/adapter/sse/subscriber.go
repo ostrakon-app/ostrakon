@@ -115,8 +115,22 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 		slog.Debug("SSE subscriber closed account streams",
 			"account_id", accountID, "streams_closed", closed)
 
+	case strings.HasPrefix(msg.Channel, controlCloseTenantFmt):
+		accountID, tenantID, err := parseControlPair(msg.Channel, controlCloseTenantFmt)
+		if err != nil {
+			slog.Error("failed to parse tenant control channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		closed := s.manager.CloseTenantStreams(accountID, tenantID)
+		slog.Debug("SSE subscriber closed tenant-scoped streams",
+			"account_id", accountID, "tenant_id", tenantID, "streams_closed", closed)
+
 	case strings.HasPrefix(msg.Channel, controlSubscribeFmt):
-		accountID, triggerID, err := parseControlPair(msg.Channel, controlSubscribeFmt)
+		accountID, triggerID, ownerType, ownerID, err := parseSubscribeControl(msg.Channel)
 		if err != nil {
 			slog.Error("failed to parse subscription control channel",
 				"channel", msg.Channel,
@@ -125,7 +139,7 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 			return
 		}
 
-		updated := s.manager.SubscribeAccountToTrigger(accountID, triggerID)
+		updated := s.manager.SubscribeAccountToTrigger(accountID, triggerID, ownerType, ownerID)
 		slog.Debug("SSE subscriber subscribed account streams",
 			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
 
@@ -167,6 +181,32 @@ func parseControlPair(channel, prefix string) (uuid.UUID, uuid.UUID, error) {
 	}
 
 	return accountID, triggerID, nil
+}
+
+// parseSubscribeControl extracts the account, trigger, and owner from a
+// {prefix}{account}:{trigger}:{owner-type}:{owner-id} subscribe control channel.
+func parseSubscribeControl(channel string) (uuid.UUID, uuid.UUID, domain.OwnerType, uuid.UUID, error) {
+	parts := strings.Split(strings.TrimPrefix(channel, controlSubscribeFmt), ":")
+	if len(parts) != 4 {
+		return uuid.Nil, uuid.Nil, "", uuid.Nil, fmt.Errorf("malformed subscribe control channel %q", channel)
+	}
+
+	accountID, err := uuid.Parse(parts[0])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid account ID in subscribe control channel %q: %w", channel, err)
+	}
+
+	triggerID, err := uuid.Parse(parts[1])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid trigger ID in subscribe control channel %q: %w", channel, err)
+	}
+
+	ownerID, err := uuid.Parse(parts[3])
+	if err != nil {
+		return uuid.Nil, uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid owner ID in subscribe control channel %q: %w", channel, err)
+	}
+
+	return accountID, triggerID, domain.OwnerType(parts[2]), ownerID, nil
 }
 
 // Stop stops the subscriber

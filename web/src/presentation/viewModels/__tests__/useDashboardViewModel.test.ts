@@ -238,4 +238,70 @@ describe('useDashboardViewModel live stream', () => {
     // Beats the hourly bucket fallback, so the table shows "now" instead of "25m".
     expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00Z');
   });
+
+  it('only advances the LAST timestamp for a newer event', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    const options = mocks.useSSEAllEvents.mock.calls.at(-1)?.[0] as {
+      onBatchEvent?: (event: TriggerBatchEvent) => void;
+    };
+
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-new',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:31:00Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-old',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:30:00Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+
+    // The older batch must not drag the table label backwards.
+    expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00Z');
+  });
+
+  it('keeps one feed entry per batch of a mixed flush', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    const options = mocks.useSSEAllEvents.mock.calls.at(-1)?.[0] as {
+      onBatchEvent?: (event: TriggerBatchEvent) => void;
+    };
+
+    // A mixed flush is split by source into two batch messages. The feed is a
+    // live activity log, so each distinct batch surfaces exactly once; the own
+    // batch is already counted client-side, but that counting lives in the SSE
+    // cache update, not in the feed.
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-public',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:31:00Z',
+        source: { type: 'public', accountId: '' },
+      }),
+    );
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-own',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:30:00Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+
+    expect(result.current.feed).toHaveLength(2);
+    expect(result.current.feed[0].triggerId).toBe('t1');
+    expect(result.current.feed[1].triggerId).toBe('t1');
+    expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00Z');
+  });
 });

@@ -247,6 +247,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		// and a trigger change must reach every instance's clients.
 		streamControl = sse.NewClusterStreams(sseManager, ssePublisher)
 		authService.WithStreamRegistry(streamControl)
+		tenantService.WithStreamRegistry(streamControl)
 	}
 
 	// Start ingest worker after SSE broadcaster is configured to avoid race condition

@@ -3,10 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { TriggerEventsResponse } from '@/domain/entities/Event';
 import type { StatsResponse } from '@/domain/entities/Stats';
-import type { PublicTriggerListResponse, PublicTriggerWithStats } from '@/domain/entities/Trigger';
+import type { PublicTrigger, PublicTriggerListResponse, PublicTriggerWithStats } from '@/domain/entities/Trigger';
 import { publicTriggerRepository } from '@/infrastructure/repositories';
 import type { PublicTriggersWithPagination } from '@/shared/useCases/publicTriggers';
-import { useCreatePublicEvent, usePublicTriggerEvents, usePublicTriggers } from '../usePublicTriggers';
+import {
+  useCreatePublicEvent,
+  usePublicTrigger,
+  usePublicTriggerEvents,
+  usePublicTriggerStats,
+  usePublicTriggers,
+} from '../usePublicTriggers';
 
 vi.mock('@/infrastructure/repositories', () => ({
   publicTriggerRepository: {
@@ -163,5 +169,43 @@ describe('useCreatePublicEvent', () => {
     const list = queryClient.getQueryData<InfiniteData<PublicTriggersWithPagination>>(['publicTriggers']);
     expect(list?.pages[0].triggers[0].totalEvents).toBe(23);
     expect(list?.pages[0].triggers[0].count).toBe(23);
+  });
+
+  it('invalidates the trigger payload and stats caches so a disconnected client refetches them', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const trigger: PublicTrigger = {
+      id: 'trigger-1',
+      name: 'Global Clicker',
+      color: null,
+      tags: [],
+      owner: 'BeCounted',
+      ownerType: 'system',
+      allowPublicEvents: true,
+      eventMode: 'both',
+      maxBatchSize: null,
+      totalEvents: 22,
+    };
+    const stats: StatsResponse = { triggerId: 'trigger-1', total: 22, from: 'now-24h', to: '', buckets: [] };
+
+    vi.mocked(publicTriggerRepository.getById).mockResolvedValue(trigger);
+    vi.mocked(publicTriggerRepository.getStats).mockResolvedValue(stats);
+
+    // Activate both queries so the settle invalidation refetches them.
+    renderHook(() => usePublicTrigger('trigger-1'), { wrapper });
+    renderHook(() => usePublicTriggerStats('trigger-1'), { wrapper });
+    await waitFor(() => expect(publicTriggerRepository.getById).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(publicTriggerRepository.getStats).toHaveBeenCalledTimes(1));
+
+    const { result } = renderHook(() => useCreatePublicEvent(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ triggerId: 'trigger-1' });
+    });
+
+    await waitFor(() => expect(publicTriggerRepository.getById).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(publicTriggerRepository.getStats).toHaveBeenCalledTimes(2));
   });
 });

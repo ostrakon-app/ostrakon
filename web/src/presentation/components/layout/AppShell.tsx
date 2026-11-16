@@ -212,6 +212,10 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
     setActiveWorkspace(PERSONAL_WORKSPACE_ID);
   }, [activeWorkspaceId, setActiveWorkspace, tenants, tenantsLoaded]);
 
+  // The reset above only runs once the tenant list is known. While it loads or
+  // after it fails, the render falls back to the first (personal) workspace so
+  // an orphan id never renders as a selected workspace; the store is corrected
+  // on the next successful load.
   const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
 
   const select = (id: string) => {

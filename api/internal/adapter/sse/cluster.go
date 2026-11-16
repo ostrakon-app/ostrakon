@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/hoka/becounted/internal/core/domain"
 )
 
 // controlPublishTimeout bounds the control message broadcast so a slow Redis
@@ -42,13 +44,25 @@ func (c *ClusterStreams) CloseAccountStreams(accountID uuid.UUID) int {
 	return closed
 }
 
-// SubscribeAccountToTrigger subscribes the account's streams to the trigger on
-// this instance and asks the other instances to do the same.
-func (c *ClusterStreams) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID) int {
-	updated := c.manager.SubscribeAccountToTrigger(accountID, triggerID)
+// CloseTenantStreams closes the account's streams scoped to the tenant on this
+// instance and asks the other instances to close theirs.
+func (c *ClusterStreams) CloseTenantStreams(accountID, tenantID uuid.UUID) int {
+	closed := c.manager.CloseTenantStreams(accountID, tenantID)
 
 	c.broadcast(func(ctx context.Context) error {
-		return c.publisher.PublishSubscribeAccountToTrigger(ctx, accountID, triggerID)
+		return c.publisher.PublishCloseTenantStreams(ctx, accountID, tenantID)
+	})
+
+	return closed
+}
+
+// SubscribeAccountToTrigger subscribes the account's streams to the trigger on
+// this instance and asks the other instances to do the same.
+func (c *ClusterStreams) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
+	updated := c.manager.SubscribeAccountToTrigger(accountID, triggerID, ownerType, ownerID)
+
+	c.broadcast(func(ctx context.Context) error {
+		return c.publisher.PublishSubscribeAccountToTrigger(ctx, accountID, triggerID, ownerType, ownerID)
 	})
 
 	return updated
