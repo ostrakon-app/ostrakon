@@ -94,12 +94,13 @@ export function useCreatePublicEvent() {
       });
 
       // Optimistic update: bump the list counters (in-range `count` and all-time
-      // `totalEvents`) so the card reacts instantly. This races with the public
-      // SSE stream, which applies the same increment when our own Fire comes
-      // back as a `batch_event`: the stream reduces every source to plain
-      // "public" and cannot tell us from an anonymous client. Our own fire can
-      // therefore be counted twice for the brief window before `onSettled`
-      // refetches the authoritative list; the over-count converges on settle.
+      // `totalEvents`) so the card reacts instantly. The public stream reduces
+      // every source to plain "public" and cannot tell our own Fire from an
+      // anonymous one, so a public SSE handler that also bumps this list would
+      // count our fire twice. No page mounts both today: ExplorePage fires with
+      // no public SSE, and useSSEPublicTriggerBySlug bumps the list but is not
+      // mounted alongside a Fire. If they ever coexist, the over-count converges
+      // on the next list refetch (mount/refocus).
       queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
         { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },
         (old) => {
@@ -133,14 +134,15 @@ export function useCreatePublicEvent() {
       queryClient.invalidateQueries({ queryKey: [...PUBLIC_TRIGGER_EVENTS_QUERY_KEY, triggerId] });
     },
 
-    // The public stream is the live source of truth for the trigger payload, its
-    // stats and the list counters while it is connected; when it is down those
-    // caches stay stale. Invalidate on settle so a disconnected client refetches
-    // the authoritative values, and so the optimistic list increment — which
-    // races with the SSE `batch_event` for our own fire — is replaced by the
-    // real total instead of staying double-counted.
+    // The public stream is the live source of truth for the trigger payload and
+    // its stats while it is connected; when it is down those caches stay stale.
+    // Invalidate on settle so a disconnected client refetches the authoritative
+    // totals. These are replaces, not optimistic increments, so they cannot
+    // double-count against the SSE batch_event when the stream is up. The list is
+    // deliberately not invalidated: the ingest worker flushes on a 1s buffer, so
+    // a refetch right after the 202 would return the pre-event total and visibly
+    // undo the optimistic bump.
     onSettled: (_data, _error, { triggerId }) => {
-      queryClient.invalidateQueries({ queryKey: PUBLIC_TRIGGERS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['publicTrigger', triggerId] });
       queryClient.invalidateQueries({ queryKey: ['publicTriggerStats', triggerId] });
     },

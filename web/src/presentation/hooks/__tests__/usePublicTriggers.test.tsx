@@ -209,7 +209,7 @@ describe('useCreatePublicEvent', () => {
     await waitFor(() => expect(publicTriggerRepository.getStats).toHaveBeenCalledTimes(2));
   });
 
-  it('invalidates the list so the optimistic increment converges with the SSE batch_event', async () => {
+  it('keeps the optimistic list increment after settle instead of refetching a pre-event total', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -234,19 +234,27 @@ describe('useCreatePublicEvent', () => {
       limit: 20,
       offset: 0,
     };
+    // The list endpoint reads the persisted count, and the ingest worker flushes
+    // on a 1s buffer: a settle refetch would still see the pre-event total (22).
     vi.mocked(publicTriggerRepository.getAll).mockResolvedValue(list);
 
-    // Activate the list query so the settle invalidation refetches it.
+    // Mount the list so it is an active query: a settle invalidation would refetch it.
     renderHook(() => usePublicTriggers({ skipStats: true }), { wrapper });
     await waitFor(() => expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(1));
 
     const { result } = renderHook(() => useCreatePublicEvent(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({ triggerId: 'trigger-1' });
+      // Flush any settle-triggered refetch before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    // The optimistic increment races with the SSE batch_event; the settle
-    // invalidation refetches the authoritative list so the over-count converges.
-    await waitFor(() => expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(2));
+    const [entry] = queryClient.getQueriesData<InfiniteData<PublicTriggersWithPagination>>({
+      queryKey: ['publicTriggers'],
+    });
+    // The optimistic +1 must survive settle; refetching here would overwrite it
+    // with the pre-event total because the ingest flush has not run yet.
+    expect(entry?.[1]?.pages[0].triggers[0].totalEvents).toBe(23);
+    expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(1);
   });
 });
