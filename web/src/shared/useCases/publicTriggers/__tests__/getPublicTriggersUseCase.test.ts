@@ -75,12 +75,41 @@ describe('getPublicTriggersUseCase', () => {
     expect(result.triggers[1].statsUnavailable).toBe(true);
   });
 
-  it('propagates a stats failure instead of returning flat zeros', async () => {
-    const repo = makeRepo([makeTrigger('t-1')], {
+  it('keeps the list when the stats call fails, flagged unavailable instead of 0', async () => {
+    const repo = makeRepo([makeTrigger('t-1'), makeTrigger('t-2')], {
       getScopedStats: vi.fn().mockRejectedValue(new Error('rate limited')),
     });
 
-    await expect(getPublicTriggersUseCase(repo)({ timeRange: '24h' })).rejects.toThrow('rate limited');
+    const result = await getPublicTriggersUseCase(repo)({ timeRange: '24h' });
+
+    expect(result.statsError).toBe(true);
+    expect(result.triggers).toHaveLength(2);
+    expect(result.triggers.every((trigger) => trigger.statsUnavailable)).toBe(true);
+    expect(result.triggers[0].totalEvents).toBe(42);
+  });
+
+  it('reports a successful stats call without error and exposes truncated', async () => {
+    const repo = makeRepo([makeTrigger('t-1')], {
+      getScopedStats: vi.fn().mockResolvedValue({
+        triggers: { 't-1': [] },
+        skippedTriggerIds: [],
+        truncated: true,
+      }),
+    });
+
+    const result = await getPublicTriggersUseCase(repo)({ timeRange: '24h' });
+
+    expect(result.statsError).toBe(false);
+    expect(result.statsTruncated).toBe(true);
+  });
+
+  it('does not report a stats error when stats are skipped', async () => {
+    const repo = makeRepo([makeTrigger('t-1')]);
+
+    const result = await getPublicTriggersUseCase(repo)({ params: {}, skipStats: true });
+
+    expect(result.statsError).toBe(false);
+    expect(result.statsTruncated).toBe(false);
   });
 
   it('makes no stats call for an empty page', async () => {

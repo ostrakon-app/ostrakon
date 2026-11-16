@@ -79,6 +79,17 @@ describe('computeDashboardKpis', () => {
     expect(kpis.busiestCount).toBe(7);
   });
 
+  it('reports unknown KPIs instead of 0 when a trigger has no stats', () => {
+    const kpis = computeDashboardKpis([
+      { ...baseTrigger, count: 5 },
+      { ...baseTrigger, id: 'unknown', count: 0, statsUnavailable: true },
+    ]);
+
+    expect(kpis.eventsToday).toBeNull();
+    expect(kpis.activeTriggers).toBeNull();
+    expect(kpis.busiestToday).toBeNull();
+  });
+
   it('returns null busiest when nothing fired today', () => {
     const kpis = computeDashboardKpis([{ ...baseTrigger, count: 0 }]);
     expect(kpis.busiestToday).toBeNull();
@@ -256,6 +267,23 @@ describe('buildGroupedRows', () => {
     expect(rows[1].group).toBeNull();
     // No SSE timestamp: falls back to the last non-empty hourly bucket.
     expect(rows[1].triggers[0].lastEventAt).toBe(bucketAt(-1, 9).time);
+  });
+
+  it('gives a null 24h count to a trigger without stats and to its group', () => {
+    const rows = buildGroupedRows(
+      [
+        { ...baseTrigger, id: 'ok', groupId: groupA.id, count: 3 },
+        { ...baseTrigger, id: 'gone', groupId: groupA.id, count: 0, statsUnavailable: true },
+      ],
+      [groupA],
+      {},
+      NOW.getTime(),
+      'Ungrouped',
+      '#000',
+    );
+
+    expect(rows[0].count24h).toBeNull();
+    expect(rows[0].triggers.map((row) => row.count24h)).toEqual([3, null]);
   });
 
   it('leaves lastEventAt null for an idle trigger with no buckets', () => {

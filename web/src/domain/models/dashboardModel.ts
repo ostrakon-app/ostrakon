@@ -19,16 +19,17 @@ export interface DashboardDatum {
   [key: string]: string | number;
 }
 
+/** `null` counts are unknown (a trigger has no stats), never 0. */
 export interface DashboardKpis {
-  eventsToday: number;
-  activeTriggers: number;
+  eventsToday: number | null;
+  activeTriggers: number | null;
   busiestToday: string | null;
   busiestCount: number;
 }
 
 export interface DashboardTriggerRow {
   trigger: TriggerWithStats;
-  count24h: number;
+  count24h: number | null;
   trend12h: number[];
   lastEventAt: string | null;
 }
@@ -38,7 +39,7 @@ export interface DashboardGroupRow {
   label: string;
   color: string;
   icon: string | null;
-  count24h: number;
+  count24h: number | null;
   totalEvents: number;
   triggers: DashboardTriggerRow[];
 }
@@ -87,16 +88,28 @@ function count24h(trigger: TriggerWithStats): number {
   return trigger.count || 0;
 }
 
+/** Sum of the 24h counts, `null` as soon as one trigger has no stats (a partial sum would read as a real total). */
+function sumCount24h(triggers: TriggerWithStats[]): number | null {
+  if (triggers.some((trigger) => trigger.statsUnavailable)) return null;
+  return triggers.reduce((sum, trigger) => sum + count24h(trigger), 0);
+}
+
 export function computeDashboardKpis(triggers: TriggerWithStats[]): DashboardKpis {
   let eventsToday = 0;
   let activeTriggers = 0;
   let busiest: TriggerWithStats | null = null;
+  const unknown = triggers.some((trigger) => trigger.statsUnavailable);
 
   for (const trigger of triggers) {
     const count = count24h(trigger);
     eventsToday += count;
     if (count > 0) activeTriggers += 1;
     if (!busiest || count > count24h(busiest)) busiest = trigger;
+  }
+
+  // One unknown trigger can be the busiest or an active one: nothing is claimed.
+  if (unknown) {
+    return { eventsToday: null, activeTriggers: null, busiestToday: null, busiestCount: 0 };
   }
 
   return {
@@ -186,7 +199,7 @@ export function buildGroupedRows(
 
   const toTriggerRow = (trigger: TriggerWithStats): DashboardTriggerRow => ({
     trigger,
-    count24h: count24h(trigger),
+    count24h: trigger.statsUnavailable ? null : count24h(trigger),
     trend12h: buildSparkline(trigger.buckets, nowMs, 12),
     // Prefer the precise SSE timestamp, fall back to the last non-empty hourly bucket.
     lastEventAt: lastSeenByTrigger[trigger.id] ?? lastNonZeroBucketTime(trigger.buckets),
@@ -200,7 +213,7 @@ export function buildGroupedRows(
       label: group.name,
       color: group.color,
       icon: group.icon,
-      count24h: groupTriggers.reduce((sum, trigger) => sum + count24h(trigger), 0),
+      count24h: sumCount24h(groupTriggers),
       totalEvents: groupTriggers.reduce((sum, trigger) => sum + trigger.totalEvents, 0),
       triggers: groupTriggers.map(toTriggerRow),
     });
@@ -215,7 +228,7 @@ export function buildGroupedRows(
       label: ungroupedLabel,
       color: ungroupedColor,
       icon: null,
-      count24h: ungrouped.reduce((sum, trigger) => sum + count24h(trigger), 0),
+      count24h: sumCount24h(ungrouped),
       totalEvents: ungrouped.reduce((sum, trigger) => sum + trigger.totalEvents, 0),
       triggers: ungrouped.map(toTriggerRow),
     });

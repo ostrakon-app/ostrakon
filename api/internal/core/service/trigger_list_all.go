@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 
@@ -61,12 +62,15 @@ func (s *TriggerService) ListAll(ctx context.Context, subject *AuthSubject, tags
 	}
 
 	if s.tenantRepo != nil {
+		// The organization names are an optional enrichment (owner_name): a failure
+		// is logged and the list goes out without them.
 		tenants, err := s.tenantRepo.GetByAccountID(ctx, subject.AccountID)
 		if err != nil {
-			return nil, fmt.Errorf("list all triggers: tenants: %w", err)
-		}
-		for _, tn := range tenants {
-			result.TenantNames[tn.ID] = tn.Name
+			slog.Warn("owner names skipped, tenant lookup failed", "account_id", subject.AccountID, "error", err)
+		} else {
+			for _, tn := range tenants {
+				result.TenantNames[tn.ID] = tn.Name
+			}
 		}
 	}
 	return result, nil

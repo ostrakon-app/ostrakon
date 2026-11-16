@@ -47,7 +47,11 @@ const buildTrigger = (
 });
 
 const queryResult = (triggers: PublicTriggerWithStats[], overrides = {}) => ({
-  data: { pages: [{ triggers, total: triggers.length, limit: 20, offset: 0 }] },
+  data: {
+    pages: [
+      { triggers, total: triggers.length, limit: 20, offset: 0, statsError: false, statsTruncated: false },
+    ],
+  },
   isLoading: false,
   isError: false,
   refetch: vi.fn(),
@@ -69,6 +73,30 @@ describe('ExplorePage', () => {
     vi.clearAllMocks();
     vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
     mocks.usePublicTriggers.mockReturnValue(queryResult([buildTrigger()]));
+  });
+
+  it('keeps the cards with a dash and a retry bar when the stats failed', () => {
+    const refetch = vi.fn();
+    const result = queryResult([buildTrigger({ statsUnavailable: true, count: 0 })], { refetch });
+    result.data.pages[0].statsError = true;
+    mocks.usePublicTriggers.mockReturnValue(result);
+    renderPage();
+
+    expect(screen.getByText('Global Clicker')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the stats of the triggers.');
+    expect(screen.getByLabelText('Stats unavailable for this trigger')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('notes capped stats without an error bar', () => {
+    const result = queryResult([buildTrigger()]);
+    result.data.pages[0].statsTruncated = true;
+    mocks.usePublicTriggers.mockReturnValue(result);
+    renderPage();
+
+    expect(screen.getByRole('status')).toHaveTextContent('over the stats limit');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('renders the page header with the trigger count folded into the subtitle', () => {

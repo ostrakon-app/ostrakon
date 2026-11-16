@@ -72,11 +72,20 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
       </div>
 
       <div className="flex items-end justify-between gap-2">
-        <FlashValue
-          value={count24h}
-          className="text-kpi-lg font-bold leading-none tracking-tight tabular-nums"
-          defaultColorClass="text-text-primary"
-        />
+        {count24h === null ? (
+          <span
+            title={t('common:statsUnavailable')}
+            className="text-kpi-lg font-bold leading-none tracking-tight text-text-muted tabular-nums"
+          >
+            —
+          </span>
+        ) : (
+          <FlashValue
+            value={count24h}
+            className="text-kpi-lg font-bold leading-none tracking-tight tabular-nums"
+            defaultColorClass="text-text-primary"
+          />
+        )}
         <SparklineCell
           data={trend12h}
           color={color}

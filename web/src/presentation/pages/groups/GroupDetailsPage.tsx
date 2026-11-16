@@ -17,6 +17,7 @@ import { StatsChart } from '@/presentation/components/features/StatsChart';
 import { TriggerOwnerBadge } from '@/presentation/components/features/TriggerOwnerBadge';
 import { NotFound } from '@/presentation/components/ui/NotFound';
 import { Skeleton } from '@/presentation/components/ui/Skeleton';
+import { StatsErrorBar } from '@/presentation/components/ui/StatsErrorBar';
 import {
   DataTable,
   SparklineCell,
@@ -148,6 +149,7 @@ export const GroupDetailsPage: React.FC = () => {
   }
 
   const total24h = triggers.reduce((sum, trigger) => sum + trigger.count, 0);
+  const hasUnavailable = triggers.some((trigger) => trigger.statsUnavailable);
   const triggerCount = isLoadingGroupTriggers ? group.triggerCount : triggers.length;
   const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange);
   const shareOf = (count: number) => (total24h > 0 ? Math.round((count / total24h) * 100) : 0);
@@ -201,7 +203,11 @@ export const GroupDetailsPage: React.FC = () => {
           color={trigger.strokeColor || 'var(--color-primary)'}
         />
       ),
-      count24h: <span className="tabular-nums">{trigger.count.toLocaleString()}</span>,
+      count24h: (
+        <span className="tabular-nums">
+          {trigger.statsUnavailable ? '—' : trigger.count.toLocaleString()}
+        </span>
+      ),
       allTime: (
         <span className="text-text-primary font-semibold tabular-nums">
           {trigger.totalEvents.toLocaleString()}
@@ -268,19 +274,10 @@ export const GroupDetailsPage: React.FC = () => {
           ) : (
             <>
               {isTriggerStatsError && (
-                <div
-                  role="alert"
-                  className="border-error/40 bg-error/10 text-error flex items-center gap-3 rounded-lg border px-3 py-2 text-xs"
-                >
-                  <span className="flex-1">{t('groups.details.statsError')}</span>
-                  <button
-                    type="button"
-                    onClick={() => refetchTriggerStats()}
-                    className="focus-visible:ring-error rounded font-medium underline outline-none focus-visible:ring-2"
-                  >
-                    {t('common:errorState.retry')}
-                  </button>
-                </div>
+                <StatsErrorBar
+                  message={t('groups.details.statsError')}
+                  onRetry={() => refetchTriggerStats()}
+                />
               )}
               <DataTable
                 columns={columns}
@@ -370,7 +367,7 @@ export const GroupDetailsPage: React.FC = () => {
           <p className="text-text-secondary text-sm">
             {t('groups.details.summary', {
               count: triggerCount,
-              today: isLoadingTriggers ? '…' : total24h.toLocaleString(),
+              today: isLoadingTriggers ? '…' : hasUnavailable ? '—' : total24h.toLocaleString(),
             })}
           </p>
         </div>

@@ -6,6 +6,7 @@ import { PublicTriggerCard } from '../../components/features/PublicTriggerCard';
 import { Button } from '../../components/ui/Button';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Select } from '../../components/ui/Select';
+import { StatsErrorBar } from '../../components/ui/StatsErrorBar';
 import { Toggle } from '../../components/ui/Toggle';
 import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { usePublicTriggers } from '../../hooks/usePublicTriggers';
@@ -109,6 +110,8 @@ export const ExplorePage: React.FC = () => {
     [data]
   );
   const total = data?.pages[0]?.total ?? 0;
+  const statsError = data?.pages.some((page) => page.statsError) ?? false;
+  const statsTruncated = data?.pages.some((page) => page.statsTruncated) ?? false;
 
   // The API exposes no tag vocabulary; chips are the union of the tags on the
   // loaded triggers. The selected tag is kept in the list so it stays clickable
@@ -215,6 +218,15 @@ export const ExplorePage: React.FC = () => {
           size="sm"
         />
       </div>
+
+      {!isError && statsError && (
+        <StatsErrorBar message={t('explore.statsError')} onRetry={() => void refetch()} />
+      )}
+      {!isError && !statsError && statsTruncated && (
+        <p role="status" className="text-xs text-text-muted">
+          {t('explore.statsPartial')}
+        </p>
+      )}
 
       <section className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
         {isError && (

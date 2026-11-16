@@ -129,6 +129,11 @@ export function useDashboardViewModel() {
   const ungroupedLabel = t('chart.ungrouped');
   const ungroupedColor = 'var(--color-primary)';
 
+  // The list is intact but its stats are not: a retry bar, "—" in the counters.
+  // `statsPartial` is the milder case (stats capped or skipped for some triggers).
+  const statsError = triggerList.some((entry) => entry.statsFailed);
+  const statsPartial = !statsError && triggerList.some((entry) => entry.statsUnavailable);
+
   const kpis = useMemo(() => computeDashboardKpis(triggerList), [triggerList]);
 
   // --- Chart window controls ------------------------------------------------
@@ -147,9 +152,16 @@ export function useDashboardViewModel() {
   const {
     data: chartTriggers,
     isLoading: isChartLoading,
-    error: chartError,
+    error: chartQueryError,
     refetch: refetchChart,
   } = useTriggers(undefined, chartParams);
+
+  // A failed stats call no longer fails the list query: it returns the triggers
+  // flagged `statsFailed`. Plotting those (no buckets) would draw a flat zero
+  // chart, so it surfaces as the chart error instead.
+  const chartError =
+    chartQueryError ??
+    (chartTriggers?.some((entry) => entry.statsFailed) ? new Error('chart stats unavailable') : null);
 
   const intervalUnit = INTERVAL_UNIT[controls.interval];
 
@@ -272,6 +284,8 @@ export function useDashboardViewModel() {
     isLoading: isLoadingTriggers || isLoadingGroups,
     error: triggersError ?? groupsError,
     refetch,
+    statsError,
+    statsPartial,
     kpis,
     eventsPerMinute,
     chart,

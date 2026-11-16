@@ -237,12 +237,12 @@ describe('GroupDetailsPage live updates', () => {
       truncated: false,
     });
     renderPage();
-    await waitFor(() => expect(screen.getByText(/9 events today/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/— events today/)).toBeInTheDocument());
 
     act(() => streamConfig().onBatchEvent(batch('trigger-2', 4)));
 
     await waitFor(() => expect(screen.getByText((404).toLocaleString())).toBeInTheDocument());
-    expect(screen.getByText(/9 events today/)).toBeInTheDocument();
+    expect(screen.getByText(/— events today/)).toBeInTheDocument();
     expect(screen.getAllByLabelText('Stats unavailable for this trigger')).toHaveLength(1);
   });
 

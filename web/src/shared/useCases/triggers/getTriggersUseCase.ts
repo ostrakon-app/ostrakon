@@ -1,3 +1,4 @@
+import type { ScopedStats } from '@/domain/entities/Stats';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { enrichTriggerWithStats } from '@/domain/models/triggerModel';
 import type { EventRepository, StatsParams } from '@/domain/repositories/EventRepository';
@@ -24,12 +25,22 @@ export const getTriggersUseCase = (
     // One call for the whole list, scoped like the list itself (the workspace
     // owner, or every workspace for the unscoped list). `owner=all` lists what
     // `scope=all` covers for stats, so it maps to that scope: the stats
-    // endpoint has no `owner=all`. A failure is not swallowed: the query errors
-    // instead of showing flat sparklines.
-    const stats = await eventRepository.getScopedStats(
-      owner && owner !== 'all' ? { owner } : { scope: 'all' },
-      statsParams
-    );
+    // endpoint has no `owner=all`. A failure does not fail the list: every
+    // trigger comes back flagged `statsFailed` (unavailable, never flat
+    // sparklines or 0 counts) and the page offers a retry.
+    let stats: ScopedStats;
+    try {
+      stats = await eventRepository.getScopedStats(
+        owner && owner !== 'all' ? { owner } : { scope: 'all' },
+        statsParams
+      );
+    } catch {
+      return triggers.map((trigger) => ({
+        ...enrichTriggerWithStats(trigger, []),
+        statsUnavailable: true,
+        statsFailed: true,
+      }));
+    }
 
     // A trigger the call returned no entry for (skipped, or past the cap) is
     // unknown, not a trigger with 0 events.

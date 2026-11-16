@@ -48,6 +48,8 @@ export interface TriggerWithStats extends Trigger {
   icon: string;
   /** The stats call returned nothing for this trigger (skipped or past the cap): unknown, not 0 events. */
   statsUnavailable?: boolean;
+  /** The grouped stats request failed: every trigger of the list is unavailable, the list itself is intact. */
+  statsFailed?: boolean;
 }
 
 export interface CreateTriggerRequest {

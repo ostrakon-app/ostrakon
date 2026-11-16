@@ -203,6 +203,47 @@ describe('DashboardPage', () => {
     expect(mocks.refetchChart).toHaveBeenCalled();
   });
 
+  it('keeps the list and offers a retry when the stats failed', () => {
+    const refetch = vi.fn();
+    const failed = { ...trigger, statsUnavailable: true, statsFailed: true };
+    mocks.viewModel.mockReturnValue({
+      ...baseViewModel(),
+      refetch,
+      statsError: true,
+      triggers: [failed],
+      kpis: { eventsToday: null, activeTriggers: null, busiestToday: null, busiestCount: 0 },
+      groupRows: [
+        {
+          ...groupRow,
+          count24h: null,
+          triggers: [{ ...groupRow.triggers[0], trigger: failed, count24h: null }],
+        },
+      ],
+    });
+    renderPage();
+
+    expect(screen.getByText('nas-cron')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the stats of the triggers.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalled();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows no error bar when the stats loaded', () => {
+    renderPage();
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('notes partial stats without an error bar', () => {
+    mocks.viewModel.mockReturnValue({ ...baseViewModel(), statsPartial: true });
+    renderPage();
+
+    expect(screen.getByRole('status')).toHaveTextContent('over the stats limit');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('renders a sub line under each KPI', () => {
     renderPage();
 

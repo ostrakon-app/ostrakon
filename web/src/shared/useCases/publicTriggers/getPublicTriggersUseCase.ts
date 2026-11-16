@@ -1,3 +1,4 @@
+import type { ScopedStats } from '@/domain/entities/Stats';
 import {
   PublicTriggerListParams,
   PublicTriggerWithStats,
@@ -12,6 +13,10 @@ export interface PublicTriggersWithPagination {
   limit: number;
   offset: number;
   hasMore: boolean;
+  /** The stats request failed: the page is intact, every trigger is flagged unavailable. */
+  statsError: boolean;
+  /** The stats request was capped server-side: some triggers have no stats. */
+  statsTruncated: boolean;
 }
 
 export interface GetPublicTriggersOptions {
@@ -50,17 +55,26 @@ export const getPublicTriggersUseCase = (
     const from = timeRange && timeRange !== 'custom' ? TIME_RANGE_TO_FROM[timeRange] : undefined;
 
     // Unbounded window: the payload already carries the all-time count, so
-    // skip the stats call. Otherwise one call for the whole page; a failure is
-    // not swallowed, the query errors instead of showing flat sparklines.
-    const stats =
-      skipStats || response.triggers.length === 0
-        ? null
-        : await publicTriggerRepository.getScopedStats(
-            response.triggers.map((trigger) => trigger.id),
-            { interval, from }
-          );
+    // skip the stats call. Otherwise one call for the whole page. A failure does
+    // not fail the list: the page comes back with `statsError` and every trigger
+    // flagged unavailable (never flat sparklines or 0 counts).
+    let stats: ScopedStats | null = null;
+    let statsError = false;
+    if (!skipStats && response.triggers.length > 0) {
+      try {
+        stats = await publicTriggerRepository.getScopedStats(
+          response.triggers.map((trigger) => trigger.id),
+          { interval, from }
+        );
+      } catch {
+        statsError = true;
+      }
+    }
 
     const triggersWithStats = response.triggers.map((trigger) => {
+      if (statsError) {
+        return { ...enrichPublicTriggerWithStats(trigger, []), statsUnavailable: true };
+      }
       if (!stats) {
         return { ...enrichPublicTriggerWithStats(trigger, []), count: trigger.totalEvents };
       }
@@ -77,6 +91,8 @@ export const getPublicTriggersUseCase = (
       limit: response.limit,
       offset: response.offset,
       hasMore: response.offset + response.triggers.length < response.total,
+      statsError,
+      statsTruncated: stats?.truncated ?? false,
     };
   };
 };

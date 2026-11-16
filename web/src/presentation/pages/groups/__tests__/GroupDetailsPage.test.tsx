@@ -234,7 +234,7 @@ describe('GroupDetailsPage', () => {
     });
     renderPage();
 
-    expect(await screen.findByText('2 triggers · 9 events today')).toBeInTheDocument();
+    expect(await screen.findByText('2 triggers · — events today')).toBeInTheDocument();
     expect(screen.getAllByLabelText('Stats unavailable for this trigger')).toHaveLength(1);
   });
 

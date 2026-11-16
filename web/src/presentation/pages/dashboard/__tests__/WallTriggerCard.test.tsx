@@ -53,6 +53,13 @@ describe('WallTriggerCard', () => {
     expect(screen.getByText('204 total · 29m')).toBeInTheDocument();
   });
 
+  it('shows a dash, never 0, when the trigger has no stats', () => {
+    renderCard({ count24h: null, trigger: { ...trigger, statsUnavailable: true } });
+
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+
   it('renders the trigger colour dot', () => {
     const { container } = renderCard();
 

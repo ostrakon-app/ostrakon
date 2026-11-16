@@ -175,6 +175,37 @@ describe('useDashboardViewModel chart window', () => {
     expect(result.current.chartError).toBe(error);
   });
 
+  it('flags a stats failure and surfaces it as the chart error', () => {
+    mocks.useTriggers.mockReturnValue({
+      data: [{ ...trigger, statsUnavailable: true, statsFailed: true }],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    expect(result.current.statsError).toBe(true);
+    expect(result.current.statsPartial).toBe(false);
+    expect(result.current.chartError).toBeInstanceOf(Error);
+    expect(result.current.error).toBeNull();
+    expect(result.current.kpis.eventsToday).toBeNull();
+  });
+
+  it('flags partial stats without an error when a trigger has no entry', () => {
+    mocks.useTriggers.mockReturnValue({
+      data: [trigger, { ...trigger, id: 't2', statsUnavailable: true }],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    expect(result.current.statsError).toBe(false);
+    expect(result.current.statsPartial).toBe(true);
+  });
+
   it('clamps the interval to the range minimum', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 

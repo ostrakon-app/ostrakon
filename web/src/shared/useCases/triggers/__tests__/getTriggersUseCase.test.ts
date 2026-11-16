@@ -212,7 +212,7 @@ describe('getTriggersUseCase', () => {
     expect(result[1].statsUnavailable).toBe(true);
   });
 
-  it('propagates a stats failure instead of returning flat zeros', async () => {
+  it('keeps the list when the stats call fails, flagged unavailable instead of 0', async () => {
     const triggerRepo = makeTriggerRepo({
       getAll: vi.fn().mockResolvedValue(mockTriggers),
     });
@@ -220,9 +220,10 @@ describe('getTriggersUseCase', () => {
       getScopedStats: vi.fn().mockRejectedValue(new Error('Stats unavailable')),
     });
 
-    await expect(getTriggersUseCase(triggerRepo, eventRepo)({ interval: '1h' })).rejects.toThrow(
-      'Stats unavailable'
-    );
+    const result = await getTriggersUseCase(triggerRepo, eventRepo)({ interval: '1h' });
+
+    expect(result).toHaveLength(mockTriggers.length);
+    expect(result.every((trigger) => trigger.statsUnavailable && trigger.statsFailed)).toBe(true);
   });
 
   it('propagates error when trigger repository fails', async () => {

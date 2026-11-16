@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -32,6 +33,8 @@ type allFixture struct {
 	triggerHandler *handler.TriggerHandler
 	groupHandler   *handler.GroupHandler
 	triggerRepo    *mock.MockTriggerRepository
+	tenantRepo     *mock.MockTenantRepository
+	groupRepo      *mock.MockGroupRepository
 }
 
 func newAllFixture(t *testing.T) *allFixture {
@@ -46,7 +49,7 @@ func newAllFixture(t *testing.T) *allFixture {
 	tenantRepo := mock.NewMockTenantRepository()
 	quotaRepo := mock.NewMockPublicEventQuotaRepository()
 
-	f := &allFixture{account: factory.ValidAccount(), orgA: uuid.New(), orgB: uuid.New(), orgC: uuid.New(), triggerRepo: triggerRepo}
+	f := &allFixture{account: factory.ValidAccount(), orgA: uuid.New(), orgB: uuid.New(), orgC: uuid.New(), triggerRepo: triggerRepo, tenantRepo: tenantRepo, groupRepo: groupRepo}
 	require.NoError(t, accountRepo.Create(ctx, f.account))
 	stranger := uuid.New()
 
@@ -163,6 +166,24 @@ func TestTriggerHandler_ListOwnerAll(t *testing.T) {
 		assert.NotNil(t, byID[f.personal.ID].PublicQuota, "quotas are kept")
 	})
 
+	t.Run("a tenant lookup failure drops owner_name, not the list", func(t *testing.T) {
+		f := newAllFixture(t)
+		f.tenantRepo.GetByAccountIDErr = errors.New("tenants down")
+		status, result, _ := f.listTriggers(t, f.jwt(), "?owner=all")
+		require.Equal(t, http.StatusOK, status)
+		assert.ElementsMatch(t, []uuid.UUID{f.personal.ID, f.inA.ID, f.inB.ID, f.granted.ID}, triggerIDs(result))
+		for _, tr := range result {
+			assert.Empty(t, tr.OwnerName)
+		}
+	})
+
+	t.Run("a list query failure is still 500", func(t *testing.T) {
+		f := newAllFixture(t)
+		f.triggerRepo.GetByAccessSetErr = errors.New("db down")
+		status, _, _ := f.listTriggers(t, f.jwt(), "?owner=all")
+		assert.Equal(t, http.StatusInternalServerError, status)
+	})
+
 	t.Run("a left organization and third-party triggers are absent", func(t *testing.T) {
 		f := newAllFixture(t)
 		_, result, _ := f.listTriggers(t, f.jwt(), "?owner=all")
@@ -240,6 +261,24 @@ func TestGroupHandler_ListOwnerAll(t *testing.T) {
 				assert.Equal(t, "tenant", g.OwnerType)
 			}
 		}
+	})
+
+	t.Run("a tenant lookup failure drops owner_name, not the list", func(t *testing.T) {
+		f := newAllFixture(t)
+		f.tenantRepo.GetByAccountIDErr = errors.New("tenants down")
+		status, result := f.listGroups(t, f.jwt(), "?owner=all")
+		require.Equal(t, http.StatusOK, status)
+		assert.ElementsMatch(t, []string{"g-personal", "g-a", "g-b"}, names(result))
+		for _, g := range result {
+			assert.Empty(t, g.OwnerName)
+		}
+	})
+
+	t.Run("a list query failure is still 500", func(t *testing.T) {
+		f := newAllFixture(t)
+		f.groupRepo.GetByOwnerErr = errors.New("db down")
+		status, _ := f.listGroups(t, f.jwt(), "?owner=all")
+		assert.Equal(t, http.StatusInternalServerError, status)
 	})
 
 	t.Run("api key without tenant:read leaves that organization out", func(t *testing.T) {

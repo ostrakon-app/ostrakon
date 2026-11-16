@@ -120,6 +120,8 @@
     "publicTriggers": "Triggers publics",
     "loadingTriggers": "Chargement des triggers...",
     "loadError": "Impossible de charger les triggers publics",
+    "statsError": "Impossible de charger les statistiques des triggers.",
+    "statsPartial": "Certains triggers dépassent la limite des statistiques : leurs statistiques ne sont pas affichées.",
     "noTriggersFound": "Aucun trigger public trouvé",
     "tryAdjusting": "Essayez d'ajuster vos filtres",
     "open": "Ouvert",

@@ -144,7 +144,7 @@ describe('useCreatePublicEvent', () => {
   it('updates the list optimistically but leaves stats to the SSE stream', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData<InfiniteData<PublicTriggersWithPagination>>(['publicTriggers'], {
-      pages: [{ triggers: [card(22)], total: 1, limit: 20, offset: 0, hasMore: false }],
+      pages: [{ triggers: [card(22)], total: 1, limit: 20, offset: 0, hasMore: false, statsError: false, statsTruncated: false }],
       pageParams: [0],
     });
     queryClient.setQueryData<StatsResponse>(['publicTriggerStats', 'trigger-1'], {

@@ -10,6 +10,7 @@ import {
   Skeleton,
   SparklineCell,
   StackedBars,
+  StatsErrorBar,
 } from '@/presentation/components/ui';
 import { TriggerEvent } from '../../../domain/entities/SSEEvent';
 import { TriggerWithStats } from '../../../domain/entities/Trigger';
@@ -192,7 +193,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                 <div className="flex-1" />
                 <span className="text-xs text-text-secondary tabular-nums">
                   {t('table.todayAllTime', {
-                    today: row.count24h.toLocaleString(),
+                    today: row.count24h === null ? '—' : row.count24h.toLocaleString(),
                     allTime: row.totalEvents.toLocaleString(),
                   })}
                 </span>
@@ -234,7 +235,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                       color={triggerRow.trigger.strokeColor || 'var(--color-primary)'}
                     />
                     <div className="text-right text-text-secondary tabular-nums">
-                      {triggerRow.count24h.toLocaleString()}
+                      {triggerRow.count24h === null ? '—' : triggerRow.count24h.toLocaleString()}
                     </div>
                     <FlashValue
                       value={triggerRow.trigger.totalEvents}
@@ -338,6 +339,8 @@ export const DashboardPage: React.FC = () => {
     groupRows,
     feed,
     handleTrigger,
+    statsError,
+    statsPartial,
   } = useDashboardViewModel();
 
   const [view, setView] = useState<DashboardView>('overview');
@@ -399,6 +402,15 @@ export const DashboardPage: React.FC = () => {
       {isAllWorkspace && triggersTruncated && (
         <p role="status" className="text-xs text-text-muted">
           {t('truncated')}
+        </p>
+      )}
+
+      {!isLoading && !error && hasTriggers && statsError && (
+        <StatsErrorBar message={t('statsError')} onRetry={refetch} />
+      )}
+      {!isLoading && !error && hasTriggers && !statsError && statsPartial && (
+        <p role="status" className="text-xs text-text-muted">
+          {t('statsPartial')}
         </p>
       )}
 
@@ -522,7 +534,7 @@ export const DashboardPage: React.FC = () => {
           <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
             <KpiCard
               label={t('kpis.eventsToday')}
-              value={kpis.eventsToday.toLocaleString()}
+              value={kpis.eventsToday === null ? '—' : kpis.eventsToday.toLocaleString()}
               sub={t('kpis.eventsTodaySub', { count: groups.length })}
               size="lg"
             />
@@ -534,13 +546,13 @@ export const DashboardPage: React.FC = () => {
             />
             <KpiCard
               label={t('kpis.activeTriggers')}
-              value={kpis.activeTriggers}
+              value={kpis.activeTriggers ?? '—'}
               sub={t('kpis.activeTriggersSub', { count: triggers.length })}
               size="lg"
             />
             <KpiCard
               label={t('kpis.busiestToday')}
-              value={kpis.busiestToday ?? t('table.noLast')}
+              value={kpis.eventsToday === null ? '—' : (kpis.busiestToday ?? t('table.noLast'))}
               sub={
                 kpis.busiestToday
                   ? t('kpis.busiestTodaySub', { value: kpis.busiestCount.toLocaleString() })
