@@ -418,7 +418,7 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 	// The streams that keep the trigger may have changed kind: a member who left
 	// a tenant of a public trigger now reads it through its visibility alone, a
 	// new owner or grantee no longer does. Re-evaluate the flag, per account.
-	m.refreshPublicOnly(holders, allowed, triggerID)
+	m.refreshPublicOnly(holders, allowed, triggerID, ownerType, ownerID)
 
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
@@ -439,12 +439,9 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 // refreshPublicOnly re-evaluates, for the unscoped streams of accounts that kept
 // the trigger, whether they read it through its public visibility alone. A failed
 // or timed-out check marks the stream public-only: it then gets the sanitized
-// payload, the safe side. Without a checker the flags are left untouched.
-func (m *Manager) refreshPublicOnly(holders []*Client, allowed map[uuid.UUID]bool, triggerID uuid.UUID) {
-	if m.publicOnlyChecker == nil {
-		return
-	}
-
+// payload, the safe side. Without a checker it fails closed the same way: only
+// the trigger's owner account keeps the raw payload.
+func (m *Manager) refreshPublicOnly(holders []*Client, allowed map[uuid.UUID]bool, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) {
 	var accounts []uuid.UUID
 	seen := make(map[uuid.UUID]struct{})
 	for _, client := range holders {
@@ -460,9 +457,17 @@ func (m *Manager) refreshPublicOnly(holders []*Client, allowed map[uuid.UUID]boo
 		}
 	}
 
-	publicOnly := m.runAccountChecks(accounts, true, func(ctx context.Context, accountID uuid.UUID) (bool, error) {
-		return m.publicOnlyChecker(ctx, accountID, triggerID)
-	})
+	var publicOnly map[uuid.UUID]bool
+	if m.publicOnlyChecker == nil {
+		publicOnly = make(map[uuid.UUID]bool, len(accounts))
+		for _, accountID := range accounts {
+			publicOnly[accountID] = !(ownerType == domain.OwnerTypeAccount && ownerID == accountID)
+		}
+	} else {
+		publicOnly = m.runAccountChecks(accounts, true, func(ctx context.Context, accountID uuid.UUID) (bool, error) {
+			return m.publicOnlyChecker(ctx, accountID, triggerID)
+		})
+	}
 
 	for _, client := range holders {
 		if client.AccountID() == nil {

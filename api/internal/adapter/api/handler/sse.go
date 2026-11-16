@@ -189,9 +189,11 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 	}
 
 	// A reader whose access comes from the trigger's public visibility alone gets
-	// the anonymous payload, like the public stream (BEC-222).
-	publicOnly := h.authzService != nil &&
-		h.authzService.IsPublicOnlyAccess(c.Context(), service.NewAuthSubjectFromContext(auth), trigger, domain.ActionStats)
+	// the anonymous payload, like the public stream (BEC-222). Fails closed: the
+	// raw payload needs a positive privileged access, so a missing authorization
+	// service or a failed lookup sanitizes instead of leaking.
+	publicOnly := h.authzService == nil ||
+		!h.authzService.HasPrivilegedAccess(c.Context(), service.NewAuthSubjectFromContext(auth), trigger, domain.ActionStats)
 
 	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil, nil, publicOnly)
 }

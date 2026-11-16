@@ -446,3 +446,37 @@ func TestPublicScopedStatsHandler_BoundsTheWindow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, service.MaxScopedStatsLookback, to.Sub(from))
 }
+
+func TestPublicScopedStatsHandler_ConcurrencyCapPerClientLeavesAuthenticatedPathAlone(t *testing.T) {
+	block := &blockingStats{entered: make(chan struct{}, 16), release: make(chan struct{})}
+	env := newScopedStatsEnv(t, block)
+	tr := env.publicTrigger(t, uuid.New())
+	own := env.trigger(t, env.me)
+	query := "trigger_ids=" + tr.ID.String()
+
+	var wg sync.WaitGroup
+	for i := 0; i < service.MaxConcurrentPublicStatsPerClient; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			testutil.AssertStatus(t, http.StatusOK, env.getPublic(query))
+		}()
+	}
+	for i := 0; i < service.MaxConcurrentPublicStatsPerClient; i++ {
+		<-block.entered
+	}
+
+	resp := env.getPublic(query)
+	testutil.AssertStatus(t, http.StatusTooManyRequests, resp)
+	testutil.AssertErrorResponse(t, resp, "too_many_requests")
+
+	// The authenticated cap is per account and separate: it still has room.
+	authDone := make(chan *http.Response, 1)
+	go func() { authDone <- env.get("trigger_ids=" + own.ID.String() + "&by=trigger") }()
+	<-block.entered
+
+	close(block.release)
+	wg.Wait()
+	testutil.AssertStatus(t, http.StatusOK, <-authDone)
+	testutil.AssertStatus(t, http.StatusOK, env.getPublic(query))
+}

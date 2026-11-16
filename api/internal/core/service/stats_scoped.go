@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,6 +34,17 @@ const (
 	// MaxConcurrentScopedStats is the number of calls one account may run at once
 	// (per API instance).
 	MaxConcurrentScopedStats = MaxConcurrentScopedEvents
+	// MaxConcurrentPublicStatsPerClient is the number of GET /public/stats calls one
+	// client IP may run at once (per API instance). Anonymous callers have no
+	// account to key a cap on, and a dense call (50 triggers over 30 days) scans for
+	// 130-230 ms: two slots let a page load its sparklines without letting one
+	// client monopolize the scan capacity.
+	MaxConcurrentPublicStatsPerClient = 2
+	// MaxConcurrentPublicStats is the number of GET /public/stats calls all the
+	// anonymous clients may run at once (per API instance). Many IPs together (a
+	// botnet) stay under the per-client cap, so this global ceiling keeps the
+	// public path from exhausting the DB pool shared with authenticated traffic.
+	MaxConcurrentPublicStats = 16
 )
 
 // ScopedStats is the buckets of a scope of triggers, one pass.
@@ -59,6 +71,40 @@ type ScopedStatsService struct {
 	repo     port.ScopedStatsRepository
 	triggers port.TriggerRepository
 	calls    exportLimiter
+	public   publicStatsLimiter
+}
+
+// publicStatsLimiter counts the running anonymous stats calls, per client and in
+// total. The zero value is ready to use.
+type publicStatsLimiter struct {
+	mu        sync.Mutex
+	total     int
+	perClient map[string]int
+}
+
+func (l *publicStatsLimiter) acquire(clientKey string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.perClient == nil {
+		l.perClient = make(map[string]int)
+	}
+	if l.total >= MaxConcurrentPublicStats || l.perClient[clientKey] >= MaxConcurrentPublicStatsPerClient {
+		return false
+	}
+	l.total++
+	l.perClient[clientKey]++
+	return true
+}
+
+func (l *publicStatsLimiter) release(clientKey string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.total--
+	if l.perClient[clientKey] <= 1 {
+		delete(l.perClient, clientKey)
+		return
+	}
+	l.perClient[clientKey]--
 }
 
 // NewScopedStatsService creates a ScopedStatsService. triggers serves the public
@@ -112,7 +158,10 @@ func (s *ScopedStatsService) GetScopedStats(ctx context.Context, subject *AuthSu
 
 // GetPublicScopedStats returns the buckets of the public triggers among ids.
 // Every other id, private or nonexistent, is skipped without telling which.
-func (s *ScopedStatsService) GetPublicScopedStats(ctx context.Context, ids []uuid.UUID, from, to, interval string, filter map[string]interface{}) (*ScopedStats, error) {
+//
+// clientKey identifies the anonymous caller (its IP) for the concurrency caps
+// MaxConcurrentPublicStatsPerClient and MaxConcurrentPublicStats.
+func (s *ScopedStatsService) GetPublicScopedStats(ctx context.Context, clientKey string, ids []uuid.UUID, from, to, interval string, filter map[string]interface{}) (*ScopedStats, error) {
 	if len(ids) == 0 || len(ids) > MaxScopeTriggerIDs {
 		return nil, ErrInvalidScope
 	}
@@ -123,6 +172,11 @@ func (s *ScopedStatsService) GetPublicScopedStats(ctx context.Context, ids []uui
 	if err != nil {
 		return nil, err
 	}
+
+	if !s.public.acquire(clientKey) {
+		return nil, ErrTooManyScopedStats
+	}
+	defer s.public.release(clientKey)
 
 	ctx, cancel := context.WithTimeout(ctx, ScopedStatsTimeout)
 	defer cancel()

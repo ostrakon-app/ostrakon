@@ -151,6 +151,22 @@ func (s *AuthorizationService) IsPublicOnlyAccess(
 	return allowed && publicOnly
 }
 
+// HasPrivilegedAccess reports whether the subject may perform the action on the
+// already loaded trigger through something other than its public visibility:
+// ownership, tenant membership or a grant. It is the fail-closed counterpart of
+// IsPublicOnlyAccess for payload decisions: a denied or failed lookup yields
+// false, so a caller that sanitizes unless this is true never leaks the raw
+// payload on a transient error.
+func (s *AuthorizationService) HasPrivilegedAccess(
+	ctx context.Context,
+	subject *AuthSubject,
+	trigger *domain.Trigger,
+	action domain.Action,
+) bool {
+	allowed, publicOnly := s.evalAccess(ctx, subject, trigger, action)
+	return allowed && !publicOnly
+}
+
 // evalAccess runs evalTriggerAccessVia with repository-backed lookups.
 func (s *AuthorizationService) evalAccess(
 	ctx context.Context,

@@ -137,6 +137,7 @@ http://localhost:3000/api/v1
   - SQL: the schema is one statement (`unnest(ids)` + `LATERAL ... ORDER BY time DESC LIMIT 1000`, then `DISTINCT ON (key)`); facets are two (summary, top values) over `trigger_id = ANY`. A call costs a constant number of statements whatever the scope (resolution included, at most 7). Measured on 1M events / 10000 triggers (BEC-207 bench, warm cache, 30-day window): schema 194 ms at 50 triggers, 384 ms at 500, 3.7 s at 10000 (`scope=all`); facets over 30 days 175-250 ms at 50 and 500 triggers, 0.4-1.0 s at 10000. Worst case for the schema at 10000 dense triggers (10M sampled rows) was not measured and may hit the 10 s limit (`503`).
 - `GET /api/v1/events/stream` — Stream all events
 - `GET /api/v1/events/stream/:id` — Stream events for specific trigger
+  - A reader whose access comes from the trigger's public visibility alone gets the anonymous payload (no `_source_ip`, `_user_agent`, `_geo_*`, emitter). It fails closed: only a positive owner/member/grantee access gets the raw payload. Revoking an access grant re-evaluates the open streams of the trigger on every instance: the revoked account drops the trigger (private) or switches to the anonymous payload (public).
 
 ### Public Endpoints (no auth, IP rate-limited)
 - `GET /api/v1/public/triggers` — List public triggers
@@ -145,7 +146,7 @@ http://localhost:3000/api/v1
 - `GET /api/v1/public/stats` — Time buckets of several public triggers, by trigger (list sparklines of a public page)
   - Query: `trigger_ids` (required, 50 max), `interval`, `from`, `to`, `filter` (defaults and values as `GET /api/v1/stats`; `_`-prefixed filter keys are refused with `400`, even when no id is public). `by` is not needed (always by trigger); `owner`, `scope`, `group_id` are `400`.
   - Only triggers with `visibility=public` are read. Every other id, private or nonexistent, is listed in `skipped_trigger_ids` and nothing tells the two apart. Same response shape and window clamp as `GET /api/v1/stats`; `truncated` is always `false`.
-  - One grouped SQL pass, two statements per call whatever the number of ids, bounded to 10 s (`503`). Shares the public `stats` rate limit (per IP).
+  - One grouped SQL pass, two statements per call whatever the number of ids, bounded to 10 s (`503`). Shares the public `stats` rate limit (per IP). At most 2 calls per client IP and 16 in total run at once per API instance; beyond that `429` (`too_many_requests`).
 - `GET /api/v1/public/triggers/:id/events` — List public trigger events
 - `GET /api/v1/public/triggers/:id/metadata` — Get public trigger metadata schema
 - `POST /api/v1/public/triggers/:id/events` — Track event on public trigger

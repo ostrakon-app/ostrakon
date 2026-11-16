@@ -269,12 +269,13 @@ func runServe(cmd *cobra.Command, args []string) error {
 			if err != nil {
 				return false, err
 			}
-			return authorizationService.IsPublicOnlyAccess(ctx, &service.AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats), nil
+			return !authorizationService.HasPrivilegedAccess(ctx, &service.AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats), nil
 		})
 		streamControl = sse.NewClusterStreams(sseManager, ssePublisher)
 		authService.WithStreamRegistry(streamControl)
 		tenantService.WithStreamRegistry(streamControl)
 		triggerService.WithStreamRegistry(streamControl)
+		permissionService.WithStreamRegistry(streamControl)
 	}
 
 	// Start ingest worker after SSE broadcaster is configured to avoid race condition

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,7 @@ type PermissionService struct {
 	accessRepo     port.TriggerAccessRepository
 	invitationRepo port.TriggerInvitationRepository
 	authzService   *AuthorizationService
+	streams        port.StreamRegistry
 }
 
 // NewPermissionService creates a new permission service
@@ -45,6 +47,15 @@ func NewPermissionService(
 // WithAuthorizationService sets the authorization service for centralized permission checks
 func (s *PermissionService) WithAuthorizationService(authz *AuthorizationService) *PermissionService {
 	s.authzService = authz
+	return s
+}
+
+// WithStreamRegistry re-evaluates the open SSE streams of a trigger when one of
+// its access grants is revoked: a stream whose account lost all access drops the
+// trigger, one that only keeps the public visibility switches to the sanitized
+// payload.
+func (s *PermissionService) WithStreamRegistry(streams port.StreamRegistry) *PermissionService {
+	s.streams = streams
 	return s
 }
 
@@ -154,7 +165,29 @@ func (s *PermissionService) RevokeAccess(ctx context.Context, triggerID uuid.UUI
 		return ErrAccessNotFound
 	}
 
-	return s.accessRepo.RevokeByID(ctx, accessID)
+	if err := s.accessRepo.RevokeByID(ctx, accessID); err != nil {
+		return err
+	}
+
+	s.revokeTriggerStreams(ctx, triggerID)
+	return nil
+}
+
+// revokeTriggerStreams makes the open streams of the trigger re-evaluate their
+// access after a grant revocation, on every instance. The revocation is
+// committed, so this is best-effort: a lookup failure is only logged.
+func (s *PermissionService) revokeTriggerStreams(ctx context.Context, triggerID uuid.UUID) {
+	if s.streams == nil {
+		return
+	}
+
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil || trigger == nil {
+		slog.Warn("failed to reload trigger after access revocation, streams not re-evaluated",
+			"trigger_id", triggerID, "error", err)
+		return
+	}
+	s.streams.RevokeTriggerAccess(trigger.ID, trigger.OwnerType, trigger.OwnerID)
 }
 
 // ListAccess lists all access grants for a trigger

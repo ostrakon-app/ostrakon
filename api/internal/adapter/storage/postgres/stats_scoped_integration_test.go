@@ -274,7 +274,7 @@ func TestScopedStats_QueryCountDoesNotGrowWithTheScope(t *testing.T) {
 		publicCall := func(w world) int64 {
 			before := stack.count.n.Load()
 			ids := w.publicID[:min(len(w.publicID), service.MaxScopeTriggerIDs)]
-			res, err := stack.stats.GetPublicScopedStats(ctx, ids, "now-3h", "now", "1h", nil)
+			res, err := stack.stats.GetPublicScopedStats(ctx, "test", ids, "now-3h", "now", "1h", nil)
 			require.NoError(t, err)
 			assert.Len(t, res.Triggers, len(ids))
 			for _, tr := range res.Triggers {

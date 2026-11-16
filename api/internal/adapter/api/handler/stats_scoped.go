@@ -114,6 +114,7 @@ func (h *ScopedStatsHandler) GetScopedStats(c *fiber.Ctx) error {
 // @Success      200          {object}  dto.ScopedStatsResponse  "Buckets par trigger public"
 // @Failure      400          {object}  dto.ErrorResponse        "Requête invalide"
 // @Failure      500          {object}  dto.ErrorResponse        "Erreur interne"
+// @Failure      429          {object}  dto.ErrorResponse        "Trop de requêtes simultanées"
 // @Failure      503          {object}  dto.ErrorResponse        "Délai dépassé"
 // @Router       /public/stats [get]
 func (h *ScopedStatsHandler) GetPublicScopedStats(c *fiber.Ctx) error {
@@ -144,7 +145,7 @@ func (h *ScopedStatsHandler) GetPublicScopedStats(c *fiber.Ctx) error {
 		return invalidFilter(c)
 	}
 
-	result, err := h.statsService.GetPublicScopedStats(c.Context(), spec.TriggerIDs, from, to, interval, filter)
+	result, err := h.statsService.GetPublicScopedStats(c.Context(), middleware.GetClientIP(c), spec.TriggerIDs, from, to, interval, filter)
 	if err != nil {
 		if resp, handled := scopedStatsError(c, err); handled {
 			return resp

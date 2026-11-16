@@ -120,4 +120,18 @@ func TestManager_RevokeTriggerAccess_ReevaluatesPublicOnly(t *testing.T) {
 		assert.False(t, c.isPublicOnly(triggerID))
 		assert.NotContains(t, c.Triggers(), triggerID)
 	})
+
+	t.Run("without a public-only checker only the owner keeps the raw payload", func(t *testing.T) {
+		mgr := newControlTestManager().WithTriggerAccessChecker(keep)
+		stranger := newFlagged(mgr, false)
+		ownerAccount := uuid.New()
+		owner := NewClient(&ownerAccount, []uuid.UUID{triggerID}, 4)
+		require.NoError(t, mgr.RegisterClient(owner))
+
+		mgr.RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, ownerAccount)
+
+		mgr.Distribute(triggerID, rawEvent(triggerID, emitter))
+		assert.NotContains(t, next(t, stranger), "_source_ip", "no checker fails closed")
+		assert.Contains(t, next(t, owner), "_source_ip")
+	})
 }
