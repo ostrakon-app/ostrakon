@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"sync"
 	"time"
 	"unicode"
@@ -1183,6 +1184,7 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 		limit = DefaultScopedEventsLimit
 	}
 	limit = min(limit, MaxScopedEventsLimit)
+	cursor = clampScopedCursor(cursor, toTime, sortOrder == "asc")
 
 	if !s.scopedListings.acquireUpTo(subject.AccountID, MaxConcurrentScopedEvents) {
 		return nil, ErrTooManyScopedEvents
@@ -1256,4 +1258,29 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 	result.NextCursor = page.NextCursor
 	result.HasMore = page.HasMore
 	return result, nil
+}
+
+// clampScopedCursor brings a client-supplied cursor back into the window the
+// listing may read. The repository makes the cursor the start of the window (see
+// cursorWindow), so an old ascending cursor would bypass MaxScopedEventsLookback
+// and a future descending one would read past `to`. Ascending, a cursor older than
+// to-30d becomes (to-30d, id 0); descending, one newer than to becomes
+// (to, max id). Both then page exactly like a request without cursor. A cursor
+// inside the window is returned untouched.
+func clampScopedCursor(cursor *domain.EventCursor, to time.Time, asc bool) *domain.EventCursor {
+	if cursor == nil {
+		return nil
+	}
+	if asc {
+		if floor := to.Add(-MaxScopedEventsLookback); cursor.Time.Before(floor) {
+			id := int64(0)
+			return &domain.EventCursor{Time: floor, ID: &id}
+		}
+		return cursor
+	}
+	if cursor.Time.After(to) {
+		id := int64(math.MaxInt64)
+		return &domain.EventCursor{Time: to, ID: &id}
+	}
+	return cursor
 }

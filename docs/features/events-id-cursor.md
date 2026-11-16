@@ -11,6 +11,7 @@ Pagination of `GET /triggers/:id/events` used the bare timestamp of the last eve
   The explicit `time` bound lets TimescaleDB exclude chunks; the row comparison alone does not.
 - Legacy bare RFC3339 cursor: accepted for one version, old behaviour (`time < c` / `time > c`).
   Deprecated, remove with the next minor release.
+- `GET /events` only: a cursor older than `to - 30d` (asc) or newer than `to` (desc) is clamped to that bound, so a client cursor cannot widen the 30 day window. The per-trigger endpoint has no lookback cap and keeps the cursor as is.
 - An event inserted after a page was served, at a position the cursor already passed (same
   instant, newer id in desc order), does not appear in that pagination.
 - The `id` is not exposed in the API. `GetEvents` takes `TriggerIDs` (`trigger_id = ANY`) for
