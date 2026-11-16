@@ -7,7 +7,7 @@ import {
   Tooltip,
   XAxis,
 } from 'recharts';
-import { CHART_AXIS_TICK, CHART_TOOLTIP_STYLE } from './chartTheme';
+import { CHART_AXIS_TICK, CHART_TOOLTIP_PROPS } from './chartTheme';
 
 export interface LineDatum {
   label: string;
@@ -33,7 +33,7 @@ export const LineChart: React.FC<LineChartProps> = ({
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
         <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
         <Tooltip
-          contentStyle={CHART_TOOLTIP_STYLE}
+          {...CHART_TOOLTIP_PROPS}
           formatter={(value) => (formatValue ? formatValue(Number(value)) : value)}
         />
         <Line

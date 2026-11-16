@@ -7,7 +7,7 @@ import {
   Tooltip,
   XAxis,
 } from 'recharts';
-import { CHART_AXIS_TICK, CHART_TOOLTIP_STYLE } from './chartTheme';
+import { CHART_AXIS_TICK, CHART_TOOLTIP_PROPS } from './chartTheme';
 
 export interface BarsDatum {
   label: string;
@@ -34,7 +34,7 @@ export const Bars: React.FC<BarsProps> = ({
         <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
         <Tooltip
           cursor={{ fill: 'var(--color-surface-hover)' }}
-          contentStyle={CHART_TOOLTIP_STYLE}
+          {...CHART_TOOLTIP_PROPS}
           formatter={(value) => (formatValue ? formatValue(Number(value)) : value)}
         />
         <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} animationDuration={400} />

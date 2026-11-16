@@ -10,6 +10,18 @@ export const CHART_TOOLTIP_STYLE: CSSProperties = {
   fontSize: '12px',
 };
 
+/** Recharts applies its own dark default to item and label text, so both are set explicitly. */
+export const CHART_TOOLTIP_ITEM_STYLE: CSSProperties = { color: 'var(--color-text-primary)' };
+
+export const CHART_TOOLTIP_LABEL_STYLE: CSSProperties = { color: 'var(--color-text-secondary)' };
+
+/** Spread onto every Recharts <Tooltip>. */
+export const CHART_TOOLTIP_PROPS = {
+  contentStyle: CHART_TOOLTIP_STYLE,
+  itemStyle: CHART_TOOLTIP_ITEM_STYLE,
+  labelStyle: CHART_TOOLTIP_LABEL_STYLE,
+} as const;
+
 /** Fallback series palette (token-based, no hex) for callers without their own colors. */
 export const CHART_SERIES_COLORS = [
   'var(--color-primary)',

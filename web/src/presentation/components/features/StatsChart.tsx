@@ -10,6 +10,7 @@ import {
   XAxis,
   Tooltip,
 } from 'recharts';
+import { CHART_TOOLTIP_PROPS } from '@/presentation/components/ui/charts/chartTheme';
 import { ChartType } from '@/shared/constants/config';
 
 interface ChartDataPoint {
@@ -39,15 +40,6 @@ export const StatsChart: React.FC<StatsChartProps> = ({
 }) => {
   const color = strokeColor || 'var(--color-primary)';
 
-  const tooltipStyle = {
-    backgroundColor: 'var(--color-surface)',
-    borderColor: 'var(--color-border)',
-    color: 'var(--color-text-primary)',
-    borderRadius: '8px',
-  };
-
-  const itemStyle = { color: 'var(--color-text-primary)' };
-
   const commonProps = {
     data,
     margin: { top: 0, right: 0, left: -20, bottom: 0 },
@@ -64,8 +56,7 @@ export const StatsChart: React.FC<StatsChartProps> = ({
 
   const tooltipProps = {
     cursor: chartType === 'bar' ? { fill: 'var(--color-surface-hover)' } : { stroke: 'var(--color-border)' },
-    contentStyle: tooltipStyle,
-    itemStyle,
+    ...CHART_TOOLTIP_PROPS,
     labelFormatter: (label: string) => formatDate(label),
   };
 

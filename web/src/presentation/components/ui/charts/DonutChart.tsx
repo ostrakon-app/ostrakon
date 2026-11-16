@@ -1,6 +1,6 @@
 import React from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { CHART_TOOLTIP_STYLE } from './chartTheme';
+import { CHART_TOOLTIP_PROPS } from './chartTheme';
 
 export type DonutDatum = {
   label: string;
@@ -30,7 +30,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Tooltip
-              contentStyle={CHART_TOOLTIP_STYLE}
+              {...CHART_TOOLTIP_PROPS}
               formatter={(value, name) => [value, name]}
             />
             <Pie
@@ -60,7 +60,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
         {data.map((item) => (
           <div key={item.label} className="flex items-center gap-2 font-mono text-xs">
             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
-            <span className="flex-1 truncate text-text-secondary">{item.label}</span>
+            <span title={item.label} className="flex-1 truncate text-text-secondary">{item.label}</span>
             <span className="text-text-muted">{Math.round((item.value / safeTotal) * 100)}%</span>
           </div>
         ))}

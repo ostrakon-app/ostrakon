@@ -12,7 +12,7 @@ import {
   XAxis,
 } from 'recharts';
 import type { ChartType } from '@/shared/constants/config';
-import { CHART_AXIS_TICK, CHART_TOOLTIP_STYLE } from './chartTheme';
+import { CHART_AXIS_TICK, CHART_TOOLTIP_PROPS } from './chartTheme';
 
 export interface StackedSeries {
   key: string;
@@ -45,7 +45,7 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} contentStyle={CHART_TOOLTIP_STYLE} />
+          <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} {...CHART_TOOLTIP_PROPS} />
           {series.map((seriesItem) => (
             <Bar
               key={seriesItem.key}
@@ -61,7 +61,7 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Tooltip {...CHART_TOOLTIP_PROPS} />
           {series.map((seriesItem) => (
             <Line
               key={seriesItem.key}
@@ -79,7 +79,7 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <AreaChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Tooltip {...CHART_TOOLTIP_PROPS} />
           {series.map((seriesItem) => (
             <Area
               key={seriesItem.key}
