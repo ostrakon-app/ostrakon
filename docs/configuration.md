@@ -34,6 +34,9 @@ BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in c
 #   The OSP blind index is HMAC-SHA256 keyed by this pepper. Legacy SHA-256 indexes are lazily
 #   re-keyed on each account's next successful login; an account that never logs in again keeps
 #   the legacy index (the fallback path stays as long as any pre-migration account exists).
+# Refresh reuse grace: auth.refresh_reuse_grace in config.yaml (default 10s, 0 disables). A replay of a
+#   just-rotated refresh token inside the window gets an access token only (concurrent tabs);
+#   outside it, reuse detection revokes the session. Multi-word key: not settable via env.
 BECOUNTED_COOKIE_NAME=bc_refresh
 BECOUNTED_COOKIE_DOMAIN=
 BECOUNTED_COOKIE_SECURE=false

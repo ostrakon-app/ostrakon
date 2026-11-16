@@ -72,6 +72,10 @@ Réponse :
 }
 ```
 
+Le refresh token est à usage unique : chaque refresh le remplace par un nouveau, et le rejeu d'un ancien token révoque toute la session (détection de réutilisation).
+
+**Fenêtre de grâce** : deux refresh concurrents (deux onglets, un retry) portent le même token. Si l'ancien token est rejoué dans les 10 secondes (`auth.refresh_reuse_grace`) suivant sa rotation, que son successeur direct est encore valide et que la session n'est pas révoquée, l'API renvoie uniquement un nouvel `access_token` : pas de `refresh_token` ni de cookie, le client garde le successeur reçu par la première réponse. Hors fenêtre, ou si le successeur a déjà été utilisé, c'est une réutilisation et la session est révoquée. `0` désactive la grâce.
+
 ## Rotation de l'OSP
 
 Si vous avez perdu votre OSP, vous pouvez le régénérer (connecté) :

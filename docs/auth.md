@@ -111,6 +111,8 @@ curl -X GET https://api.example.com/api/v1/triggers \
 
 When your access token expires, use the refresh token to obtain a new one:
 
+Refresh tokens are single-use: every refresh rotates the token, and replaying an already-rotated token revokes the whole session (reuse detection). Exception: a replay within `auth.refresh_reuse_grace` (default 10s, `0` disables) of the rotation, while the successor token is still valid and the session is not revoked, is treated as a concurrent refresh (two tabs, a retry). It returns a new `access_token` only, with no `refresh_token` and no cookie; the caller keeps the successor issued by the first response. The grace never mints a refresh token.
+
 ```
 POST /api/v1/auth/refresh
 ```

@@ -39,6 +39,9 @@ type AccountRepository interface {
 type RefreshTokenRepository interface {
 	Create(ctx context.Context, token *domain.RefreshToken) error
 	GetByHash(ctx context.Context, hash string) (*domain.RefreshToken, error)
+	// GetByFamilyGeneration returns the token of a family at a given generation, or
+	// nil. Used to find the direct child of a rotated token.
+	GetByFamilyGeneration(ctx context.Context, familyID uuid.UUID, generation int) (*domain.RefreshToken, error)
 	DeleteByID(ctx context.Context, id uuid.UUID) error
 	DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error
 	DeleteExpired(ctx context.Context) (int64, error)

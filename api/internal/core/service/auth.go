@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -211,6 +212,13 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		// SECURITY: Token was already rotated - potential theft!
 		// Revoke entire family to invalidate attacker's stolen token
 		if rt.IsRotated() {
+			// Concurrent refresh (two tabs, a retry): the token was rotated a moment
+			// ago and its child is still live. Grant an access token only.
+			if result, err := s.refreshWithinGrace(ctx, rt); err != nil {
+				return nil, err
+			} else if result != nil {
+				return result, nil
+			}
 			// SECURITY: Critical operation - revoke entire token family
 			if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
 				return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
@@ -288,6 +296,76 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		RefreshToken: newToken, // Return NEW token
 		ExpiresIn:    int64(s.jwtService.GetExpiry().Seconds()),
 	}, nil
+}
+
+// refreshWithinGrace handles the replay of a just-rotated refresh token. It
+// returns a result carrying a new access token and NO refresh token when the
+// replay falls inside RefreshReuseGrace, the direct child of the rotated token
+// is still live and the session is not revoked. It returns nil, nil when the
+// grace does not apply, and the caller then runs reuse detection.
+//
+// The child is stored hashed, so its raw value cannot be handed out again: the
+// caller keeps the child delivered by the first response.
+func (s *AuthService) refreshWithinGrace(ctx context.Context, rt *domain.RefreshToken) (*LoginResult, error) {
+	if s.cfg.RefreshReuseGrace <= 0 || rt.RotatedAt == nil || rt.IsRevoked() {
+		return nil, nil
+	}
+	age := time.Since(*rt.RotatedAt)
+	if age > s.cfg.RefreshReuseGrace {
+		return nil, nil
+	}
+
+	if !s.rotatedChildIsLive(ctx, rt) {
+		return nil, nil
+	}
+
+	revoked, err := s.isSessionFamilyRevoked(ctx, rt.FamilyID)
+	if err != nil {
+		return nil, err
+	}
+	if revoked {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	account, err := s.accountRepo.GetByID(ctx, rt.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil {
+		return nil, ErrAccountNotFound
+	}
+
+	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	// Re-check right before handing the token out: a logout or family
+	// revocation landing during the lookups above must not be outlived by more
+	// than the access token already in flight.
+	if !s.rotatedChildIsLive(ctx, rt) {
+		return nil, nil
+	}
+
+	slog.Info("refresh token replayed within grace window, access token only",
+		"family_id", rt.FamilyID,
+		"account_id", rt.AccountID,
+		"generation", rt.Generation,
+		"age_ms", age.Milliseconds(),
+	)
+
+	return &LoginResult{
+		AccessToken: accessToken,
+		ExpiresIn:   int64(s.jwtService.GetExpiry().Seconds()),
+	}, nil
+}
+
+// rotatedChildIsLive reports whether the direct child of a rotated token (same
+// family, next generation) exists and is still usable. A lookup error counts as
+// not live so the caller falls back to the strict reuse path.
+func (s *AuthService) rotatedChildIsLive(ctx context.Context, rt *domain.RefreshToken) bool {
+	child, err := s.refreshTokenRepo.GetByFamilyGeneration(ctx, rt.FamilyID, rt.Generation+1)
+	return err == nil && child != nil && child.IsValid()
 }
 
 // Logout invalidates a refresh token

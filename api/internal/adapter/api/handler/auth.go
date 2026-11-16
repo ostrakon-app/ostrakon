@@ -120,7 +120,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 
 // Refresh handles POST /api/v1/auth/refresh
 // @Summary      Rafraîchir le token d'accès
-// @Description  Échange un refresh token contre de nouveaux tokens
+// @Description  Échange un refresh token contre de nouveaux tokens. Un rejeu du refresh token précédent dans la fenêtre de grâce (refresh_reuse_grace) ne renvoie qu'un access token, sans refresh_token ni cookie
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -167,8 +167,12 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 		})
 	}
 
-	// Set new HttpOnly cookie with rotated refresh token
-	SetRefreshCookie(c, result.RefreshToken, h.refreshMaxAge, h.cookieCfg)
+	// Set new HttpOnly cookie with rotated refresh token. A replay inside the
+	// reuse grace window carries none: the cookie jar keeps the child issued by
+	// the first response.
+	if result.RefreshToken != "" {
+		SetRefreshCookie(c, result.RefreshToken, h.refreshMaxAge, h.cookieCfg)
+	}
 
 	return c.JSON(dto.LoginResponse{
 		AccessToken:  result.AccessToken,

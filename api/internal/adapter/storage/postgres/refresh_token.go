@@ -71,6 +71,38 @@ func (r *RefreshTokenRepository) GetByHash(ctx context.Context, hash string) (*d
 	return &token, nil
 }
 
+func (r *RefreshTokenRepository) GetByFamilyGeneration(ctx context.Context, familyID uuid.UUID, generation int) (*domain.RefreshToken, error) {
+	query := `
+		SELECT id, account_id, token_hash, family_id, generation,
+		       expires_at, created_at, revoked_at, rotated_at
+		FROM refresh_tokens
+		WHERE family_id = $1 AND generation = $2
+		ORDER BY created_at DESC
+		LIMIT 1
+	`
+
+	var token domain.RefreshToken
+	err := r.db.Pool.QueryRow(ctx, query, familyID, generation).Scan(
+		&token.ID,
+		&token.AccountID,
+		&token.TokenHash,
+		&token.FamilyID,
+		&token.Generation,
+		&token.ExpiresAt,
+		&token.CreatedAt,
+		&token.RevokedAt,
+		&token.RotatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get refresh token by family generation: %w", err)
+	}
+
+	return &token, nil
+}
+
 func (r *RefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 	query := `DELETE FROM refresh_tokens WHERE id = $1`
 

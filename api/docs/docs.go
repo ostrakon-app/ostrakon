@@ -386,7 +386,7 @@ const docTemplate = `{
         },
         "/auth/refresh": {
             "post": {
-                "description": "Échange un refresh token contre de nouveaux tokens",
+                "description": "Échange un refresh token contre de nouveaux tokens. Un rejeu du refresh token précédent dans la fenêtre de grâce (refresh_reuse_grace) ne renvoie qu'un access token, sans refresh_token ni cookie",
                 "consumes": [
                     "application/json"
                 ],

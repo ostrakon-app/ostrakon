@@ -511,3 +511,52 @@ func TestAuthHandler_Rotate(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
+
+func TestAuthHandler_RefreshReuseGrace(t *testing.T) {
+	t.Run("replay inside the grace window returns an access token and no cookie", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		cfg := testAuthConfig()
+		cfg.RefreshReuseGrace = 10 * time.Second
+		authService := service.NewAuthService(accountRepo, refreshTokenRepo, service.NewJWTService(cfg), cfg)
+		authHandler := handler.NewAuthHandler(authService).
+			WithCookieConfig(config.CookieConfig{Name: "bc_refresh"}, 3600)
+
+		app := fiber.New()
+		app.Post("/auth/register", authHandler.Register)
+		app.Post("/auth/login", authHandler.Login)
+		app.Post("/auth/refresh", authHandler.Refresh)
+
+		registerResp, err := app.Test(testutil.NewRequest(http.MethodPost, "/auth/register", nil))
+		require.NoError(t, err)
+		var registerResult dto.RegisterResponse
+		testutil.ParseJSONResponse(t, registerResp, &registerResult)
+		loginResp, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registerResult.OSP}))
+		require.NoError(t, err)
+		var loginResult dto.LoginResponse
+		testutil.ParseJSONResponse(t, loginResp, &loginResult)
+
+		// First refresh rotates and sets the child cookie.
+		first, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken}))
+		require.NoError(t, err)
+		testutil.AssertStatus(t, http.StatusOK, first)
+		assert.NotEmpty(t, first.Header.Get("Set-Cookie"))
+
+		// Replay of the old token 2s after rotation.
+		old, err := refreshTokenRepo.GetByHash(context.Background(), service.HashSHA256(loginResult.RefreshToken))
+		require.NoError(t, err)
+		rotatedAt := time.Now().Add(-2 * time.Second)
+		old.RotatedAt = &rotatedAt
+
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken}))
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		assert.Empty(t, resp.Header.Get("Set-Cookie"), "the cookie jar must keep the child from the first response")
+		var result dto.LoginResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.NotEmpty(t, result.AccessToken)
+		assert.Empty(t, result.RefreshToken)
+	})
+}

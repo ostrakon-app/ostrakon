@@ -19,7 +19,7 @@ type RegisterResponse struct {
 // LoginResponse represents the login response
 type LoginResponse struct {
 	AccessToken  string `json:"access_token" example:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."`
-	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
+	RefreshToken string `json:"refresh_token,omitempty" example:"a1b2c3d4e5f6g7h8i9j0..."`
 	ExpiresIn    int64  `json:"expires_in" example:"900"`
 }
 

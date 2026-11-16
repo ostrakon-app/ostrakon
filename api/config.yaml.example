@@ -36,6 +36,9 @@ auth:
   osp_pepper: "your-secret-osp-pepper-at-least-32-chars"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
+  # A replay of the just-rotated refresh token inside this window (concurrent tabs)
+  # gets an access token only, not a revocation. 0 disables the grace.
+  refresh_reuse_grace: 10s
   osp_length: 16
   argon_memory: 65536    # 64 * 1024
   argon_iterations: 3

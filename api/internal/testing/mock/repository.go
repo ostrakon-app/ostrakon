@@ -224,6 +224,20 @@ func (m *MockRefreshTokenRepository) GetByHash(ctx context.Context, hash string)
 	return nil, nil
 }
 
+func (m *MockRefreshTokenRepository) GetByFamilyGeneration(ctx context.Context, familyID uuid.UUID, generation int) (*domain.RefreshToken, error) {
+	if m.GetByHashErr != nil {
+		return nil, m.GetByHashErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, token := range m.tokens {
+		if token.FamilyID == familyID && token.Generation == generation {
+			return token, nil
+		}
+	}
+	return nil, nil
+}
+
 func (m *MockRefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
 	if m.DeleteByIDErr != nil {
 		return m.DeleteByIDErr

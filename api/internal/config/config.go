@@ -68,16 +68,20 @@ func (r RedisConfig) Addr() string {
 }
 
 type AuthConfig struct {
-	JWTSecret        string        `koanf:"jwt_secret"`
-	OSPPepper        string        `koanf:"osp_pepper"` // Server-side HMAC key for the OSP blind index. Secret, never stored in DB.
-	JWTExpiry        time.Duration `koanf:"jwt_expiry"`
-	RefreshExpiry    time.Duration `koanf:"refresh_expiry"`
-	OSPLength        int           `koanf:"osp_length"`
-	ArgonMemory      uint32        `koanf:"argon_memory"`
-	ArgonIterations  uint32        `koanf:"argon_iterations"`
-	ArgonParallelism uint8         `koanf:"argon_parallelism"`
-	ArgonSaltLength  uint32        `koanf:"argon_salt_length"`
-	ArgonKeyLength   uint32        `koanf:"argon_key_length"`
+	JWTSecret     string        `koanf:"jwt_secret"`
+	OSPPepper     string        `koanf:"osp_pepper"` // Server-side HMAC key for the OSP blind index. Secret, never stored in DB.
+	JWTExpiry     time.Duration `koanf:"jwt_expiry"`
+	RefreshExpiry time.Duration `koanf:"refresh_expiry"`
+	// RefreshReuseGrace is how long after rotation a replay of the old refresh
+	// token is treated as a concurrent refresh (new access token, no new
+	// refresh token) instead of theft. 0 disables the grace.
+	RefreshReuseGrace time.Duration `koanf:"refresh_reuse_grace"`
+	OSPLength         int           `koanf:"osp_length"`
+	ArgonMemory       uint32        `koanf:"argon_memory"`
+	ArgonIterations   uint32        `koanf:"argon_iterations"`
+	ArgonParallelism  uint8         `koanf:"argon_parallelism"`
+	ArgonSaltLength   uint32        `koanf:"argon_salt_length"`
+	ArgonKeyLength    uint32        `koanf:"argon_key_length"`
 }
 
 type BufferConfig struct {
@@ -147,16 +151,17 @@ func defaultConfig() *Config {
 			DB:       0,
 		},
 		Auth: AuthConfig{
-			JWTSecret:        "",
-			OSPPepper:        "",
-			JWTExpiry:        15 * time.Minute,
-			RefreshExpiry:    7 * 24 * time.Hour,
-			OSPLength:        16,
-			ArgonMemory:      64 * 1024,
-			ArgonIterations:  3,
-			ArgonParallelism: 2,
-			ArgonSaltLength:  16,
-			ArgonKeyLength:   32,
+			JWTSecret:         "",
+			OSPPepper:         "",
+			JWTExpiry:         15 * time.Minute,
+			RefreshExpiry:     7 * 24 * time.Hour,
+			RefreshReuseGrace: 10 * time.Second,
+			OSPLength:         16,
+			ArgonMemory:       64 * 1024,
+			ArgonIterations:   3,
+			ArgonParallelism:  2,
+			ArgonSaltLength:   16,
+			ArgonKeyLength:    32,
 		},
 		Buffer: BufferConfig{
 			Size:          10000,

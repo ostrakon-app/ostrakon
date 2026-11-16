@@ -1,0 +1,137 @@
+package service
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+// setupGraceService wires the auth service with session tracking and the
+// refresh reuse grace enabled.
+func setupGraceService() (*AuthService, *mock.MockRefreshTokenRepository, *mock.MockSessionRepository) {
+	accountRepo := mock.NewMockAccountRepository()
+	refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+	sessionRepo := mock.NewMockSessionRepository().WithRefreshTokens(refreshTokenRepo)
+
+	cfg := testAuthConfig()
+	cfg.RefreshReuseGrace = 10 * time.Second
+	svc := NewAuthService(accountRepo, refreshTokenRepo, NewJWTService(cfg), cfg)
+	svc.WithSessionService(NewSessionService(sessionRepo))
+	return svc, refreshTokenRepo, sessionRepo
+}
+
+// rotateOnce logs in and refreshes once, returning the original token, its
+// rotated row and the first refresh result (which carries the child).
+func rotateOnce(t *testing.T, svc *AuthService, repo *mock.MockRefreshTokenRepository) (string, *domain.RefreshToken, *LoginResult) {
+	t.Helper()
+	ctx := context.Background()
+	reg, err := svc.Register(ctx, domain.ClientInfo{})
+	require.NoError(t, err)
+	login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+	require.NoError(t, err)
+	first, err := svc.Refresh(ctx, login.RefreshToken)
+	require.NoError(t, err)
+	old, err := repo.GetByHash(ctx, HashSHA256(login.RefreshToken))
+	require.NoError(t, err)
+	require.NotNil(t, old)
+	require.True(t, old.IsRotated())
+	return login.RefreshToken, old, first
+}
+
+func rotatedAgo(rt *domain.RefreshToken, d time.Duration) {
+	at := time.Now().Add(-d)
+	rt.RotatedAt = &at
+}
+
+func TestAuthService_RefreshReuseGrace(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("replay inside the window returns an access token only", func(t *testing.T) {
+		svc, repo, _ := setupGraceService()
+		oldToken, old, first := rotateOnce(t, svc, repo)
+		rotatedAgo(old, 2*time.Second)
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		require.NoError(t, err)
+		assert.NotEmpty(t, result.AccessToken)
+		assert.Empty(t, result.RefreshToken, "the window never issues a refresh token")
+
+		// Family intact: the child delivered by the first refresh still works.
+		next, err := svc.Refresh(ctx, first.RefreshToken)
+		require.NoError(t, err)
+		assert.NotEmpty(t, next.RefreshToken)
+	})
+
+	t.Run("replay after the window revokes the family", func(t *testing.T) {
+		svc, repo, _ := setupGraceService()
+		oldToken, old, first := rotateOnce(t, svc, repo)
+		rotatedAgo(old, 11*time.Second)
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
+		_, err = svc.Refresh(ctx, first.RefreshToken)
+		assert.ErrorIs(t, err, ErrInvalidRefreshToken)
+	})
+
+	t.Run("replay inside the window with a rotated child revokes the family", func(t *testing.T) {
+		svc, repo, _ := setupGraceService()
+		oldToken, old, first := rotateOnce(t, svc, repo)
+		rotatedAgo(old, 2*time.Second)
+		// The child is itself used and rotated: the chain moved on.
+		_, err := svc.Refresh(ctx, first.RefreshToken)
+		require.NoError(t, err)
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
+	})
+
+	t.Run("replay inside the window with a revoked child revokes the family", func(t *testing.T) {
+		svc, repo, _ := setupGraceService()
+		oldToken, old, first := rotateOnce(t, svc, repo)
+		rotatedAgo(old, 2*time.Second)
+		child, err := repo.GetByHash(ctx, HashSHA256(first.RefreshToken))
+		require.NoError(t, err)
+		now := time.Now()
+		child.RevokedAt = &now
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
+	})
+
+	t.Run("replay inside the window with a revoked session is refused", func(t *testing.T) {
+		svc, repo, sessionRepo := setupGraceService()
+		oldToken, old, _ := rotateOnce(t, svc, repo)
+		rotatedAgo(old, 2*time.Second)
+		require.NoError(t, sessionRepo.RevokeByFamilyID(ctx, old.FamilyID))
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrInvalidRefreshToken)
+	})
+
+	t.Run("grace of zero disables the window", func(t *testing.T) {
+		svc, repo, _ := setupGraceService()
+		svc.cfg.RefreshReuseGrace = 0
+		oldToken, old, _ := rotateOnce(t, svc, repo)
+		rotatedAgo(old, time.Second)
+
+		result, err := svc.Refresh(ctx, oldToken)
+
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
+	})
+}
