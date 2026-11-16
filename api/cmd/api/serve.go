@@ -87,6 +87,19 @@ func runServe(cmd *cobra.Command, args []string) error {
 	defer db.Close()
 	slog.Info("database connected")
 
+	// Warn (never fail) when the applied schema is behind the latest embedded
+	// migration, so a stale dev/prod database is visible at startup.
+	if applied, _, err := db.MigrateStatus(); err != nil {
+		slog.Warn("failed to read current migration version", "error", err)
+	} else if latest, err := postgres.LatestMigrationVersion(); err != nil {
+		slog.Warn("failed to read latest embedded migration version", "error", err)
+	} else if postgres.MigrationLags(applied, latest) {
+		slog.Warn("database schema is behind the latest migration; run `make migrate-up-dev`",
+			"current_version", applied,
+			"expected_version", latest,
+		)
+	}
+
 	// Initialize Redis connection
 	redisClient, err := redisAdapter.New(ctx, cfg.Redis)
 	if err != nil {

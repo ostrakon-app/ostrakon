@@ -1,9 +1,11 @@
 .PHONY: build build-cli run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
+        migrate-up-dev migrate-down-dev migrate-status-dev \
         swagger help
 
 BINARY_NAME := becounted
 BINDIR      := ./bin
+COMPOSE_DEV := docker compose -f ../docker/docker-compose.yml -f ../docker/docker-compose.dev.yml
 
 .DEFAULT_GOAL := help
 
@@ -22,6 +24,9 @@ help: ## Show this help
 	@echo "  migrate-down     Rollback last migration"
 	@echo "  migrate-status   Show migration state"
 	@echo "  migrate-create   Create new migration"
+	@echo "  migrate-up-dev   Apply pending migrations on the dev DB (requires make dev)"
+	@echo "  migrate-down-dev Rollback last migration on the dev DB"
+	@echo "  migrate-status-dev Show migration state of the dev DB"
 	@echo ""
 	@echo "  swagger          Generate Swagger docs"
 
@@ -67,6 +72,15 @@ migrate-force: ## Force set migration version (usage: make migrate-force VERSION
 migrate-create: ## Create a new migration file
 	@read -p "Migration name: " name; \
 	go run github.com/golang-migrate/migrate/v4/cmd/migrate@latest create -ext sql -dir migrations -seq $$name
+
+migrate-up-dev: ## Apply pending migrations on the dev database (requires `make dev`)
+	@$(COMPOSE_DEV) exec -T api go run ./cmd/api migrate up
+
+migrate-down-dev: ## Rollback the last migration on the dev database (requires `make dev`)
+	@$(COMPOSE_DEV) exec -T api go run ./cmd/api migrate down
+
+migrate-status-dev: ## Show migration state of the dev database (requires `make dev`)
+	@$(COMPOSE_DEV) exec -T api go run ./cmd/api migrate status
 
 # ==============================================================================
 # Swagger Documentation
