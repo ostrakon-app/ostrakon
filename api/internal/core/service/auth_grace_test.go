@@ -45,9 +45,9 @@ func rotateOnce(t *testing.T, svc *AuthService, repo *mock.MockRefreshTokenRepos
 	return login.RefreshToken, old, first
 }
 
-func rotatedAgo(rt *domain.RefreshToken, d time.Duration) {
+func rotatedAgo(repo *mock.MockRefreshTokenRepository, rt *domain.RefreshToken, d time.Duration) {
 	at := time.Now().Add(-d)
-	rt.RotatedAt = &at
+	repo.Mutate(rt.ID, func(t *domain.RefreshToken) { t.RotatedAt = &at })
 }
 
 func TestAuthService_RefreshReuseGrace(t *testing.T) {
@@ -56,7 +56,7 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 	t.Run("replay inside the window returns an access token only", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -73,7 +73,7 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 	t.Run("replay after the window revokes the family", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 11*time.Second)
+		rotatedAgo(repo, old, 11*time.Second)
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -86,7 +86,7 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 	t.Run("replay inside the window with a rotated child revokes the family", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		// The child is itself used and rotated: the chain moved on.
 		_, err := svc.Refresh(ctx, first.RefreshToken)
 		require.NoError(t, err)
@@ -100,11 +100,11 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 	t.Run("replay inside the window with a revoked child revokes the family", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		child, err := repo.GetByHash(ctx, HashSHA256(first.RefreshToken))
 		require.NoError(t, err)
 		now := time.Now()
-		child.RevokedAt = &now
+		repo.Mutate(child.ID, func(t *domain.RefreshToken) { t.RevokedAt = &now })
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -115,7 +115,7 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 	t.Run("replay inside the window with a revoked session is refused", func(t *testing.T) {
 		svc, repo, sessionRepo := setupGraceService()
 		oldToken, old, _ := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		require.NoError(t, sessionRepo.RevokeByFamilyID(ctx, old.FamilyID))
 
 		result, err := svc.Refresh(ctx, oldToken)
@@ -128,7 +128,7 @@ func TestAuthService_RefreshReuseGrace(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		svc.cfg.RefreshReuseGrace = 0
 		oldToken, old, _ := rotateOnce(t, svc, repo)
-		rotatedAgo(old, time.Second)
+		rotatedAgo(repo, old, time.Second)
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -143,7 +143,7 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 	t.Run("replay at 9s is still inside the window", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, _ := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 9*time.Second)
+		rotatedAgo(repo, old, 9*time.Second)
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -154,7 +154,7 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 	t.Run("a future RotatedAt (clock skew) is not a grace", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, _ := rotateOnce(t, svc, repo)
-		rotatedAgo(old, -time.Hour)
+		rotatedAgo(repo, old, -time.Hour)
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -165,10 +165,10 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 	t.Run("replay inside the window with an expired child revokes the family", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		child, err := repo.GetByHash(ctx, HashSHA256(first.RefreshToken))
 		require.NoError(t, err)
-		child.ExpiresAt = time.Now().Add(-time.Minute)
+		repo.Mutate(child.ID, func(t *domain.RefreshToken) { t.ExpiresAt = time.Now().Add(-time.Minute) })
 
 		result, err := svc.Refresh(ctx, oldToken)
 
@@ -179,7 +179,7 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 	t.Run("a token two generations back is reuse and revokes the family", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, first := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		// child -> grandchild: the replayed token is now N-2.
 		second, err := svc.Refresh(ctx, first.RefreshToken)
 		require.NoError(t, err)
@@ -195,7 +195,7 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 	t.Run("a child lookup error falls back to reuse detection", func(t *testing.T) {
 		svc, repo, _ := setupGraceService()
 		oldToken, old, _ := rotateOnce(t, svc, repo)
-		rotatedAgo(old, 2*time.Second)
+		rotatedAgo(repo, old, 2*time.Second)
 		repo.GetByFamilyGenerationErr = assert.AnError
 
 		result, err := svc.Refresh(ctx, oldToken)

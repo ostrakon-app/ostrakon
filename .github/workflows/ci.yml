@@ -60,8 +60,9 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
-      - name: Run unit tests
-        run: make -C api test
+      - name: Run unit tests (race detector)
+        working-directory: api
+        run: go test -race ./...
 
   # ------------------------------------------------------------------
   # API integration tests (testcontainers needs a Docker daemon)

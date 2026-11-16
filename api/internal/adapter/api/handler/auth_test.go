@@ -546,7 +546,7 @@ func TestAuthHandler_RefreshReuseGrace(t *testing.T) {
 		old, err := refreshTokenRepo.GetByHash(context.Background(), service.HashSHA256(loginResult.RefreshToken))
 		require.NoError(t, err)
 		rotatedAt := time.Now().Add(-2 * time.Second)
-		old.RotatedAt = &rotatedAt
+		refreshTokenRepo.Mutate(old.ID, func(t *domain.RefreshToken) { t.RotatedAt = &rotatedAt })
 
 		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken}))
 		require.NoError(t, err)

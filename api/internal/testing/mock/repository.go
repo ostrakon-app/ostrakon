@@ -195,6 +195,24 @@ type MockRefreshTokenRepository struct {
 	DeleteOldRotatedErr      error
 }
 
+// cloneRefreshToken deep-copies the pointer fields so callers never share memory
+// with the mock's stored values.
+func cloneRefreshToken(t *domain.RefreshToken) *domain.RefreshToken {
+	if t == nil {
+		return nil
+	}
+	c := *t
+	if t.RotatedAt != nil {
+		v := *t.RotatedAt
+		c.RotatedAt = &v
+	}
+	if t.RevokedAt != nil {
+		v := *t.RevokedAt
+		c.RevokedAt = &v
+	}
+	return &c
+}
+
 func NewMockRefreshTokenRepository() *MockRefreshTokenRepository {
 	return &MockRefreshTokenRepository{
 		tokens: make(map[uuid.UUID]*domain.RefreshToken),
@@ -208,8 +226,9 @@ func (m *MockRefreshTokenRepository) Create(ctx context.Context, token *domain.R
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.tokens[token.ID] = token
-	m.byHash[token.TokenHash] = token
+	stored := cloneRefreshToken(token)
+	m.tokens[stored.ID] = stored
+	m.byHash[stored.TokenHash] = stored
 	return nil
 }
 
@@ -220,7 +239,7 @@ func (m *MockRefreshTokenRepository) GetByHash(ctx context.Context, hash string)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if token, ok := m.byHash[hash]; ok {
-		return token, nil
+		return cloneRefreshToken(token), nil
 	}
 	return nil, nil
 }
@@ -240,7 +259,7 @@ func (m *MockRefreshTokenRepository) GetByFamilyGeneration(ctx context.Context, 
 			newest = token
 		}
 	}
-	return newest, nil
+	return cloneRefreshToken(newest), nil
 }
 
 func (m *MockRefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
@@ -302,10 +321,15 @@ func (m *MockRefreshTokenRepository) Rotate(ctx context.Context, id uuid.UUID, c
 	if !ok || token.RotatedAt != nil || token.RevokedAt != nil {
 		return false, nil
 	}
+	// Replace rather than mutate: readers hold copies, never the stored pointer.
 	now := time.Now()
-	token.RotatedAt = &now
-	m.tokens[child.ID] = child
-	m.byHash[child.TokenHash] = child
+	rotated := cloneRefreshToken(token)
+	rotated.RotatedAt = &now
+	m.tokens[id] = rotated
+	m.byHash[rotated.TokenHash] = rotated
+	storedChild := cloneRefreshToken(child)
+	m.tokens[storedChild.ID] = storedChild
+	m.byHash[storedChild.TokenHash] = storedChild
 	return true, nil
 }
 
@@ -316,9 +340,12 @@ func (m *MockRefreshTokenRepository) RevokeFamily(ctx context.Context, familyID 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
-	for _, token := range m.tokens {
+	for id, token := range m.tokens {
 		if token.FamilyID == familyID {
-			token.RevokedAt = &now
+			revoked := cloneRefreshToken(token)
+			revoked.RevokedAt = &now
+			m.tokens[id] = revoked
+			m.byHash[revoked.TokenHash] = revoked
 		}
 	}
 	return nil
@@ -339,6 +366,24 @@ func (m *MockRefreshTokenRepository) DeleteOldRotated(ctx context.Context) (int6
 		}
 	}
 	return count, nil
+}
+
+// Mutate applies fn to a copy of the stored token under the lock and swaps it in,
+// so tests can age or revoke a row without racing readers. It reports whether
+// the token exists.
+func (m *MockRefreshTokenRepository) Mutate(id uuid.UUID, fn func(*domain.RefreshToken)) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	token, ok := m.tokens[id]
+	if !ok {
+		return false
+	}
+	delete(m.byHash, token.TokenHash)
+	updated := cloneRefreshToken(token)
+	fn(updated)
+	m.tokens[id] = updated
+	m.byHash[updated.TokenHash] = updated
+	return true
 }
 
 func (m *MockRefreshTokenRepository) Reset() {
