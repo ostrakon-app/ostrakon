@@ -33,6 +33,7 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
   const [to, setTo] = useState(() =>
     customRange ? formatDateForInput(customRange.to) : formatDateForInput(new Date()),
   );
+  const [pickingCustom, setPickingCustom] = useState(false);
   const [pickerEpoch, setPickerEpoch] = useState(0);
 
   // Re-seed the inputs when the applied custom range changes externally.
@@ -43,6 +44,13 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
       setFrom(formatDateForInput(customRange.from));
       setTo(formatDateForInput(customRange.to));
     }
+  }
+
+  // Drop the draft as soon as a preset is selected again.
+  const [previousValue, setPreviousValue] = useState(value);
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    if (value !== 'custom') setPickingCustom(false);
   }
 
   const rangeOptions: SelectOptionGroup[] = [
@@ -67,6 +75,8 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
     ? `${formatDay(customRange.from)} - ${formatDay(customRange.to)}`
     : t('chartControls.custom');
 
+  const showPicker = value === 'custom' || pickingCustom;
+
   const handleApply = () => {
     if (!from || !to) return;
     const fromDate = parseDateFromInput(from);
@@ -74,12 +84,14 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
     toDate.setHours(23, 59, 59, 999);
     if (fromDate <= toDate) {
       onCustomRangeChange?.({ from: fromDate, to: toDate });
+      onChange('custom');
+      setPickingCustom(false);
       setPickerEpoch((epoch) => epoch + 1);
     }
   };
 
   const footer = onCustomRangeChange ? (
-    value === 'custom' ? (
+    showPicker ? (
       <div className="space-y-2 p-3">
         <label className="flex flex-col gap-1">
           <span className="text-text-muted text-xs">{t('chartControls.customFrom')}</span>
@@ -111,7 +123,7 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
     ) : (
       <button
         type="button"
-        onClick={() => onChange('custom')}
+        onClick={() => setPickingCustom(true)}
         className="text-text-secondary hover:bg-surface-hover hover:text-text-primary flex w-full items-center gap-2 px-3 py-2 text-sm"
       >
         <CalendarRange className="size-4" />
@@ -124,7 +136,7 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
     <Select
       key={pickerEpoch}
       value={value === 'custom' ? '' : value}
-      onChange={onChange}
+      onChange={(selected) => onChange(selected as TimeRange)}
       options={rangeOptions}
       aria-label={t('chartControls.range')}
       size="sm"

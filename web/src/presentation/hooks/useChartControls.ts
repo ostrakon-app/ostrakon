@@ -40,7 +40,12 @@ export interface UseChartControlsOptions {
 export function useChartControls(options: UseChartControlsOptions = {}) {
   const { defaults } = options;
 
-  const [timeRange, setTimeRangeState] = useState<TimeRange>(defaults?.timeRange ?? DEFAULT_RANGE);
+  // A custom range default only makes sense on the custom window, so fall back
+  // to it when no explicit time range is given.
+  const initialTimeRange: TimeRange =
+    defaults?.timeRange ?? (defaults?.customRange ? 'custom' : DEFAULT_RANGE);
+
+  const [timeRange, setTimeRangeState] = useState<TimeRange>(initialTimeRange);
   const [customRange, setCustomRangeState] = useState<CustomDateRange | null>(
     defaults?.customRange ?? null,
   );

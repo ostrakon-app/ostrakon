@@ -74,7 +74,7 @@ describe('ChartControls', () => {
     expect(window.umami!.track).toHaveBeenCalledWith('chart-type-change', { type: 'area' });
   });
 
-  it('opens the custom range picker from the range footer', () => {
+  it('opens the custom range picker without committing custom', () => {
     renderControls();
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
@@ -83,10 +83,11 @@ describe('ChartControls', () => {
     expect(screen.getByLabelText('From')).toBeInTheDocument();
     expect(screen.getByLabelText('To')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
-    expect(window.umami!.track).toHaveBeenCalledWith('time-range-change', { range: 'custom' });
+    expect(screen.getByRole('combobox', { name: 'Time range' })).toHaveTextContent('24h');
+    expect(window.umami!.track).not.toHaveBeenCalledWith('time-range-change', { range: 'custom' });
   });
 
-  it('applies a custom range and closes the picker', () => {
+  it('applies a custom range, tracks it and closes the picker', () => {
     renderControls();
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
@@ -97,6 +98,7 @@ describe('ChartControls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    expect(window.umami!.track).toHaveBeenCalledWith('time-range-change', { range: 'custom' });
     expect(screen.getByRole('combobox', { name: 'Time range' })).not.toHaveTextContent('Custom');
   });
 });

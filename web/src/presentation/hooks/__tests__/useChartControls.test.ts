@@ -14,6 +14,22 @@ describe('useChartControls', () => {
     expect(result.current.chartType).toBe('line');
   });
 
+  it('derives a custom time range when only a custom range default is given', () => {
+    const { result } = renderHook(() =>
+      useChartControls({
+        defaults: {
+          customRange: {
+            from: day('2026-01-01T00:00:00.000Z'),
+            to: day('2026-01-03T00:00:00.000Z'),
+          },
+        },
+      }),
+    );
+
+    expect(result.current.timeRange).toBe('custom');
+    expect(result.current.queryParams.to).toBe('2026-01-03T00:00:00.000Z');
+  });
+
   it('keeps the interval when it stays allowed after a range change', () => {
     const { result } = renderHook(() =>
       useChartControls({ defaults: { timeRange: '24h', interval: '1d' } }),
