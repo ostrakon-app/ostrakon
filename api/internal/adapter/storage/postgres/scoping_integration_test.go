@@ -154,7 +154,7 @@ func TestGroupRepository_AccountScoping(t *testing.T) {
 
 	groupA := newIntegrationGroup(t, groupRepo, accountA.ID, "a-group")
 	groupB := newIntegrationGroup(t, groupRepo, accountB.ID, "b-group")
-	require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenant.ID, accountB.ID, "tenant-group", "#6366F1", "folder")))
+	require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenant.ID, "tenant-group", "#6366F1", "folder")))
 
 	t.Run("list returns only the account's own groups", func(t *testing.T) {
 		got, err := groupRepo.GetByOwner(ctx, string(domain.OwnerTypeAccount), accountA.ID)
@@ -190,9 +190,9 @@ func TestGroupRepository_OwnerScoping(t *testing.T) {
 	require.NoError(t, tenantRepo.Create(ctx, tenantB))
 
 	newIntegrationGroup(t, groupRepo, accountA.ID, "a-personal")
-	tenantGroupA := domain.NewTenantGroup(tenantA.ID, accountA.ID, "a-tenant", "#6366F1", "folder")
+	tenantGroupA := domain.NewTenantGroup(tenantA.ID, "a-tenant", "#6366F1", "folder")
 	require.NoError(t, groupRepo.Create(ctx, tenantGroupA))
-	require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB.ID, accountB.ID, "b-tenant", "#6366F1", "folder")))
+	require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB.ID, "b-tenant", "#6366F1", "folder")))
 
 	t.Run("tenant owner returns only that tenant's groups", func(t *testing.T) {
 		got, err := groupRepo.GetByOwner(ctx, string(domain.OwnerTypeTenant), tenantA.ID)

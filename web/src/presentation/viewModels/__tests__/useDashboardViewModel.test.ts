@@ -269,6 +269,38 @@ describe('useDashboardViewModel live stream', () => {
     expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00Z');
   });
 
+  it('compares RFC3339Nano timestamps in epoch, not as strings', () => {
+    const { result } = renderHook(() => useDashboardViewModel());
+
+    const options = mocks.useSSEAllEvents.mock.calls.at(-1)?.[0] as {
+      onBatchEvent?: (event: TriggerBatchEvent) => void;
+    };
+
+    // `.900Z` is 900ms after the whole-second instant, but the bare "...00Z"
+    // sorts *after* "...00.900Z" lexicographically ('Z' > '.'). The newer
+    // instant must win, otherwise the table label jumps backwards.
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-frac',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:31:00.900Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+    act(() =>
+      options.onBatchEvent?.({
+        id: 'batch-whole',
+        triggerId: 't1',
+        eventCount: 1,
+        eventTime: '2026-11-15T13:31:00Z',
+        source: { type: 'authenticated', accountId: 'account-1', authType: 'jwt' },
+      }),
+    );
+
+    expect(result.current.groupRows[0].triggers[0].lastEventAt).toBe('2026-11-15T13:31:00.900Z');
+  });
+
   it('keeps one feed entry per batch of a mixed flush', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 

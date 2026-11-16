@@ -31,7 +31,7 @@ func NewGroup(accountID uuid.UUID, name, color, icon string) *Group {
 	}
 }
 
-func NewTenantGroup(tenantID uuid.UUID, createdBy uuid.UUID, name, color, icon string) *Group {
+func NewTenantGroup(tenantID uuid.UUID, name, color, icon string) *Group {
 	now := time.Now()
 	return &Group{
 		ID:        uuid.New(),

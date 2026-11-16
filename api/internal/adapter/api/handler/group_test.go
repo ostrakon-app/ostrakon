@@ -32,7 +32,7 @@ func TestGroupHandler_ListOwnerFilter(t *testing.T) {
 		account := factory.ValidAccount()
 		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
 		require.NoError(t, groupRepo.Create(context.Background(), group))
-		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(uuid.New(), account.ID, "tenant", "#00ff00", "folder")))
+		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(uuid.New(), "tenant", "#00ff00", "folder")))
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)
@@ -62,7 +62,7 @@ func TestGroupHandler_ListOwnerFilter(t *testing.T) {
 		account := factory.ValidAccount()
 		group := domain.NewGroup(account.ID, "prod", "#ff0000", "server")
 		require.NoError(t, groupRepo.Create(context.Background(), group))
-		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(uuid.New(), account.ID, "tenant", "#00ff00", "folder")))
+		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(uuid.New(), "tenant", "#00ff00", "folder")))
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)
@@ -94,7 +94,7 @@ func TestGroupHandler_ListOwnerFilter(t *testing.T) {
 		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
 
 		require.NoError(t, groupRepo.Create(context.Background(), domain.NewGroup(account.ID, "prod", "#ff0000", "server")))
-		tenantGroup := domain.NewTenantGroup(tenantID, account.ID, "tenant", "#00ff00", "folder")
+		tenantGroup := domain.NewTenantGroup(tenantID, "tenant", "#00ff00", "folder")
 		require.NoError(t, groupRepo.Create(context.Background(), tenantGroup))
 
 		testApp := testutil.NewTestApp()
@@ -170,7 +170,7 @@ func TestGroupHandler_ListOwnerFilter_APIScope(t *testing.T) {
 
 		tenantID := uuid.New()
 		require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
-		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(tenantID, account.ID, "tenant", "#00ff00", "folder")))
+		require.NoError(t, groupRepo.Create(context.Background(), domain.NewTenantGroup(tenantID, "tenant", "#00ff00", "folder")))
 
 		return groupHandler, account, tenantID
 	}

@@ -208,4 +208,45 @@ describe('useCreatePublicEvent', () => {
     await waitFor(() => expect(publicTriggerRepository.getById).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(publicTriggerRepository.getStats).toHaveBeenCalledTimes(2));
   });
+
+  it('invalidates the list so the optimistic increment converges with the SSE batch_event', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const list: PublicTriggerListResponse = {
+      triggers: [
+        {
+          id: 'trigger-1',
+          name: 'Global Clicker',
+          color: null,
+          tags: [],
+          owner: 'BeCounted',
+          ownerType: 'system',
+          allowPublicEvents: true,
+          eventMode: 'both',
+          maxBatchSize: null,
+          totalEvents: 22,
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    };
+    vi.mocked(publicTriggerRepository.getAll).mockResolvedValue(list);
+
+    // Activate the list query so the settle invalidation refetches it.
+    renderHook(() => usePublicTriggers({ skipStats: true }), { wrapper });
+    await waitFor(() => expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(1));
+
+    const { result } = renderHook(() => useCreatePublicEvent(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ triggerId: 'trigger-1' });
+    });
+
+    // The optimistic increment races with the SSE batch_event; the settle
+    // invalidation refetches the authoritative list so the over-count converges.
+    await waitFor(() => expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(2));
+  });
 });

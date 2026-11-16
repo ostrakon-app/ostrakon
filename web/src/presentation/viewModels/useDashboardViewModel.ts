@@ -92,9 +92,12 @@ export function useDashboardViewModel() {
     // Only advance the "last seen" timestamp when the event is newer: a batch
     // can arrive after a fresher one (e.g. the own/public split of a mixed
     // flush), and an older event must not drag the table label backwards.
+    // Compare in epoch: lexicographic ordering of RFC3339Nano strings is wrong
+    // when the fractional-second precision differs ("...00Z" sorts after
+    // "...00.900Z" because 'Z' > '.'), even though it is the older instant.
     setLastSeenByTrigger((prev) => {
       const current = prev[event.triggerId];
-      if (current !== undefined && current >= event.eventTime) return prev;
+      if (current !== undefined && Date.parse(current) >= Date.parse(event.eventTime)) return prev;
       return { ...prev, [event.triggerId]: event.eventTime };
     });
   }, []);

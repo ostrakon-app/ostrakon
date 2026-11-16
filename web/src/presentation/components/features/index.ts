@@ -1,6 +1,5 @@
 export { TriggerCard } from './TriggerCard';
 export { GroupCard } from './GroupCard';
-export { TriggerGroupSelector } from './TriggerGroupSelector';
 export { Sparkline } from './Sparkline';
 export { StatsCard } from './StatsCard';
 export { EventRow } from './EventRow';

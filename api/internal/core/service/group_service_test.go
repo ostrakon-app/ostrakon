@@ -31,7 +31,7 @@ func TestGroupService_ListByOwner(t *testing.T) {
 
 		personal := domain.NewGroup(accountID, "personal", "#ff0000", "server")
 		require.NoError(t, groupRepo.Create(ctx, personal))
-		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, accountID, "tenant", "#00ff00", "folder")))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, "tenant", "#00ff00", "folder")))
 
 		got, err := svc.ListByOwner(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeAccount, OwnerID: accountID})
 		require.NoError(t, err)
@@ -53,9 +53,9 @@ func TestGroupService_ListByOwner(t *testing.T) {
 		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantA, accountID, domain.TenantRoleMember)))
 
 		require.NoError(t, groupRepo.Create(ctx, domain.NewGroup(accountID, "personal", "#ff0000", "server")))
-		tenantAGroup := domain.NewTenantGroup(tenantA, accountID, "tenant-a", "#00ff00", "folder")
+		tenantAGroup := domain.NewTenantGroup(tenantA, "tenant-a", "#00ff00", "folder")
 		require.NoError(t, groupRepo.Create(ctx, tenantAGroup))
-		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB, accountID, "tenant-b", "#0000ff", "folder")))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantB, "tenant-b", "#0000ff", "folder")))
 
 		got, err := svc.ListByOwner(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantA})
 		require.NoError(t, err)
@@ -137,7 +137,7 @@ func TestGroupService_Create(t *testing.T) {
 		accountID := uuid.New()
 		tenantID := uuid.New()
 		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, domain.TenantRoleMember)))
-		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, accountID, "taken", "#00ff00", "folder")))
+		require.NoError(t, groupRepo.Create(ctx, domain.NewTenantGroup(tenantID, "taken", "#00ff00", "folder")))
 
 		group, err := svc.Create(ctx, accountID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "taken", "#00ff00", "folder")
 		assert.Nil(t, group)
@@ -157,7 +157,7 @@ func TestGroupService_GetTriggersForOwner(t *testing.T) {
 		accountID := uuid.New()
 		tenantID := uuid.New()
 
-		group := domain.NewTenantGroup(tenantID, accountID, "tenant-group", "#00ff00", "folder")
+		group := domain.NewTenantGroup(tenantID, "tenant-group", "#00ff00", "folder")
 		require.NoError(t, groupRepo.Create(ctx, group))
 
 		trigger := factory.TenantTrigger(tenantID, accountID)
@@ -179,7 +179,7 @@ func TestGroupService_GetTriggersForOwner(t *testing.T) {
 		accountID := uuid.New()
 		tenantID := uuid.New()
 
-		group := domain.NewTenantGroup(tenantID, accountID, "tenant-group", "#00ff00", "folder")
+		group := domain.NewTenantGroup(tenantID, "tenant-group", "#00ff00", "folder")
 		require.NoError(t, groupRepo.Create(ctx, group))
 
 		got, err := svc.GetTriggersForOwner(ctx, group.ID, domain.OwnerTypeAccount, accountID)

@@ -73,7 +73,7 @@ func (s *GroupService) Create(ctx context.Context, accountID uuid.UUID, owner *O
 
 	var group *domain.Group
 	if ownerType == domain.OwnerTypeTenant {
-		group = domain.NewTenantGroup(ownerID, accountID, name, color, icon)
+		group = domain.NewTenantGroup(ownerID, name, color, icon)
 	} else {
 		group = domain.NewGroup(accountID, name, color, icon)
 	}
