@@ -2148,6 +2148,80 @@ const docTemplate = `{
                 }
             }
         },
+        "/public/stats": {
+            "get": {
+                "description": "Retourne les buckets de stats des triggers publics parmi trigger_ids (50 max), sans authentification. Tout autre id (trigger privé ou inexistant) est renvoyé dans skipped_trigger_ids sans qu'on puisse les distinguer. Mêmes buckets que GET /public/triggers/{id}/stats; fenêtre bornée à 30 jours; un filter sur une clé réservée _ est refusé (400).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Statistiques publiques d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Intervalle (défaut: 1m)",
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Buckets par trigger public",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/public/trigger/{slug}": {
             "get": {
                 "description": "Returns details of a public trigger by its slug",
@@ -2841,6 +2915,130 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Trigger non trouvé ou non public",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne les buckets de stats de plusieurs triggers en un appel (sparklines de listes). by=trigger est obligatoire (sans lui: 400). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Les buckets sont ceux de GET /triggers/{id}/stats (mêmes intervalles, même alignement, seuls les buckets non vides, 10000 max par trigger); un trigger lisible sans événement a buckets=[]. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Plus de 200000 buckets au total: 400. Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, refusent un filter sur une clé _ (400) pour tout l'appel.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Statistiques d'un ensemble de triggers, par trigger",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Regroupement: trigger",
+                        "name": "by",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d",
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Buckets par trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -6550,6 +6748,33 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ScopedStatsResponse": {
+            "type": "object",
+            "properties": {
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "triggers": {
+                    "description": "Triggers is keyed by trigger ID. A readable trigger without events has empty buckets.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/dto.TriggerBucketsResponse"
+                    }
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
         "dto.SessionResponse": {
             "type": "object",
             "properties": {
@@ -6830,6 +7055,18 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.TriggerBucketsResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "description": "Buckets holds only the time buckets that contain events, in time order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BucketResponse"
+                    }
                 }
             }
         },

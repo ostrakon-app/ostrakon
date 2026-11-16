@@ -112,6 +112,14 @@ http://localhost:3000/api/v1
   - Cap, applied after the access filter: 10000 triggers for `scope=all`, 500 for `owner` and `group_id`. Beyond it the response sets `truncated: true` (never a `400`) and covers the oldest triggers by `(created_at, id)`: the set is the same from one call to the next, so pagination stays valid. Triggers created later sort last and are the ones left out.
   - At most 4 concurrent listings per account and instance (`429`), each bounded to 10 s (`503`). Shares the `stats` rate limit.
   - Query shape: up to 16 triggers use one index probe per trigger merged globally; more use `trigger_id = ANY` (see `docs/features/events-id-cursor.md`).
+- `GET /api/v1/stats` — Time buckets of the triggers of a scope, one entry per trigger (JWT or API key, no route-level scope: `stats` is checked per trigger). Built for list sparklines.
+  - Scope: exactly one of `owner`, `scope=all`, `group_id`, `trigger_ids` (50 max), with the same resolver, `404`/`400`/`401` rules, `skipped_trigger_ids`, `truncated` (10000 for `scope=all`, 500 otherwise, after access filtering, oldest triggers kept) and API key rules (`trigger:stats` per trigger, `tenant:read:<id>` for an organization's triggers) as `GET /events`.
+  - `by=trigger` is required: without it `400` (no global aggregate here, `GET /groups/:id/stats` stays for a group total).
+  - Query: `interval` (default `1m`, same values as the per-trigger endpoint, else `400`), `from` (default `now-1h`), `to`, `filter` (same JSON as `/triggers/:id/stats`).
+  - Response: `{"triggers": {"<id>": {"buckets": [{"time", "count"}]}}, "skipped_trigger_ids": [], "truncated": false}`. Buckets are exactly those of `GET /triggers/:id/stats` for the same `interval`/`from`/`to`/`filter`: `time_bucket` alignment, bounds inclusive, only the buckets that hold events, at most 10000 per trigger (the first ones). A readable trigger without events has `buckets: []`; a skipped trigger has no entry and is listed in `skipped_trigger_ids`.
+  - Window clamped to the last 30 days (a wider `from` is brought back to `to - 30 days`; the per-trigger endpoint has no clamp). More than 200000 buckets over all the triggers: `400` (widen the `interval` or narrow the window).
+  - A `filter` on a `_`-prefixed key is refused (`400`) for the whole call as soon as the scope holds a public trigger of someone else read through its visibility alone (same rule as `GET /events`).
+  - One grouped SQL pass (`GROUP BY trigger_id, bucket` on `trigger_id = ANY`), a constant number of statements whatever the size of the scope (resolution included). At most 4 concurrent calls per account and instance (`429`), each bounded to 10 s (`503`). Shares the `stats` rate limit.
 - `GET /api/v1/events/stream` — Stream all events
 - `GET /api/v1/events/stream/:id` — Stream events for specific trigger
 
@@ -119,6 +127,10 @@ http://localhost:3000/api/v1
 - `GET /api/v1/public/triggers` — List public triggers
 - `GET /api/v1/public/triggers/:id` — Get public trigger
 - `GET /api/v1/public/triggers/:id/stats` — Get public trigger stats
+- `GET /api/v1/public/stats` — Time buckets of several public triggers, by trigger (list sparklines of a public page)
+  - Query: `trigger_ids` (required, 50 max), `interval`, `from`, `to`, `filter` (defaults and values as `GET /api/v1/stats`; `_`-prefixed filter keys are refused with `400`, even when no id is public). `by` is not needed (always by trigger); `owner`, `scope`, `group_id` are `400`.
+  - Only triggers with `visibility=public` are read. Every other id, private or nonexistent, is listed in `skipped_trigger_ids` and nothing tells the two apart. Same response shape and window clamp as `GET /api/v1/stats`; `truncated` is always `false`.
+  - One grouped SQL pass, two statements per call whatever the number of ids, bounded to 10 s (`503`). Shares the public `stats` rate limit (per IP).
 - `GET /api/v1/public/triggers/:id/events` — List public trigger events
 - `GET /api/v1/public/triggers/:id/metadata` — Get public trigger metadata schema
 - `POST /api/v1/public/triggers/:id/events` — Track event on public trigger

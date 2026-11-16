@@ -35,6 +35,7 @@ type Router struct {
 	apiKeyHandler       *handler.APIKeyHandler
 	triggerHandler      *handler.TriggerHandler
 	eventHandler        *handler.EventHandler
+	scopedStatsHandler  *handler.ScopedStatsHandler
 	sharingHandler      *handler.SharingHandler
 	tenantHandler       *handler.TenantHandler
 	sseHandler          *handler.SSEHandler
@@ -60,6 +61,7 @@ type RouterConfig struct {
 	APIKeyHandler       *handler.APIKeyHandler
 	TriggerHandler      *handler.TriggerHandler
 	EventHandler        *handler.EventHandler
+	ScopedStatsHandler  *handler.ScopedStatsHandler
 	SharingHandler      *handler.SharingHandler
 	TenantHandler       *handler.TenantHandler
 	SSEHandler          *handler.SSEHandler
@@ -110,6 +112,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		apiKeyHandler:       cfg.APIKeyHandler,
 		triggerHandler:      cfg.TriggerHandler,
 		eventHandler:        cfg.EventHandler,
+		scopedStatsHandler:  cfg.ScopedStatsHandler,
 		sharingHandler:      cfg.SharingHandler,
 		tenantHandler:       cfg.TenantHandler,
 		sseHandler:          cfg.SSEHandler,
@@ -276,6 +279,9 @@ func (r *Router) setupRoutes() {
 	// on the stream being enabled.
 	v1.Get("/events", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.eventHandler.ListEvents)
 
+	// Stats of a scope of triggers, by trigger: same scope rules as GET /events.
+	v1.Get("/stats", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedStatsHandler.GetScopedStats)
+
 	// SSE routes (JWT or API Key auth with scopes)
 	if r.sseHandler != nil {
 		events := v1.Group("/events", r.authMiddleware.Required())
@@ -369,6 +375,7 @@ func (r *Router) setupRoutes() {
 	// Public triggers listing and access
 	public.Get("/triggers", plm, r.triggerHandler.ListPublic)
 	public.Get("/triggers/:id", plm, r.triggerHandler.GetPublic)
+	public.Get("/stats", plmStats, r.scopedStatsHandler.GetPublicScopedStats)
 	public.Get("/triggers/:id/stats", plmStats, r.eventHandler.GetStatsPublic)
 	public.Get("/triggers/:id/events", plmStats, r.eventHandler.GetEventsPublic)
 	public.Get("/triggers/:id/metadata", plmStats, r.eventHandler.GetMetadataSchemaPublic)

@@ -533,29 +533,7 @@ func (r *EventRepository) CountByAccountIDInPeriod(ctx context.Context, accountI
 
 // parseInterval converts interval string to PostgreSQL interval
 func parseInterval(s string) (string, error) {
-	if s == "" {
-		return "1 hour", nil
-	}
-
-	// Map common intervals
-	intervals := map[string]string{
-		"1m":  "1 minute",
-		"5m":  "5 minutes",
-		"15m": "15 minutes",
-		"30m": "30 minutes",
-		"1h":  "1 hour",
-		"6h":  "6 hours",
-		"12h": "12 hours",
-		"1d":  "1 day",
-		"7d":  "7 days",
-		"30d": "30 days",
-	}
-
-	if interval, ok := intervals[s]; ok {
-		return interval, nil
-	}
-
-	return "", fmt.Errorf("invalid interval: %s", s)
+	return port.ParseStatsInterval(s)
 }
 
 // encodeFilter converts a filter map to JSONB safely using json.Marshal

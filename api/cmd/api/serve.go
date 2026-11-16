@@ -300,6 +300,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 		triggerHandler.WithStreamSubscriptions(streamControl)
 	}
 	eventHandler := handler.NewEventHandler(eventService)
+	scopedStatsHandler := handler.NewScopedStatsHandler(service.NewScopedStatsService(
+		service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo), eventRepo, triggerRepo))
 	sharingHandler := handler.NewSharingHandler(permissionService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
@@ -319,6 +321,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		APIKeyHandler:       apiKeyHandler,
 		TriggerHandler:      triggerHandler,
 		EventHandler:        eventHandler,
+		ScopedStatsHandler:  scopedStatsHandler,
 		SharingHandler:      sharingHandler,
 		TenantHandler:       tenantHandler,
 		SSEHandler:          sseHandler,
