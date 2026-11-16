@@ -7,6 +7,7 @@ import {
   Code2,
   Compass,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,9 +22,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
+import { resolveWorkspaceId } from '../../../shared/workspace';
 import { useLogout } from '../../hooks/useAuth';
 import { useGroups } from '../../hooks/useGroups';
-import { useTenants } from '../../hooks/useTenants';
+import { useTenantRoles, useTenants } from '../../hooks/useTenants';
 import { useTriggers } from '../../hooks/useTriggers';
 import { useAuthStore } from '../../stores/authStore';
 import { useCommandPaletteStore } from '../../stores/commandPaletteStore';
@@ -31,7 +33,7 @@ import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore
 import { computeEventsPerMinute, reduceConnectionState, useSSEStatusStore } from '../../stores/sseStatusStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { useUIStore } from '../../stores/uiStore';
-import { PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '../../stores/workspaceStore';
+import { ALL_WORKSPACE_ID, PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '../../stores/workspaceStore';
 import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -158,16 +160,19 @@ const LiveBadge: React.FC = () => {
 };
 
 // ---------------------------------------------------------------------------
-// Workspace switcher — personal workspace + organizations.
+// Workspace switcher — All workspaces, personal workspace and organizations.
 // ---------------------------------------------------------------------------
 
 const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'organizations']);
   const navigate = useNavigate();
   const account = useAuthStore((s) => s.account);
   const { data: tenants = [], isSuccess: tenantsLoaded } = useTenants();
+  const roles = useTenantRoles();
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const chosen = useWorkspaceStore((s) => s.chosen);
   const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace);
+  const applyDefaultWorkspace = useWorkspaceStore((s) => s.applyDefaultWorkspace);
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -190,37 +195,50 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
   const workspaces = useMemo(
     () => [
       {
+        id: ALL_WORKSPACE_ID,
+        name: t('workspace.all'),
+        sub: t('workspace.allSubtitle'),
+        initial: null as string | null,
+        color: null as string | null,
+      },
+      {
         id: PERSONAL_WORKSPACE_ID,
         name: t('workspace.personal'),
         sub: account?.plan ?? 'free',
-        initial: 'BC',
+        initial: 'BC' as string | null,
         color: null as string | null,
       },
-      ...tenants.map((tenant) => ({
-        id: tenant.id,
-        name: tenant.name,
-        sub: tenant.plan,
-        initial: (tenant.slug.slice(0, 2) || tenant.name.slice(0, 2)).toUpperCase(),
-        color: tenant.color || null,
-      })),
+      ...tenants.map((tenant) => {
+        const role = roles[tenant.id];
+        return {
+          id: tenant.id,
+          name: tenant.name,
+          sub: role ? t(`roles.${role}`, { ns: 'organizations' }) : tenant.plan,
+          initial: (tenant.slug.slice(0, 2) || tenant.name.slice(0, 2)).toUpperCase() as string | null,
+          color: tenant.color || null,
+        };
+      }),
     ],
-    [account?.plan, tenants, t],
+    [account?.plan, tenants, roles, t],
   );
 
-  // A stored organization can disappear (left or deleted). Reset to the
-  // personal workspace, but only once the list is known — resetting while it
-  // loads would drop a valid selection on every reload.
+  // Settle the workspace once the tenant list is known (resetting while it
+  // loads would drop a valid selection on every reload): without a user choice
+  // the default applies (All with an organization, Personal without), and a
+  // stored organization that disappeared (left or deleted) falls back to it.
   useEffect(() => {
     if (!tenantsLoaded) return;
-    if (activeWorkspaceId === PERSONAL_WORKSPACE_ID) return;
-    if (tenants.some((tenant) => tenant.id === activeWorkspaceId)) return;
-    setActiveWorkspace(PERSONAL_WORKSPACE_ID);
-  }, [activeWorkspaceId, setActiveWorkspace, tenants, tenantsLoaded]);
+    const resolved = resolveWorkspaceId(
+      activeWorkspaceId,
+      chosen,
+      tenants.map((tenant) => tenant.id),
+    );
+    if (resolved !== activeWorkspaceId) applyDefaultWorkspace(resolved);
+  }, [activeWorkspaceId, chosen, applyDefaultWorkspace, tenants, tenantsLoaded]);
 
-  // The reset above only runs once the tenant list is known. While it loads or
-  // after it fails, the render falls back to the first (personal) workspace so
-  // an orphan id never renders as a selected workspace; the store is corrected
-  // on the next successful load.
+  // The settling above only runs once the tenant list is known. While it loads
+  // or after it fails, an orphan id renders as the first (All) workspace rather
+  // than a selected unknown one.
   const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0];
 
   const select = (id: string) => {
@@ -249,7 +267,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
           }`}
           style={active.color ? { boxShadow: `inset 0 0 0 2px ${active.color}` } : undefined}
         >
-          {active.initial}
+          {active.initial ?? <Layers className="size-3.5" aria-hidden="true" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-text-primary">{active.name}</span>
@@ -276,7 +294,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
                 className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover font-mono text-xs font-semibold text-text-secondary"
                 style={workspace.color ? { boxShadow: `inset 0 0 0 2px ${workspace.color}` } : undefined}
               >
-                {workspace.initial}
+                {workspace.initial ?? <Layers className="size-3" aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-text-primary">{workspace.name}</span>

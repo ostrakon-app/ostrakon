@@ -296,10 +296,15 @@
     "commandK": "⌘K"
   },
   "workspace": {
+    "all": "Tous les espaces",
+    "allSubtitle": "Tout ce à quoi vous avez accès",
     "personal": "Personnel",
+    "field": "Espace de travail",
+    "organization": "Organisation",
+    "shared": "Partagé",
     "manageOrganizations": "Gérer les organisations",
     "switch": "Changer d'espace de travail",
-    "lostAccess": "Vous n'avez plus accès à cet espace — basculé sur Personnel"
+    "lostAccess": "Vous n'avez plus accès à cet espace — basculé sur votre espace par défaut"
   },
   "eventsLog": {
     "clear": "Effacer",

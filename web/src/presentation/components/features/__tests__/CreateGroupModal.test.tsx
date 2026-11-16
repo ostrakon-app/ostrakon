@@ -11,7 +11,7 @@ vi.mock('@/presentation/hooks/useGroups', () => ({
 }));
 
 vi.mock('@/presentation/hooks/useTenants', () => ({
-  useTenants: () => ({ data: [] }),
+  useCreatableTenants: () => [{ id: 'org-1', name: 'Acme' }],
 }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -42,6 +42,40 @@ describe('CreateGroupModal', () => {
         icon: 'zap',
         owner: 'personal',
       }),
+    );
+  });
+
+  it('prefills Personal when the active workspace is All and never sends owner=all', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+    renderModal();
+
+    expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveTextContent('Personal');
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. Claude Code Telemetry'), {
+      target: { value: 'Homelab' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Group' }));
+
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ owner: 'personal' })),
+    );
+  });
+
+  it('creates in an organization picked from the All workspace', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+    renderModal();
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Workspace' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Acme' }));
+    fireEvent.change(screen.getByPlaceholderText('e.g. Claude Code Telemetry'), {
+      target: { value: 'Homelab' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Group' }));
+
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ owner: 'tenant:org-1' }),
+      ),
     );
   });
 

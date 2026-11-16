@@ -5,6 +5,8 @@ import { SparklineCell } from '@/presentation/components/ui';
 import type { TriggerWithStats } from '../../../domain/entities/Trigger';
 import type { DashboardTriggerRow } from '../../../domain/models/dashboardModel';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
+import { WorkspaceBadge } from '../../components/features/WorkspaceBadge';
+import { useIsAllWorkspace } from '../../hooks/useIsAllWorkspace';
 import { formatLastSeen, hasNonAccountOwner } from './dashboardFormat';
 import { FlashValue } from './FlashValue';
 
@@ -20,6 +22,7 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
   onOpen,
 }) => {
   const { t, i18n } = useTranslation('dashboard');
+  const isAllWorkspace = useIsAllWorkspace();
   const { trigger, count24h, trend12h, lastEventAt } = triggerRow;
   const color = trigger.strokeColor || 'var(--color-primary)';
 
@@ -41,8 +44,17 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
         >
           <span className="block truncate">{trigger.name}</span>
         </button>
-        {hasNonAccountOwner(trigger) && (
-          <TriggerOwnerBadge trigger={trigger} className="max-w-[10rem] shrink-0" />
+        {isAllWorkspace ? (
+          <WorkspaceBadge
+            ownerType={trigger.ownerType}
+            ownerId={trigger.ownerId}
+            ownerName={trigger.ownerName}
+            className="max-w-[10rem] shrink-0"
+          />
+        ) : (
+          hasNonAccountOwner(trigger) && (
+            <TriggerOwnerBadge trigger={trigger} className="max-w-[10rem] shrink-0" />
+          )
         )}
         <div className="flex-1" />
         <button

@@ -7,4 +7,4 @@ export { useCommandPaletteStore } from './commandPaletteStore';
 export { useThemeStore } from './themeStore';
 export { useDateFormatStore, type DateFormat } from './dateFormatStore';
 export { useSSEStatusStore, computeEventsPerMinute, reduceConnectionState } from './sseStatusStore';
-export { useWorkspaceStore, PERSONAL_WORKSPACE_ID } from './workspaceStore';
+export { useWorkspaceStore, PERSONAL_WORKSPACE_ID, ALL_WORKSPACE_ID } from './workspaceStore';

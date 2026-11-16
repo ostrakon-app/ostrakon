@@ -1,1 +1,1 @@
-export { ownerFilterFromWorkspace } from './ownerFilterFromWorkspace';
+export { ownerFilterFromWorkspace, streamOwnerFromWorkspace } from './ownerFilterFromWorkspace';

@@ -22,10 +22,12 @@ export const getTriggersUseCase = (
     if (triggers.length === 0) return [];
 
     // One call for the whole list, scoped like the list itself (the workspace
-    // owner, or every workspace for the unscoped list). A failure is not
-    // swallowed: the query errors instead of showing flat sparklines.
+    // owner, or every workspace for the unscoped list). `owner=all` lists what
+    // `scope=all` covers for stats, so it maps to that scope: the stats
+    // endpoint has no `owner=all`. A failure is not swallowed: the query errors
+    // instead of showing flat sparklines.
     const stats = await eventRepository.getScopedStats(
-      owner ? { owner } : { scope: 'all' },
+      owner && owner !== 'all' ? { owner } : { scope: 'all' },
       statsParams
     );
 

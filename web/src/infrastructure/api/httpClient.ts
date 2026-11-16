@@ -153,8 +153,17 @@ class HttpClient {
     return { blob: await response.blob(), filename: match ? match[1] : null };
   }
 
-  async get<T>(endpoint: string, skipAuth: boolean = false): Promise<T> {
-    return this.request<T>(endpoint, { method: 'GET', skipAuth });
+  // `onHeaders` hands the response headers to callers that need one (e.g.
+  // X-Truncated on a capped list) without changing the returned body.
+  async get<T>(
+    endpoint: string,
+    skipAuth: boolean = false,
+    onHeaders?: (headers: Headers) => void,
+  ): Promise<T> {
+    if (!onHeaders) return this.request<T>(endpoint, { method: 'GET', skipAuth });
+    const response = await this.send(endpoint, { method: 'GET', skipAuth });
+    onHeaders(response.headers);
+    return response.json();
   }
 
   async post<T>(endpoint: string, body?: unknown, skipAuth: boolean = false): Promise<T> {

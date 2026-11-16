@@ -7,7 +7,7 @@ import { SSEConnectionState } from '@/domain/entities/SSEEvent';
 import { OrganizationPage } from '@/presentation/pages/organizations/OrganizationPage';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
-import { PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '@/presentation/stores/workspaceStore';
+import { ALL_WORKSPACE_ID, PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { AppShell } from '../AppShell';
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   useGroups: vi.fn(),
   useTriggers: vi.fn(),
   useTenants: vi.fn(),
+  useTenantRoles: vi.fn(),
   useTenant: vi.fn(),
   useTenantMembers: vi.fn(),
   useTenantInvitations: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('@/presentation/hooks/useTriggers', () => ({
 
 vi.mock('@/presentation/hooks/useTenants', () => ({
   useTenants: mocks.useTenants,
+  useTenantRoles: mocks.useTenantRoles,
   useTenant: mocks.useTenant,
   useTenantMembers: mocks.useTenantMembers,
   useTenantInvitations: mocks.useTenantInvitations,
@@ -132,18 +134,19 @@ describe('AppShell', () => {
     mocks.useGroups.mockReturnValue({ data: [] });
     mocks.useTriggers.mockReturnValue({ data: [] });
     mocks.useTenants.mockReturnValue({ data: [] });
+    mocks.useTenantRoles.mockReturnValue({ 'tenant-1': 'owner' });
     mocks.useTenant.mockReturnValue({ data: undefined });
     mocks.useTenantMembers.mockReturnValue({ data: [] });
     mocks.useTenantInvitations.mockReturnValue({ data: [] });
     mocks.usePublicTrigger.mockReturnValue({ data: undefined });
-    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID });
+    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: true });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     useAuthStore.setState({ account: null });
     useSSEStatusStore.getState().reset();
-    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID });
+    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: true });
   });
 
   it('renders the four main navigation entries', () => {
@@ -262,7 +265,7 @@ describe('AppShell', () => {
 
   it('shows the workspace held in the shared store', () => {
     mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
-    useWorkspaceStore.setState({ activeWorkspaceId: 'tenant-1' });
+    useWorkspaceStore.setState({ activeWorkspaceId: 'tenant-1', chosen: true });
 
     renderShell();
 
@@ -294,16 +297,78 @@ describe('AppShell', () => {
     expect(screen.getByText('Current workspace')).toBeInTheDocument();
   });
 
-  it('falls back to the personal workspace when the stored one is not listed', async () => {
+  it('falls back to the default workspace when the stored one is not listed', async () => {
     mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
-    useWorkspaceStore.setState({ activeWorkspaceId: 'tenant-gone' });
+    useWorkspaceStore.setState({ activeWorkspaceId: 'tenant-gone', chosen: true });
+
+    renderShell();
+
+    await waitFor(() =>
+      expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(ALL_WORKSPACE_ID),
+    );
+    expect(switcherTrigger(/All workspaces/)).toBeInTheDocument();
+  });
+
+  it('falls back to Personal when the stored workspace is gone and no organization is left', async () => {
+    mocks.useTenants.mockReturnValue({ data: [], isSuccess: true });
+    useWorkspaceStore.setState({ activeWorkspaceId: 'tenant-gone', chosen: true });
 
     renderShell();
 
     await waitFor(() =>
       expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(PERSONAL_WORKSPACE_ID),
     );
+  });
+
+  it('defaults to All workspaces when the account belongs to an organization', async () => {
+    mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
+    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: false });
+
+    renderShell();
+
+    await waitFor(() =>
+      expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(ALL_WORKSPACE_ID),
+    );
+    expect(switcherTrigger(/All workspaces/)).toHaveTextContent('Everything you can access');
+  });
+
+  it('defaults to Personal when the account has no organization', async () => {
+    mocks.useTenants.mockReturnValue({ data: [], isSuccess: true });
+    useWorkspaceStore.setState({ activeWorkspaceId: ALL_WORKSPACE_ID, chosen: false });
+
+    renderShell();
+
+    await waitFor(() =>
+      expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(PERSONAL_WORKSPACE_ID),
+    );
+  });
+
+  it('keeps a persisted Personal choice over the All default', () => {
+    mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
+    useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: true });
+
+    renderShell();
+
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe(PERSONAL_WORKSPACE_ID);
     expect(switcherTrigger(/Personal/)).toBeInTheDocument();
+  });
+
+  it('lists All, Personal, then organizations with their role, then the manage entry', () => {
+    mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
+    useWorkspaceStore.setState({ activeWorkspaceId: ALL_WORKSPACE_ID, chosen: true });
+
+    renderShell();
+    fireEvent.click(switcherTrigger(/All workspaces/));
+
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'All workspacesEverything you can access',
+      'BCPersonalfree',
+      'ACAcmeOwner',
+    ]);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options[1]).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('button', { name: /Manage organizations/i })).toBeInTheDocument();
   });
 
   it.each([

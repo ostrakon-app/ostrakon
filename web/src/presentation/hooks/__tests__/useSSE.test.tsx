@@ -100,6 +100,14 @@ describe('useSSEAllEvents batch events', () => {
     expect(fakeClient.disconnect).toHaveBeenCalled();
   });
 
+  it('opens the global stream without an owner filter in the All workspace', () => {
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+
+    renderHook(() => useSSEAllEvents({}), { wrapper: createWrapper() });
+
+    expect(lastClientConfig().owner).toBeUndefined();
+  });
+
   it('forwards a batch event from another account to onBatchEvent', () => {
     const onBatchEvent = vi.fn();
     renderHook(() => useSSEAllEvents({ onBatchEvent }), { wrapper: createWrapper() });

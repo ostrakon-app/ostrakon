@@ -25,6 +25,8 @@ export interface Trigger {
   accountId: string;
   ownerType?: TriggerOwnerType;
   ownerId?: string;
+  // Organization name, only set on the owner=all list (tenant-owned triggers).
+  ownerName?: string;
   visibility?: TriggerVisibility;
   createdAt: string;
   allowPublicEvents: boolean;

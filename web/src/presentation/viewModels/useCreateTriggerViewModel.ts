@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
-import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
+import { useCreateWorkspace } from '../hooks/useCreateWorkspace';
 import { useCreateTrigger } from '../hooks/useTriggers';
-import { useWorkspaceStore } from '../stores/workspaceStore';
 
 interface CreateTriggerViewModelOptions {
   onSuccess?: () => void;
@@ -16,7 +15,8 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   const { onSuccess, onCancel } = options;
   const { t } = useTranslation('triggers');
   const createMutation = useCreateTrigger();
-  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const workspace = useCreateWorkspace();
+  const resetWorkspace = workspace.reset;
 
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(AVAILABLE_COLORS[1].hex); // Default blue
@@ -96,12 +96,18 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
         event_mode: eventMode,
         max_batch_size: parsedMaxBatchSize,
         group_id: groupId,
-        owner: ownerFilterFromWorkspace(activeWorkspaceId),
+        owner: workspace.owner,
       });
       onSuccess?.();
     } catch {
       toast.error(t('create.error'));
     }
+  };
+
+  // A group belongs to one workspace: picking another one drops the group.
+  const handleWorkspaceChange = (id: string) => {
+    workspace.setWorkspaceId(id);
+    setGroupId(undefined);
   };
 
   const handleCancel = () => {
@@ -121,7 +127,8 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
     setEventMode('both');
     setMaxBatchSize('');
     setGroupId(undefined);
-  }, []);
+    resetWorkspace();
+  }, [resetWorkspace]);
 
   const selectedColorStyles = AVAILABLE_COLORS.find((c) => c.hex === color)?.tailwind ||
     AVAILABLE_COLORS[1].tailwind;
@@ -167,6 +174,10 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
     maxBatchSize,
     setMaxBatchSize,
     eventModes: EVENT_MODES,
+    // Workspace the trigger is created in
+    workspaceId: workspace.workspaceId,
+    setWorkspaceId: handleWorkspaceChange,
+    workspaceOptions: workspace.options,
     // Group
     groupId,
     setGroupId,

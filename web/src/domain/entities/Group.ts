@@ -5,6 +5,8 @@ export interface Group {
   icon: string;
   ownerType: string;
   ownerId: string;
+  // Organization name, only set on the owner=all list (tenant-owned groups).
+  ownerName?: string;
   triggerCount: number;
   totalEvents: number;
   createdAt: string;

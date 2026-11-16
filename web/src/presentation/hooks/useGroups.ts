@@ -5,7 +5,7 @@ import { groupApi } from '../../infrastructure/api/groupApi';
 import { events, track } from '../../lib/umami';
 import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useWorkspaceStore } from '../stores/workspaceStore';
-import { fallbackToPersonalWorkspace, isForbiddenError } from './workspaceFallback';
+import { fallbackToDefaultWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const GROUPS_QUERY_KEY = ['groups'];
 
@@ -20,7 +20,7 @@ export function useGroups() {
       try {
         return await groupApi.list(owner);
       } catch (err) {
-        if (isForbiddenError(err) && fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
+        if (isForbiddenError(err) && fallbackToDefaultWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
           return [];
         }
         throw err;

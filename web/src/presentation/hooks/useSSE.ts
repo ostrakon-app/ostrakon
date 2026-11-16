@@ -15,7 +15,7 @@ import {
 import { StatsResponse } from '../../domain/entities/Stats';
 import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
-import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
+import { streamOwnerFromWorkspace } from '../../shared/useCases/workspace';
 import { useAuthStore } from '../stores/authStore';
 import { useSSEStatusStore } from '../stores/sseStatusStore';
 import { useWorkspaceStore } from '../stores/workspaceStore';
@@ -184,7 +184,7 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => !!s.accessToken && !!(s.tokenExpiry && Date.now() < s.tokenExpiry - 60000));
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  const owner = ownerOverride ?? ownerFilterFromWorkspace(activeWorkspaceId);
+  const owner = ownerOverride ?? streamOwnerFromWorkspace(activeWorkspaceId);
 
   const handleEvent = useCallback(
     (data: SSEEventData, base: BaseHandlers) => {

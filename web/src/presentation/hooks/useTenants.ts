@@ -9,6 +9,7 @@ import {
   TenantRole,
 } from '../../domain/entities/Tenant';
 import { tenantApi } from '../../infrastructure/api/tenantApi';
+import { canCreateInTenantRole } from '../../shared/workspace';
 
 export const TENANTS_QUERY_KEY = ['tenants'];
 
@@ -19,6 +20,32 @@ export function useTenants() {
     queryKey: TENANTS_QUERY_KEY,
     queryFn: () => tenantApi.list(),
   });
+}
+
+// The caller's role per tenant id. GET /tenants returns no role, so this reads
+// `GET /tenants/:id` for each tenant through the same ['tenant', id] key as
+// `useTenant` / `useTenantsOverview`: one request per tenant, shared by the
+// cache. A role is undefined until its tenant loads.
+export function useTenantRoles(): Record<string, TenantRole | undefined> {
+  const { data: tenants = [] } = useTenants();
+
+  const queries = useQueries({
+    queries: tenants.map((tenant) => ({
+      queryKey: ['tenant', tenant.id],
+      queryFn: () => tenantApi.get(tenant.id),
+      enabled: !!tenant.id,
+    })),
+  });
+
+  return Object.fromEntries(tenants.map((tenant, index) => [tenant.id, queries[index]?.data?.role]));
+}
+
+// Organizations where the caller can create triggers and groups (owner, admin
+// or member). Unknown roles are left out until they load.
+export function useCreatableTenants(): Tenant[] {
+  const { data: tenants = [] } = useTenants();
+  const roles = useTenantRoles();
+  return tenants.filter((tenant) => canCreateInTenantRole(roles[tenant.id]));
 }
 
 export interface TenantOverview {

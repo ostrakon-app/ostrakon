@@ -20,7 +20,7 @@ import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
-import { fallbackToPersonalWorkspace, isForbiddenError } from './workspaceFallback';
+import { fallbackToDefaultWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];
 
@@ -36,7 +36,7 @@ export function useTriggers(tags?: string, statsParams?: StatsParams) {
       try {
         return await getTriggers(statsParams, tags, owner);
       } catch (err) {
-        if (isForbiddenError(err) && fallbackToPersonalWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
+        if (isForbiddenError(err) && fallbackToDefaultWorkspace(activeWorkspaceId, t('workspace.lostAccess'))) {
           return [];
         }
         throw err;

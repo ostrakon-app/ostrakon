@@ -10,6 +10,10 @@ vi.mock('@/presentation/hooks/useTriggers', () => ({
   useCreateTrigger: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useCreatableTenants: () => [{ id: 'org-1', name: 'Acme' }],
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -35,6 +39,41 @@ describe('useCreateTriggerViewModel', () => {
     });
 
     expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ owner: 'personal' }));
+  });
+
+  it('creates in Personal when the active workspace is All, never owner=all', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+
+    act(() => {
+      result.current.setName('Deploys');
+    });
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(result.current.workspaceId).toBe('personal');
+    expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ owner: 'personal' }));
+  });
+
+  it('creates in an organization picked from the All workspace and drops the group', async () => {
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+
+    act(() => {
+      result.current.setName('Deploys');
+      result.current.setGroupId('group-1');
+    });
+    act(() => {
+      result.current.setWorkspaceId('org-1');
+    });
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'tenant:org-1', group_id: undefined }),
+    );
   });
 
   it('submits the explicit visibility, private by default, without touching tags', async () => {

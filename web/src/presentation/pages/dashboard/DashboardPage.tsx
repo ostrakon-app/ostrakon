@@ -18,7 +18,10 @@ import { GROUP_ICONS } from '../../../shared/constants/config';
 import { ChartControls } from '../../components/features/ChartControls';
 import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
+import { WorkspaceBadge } from '../../components/features/WorkspaceBadge';
 import { useCreateTriggerModal } from '../../hooks';
+import { useIsAllWorkspace } from '../../hooks/useIsAllWorkspace';
+import { useListTruncationStore } from '../../stores/listTruncationStore';
 import { useDashboardViewModel } from '../../viewModels/useDashboardViewModel';
 import { formatClock, formatLastSeen, hasNonAccountOwner } from './dashboardFormat';
 import { FlashValue } from './FlashValue';
@@ -128,6 +131,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
   onOpenGroup,
 }) => {
   const { t, i18n } = useTranslation('dashboard');
+  const isAllWorkspace = useIsAllWorkspace();
   const gridCols = 'grid grid-cols-[minmax(0,1.6fr)_90px_80px_100px_70px_70px] items-center gap-3';
 
   return (
@@ -177,6 +181,14 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                   <span className="font-semibold text-text-primary">{row.label}</span>
                 )}
                 <span className="font-mono text-xs text-text-muted">{row.triggers.length}</span>
+                {isAllWorkspace && row.group && (
+                  <WorkspaceBadge
+                    ownerType={row.group.ownerType}
+                    ownerId={row.group.ownerId}
+                    ownerName={row.group.ownerName}
+                    className="max-w-[10rem] shrink-0"
+                  />
+                )}
                 <div className="flex-1" />
                 <span className="text-xs text-text-secondary tabular-nums">
                   {t('table.todayAllTime', {
@@ -200,11 +212,20 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                       >
                         {triggerRow.trigger.name}
                       </button>
-                      {hasNonAccountOwner(triggerRow.trigger) && (
-                        <TriggerOwnerBadge
-                          trigger={triggerRow.trigger}
+                      {isAllWorkspace ? (
+                        <WorkspaceBadge
+                          ownerType={triggerRow.trigger.ownerType}
+                          ownerId={triggerRow.trigger.ownerId}
+                          ownerName={triggerRow.trigger.ownerName}
                           className="max-w-[10rem] shrink-0"
                         />
+                      ) : (
+                        hasNonAccountOwner(triggerRow.trigger) && (
+                          <TriggerOwnerBadge
+                            trigger={triggerRow.trigger}
+                            className="max-w-[10rem] shrink-0"
+                          />
+                        )
                       )}
                     </div>
                     <SparklineCell
@@ -337,6 +358,8 @@ export const DashboardPage: React.FC = () => {
   };
 
   const hasTriggers = triggers.length > 0;
+  const isAllWorkspace = useIsAllWorkspace();
+  const triggersTruncated = useListTruncationStore((s) => s.triggersTruncated);
 
   return (
     <div className="flex flex-col gap-5">
@@ -372,6 +395,12 @@ export const DashboardPage: React.FC = () => {
           {t('newGroup')}
         </Button>
       </div>
+
+      {isAllWorkspace && triggersTruncated && (
+        <p role="status" className="text-xs text-text-muted">
+          {t('truncated')}
+        </p>
+      )}
 
       {/* Loading */}
       {isLoading && (

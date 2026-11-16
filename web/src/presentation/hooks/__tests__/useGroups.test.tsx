@@ -63,7 +63,28 @@ describe('useGroups', () => {
     expect(groupApi.list).toHaveBeenCalledTimes(2);
   });
 
-  it('falls back to the personal workspace on a 403', async () => {
+  it('lists every workspace with owner=all in the All workspace', async () => {
+    vi.mocked(groupApi.list).mockResolvedValue([]);
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+
+    const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(groupApi.list).toHaveBeenCalledWith('all');
+  });
+
+  it('does not reset the workspace on a 403 in the All workspace', async () => {
+    const forbidden = Object.assign(new Error('forbidden'), { status: 403 });
+    vi.mocked(groupApi.list).mockRejectedValue(forbidden);
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+
+    const { result } = renderHook(() => useGroups(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the default workspace on a 403', async () => {
     const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
     vi.mocked(groupApi.list).mockImplementation((owner) =>
       owner === 'tenant:org-1' ? Promise.reject(forbidden) : Promise.resolve([]),
@@ -74,7 +95,8 @@ describe('useGroups', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
-    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('all');
+    expect(useWorkspaceStore.getState().chosen).toBe(false);
     expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
     expect(toast.error).toHaveBeenCalledTimes(1);
   });

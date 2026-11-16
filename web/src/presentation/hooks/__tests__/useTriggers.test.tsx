@@ -180,7 +180,17 @@ describe('useTriggers', () => {
     expect(triggerRepository.getAll).toHaveBeenCalledTimes(2);
   });
 
-  it('falls back to the personal workspace on a 403', async () => {
+  it('lists every workspace with owner=all in the All workspace', async () => {
+    vi.mocked(triggerRepository.getAll).mockResolvedValue([]);
+    useWorkspaceStore.getState().setActiveWorkspace('all');
+
+    const { result } = renderHook(() => useTriggers(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.getAll).toHaveBeenCalledWith(undefined, 'all');
+  });
+
+  it('falls back to the default workspace on a 403', async () => {
     const forbidden = Object.assign(new Error('not a member of this tenant'), { status: 403 });
     vi.mocked(triggerRepository.getAll).mockImplementation((_tags, owner) =>
       owner === 'tenant:org-1' ? Promise.reject(forbidden) : Promise.resolve([]),
@@ -191,7 +201,8 @@ describe('useTriggers', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
-    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('personal');
+    expect(useWorkspaceStore.getState().activeWorkspaceId).toBe('all');
+    expect(useWorkspaceStore.getState().chosen).toBe(false);
     expect(toast.error).toHaveBeenCalledWith('workspace.lostAccess');
     expect(toast.error).toHaveBeenCalledTimes(1);
   });

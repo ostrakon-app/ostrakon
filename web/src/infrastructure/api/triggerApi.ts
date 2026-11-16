@@ -6,6 +6,7 @@ import {
   CreateTriggerRequest,
   UpdateTriggerRequest,
 } from '../../domain/entities/Trigger';
+import { useListTruncationStore } from '../../presentation/stores/listTruncationStore';
 import { httpClient } from './httpClient';
 
 // API response type (snake_case from backend)
@@ -19,6 +20,7 @@ export interface APITriggerResponse {
   account_id: string;
   owner_type: TriggerOwnerType;
   owner_id: string;
+  owner_name?: string;
   visibility: TriggerVisibility;
   created_at: string;
   allow_public_events: boolean;
@@ -60,6 +62,7 @@ export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => {
     accountId: api.account_id,
     ownerType,
     ownerId: api.owner_id || api.account_id,
+    ownerName: api.owner_name || undefined,
     visibility: normalizeVisibility(api.visibility),
     createdAt: api.created_at,
     allowPublicEvents: api.allow_public_events ?? false,
@@ -112,7 +115,15 @@ export const triggerApi = {
     if (tags) query.set('tags', tags);
     if (owner) query.set('owner', owner);
     const qs = query.toString() ? `?${query.toString()}` : '';
-    const response = await httpClient.get<APITriggerResponse[]>(`/triggers${qs}`);
+    // Only owner=all is capped server-side: read X-Truncated for the notice.
+    const response =
+      owner === 'all'
+        ? await httpClient.get<APITriggerResponse[]>(`/triggers${qs}`, false, (headers) =>
+            useListTruncationStore
+              .getState()
+              .setTriggersTruncated(headers.get('X-Truncated') === 'true'),
+          )
+        : await httpClient.get<APITriggerResponse[]>(`/triggers${qs}`);
     return response.map(mapApiTriggerToDomain);
   },
 

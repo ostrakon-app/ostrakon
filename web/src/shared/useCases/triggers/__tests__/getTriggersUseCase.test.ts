@@ -179,6 +179,20 @@ describe('getTriggersUseCase', () => {
     expect(eventRepo.getScopedStats).toHaveBeenCalledWith({ owner: 'tenant:acme' }, { interval: '1h' });
   });
 
+  it('maps the All workspace list (owner=all) to the scope=all stats scope', async () => {
+    const triggerRepo = makeTriggerRepo({
+      getAll: vi.fn().mockResolvedValue([mockTriggers[0]]),
+    });
+    const eventRepo = makeEventRepo({
+      getScopedStats: vi.fn().mockResolvedValue(scoped({ 'trigger-1': [] })),
+    });
+
+    await getTriggersUseCase(triggerRepo, eventRepo)({ interval: '1h' }, undefined, 'all');
+
+    expect(triggerRepo.getAll).toHaveBeenCalledWith(undefined, 'all');
+    expect(eventRepo.getScopedStats).toHaveBeenCalledWith({ scope: 'all' }, { interval: '1h' });
+  });
+
   it('flags a trigger without entry as unavailable, distinct from a trigger with 0 events', async () => {
     const triggerRepo = makeTriggerRepo({
       getAll: vi.fn().mockResolvedValue(mockTriggers),

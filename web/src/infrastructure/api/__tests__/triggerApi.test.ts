@@ -10,8 +10,9 @@ vi.mock('../httpClient', () => ({
   },
 }));
 
-import { triggerApi } from '../triggerApi';
+import { useListTruncationStore } from '../../../presentation/stores/listTruncationStore';
 import { httpClient } from '../httpClient';
+import { triggerApi } from '../triggerApi';
 
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
 const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
@@ -67,6 +68,31 @@ describe('triggerApi', () => {
         groupId: null,
         publicQuota: undefined,
       });
+    });
+
+    it('maps owner_name and flags a capped owner=all list through X-Truncated', async () => {
+      mockGet.mockImplementation((_url, _skipAuth, onHeaders: (h: Headers) => void) => {
+        onHeaders(new Headers({ 'X-Truncated': 'true' }));
+        return Promise.resolve([{ ...apiTrigger, owner_type: 'tenant', owner_id: 'org-1', owner_name: 'Acme' }]);
+      });
+
+      const result = await triggerApi.list(undefined, 'all');
+
+      expect(mockGet).toHaveBeenCalledWith('/triggers?owner=all', false, expect.any(Function));
+      expect(result[0].ownerName).toBe('Acme');
+      expect(useListTruncationStore.getState().triggersTruncated).toBe(true);
+    });
+
+    it('clears the truncation flag when the owner=all list is complete', async () => {
+      useListTruncationStore.getState().setTriggersTruncated(true);
+      mockGet.mockImplementation((_url, _skipAuth, onHeaders: (h: Headers) => void) => {
+        onHeaders(new Headers());
+        return Promise.resolve([]);
+      });
+
+      await triggerApi.list(undefined, 'all');
+
+      expect(useListTruncationStore.getState().triggersTruncated).toBe(false);
     });
 
     it('passes tags as query parameter', async () => {

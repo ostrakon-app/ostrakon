@@ -6,12 +6,11 @@ import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { IconPicker } from '@/presentation/components/ui/IconPicker';
 import { Modal } from '@/presentation/components/ui/Modal';
+import { useCreateWorkspace } from '@/presentation/hooks/useCreateWorkspace';
 import { useCreateGroup } from '@/presentation/hooks/useGroups';
-import { useTenants } from '@/presentation/hooks/useTenants';
-import { PERSONAL_WORKSPACE_ID, useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
-import { ownerFilterFromWorkspace } from '@/shared/useCases/workspace';
 import { groupIconNode, groupIconOptions } from './groupIcons';
+import { WorkspaceField } from './WorkspaceField';
 
 interface CreateGroupModalProps {
   isOpen: boolean;
@@ -29,13 +28,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
 }) => {
   const { t } = useTranslation('triggers');
   const createMutation = useCreateGroup();
-  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
-  const { data: tenants = [] } = useTenants();
-
-  const workspaceLabel =
-    activeWorkspaceId === PERSONAL_WORKSPACE_ID
-      ? t('groups.create.ownerPersonal')
-      : tenants.find((tenant) => tenant.id === activeWorkspaceId)?.name ?? activeWorkspaceId;
+  const workspace = useCreateWorkspace();
+  const resetWorkspace = workspace.reset;
 
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(DEFAULT_COLOR);
@@ -58,8 +52,9 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       setName('');
       setColor(DEFAULT_COLOR);
       setIcon(DEFAULT_ICON);
+      resetWorkspace();
     }
-  }, [isOpen]);
+  }, [isOpen, resetWorkspace]);
 
   const canSubmit = name.trim().length > 0 && !createMutation.isPending;
 
@@ -70,7 +65,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         name: name.trim(),
         color,
         icon,
-        owner: ownerFilterFromWorkspace(activeWorkspaceId),
+        owner: workspace.owner,
       });
       toast.success(t('groups.create.success'));
       onSuccess?.(group);
@@ -104,9 +99,11 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-xs text-text-muted">
-          {t('groups.create.ownerLabel')} · <span className="text-text-primary">{workspaceLabel}</span>
-        </p>
+        <WorkspaceField
+          value={workspace.workspaceId}
+          onChange={workspace.setWorkspaceId}
+          options={workspace.options}
+        />
 
         <label className="flex flex-col gap-1.5">
           <span className="text-text-primary text-sm font-medium">{t('groups.create.name')}</span>

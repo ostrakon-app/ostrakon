@@ -1,5 +1,6 @@
 {
   "title": "Vue d'ensemble",
+  "truncated": "Affichage des 10 000 premiers triggers : la liste est tronquée à la limite de l'API.",
   "subtitle_one": "Dernières 24 heures · {{triggers}} trigger dans {{groups}} groupes",
   "subtitle_other": "Dernières 24 heures · {{triggers}} triggers dans {{groups}} groupes",
   "views": {

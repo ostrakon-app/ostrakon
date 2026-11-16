@@ -17,6 +17,7 @@ interface APIGroupResponse {
   icon: string;
   owner_type: string;
   owner_id: string;
+  owner_name?: string;
   trigger_count: number;
   total_events: number;
   created_at: string;
@@ -47,6 +48,7 @@ const mapApiGroupToDomain = (api: APIGroupResponse): Group => ({
   icon: api.icon,
   ownerType: api.owner_type,
   ownerId: api.owner_id,
+  ownerName: api.owner_name || undefined,
   triggerCount: api.trigger_count,
   totalEvents: api.total_events ?? 0,
   createdAt: api.created_at,
