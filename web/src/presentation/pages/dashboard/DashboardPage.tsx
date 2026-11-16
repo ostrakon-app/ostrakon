@@ -648,7 +648,7 @@ export const DashboardPage: React.FC = () => {
                 <LiveStream
                   events={feed}
                   triggers={triggers}
-                  onOpenExplorer={() => navigate('/explore')}
+                  onOpenExplorer={() => navigate('/events')}
                   onOpenTrigger={(triggerId) => navigate(`/trigger/${triggerId}`)}
                 />
               </div>

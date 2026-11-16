@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@/shared/i18n';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
 import type { DashboardGroupRow } from '@/domain/models/dashboardModel';
@@ -231,6 +231,21 @@ describe('DashboardPage', () => {
     const tableRows = sections[3].querySelectorAll('[data-table-row]');
     expect(tableRows).toHaveLength(8);
     expect(tableRows[0].children).toHaveLength(6);
+  });
+
+  it('navigates to /events from the live stream explorer link', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Routes>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/events" element={<div data-testid="events-page" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Open explorer/ }));
+
+    expect(screen.getByTestId('events-page')).toBeInTheDocument();
   });
 
   it('renders the wall cards with the 24h count as the big number', () => {
