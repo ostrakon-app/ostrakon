@@ -22,6 +22,11 @@ var ErrInvalidTimeRange = errors.New("invalid time range")
 // invitation was already used (or has expired) at the time of the atomic claim.
 var ErrInvitationUnavailable = errors.New("invitation already used or expired")
 
+// ErrTriggerSlugTaken is returned by TriggerRepository.Create and Update when the
+// slug violates the global unique index (idx_triggers_slug_unique), whoever owns
+// the existing slug.
+var ErrTriggerSlugTaken = errors.New("trigger slug already taken")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner

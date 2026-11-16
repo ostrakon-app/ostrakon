@@ -3810,7 +3810,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Nom de trigger déjà existant",
+                        "description": "Nom ou slug de trigger déjà existant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4022,7 +4022,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Nom déjà existant",
+                        "description": "Nom ou slug déjà existant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

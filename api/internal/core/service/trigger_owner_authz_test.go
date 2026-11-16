@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
 )
@@ -196,4 +198,62 @@ func TestTriggerService_APIKeyOrgTriggerNeedsTenantWrite(t *testing.T) {
 		_, err := f.rename(jwt, member, other.ID, "renamed-jwt")
 		require.NoError(t, err)
 	})
+}
+
+// The slug index is global but the pre-check is owner-scoped: a slug held by
+// another owner only shows up as the repository's unique violation, which must
+// become ErrSlugExists. Other repository errors stay untouched.
+func TestTriggerService_SlugTakenByAnotherOwner(t *testing.T) {
+	ctx := context.Background()
+	slug := "taken-slug"
+	slugPtr := &slug
+
+	t.Run("create maps the repository slug violation", func(t *testing.T) {
+		triggers, svc, accountID := newCreateFixture(t)
+		triggers.CreateErr = port.ErrTriggerSlugTaken
+		got, err := svc.Create(ctx, accountID, nil, "t", slugPtr, nil, nil, nil, nil, false, nil, nil, nil, nil)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrSlugExists)
+	})
+
+	t.Run("create keeps other repository errors", func(t *testing.T) {
+		triggers, svc, accountID := newCreateFixture(t)
+		boom := errors.New("boom")
+		triggers.CreateErr = boom
+		_, err := svc.Create(ctx, accountID, nil, "t", slugPtr, nil, nil, nil, nil, false, nil, nil, nil, nil)
+		assert.ErrorIs(t, err, boom)
+		assert.NotErrorIs(t, err, ErrSlugExists)
+	})
+
+	t.Run("update maps the repository slug violation", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		owner := uuid.New()
+		tr := factory.ValidTrigger(owner)
+		require.NoError(t, f.triggers.Create(ctx, tr))
+		f.triggers.UpdateErr = port.ErrTriggerSlugTaken
+		got, err := f.svc.Update(ctx, owner, tr.ID, nil, &slugPtr, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrSlugExists)
+	})
+
+	t.Run("same owner conflict still caught by the pre-check", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		owner := uuid.New()
+		held := factory.ValidTrigger(owner)
+		held.Slug = slugPtr
+		tr := factory.ValidTrigger(owner)
+		require.NoError(t, f.triggers.Create(ctx, held))
+		require.NoError(t, f.triggers.Create(ctx, tr))
+		_, err := f.svc.Update(ctx, owner, tr.ID, nil, &slugPtr, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		assert.ErrorIs(t, err, ErrSlugExists)
+	})
+}
+
+func newCreateFixture(t *testing.T) (*mock.MockTriggerRepository, *TriggerService, uuid.UUID) {
+	t.Helper()
+	triggers := mock.NewMockTriggerRepository()
+	accounts := mock.NewMockAccountRepository()
+	account := factory.ValidAccount()
+	require.NoError(t, accounts.Create(context.Background(), account))
+	return triggers, NewTriggerService(triggers, accounts), account.ID
 }

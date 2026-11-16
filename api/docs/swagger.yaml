@@ -3689,7 +3689,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":
-          description: Nom de trigger déjà existant
+          description: Nom ou slug de trigger déjà existant
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
@@ -3825,7 +3825,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":
-          description: Nom déjà existant
+          description: Nom ou slug déjà existant
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":

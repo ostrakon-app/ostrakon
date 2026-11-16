@@ -268,6 +268,11 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 	}
 
 	if err := s.triggerRepo.Create(ctx, trigger); err != nil {
+		// The pre-check is owner-scoped but the index is global: another owner's
+		// slug, or a concurrent create, only surfaces as the constraint violation.
+		if errors.Is(err, port.ErrTriggerSlugTaken) {
+			return nil, ErrSlugExists
+		}
 		return nil, fmt.Errorf("failed to create trigger: %w", err)
 	}
 
@@ -577,6 +582,9 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 	}
 
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
+		if errors.Is(err, port.ErrTriggerSlugTaken) {
+			return nil, ErrSlugExists
+		}
 		return nil, fmt.Errorf("failed to update trigger: %w", err)
 	}
 

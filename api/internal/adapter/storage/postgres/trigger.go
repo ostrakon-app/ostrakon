@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
@@ -110,6 +111,13 @@ func scanPublicTrigger(row interface{ Scan(...any) error }) (*domain.Trigger, er
 	return &trigger, nil
 }
 
+// isTriggerSlugViolation reports a unique violation on the global slug index.
+// Other unique violations (uq_triggers_owner_name) keep their own path.
+func isTriggerSlugViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "idx_triggers_slug_unique"
+}
+
 func (r *TriggerRepository) Create(ctx context.Context, trigger *domain.Trigger) error {
 	query := `
 		INSERT INTO triggers (id, account_id, owner_type, owner_id, created_by, name, slug, tags, color, description, visibility, allow_public_events, event_mode, max_batch_size, created_at, updated_at, group_id)
@@ -136,6 +144,9 @@ func (r *TriggerRepository) Create(ctx context.Context, trigger *domain.Trigger)
 		trigger.GroupID,
 	)
 	if err != nil {
+		if isTriggerSlugViolation(err) {
+			return port.ErrTriggerSlugTaken
+		}
 		return fmt.Errorf("failed to create trigger: %w", err)
 	}
 
@@ -425,6 +436,9 @@ func (r *TriggerRepository) Update(ctx context.Context, trigger *domain.Trigger)
 
 	result, err := r.db.Pool.Exec(ctx, query, trigger.Name, trigger.Slug, trigger.Tags, trigger.Color, trigger.Description, trigger.Visibility, trigger.AllowPublicEvents, trigger.EventMode, trigger.MaxBatchSize, trigger.GroupID, trigger.OwnerType, trigger.OwnerID, trigger.AccountID, trigger.ID)
 	if err != nil {
+		if isTriggerSlugViolation(err) {
+			return port.ErrTriggerSlugTaken
+		}
 		return fmt.Errorf("failed to update trigger: %w", err)
 	}
 

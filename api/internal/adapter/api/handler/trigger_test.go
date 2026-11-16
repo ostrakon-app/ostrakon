@@ -12,6 +12,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/handler"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
@@ -1063,5 +1064,55 @@ func TestTriggerHandler_ListPublic(t *testing.T) {
 		assert.Equal(t, "tenant", result.Triggers[0].OwnerType)
 		assert.NotEmpty(t, result.Triggers[0].Owner)
 		assert.Equal(t, "tenant-"+tenantID.String()[:8], result.Triggers[0].Owner)
+	})
+}
+
+// A slug held by another owner only fails at the DB constraint; the response
+// must be the same 409 slug_exists as a same-owner conflict, with no owner info.
+func TestTriggerHandler_SlugTakenByAnotherOwner(t *testing.T) {
+	const wantMessage = "a trigger with this slug already exists"
+
+	t.Run("create returns 409 slug_exists", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, mock.NewMockEventRepository())
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+		triggerRepo.CreateErr = port.ErrTriggerSlugTaken
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+
+		slug := "taken-slug"
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{Name: "t", Slug: &slug}))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusConflict, resp)
+		var result dto.ErrorResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "slug_exists", result.Error)
+		assert.Equal(t, wantMessage, result.Message)
+	})
+
+	t.Run("update returns 409 slug_exists", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, mock.NewMockEventRepository())
+		account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+		triggerRepo.UpdateErr = port.ErrTriggerSlugTaken
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+
+		resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), map[string]any{"slug": "taken-slug"}))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusConflict, resp)
+		var result dto.ErrorResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "slug_exists", result.Error)
+		assert.Equal(t, wantMessage, result.Message)
 	})
 }

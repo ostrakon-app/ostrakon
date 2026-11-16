@@ -197,7 +197,7 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 // @Failure      400      {object}  dto.ErrorResponse         "Requête invalide"
 // @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
 // @Failure      403      {object}  dto.ErrorResponse         "Limite atteinte, non membre du tenant ou permissions insuffisantes"
-// @Failure      409      {object}  dto.ErrorResponse         "Nom de trigger déjà existant"
+// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug de trigger déjà existant"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers [post]
 func (h *TriggerHandler) Create(c *fiber.Ctx) error {
@@ -423,7 +423,7 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 // @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
 // @Failure      403      {object}  dto.ErrorResponse         "Permissions insuffisantes"
 // @Failure      404      {object}  dto.ErrorResponse         "Trigger non trouvé"
-// @Failure      409      {object}  dto.ErrorResponse         "Nom déjà existant"
+// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug déjà existant"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers/{id} [patch]
 func (h *TriggerHandler) Update(c *fiber.Ctx) error {
