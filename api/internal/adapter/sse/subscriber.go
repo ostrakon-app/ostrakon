@@ -167,9 +167,16 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 			return
 		}
 
-		updated := s.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
-		slog.Debug("SSE subscriber revoked trigger access",
-			"trigger_id", triggerID, "streams_updated", updated)
+		// Access checks hit the database: run them off the dispatch loop so a slow
+		// check cannot delay the close messages queued behind it.
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+
+			updated := s.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
+			slog.Debug("SSE subscriber revoked trigger access",
+				"trigger_id", triggerID, "streams_updated", updated)
+		}()
 
 	default:
 		slog.Warn("received message on unknown channel", "channel", msg.Channel)

@@ -81,17 +81,19 @@ func (c *ClusterStreams) UnsubscribeAccountFromTrigger(accountID, triggerID uuid
 	return updated
 }
 
-// RevokeTriggerAccess removes the trigger from the streams that no longer have
-// access to it under its new owner on this instance and asks the other
-// instances to do the same.
+// RevokeTriggerAccess asks the other instances to remove the trigger from the
+// streams that no longer have access to it under its new owner, and does the
+// same on this instance in the background: the access checks hit the database
+// and must not hold up the request that transferred the trigger. It always
+// returns 0 because the local update is not done when it returns.
 func (c *ClusterStreams) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
-	updated := c.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
-
 	c.broadcast(func(ctx context.Context) error {
 		return c.publisher.PublishRevokeTriggerAccess(ctx, triggerID, ownerType, ownerID)
 	})
 
-	return updated
+	go c.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
+
+	return 0
 }
 
 // broadcast publishes a control message with a short timeout. Failures are

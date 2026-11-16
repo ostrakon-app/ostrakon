@@ -282,9 +282,14 @@ func TestTenantServiceDeleteTransferRevokesTriggerStreams(t *testing.T) {
 	require.NoError(t, triggerRepo.Create(ctx, second))
 
 	streams := mock.NewMockStreamRegistry()
-	svc := newTransferService(accountRepo, tenantRepo, memberRepo, triggerRepo).WithStreamRegistry(streams)
+	deleting := &orderedTenantRepo{MockTenantRepository: tenantRepo, streams: streams}
+	svc := NewTenantService(deleting, memberRepo, mock.NewMockTenantInvitationRepository(), accountRepo).
+		WithTriggerRepo(triggerRepo).WithStreamRegistry(streams)
 
 	require.NoError(t, svc.Delete(ctx, owner.ID, tenant.ID, true))
+
+	assert.Equal(t, 2, deleting.revokedAtDelete,
+		"every revocation must be emitted once the triggers are transferred, before the tenant row is deleted")
 
 	revocations := streams.Revocations()
 	require.Len(t, revocations, 2)
@@ -294,4 +299,17 @@ func TestTenantServiceDeleteTransferRevokesTriggerStreams(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []uuid.UUID{first.ID, second.ID},
 		[]uuid.UUID{revocations[0].TriggerID, revocations[1].TriggerID})
+}
+
+// orderedTenantRepo records how many revocations were emitted when the tenant
+// was deleted.
+type orderedTenantRepo struct {
+	*mock.MockTenantRepository
+	streams         *mock.MockStreamRegistry
+	revokedAtDelete int
+}
+
+func (r *orderedTenantRepo) Delete(ctx context.Context, id uuid.UUID) error {
+	r.revokedAtDelete = len(r.streams.Revocations())
+	return r.MockTenantRepository.Delete(ctx, id)
 }

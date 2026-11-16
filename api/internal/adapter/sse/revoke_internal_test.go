@@ -3,6 +3,7 @@ package sse
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -113,6 +114,91 @@ func TestManager_RevokeTriggerAccess(t *testing.T) {
 	})
 }
 
+// TestManager_RevokeTriggerAccess_CheckerDeadline pins that every access check of
+// a revocation shares one bounded context, not an unbounded one per account.
+func TestManager_RevokeTriggerAccess_CheckerDeadline(t *testing.T) {
+	triggerID := uuid.New()
+
+	var deadlines []time.Time
+	var mu sync.Mutex
+	mgr := newControlTestManager().WithTriggerAccessChecker(
+		func(ctx context.Context, _, _ uuid.UUID) (bool, error) {
+			deadline, ok := ctx.Deadline()
+			mu.Lock()
+			defer mu.Unlock()
+			if !ok {
+				deadlines = append(deadlines, time.Time{})
+			} else {
+				deadlines = append(deadlines, deadline)
+			}
+			return true, nil
+		})
+
+	for i := 0; i < 3; i++ {
+		accountID := uuid.New()
+		require.NoError(t, mgr.RegisterClient(NewClient(&accountID, []uuid.UUID{triggerID}, 4)))
+	}
+
+	start := time.Now()
+	mgr.RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, uuid.New())
+
+	require.Len(t, deadlines, 3)
+	for _, d := range deadlines {
+		require.False(t, d.IsZero(), "the checker must receive a context with a deadline")
+		assert.WithinDuration(t, start.Add(accessCheckTimeout), d, time.Second)
+		assert.Equal(t, deadlines[0], d, "every check must share one deadline")
+	}
+}
+
+// TestSubscriber_SlowRevokeDoesNotDelayClose pins that a slow access check runs
+// off the dispatch loop: a close-tenant queued behind it must still be applied.
+func TestSubscriber_SlowRevokeDoesNotDelayClose(t *testing.T) {
+	release := make(chan struct{})
+	mgr := newControlTestManager().WithTriggerAccessChecker(
+		func(ctx context.Context, _, _ uuid.UUID) (bool, error) {
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+			return true, nil
+		})
+	sub := NewSubscriber(nil, mgr)
+
+	holderID := uuid.New()
+	removedID := uuid.New()
+	tenantID := uuid.New()
+	triggerID := uuid.New()
+	holder := NewClient(&holderID, []uuid.UUID{triggerID}, 4)
+	removed := NewClient(&removedID, nil, 4)
+	require.NoError(t, mgr.RegisterClient(holder))
+	require.NoError(t, mgr.RegisterClient(removed))
+
+	done := make(chan struct{})
+	go func() {
+		sub.handleMessage(&goredis.Message{
+			Channel: controlUnsubscribeTriggerFmt + triggerID.String() + ":account:" + uuid.New().String(),
+		})
+		sub.handleMessage(&goredis.Message{
+			Channel: controlCloseTenantFmt + removedID.String() + ":" + tenantID.String(),
+		})
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("a slow revocation blocked the dispatch of the next control message")
+	}
+	select {
+	case <-removed.Done():
+	default:
+		t.Fatal("the close-tenant behind a slow revocation must be applied")
+	}
+
+	close(release)
+	sub.wg.Wait()
+}
+
 func TestParseRevokeControl(t *testing.T) {
 	triggerID := uuid.New()
 	ownerID := uuid.New()
@@ -181,6 +267,13 @@ func TestClusterStreams_RevokeTriggerAccessAcrossInstances(t *testing.T) {
 	require.NoError(t, mgrB.RegisterClient(member))
 	require.NoError(t, mgrB.RegisterClient(owner))
 
+	// A member's stream scoped to an unrelated tenant carries none of this
+	// trigger and must come out of the revocation untouched.
+	otherTrigger := uuid.New()
+	otherTenant := NewClient(&memberID, []uuid.UUID{otherTrigger}, 4)
+	otherTenant.SetOwnerScope(domain.OwnerTypeTenant, uuid.New())
+	require.NoError(t, mgrB.RegisterClient(otherTenant))
+
 	NewClusterStreams(mgrA, publisher).RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, ownerID)
 
 	require.Eventually(t, func() bool {
@@ -190,5 +283,8 @@ func TestClusterStreams_RevokeTriggerAccessAcrossInstances(t *testing.T) {
 	mgrB.Distribute(triggerID, []byte("event"))
 	assert.False(t, received(member), "the member must not receive the transferred trigger")
 	assert.True(t, received(owner), "the new owner must keep receiving it")
-	assert.Equal(t, 2, mgrB.ClientCount(), "no stream is closed")
+	assert.Equal(t, 3, mgrB.ClientCount(), "no stream is closed")
+	assert.Equal(t, []uuid.UUID{otherTrigger}, otherTenant.Triggers(),
+		"a stream scoped to another tenant keeps its own triggers")
+	assert.Equal(t, 1, mgrB.ClientCountForTrigger(otherTrigger))
 }

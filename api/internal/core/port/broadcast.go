@@ -48,7 +48,8 @@ type StreamRegistry interface {
 	CloseTenantStreams(accountID, tenantID uuid.UUID) int
 	// RevokeTriggerAccess removes a trigger that changed owner from the streams
 	// whose account no longer has access to it under the new owner, without
-	// closing them, and returns how many streams were updated.
+	// closing them. It returns how many streams were updated, or 0 when the
+	// update runs in the background.
 	RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int
 }
 

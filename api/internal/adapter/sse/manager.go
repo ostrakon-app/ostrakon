@@ -45,9 +45,14 @@ type Manager struct {
 // as the unscoped stream resolves it at connect.
 type TriggerAccessChecker func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error)
 
-// accessCheckTimeout bounds one access check so a slow database cannot stall the
-// control message handling.
-const accessCheckTimeout = 2 * time.Second
+const (
+	// accessCheckTimeout is the one deadline shared by every access check of a
+	// revocation, so a slow database bounds the whole revocation and not each
+	// account. Checks still pending at the deadline fail closed.
+	accessCheckTimeout = 5 * time.Second
+	// accessCheckConcurrency caps the concurrent access checks of a revocation.
+	accessCheckConcurrency = 8
+)
 
 // WithTriggerAccessChecker sets the access checker used by RevokeTriggerAccess
 // for unscoped streams.
@@ -321,6 +326,16 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 //
 // The trigger is never pushed to the new owner's other streams: a personal-scoped
 // stream of the new owner picks it up on its next connect.
+//
+// Decisions are taken outside triggersMu and applied under it, so two races
+// remain. A concurrent SubscribeAccountToTrigger for the same trigger can be
+// overwritten by the removal (a missed event, until reconnect). A stream that
+// registers after the holders snapshot keeps the old trigger until it reconnects
+// (a leak, bounded by the connection lifetime). Both need a transfer racing a
+// connect, and the ownership change is already committed when they resolve.
+//
+// The call blocks up to accessCheckTimeout: callers on a request or dispatch path
+// run it in the background.
 func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
 	var holders []*Client
 	if subscribers, ok := m.triggers.Load(triggerID); ok {
@@ -332,15 +347,29 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 		})
 	}
 
-	// Access is resolved outside the lock (it may hit the database) and once per
-	// account.
-	allowed := make(map[uuid.UUID]bool)
+	// Access is resolved outside the lock (it may hit the database), once per
+	// account, concurrently and under a single deadline.
+	var accounts []uuid.UUID
+	seen := make(map[uuid.UUID]struct{})
+	for _, client := range holders {
+		if client.AccountID() == nil {
+			continue
+		}
+		if _, _, scoped := client.OwnerScope(); scoped {
+			continue
+		}
+		if _, ok := seen[*client.AccountID()]; !ok {
+			seen[*client.AccountID()] = struct{}{}
+			accounts = append(accounts, *client.AccountID())
+		}
+	}
+	allowed := m.checkAccounts(accounts, triggerID, ownerType, ownerID)
+
 	var revoked []*Client
 	for _, client := range holders {
 		if client.AccountID() == nil {
 			continue
 		}
-		accountID := *client.AccountID()
 
 		if clientOwnerType, clientOwnerID, scoped := client.OwnerScope(); scoped {
 			if clientOwnerType != ownerType || clientOwnerID != ownerID {
@@ -349,12 +378,7 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 			continue
 		}
 
-		ok, seen := allowed[accountID]
-		if !seen {
-			ok = m.canAccessTrigger(accountID, triggerID, ownerType, ownerID)
-			allowed[accountID] = ok
-		}
-		if !ok {
+		if !allowed[*client.AccountID()] {
 			revoked = append(revoked, client)
 		}
 	}
@@ -376,23 +400,54 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 	return updated
 }
 
-// canAccessTrigger decides whether an unscoped stream's account keeps a trigger
-// after an owner change.
-func (m *Manager) canAccessTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) bool {
+// checkAccounts decides which accounts' unscoped streams keep a trigger after an
+// owner change. Checks run concurrently, capped by accessCheckConcurrency, under
+// one shared deadline. A failed or timed-out check is a denial.
+func (m *Manager) checkAccounts(accounts []uuid.UUID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) map[uuid.UUID]bool {
+	allowed := make(map[uuid.UUID]bool, len(accounts))
+
 	if m.accessChecker == nil {
-		return ownerType == domain.OwnerTypeAccount && ownerID == accountID
+		for _, accountID := range accounts {
+			allowed[accountID] = ownerType == domain.OwnerTypeAccount && ownerID == accountID
+		}
+		return allowed
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), accessCheckTimeout)
 	defer cancel()
 
-	ok, err := m.accessChecker(ctx, accountID, triggerID)
-	if err != nil {
-		slog.Warn("failed to check trigger access, revoking subscription",
-			"account_id", accountID, "trigger_id", triggerID, "error", err)
-		return false
+	var (
+		mu  sync.Mutex
+		wg  sync.WaitGroup
+		sem = make(chan struct{}, accessCheckConcurrency)
+	)
+	for _, accountID := range accounts {
+		wg.Add(1)
+		go func(accountID uuid.UUID) {
+			defer wg.Done()
+
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+
+			ok, err := m.accessChecker(ctx, accountID, triggerID)
+			if err != nil {
+				slog.Warn("failed to check trigger access, revoking subscription",
+					"account_id", accountID, "trigger_id", triggerID, "error", err)
+				return
+			}
+
+			mu.Lock()
+			allowed[accountID] = ok
+			mu.Unlock()
+		}(accountID)
 	}
-	return ok
+	wg.Wait()
+
+	return allowed
 }
 
 // subscribeToTriggerLocked adds a client to a trigger's subscriber list. The

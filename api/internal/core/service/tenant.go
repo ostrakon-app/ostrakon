@@ -304,6 +304,15 @@ func (s *TenantService) transferAllTriggersToOwner(ctx context.Context, tenantID
 		return fmt.Errorf("failed to list tenant triggers: %w", err)
 	}
 
+	// Streams are told once, after the loop, about every update that committed,
+	// including those before a failure part-way through.
+	transferred := make([]*domain.Trigger, 0, len(triggers))
+	defer func() {
+		for _, trigger := range transferred {
+			s.revokeTriggerStreams(trigger)
+		}
+	}()
+
 	for _, trigger := range triggers {
 		trigger.OwnerType = domain.OwnerTypeAccount
 		trigger.OwnerID = ownerAccountID
@@ -316,7 +325,7 @@ func (s *TenantService) transferAllTriggersToOwner(ctx context.Context, tenantID
 			return fmt.Errorf("failed to transfer trigger %s: %w", trigger.ID, err)
 		}
 
-		s.revokeTriggerStreams(trigger)
+		transferred = append(transferred, trigger)
 	}
 
 	return nil
