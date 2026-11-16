@@ -291,7 +291,7 @@ type FacetQuery struct {
 	From      string                 // ISO date or relative (now-1h)
 	To        string                 // ISO date or relative (now)
 	Filter    map[string]interface{} // JSONB filter
-	Limit     int                    // Max top values (default: 5, max: 50)
+	Limit     int                    // Top values, already bounded by the service; 0 skips them
 }
 
 // FacetResult holds the facets of one metadata field. From and To are the

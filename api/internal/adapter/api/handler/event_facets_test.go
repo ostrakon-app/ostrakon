@@ -77,12 +77,28 @@ func TestEventHandler_GetMetadataFacets(t *testing.T) {
 		assert.Equal(t, 50, q.Limit, "limit is capped at 50")
 	})
 
-	t.Run("limit defaults to 5", func(t *testing.T) {
-		testApp, _, trigger := newApp(t)
-		resp := testApp.PerformRequestNoError(testutil.NewGetRequest(facetsURL(trigger.ID, url.Values{"field": {"country"}})))
-		testutil.AssertStatus(t, http.StatusOK, resp)
-		assert.Equal(t, 5, testApp.EventRepo.LastFacetQuery.Limit)
-	})
+	for name, tc := range map[string]struct {
+		query string
+		want  int
+	}{
+		"absent defaults to 5":   {"", 5},
+		"negative defaults to 5": {"-3", 5},
+		"100 is capped to 50":    {"100", 50},
+		"50 is kept":             {"50", 50},
+		"0 skips the top values": {"0", 0},
+		"in-range value is kept": {"12", 12},
+	} {
+		t.Run("limit "+name, func(t *testing.T) {
+			testApp, _, trigger := newApp(t)
+			params := url.Values{"field": {"country"}}
+			if tc.query != "" {
+				params.Set("limit", tc.query)
+			}
+			resp := testApp.PerformRequestNoError(testutil.NewGetRequest(facetsURL(trigger.ID, params)))
+			testutil.AssertStatus(t, http.StatusOK, resp)
+			assert.Equal(t, tc.want, testApp.EventRepo.LastFacetQuery.Limit)
+		})
+	}
 
 	invalid := map[string]string{
 		"missing field":     "",

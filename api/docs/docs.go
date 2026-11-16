@@ -4966,7 +4966,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Max top values (default: 5, max: 50)",
+                        "description": "Max top values (default: 5, max: 50, 0 skips them)",
                         "name": "limit",
                         "in": "query"
                     }
@@ -4998,6 +4998,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Trigger not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

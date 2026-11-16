@@ -144,4 +144,82 @@ describe('MetadataFacets', () => {
 
     expect(onToggleValue).toHaveBeenCalledWith('source', 'cron');
   });
+
+  it('flags a partial result when a trigger fails with something other than a 400', async () => {
+    vi.mocked(eventRepository.getMetadataFacets).mockImplementation(async (triggerId) => {
+      if (triggerId === 't2') throw Object.assign(new Error('Too many requests'), { status: 429 });
+      return facets(triggerId, { totalEvents: 10, present: 10, top: [{ value: 'cron', count: 10 }] });
+    });
+
+    renderFacets({ fields: { source: 'string' }, triggerIds: ['t1', 't2'] });
+
+    expect(await screen.findByText('Some values are unavailable: counts may be too low.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cron/ })).toHaveTextContent('10');
+  });
+
+  it('does not flag a trigger refusing a key absent from its schema (400)', async () => {
+    vi.mocked(eventRepository.getMetadataFacets).mockImplementation(async (triggerId) => {
+      if (triggerId === 't2') throw Object.assign(new Error('invalid field'), { status: 400 });
+      return facets(triggerId, { totalEvents: 10, present: 10, top: [{ value: 'cron', count: 10 }] });
+    });
+
+    renderFacets({ fields: { source: 'string' }, triggerIds: ['t1', 't2'] });
+
+    await screen.findByRole('button', { name: /cron/ });
+    expect(screen.queryByText(/counts may be too low/)).not.toBeInTheDocument();
+  });
+
+  it('fires no request for a collapsed field', async () => {
+    vi.mocked(eventRepository.getMetadataFacets).mockResolvedValue(
+      facets('t1', { totalEvents: 1, present: 1, top: [{ value: 'a', count: 1 }] }),
+    );
+
+    // The fifth field is collapsed by default.
+    renderFacets({ fields: { a: 'string', b: 'string', c: 'string', d: 'string', e: 'string' } });
+
+    await screen.findAllByRole('button', { name: /a/ });
+    const calledFields = vi.mocked(eventRepository.getMetadataFacets).mock.calls.map(([, p]) => p.field);
+    expect(calledFields.sort()).toEqual(['a', 'b', 'c', 'd']);
+
+    fireEvent.click(screen.getByRole('button', { name: /^e/ }));
+
+    await waitFor(() =>
+      expect(vi.mocked(eventRepository.getMetadataFacets).mock.calls.map(([, p]) => p.field)).toContain('e'),
+    );
+  });
+
+  it('asks the API to skip the top values of a number field', async () => {
+    vi.mocked(eventRepository.getMetadataFacets).mockResolvedValue(
+      facets('t1', { field: 'size', totalEvents: 1, present: 1, min: 1, max: 2 }),
+    );
+
+    renderFacets({ fields: { size: 'number' } });
+
+    await screen.findByText('min 1 · max 2');
+    expect(eventRepository.getMetadataFacets).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ field: 'size', limit: 0 }),
+    );
+  });
+
+  it('marks only the exactly matching typed value as active and labels the empty string', async () => {
+    vi.mocked(eventRepository.getMetadataFacets).mockResolvedValue(
+      facets('t1', {
+        totalEvents: 6,
+        present: 6,
+        top: [
+          { value: 1, count: 3 },
+          { value: '1', count: 2 },
+          { value: '', count: 1 },
+        ],
+      }),
+    );
+
+    renderFacets({ fields: { source: 'string' }, activeFilters: { source: 1 } });
+
+    const buttons = await screen.findAllByRole('button', { pressed: true });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /\(empty\)/ })).toBeDisabled();
+  });
 });

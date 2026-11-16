@@ -12,6 +12,8 @@
     "empty": "No metadata discovered yet.",
     "notPresent": "Not present in these events.",
     "facetsError": "Could not load the values.",
+    "partial": "Some values are unavailable: counts may be too low.",
+    "emptyValue": "(empty)",
     "loadingField": "Loading {{field}}",
     "range": "min {{min}} · max {{max}}",
     "types": {

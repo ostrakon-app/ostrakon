@@ -15,9 +15,6 @@ const (
 	maxFacetLookback = 30 * 24 * time.Hour
 	// facetTimeout caps the two aggregation queries of one field.
 	facetTimeout = 10 * time.Second
-	// defaultFacetLimit and maxFacetLimit bound the number of top values.
-	defaultFacetLimit = 5
-	maxFacetLimit     = 50
 )
 
 // GetMetadataFacets returns the top values, coverage and numeric range of one
@@ -29,14 +26,6 @@ func (r *EventRepository) GetMetadataFacets(ctx context.Context, query port.Face
 	}
 	if to.Sub(from) > maxFacetLookback {
 		from = to.Add(-maxFacetLookback)
-	}
-
-	limit := query.Limit
-	if limit <= 0 {
-		limit = defaultFacetLimit
-	}
-	if limit > maxFacetLimit {
-		limit = maxFacetLimit
 	}
 
 	filterClause := ""
@@ -72,6 +61,12 @@ func (r *EventRepository) GetMetadataFacets(ctx context.Context, query port.Face
 		return nil, fmt.Errorf("failed to query facet summary: %w", err)
 	}
 
+	// Limit 0 skips the top values: one scan less for fields the caller only
+	// needs coverage or a numeric range for.
+	if query.Limit <= 0 {
+		return res, nil
+	}
+
 	// Only scalar values are returned: they are the ones a client can send back
 	// as an exact `metadata @> {key: value}` filter. Grouping on the jsonb value
 	// keeps "1" (number) and "\"1\"" (string) apart.
@@ -86,7 +81,7 @@ func (r *EventRepository) GetMetadataFacets(ctx context.Context, query port.Face
 		GROUP BY value
 		ORDER BY count DESC, value ASC
 		LIMIT %d
-	`, limit)
+	`, query.Limit)
 
 	rows, err := r.db.Pool.Query(ctx, topQuery, args...)
 	if err != nil {

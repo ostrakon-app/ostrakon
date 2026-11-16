@@ -29,6 +29,7 @@ const facetsResult = (
   },
   isLoading: state.isLoading ?? false,
   isError: state.isError ?? false,
+  isPartial: false,
 });
 
 const trigger: TriggerWithStats = {
@@ -347,6 +348,9 @@ describe('EventsPage server-side CSV export', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
+    vi.mocked(useFieldFacets).mockReturnValue(
+      facetsResult({ totalEvents: 10, present: 10, top: [{ value: 'cron', count: 7 }] }),
+    );
     const { eventRepository } = await import('@/infrastructure/repositories');
     vi.spyOn(eventRepository, 'exportEventsCsv').mockImplementation(exportCsv);
     URL.createObjectURL = vi.fn(() => 'blob:x');

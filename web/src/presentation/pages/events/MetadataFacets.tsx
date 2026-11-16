@@ -56,19 +56,22 @@ const FacetField: React.FC<FacetFieldProps> = ({
   onToggleValue,
 }) => {
   const { t } = useTranslation('events');
-  const { facets, isLoading, isError } = useFieldFacets({
+  const { facets, isLoading, isError, isPartial } = useFieldFacets({
     triggerIds,
     field: fieldKey,
     from,
     filter,
+    enabled: expanded,
+    withTop: type !== 'number',
   });
 
   const panelId = `metadata-field-${fieldKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   const coverage = facetCoveragePercent(facets.present, facets.totalEvents);
   const hasRange = facets.min !== null && facets.max !== null;
 
+  // Typed comparison: 1 and "1", true and "true" are different filters.
   const isActive = (value: unknown) =>
-    fieldKey in activeFilters && String(activeFilters[fieldKey]) === String(value);
+    Object.hasOwn(activeFilters, fieldKey) && activeFilters[fieldKey] === value;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -94,7 +97,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
         </span>
       </button>
 
-      {isLoading ? (
+      {!expanded ? null : isLoading ? (
         <div role="status" aria-label={t('schema.loadingField', { field: fieldKey })}>
           <Skeleton className="h-2 w-full" />
         </div>
@@ -112,44 +115,50 @@ const FacetField: React.FC<FacetFieldProps> = ({
             </span>
           </div>
 
-          {expanded && (
-            <div id={panelId} className="flex flex-col gap-0.5 pl-4">
-              {isError ? (
-                <span className="text-error text-xs">{t('schema.facetsError')}</span>
-              ) : type === 'number' ? (
-                hasRange ? (
-                  <span className="text-text-secondary font-mono text-xs">
-                    {t('schema.range', { min: facets.min, max: facets.max })}
-                  </span>
-                ) : (
-                  <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
-                )
-              ) : facets.top.length === 0 ? (
-                <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+          <div id={panelId} className="flex flex-col gap-0.5 pl-4">
+            {isPartial && !isError && (
+              <span role="status" className="text-warning text-xs">
+                {t('schema.partial')}
+              </span>
+            )}
+            {isError ? (
+              <span className="text-error text-xs">{t('schema.facetsError')}</span>
+            ) : type === 'number' ? (
+              hasRange ? (
+                <span className="text-text-secondary font-mono text-xs">
+                  {t('schema.range', { min: facets.min, max: facets.max })}
+                </span>
               ) : (
-                facets.top.map((facet) => {
-                  const active = isActive(facet.value);
-                  return (
-                    <button
-                      key={facet.label}
-                      type="button"
-                      onClick={() => onToggleValue(fieldKey, facet.value)}
-                      aria-pressed={active}
-                      title={facet.label}
-                      className={`focus-visible:ring-primary flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 ${
-                        active
-                          ? 'bg-primary/15 text-primary'
-                          : 'text-text-secondary hover:bg-surface-hover'
-                      }`}
-                    >
-                      <span className="min-w-0 truncate">{facet.label}</span>
-                      <span className="text-text-muted">{facet.count}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
+                <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+              )
+            ) : facets.top.length === 0 ? (
+              <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+            ) : (
+              facets.top.map((facet) => {
+                const active = isActive(facet.value);
+                const label = facet.label === '' ? t('schema.emptyValue') : facet.label;
+                return (
+                  <button
+                    key={JSON.stringify(facet.value)}
+                    type="button"
+                    // The explorers drop empty filter values, so "" cannot be applied.
+                    disabled={facet.value === ''}
+                    onClick={() => onToggleValue(fieldKey, facet.value)}
+                    aria-pressed={active}
+                    title={label}
+                    className={`focus-visible:ring-primary flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 ${
+                      active
+                        ? 'bg-primary/15 text-primary'
+                        : 'text-text-secondary hover:bg-surface-hover'
+                    }`}
+                  >
+                    <span className="min-w-0 truncate">{label}</span>
+                    <span className="text-text-muted">{facet.count}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </>
       )}
     </div>

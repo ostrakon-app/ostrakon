@@ -189,7 +189,7 @@ export const eventApi = {
     if (params.from) queryParams.append('from', params.from);
     if (params.to) queryParams.append('to', params.to);
     if (params.filter) queryParams.append('filter', params.filter);
-    if (params.limit) queryParams.append('limit', params.limit.toString());
+    if (params.limit !== undefined) queryParams.append('limit', params.limit.toString());
 
     const response = await httpClient.get<APIMetadataFacetsResponse>(
       `/triggers/${triggerId}/metadata/facets?${queryParams.toString()}`

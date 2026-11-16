@@ -12,6 +12,8 @@
     "empty": "Aucune métadonnée découverte pour l'instant.",
     "notPresent": "Absent de ces événements.",
     "facetsError": "Impossible de charger les valeurs.",
+    "partial": "Certaines valeurs sont indisponibles : les comptes peuvent être trop bas.",
+    "emptyValue": "(vide)",
     "loadingField": "Chargement de {{field}}",
     "range": "min {{min}} · max {{max}}",
     "types": {

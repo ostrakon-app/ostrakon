@@ -39,10 +39,12 @@ http://localhost:3000/api/v1
 - `GET /api/v1/triggers/:id/events/export` — Export events as CSV (streamed, `from`/`to`/`filter` as the list, range capped at 31 days, scope `stats`)
 - `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
 - `GET /api/v1/triggers/:id/metadata/facets` — Facets of one metadata field over all the events of the range (scope `stats`, not public)
-  - Query: `field` (required, max 128 chars, no control chars), `from` (default `now-1h`), `to`, `filter` (same as `/events`), `limit` (top values, default 5, max 50)
+  - Query: `field` (required, max 128 chars, no control chars), `from` (default `now-1h`), `to`, `filter` (same as `/events`), `limit` (top values, default 5, max 50, `0` skips the top query)
   - Response: `total_events` (events of the range and filter), `present` (events holding the key, so coverage = `present / total_events`), `top` (`[{value, count}]`, scalar string/number/boolean values only, `value` keeps its JSON type), `min`/`max` (only when at least one event holds a number; other types under the key are ignored), effective `from`/`to`
   - The range is clamped to the last 30 days; the two aggregation queries share a 10 s timeout
   - `_`-prefixed (server-injected) keys such as `_geo_country` are accepted only when the trigger's `/metadata` schema exposes them, otherwise `400`
+  - Shares the `stats` rate limit with `/events`, `/stats` and `/geo`: `429` when exceeded; clients should fetch facets of expanded fields only
+  - A `_`-prefixed field costs one extra schema lookup (1000 events) per call
   - Groups and global scope: no endpoint, call it once per trigger and sum the counts client-side
 
 ### Trigger Transfer

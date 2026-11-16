@@ -1354,12 +1354,13 @@ func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
 // @Param        from    query     string                       false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
 // @Param        to      query     string                       false  "End (default: now). Supports relative time"
 // @Param        filter  query     string                       false  "JSON filter on metadata"
-// @Param        limit   query     int                          false  "Max top values (default: 5, max: 50)"
+// @Param        limit   query     int                          false  "Max top values (default: 5, max: 50, 0 skips them)"
 // @Success      200     {object}  dto.MetadataFacetsResponse   "Facets of the field"
 // @Failure      400     {object}  dto.ErrorResponse            "Invalid request"
 // @Failure      401     {object}  dto.ErrorResponse            "Unauthorized"
 // @Failure      403     {object}  dto.ErrorResponse            "Insufficient permissions"
 // @Failure      404     {object}  dto.ErrorResponse            "Trigger not found"
+// @Failure      429     {object}  dto.ErrorResponse            "Rate limit exceeded"
 // @Failure      500     {object}  dto.ErrorResponse            "Internal error"
 // @Router       /triggers/{id}/metadata/facets [get]
 func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
@@ -1394,12 +1395,6 @@ func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
 	}
 	if req.To == "" {
 		req.To = "now"
-	}
-	if req.Limit <= 0 {
-		req.Limit = 5
-	}
-	if req.Limit > 50 {
-		req.Limit = 50
 	}
 
 	// Parse filter if provided

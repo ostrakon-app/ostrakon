@@ -58,7 +58,7 @@ func TestEventRepository_GetMetadataFacets(t *testing.T) {
 	require.NoError(t, eventRepo.BulkInsert(ctx, events))
 
 	query := func(field string, mut func(*port.FacetQuery)) *port.FacetResult {
-		q := port.FacetQuery{TriggerID: tr.ID, Field: field, From: "now-1h", To: now.Add(time.Minute).Format(time.RFC3339)}
+		q := port.FacetQuery{TriggerID: tr.ID, Field: field, From: "now-1h", To: now.Add(time.Minute).Format(time.RFC3339), Limit: 5}
 		if mut != nil {
 			mut(&q)
 		}
@@ -93,6 +93,16 @@ func TestEventRepository_GetMetadataFacets(t *testing.T) {
 		res := query("country", func(q *port.FacetQuery) { q.Limit = 2 })
 		require.Len(t, res.Top, 2)
 		assert.Equal(t, `"FR"`, string(res.Top[0].Value))
+	})
+
+	t.Run("limit 0 skips the top values but keeps the totals and range", func(t *testing.T) {
+		res := query("n", func(q *port.FacetQuery) { q.Limit = 0 })
+		assert.Empty(t, res.Top)
+		assert.Equal(t, int64(134), res.TotalEvents)
+		assert.Equal(t, int64(133), res.Present)
+		require.NotNil(t, res.Min)
+		assert.Equal(t, 5.0, *res.Min)
+		assert.Equal(t, 20.0, *res.Max)
 	})
 
 	t.Run("min and max ignore non-numeric types", func(t *testing.T) {

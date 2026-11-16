@@ -120,5 +120,5 @@ type MetadataFacetsRequest struct {
 	From   string `query:"from" example:"now-24h"`
 	To     string `query:"to" example:"now"`
 	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
-	Limit  int    `query:"limit" example:"5"`
+	Limit  *int   `query:"limit" example:"5"`                     // nil: default, 0: no top values
 }
