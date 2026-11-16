@@ -515,13 +515,17 @@ func TestTriggerHandler_Create_Tenant(t *testing.T) {
 		triggerRepo := mock.NewMockTriggerRepository()
 		eventRepo := mock.NewMockEventRepository()
 		memberRepo := mock.NewMockTenantMemberRepository()
-		triggerService := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		tenantRepo := mock.NewMockTenantRepository()
+		triggerService := service.NewTriggerService(triggerRepo, accountRepo).
+			WithTenantMemberRepo(memberRepo).
+			WithTenantRepo(tenantRepo)
 		triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
 
 		account := factory.ValidAccount()
 		require.NoError(t, accountRepo.Create(context.Background(), account))
 
 		tenantID := uuid.New()
+		require.NoError(t, tenantRepo.Create(context.Background(), factory.NewTenantBuilder().WithID(tenantID).WithOwnerID(account.ID).Build()))
 		if withMembership {
 			require.NoError(t, memberRepo.Create(context.Background(), factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
 		}

@@ -107,6 +107,9 @@ type TriggerRepository interface {
 	GetByAccountIDAndName(ctx context.Context, accountID uuid.UUID, name string) (*domain.Trigger, error)
 	GetByOwnerAndName(ctx context.Context, ownerType string, ownerID uuid.UUID, name string) (*domain.Trigger, error)
 	CountByAccountID(ctx context.Context, accountID uuid.UUID) (int, error)
+	// CountByOwner counts triggers owned by the given owner scope (account,
+	// tenant, or system). Used for the tenant plan trigger quota.
+	CountByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error)
 	Update(ctx context.Context, trigger *domain.Trigger) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	// Owner methods (for account or tenant owned triggers)

@@ -48,6 +48,7 @@ type TriggerService struct {
 	authzService      *AuthorizationService
 	groupRepo         port.GroupRepository
 	tenantMemberRepo  port.TenantMemberRepository
+	tenantRepo        port.TenantRepository
 }
 
 // NewTriggerService creates a new trigger service
@@ -116,6 +117,12 @@ func (s *TriggerService) WithTenantMemberRepo(repo port.TenantMemberRepository) 
 	return s
 }
 
+// WithTenantRepo sets the tenant repository for the tenant-owner trigger quota.
+func (s *TriggerService) WithTenantRepo(repo port.TenantRepository) *TriggerService {
+	s.tenantRepo = repo
+	return s
+}
+
 // Create creates a new trigger. A nil owner (or an account owner) keeps the
 // legacy personal behavior; a tenant owner creates a tenant-owned trigger after
 // verifying the caller is a member of that tenant.
@@ -148,6 +155,29 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		}
 
 		if !account.CanCreateTrigger(count) {
+			return nil, ErrTriggerLimitReached
+		}
+	} else if ownerType == domain.OwnerTypeTenant {
+		// Tenant-owned creation is bounded by the tenant's own plan, not the
+		// caller's account plan.
+		if s.tenantRepo == nil {
+			return nil, fmt.Errorf("tenant repository not configured")
+		}
+
+		tenant, err := s.tenantRepo.GetByID(ctx, ownerID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get tenant: %w", err)
+		}
+		if tenant == nil {
+			return nil, ErrTenantNotFound
+		}
+
+		count, err := s.triggerRepo.CountByOwner(ctx, string(ownerType), ownerID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to count triggers: %w", err)
+		}
+
+		if !tenant.CanCreateTrigger(count) {
 			return nil, ErrTriggerLimitReached
 		}
 	}

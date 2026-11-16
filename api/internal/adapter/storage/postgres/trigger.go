@@ -354,6 +354,18 @@ func (r *TriggerRepository) CountByAccountID(ctx context.Context, accountID uuid
 	return count, nil
 }
 
+func (r *TriggerRepository) CountByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error) {
+	query := `SELECT COUNT(*) FROM triggers WHERE owner_type = $1 AND owner_id = $2`
+
+	var count int
+	err := r.db.Pool.QueryRow(ctx, query, ownerType, ownerID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count triggers by owner: %w", err)
+	}
+
+	return count, nil
+}
+
 func (r *TriggerRepository) GetByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) ([]*domain.Trigger, error) {
 	query := `SELECT ` + triggerColumns + ` FROM triggers
 		WHERE owner_type = $1 AND owner_id = $2

@@ -345,6 +345,7 @@ type MockTriggerRepository struct {
 	GetByAccountIDAndNameErr       error
 	GetByOwnerAndNameErr           error
 	CountByAccountIDErr            error
+	CountByOwnerErr                error
 	UpdateErr                      error
 	DeleteErr                      error
 	GetByOwnerErr                  error
@@ -486,6 +487,17 @@ func (m *MockTriggerRepository) CountByAccountID(ctx context.Context, accountID 
 		return 0, m.CountByAccountIDErr
 	}
 	triggers, err := m.GetByAccountID(ctx, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return len(triggers), nil
+}
+
+func (m *MockTriggerRepository) CountByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error) {
+	if m.CountByOwnerErr != nil {
+		return 0, m.CountByOwnerErr
+	}
+	triggers, err := m.GetByOwner(ctx, ownerType, ownerID)
 	if err != nil {
 		return 0, err
 	}
@@ -715,6 +727,7 @@ func (m *MockTriggerRepository) Reset() {
 	m.GetByAccountIDAndNameErr = nil
 	m.GetByOwnerAndNameErr = nil
 	m.CountByAccountIDErr = nil
+	m.CountByOwnerErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil
 	m.GetByOwnerErr = nil

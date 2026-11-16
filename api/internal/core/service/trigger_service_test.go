@@ -277,10 +277,12 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		triggerRepo := mock.NewMockTriggerRepository()
 		accountRepo := mock.NewMockAccountRepository()
 		memberRepo := mock.NewMockTenantMemberRepository()
-		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		tenantRepo := mock.NewMockTenantRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo).WithTenantRepo(tenantRepo)
 
 		account := seedAccount(accountRepo, domain.PlanFree)
 		tenantID := uuid.New()
+		require.NoError(t, tenantRepo.Create(ctx, factory.NewTenantBuilder().WithID(tenantID).WithOwnerID(account.ID).Build()))
 		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
 
 		trigger, err := svc.Create(
@@ -336,10 +338,12 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		triggerRepo := mock.NewMockTriggerRepository()
 		accountRepo := mock.NewMockAccountRepository()
 		memberRepo := mock.NewMockTenantMemberRepository()
-		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+		tenantRepo := mock.NewMockTenantRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo).WithTenantRepo(tenantRepo)
 
 		account := seedAccount(accountRepo, domain.PlanFree)
 		tenantID := uuid.New()
+		require.NoError(t, tenantRepo.Create(ctx, factory.NewTenantBuilder().WithID(tenantID).WithOwnerID(account.ID).Build()))
 		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, account.ID, domain.TenantRoleMember)))
 
 		existing := factory.TenantTrigger(tenantID, account.ID)
@@ -354,6 +358,100 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 
 		assert.Nil(t, trigger)
 		assert.ErrorIs(t, err, ErrTriggerNameExists)
+	})
+}
+
+func TestTriggerService_Create_TenantQuota(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("creates tenant trigger under the plan limit", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		tenantRepo := mock.NewMockTenantRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).
+			WithTenantMemberRepo(memberRepo).
+			WithTenantRepo(tenantRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenant := factory.ValidTenant(account.ID)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenant.ID, account.ID, domain.TenantRoleMember)))
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID}, "tenant-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.OwnerTypeTenant, trigger.OwnerType)
+		assert.Equal(t, tenant.ID, trigger.OwnerID)
+	})
+
+	t.Run("rejects tenant trigger at the plan limit", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		tenantRepo := mock.NewMockTenantRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).
+			WithTenantMemberRepo(memberRepo).
+			WithTenantRepo(tenantRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenant := factory.ValidTenant(account.ID)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenant.ID, account.ID, domain.TenantRoleMember)))
+
+		// Free plan allows 5 triggers per tenant.
+		for i := 0; i < 5; i++ {
+			tr := factory.TenantTrigger(tenant.ID, account.ID)
+			tr.Name = fmt.Sprintf("tenant-trigger-%d", i)
+			require.NoError(t, triggerRepo.Create(ctx, tr))
+		}
+
+		trigger, err := svc.Create(
+			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID}, "one-too-many",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrTriggerLimitReached)
+	})
+
+	t.Run("personal creation ignores tenant trigger count", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		tenantRepo := mock.NewMockTenantRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo).
+			WithTenantMemberRepo(memberRepo).
+			WithTenantRepo(tenantRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		tenant := factory.ValidTenant(account.ID)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenant.ID, account.ID, domain.TenantRoleMember)))
+
+		// The tenant sits at its free-plan limit.
+		for i := 0; i < 5; i++ {
+			tr := factory.TenantTrigger(tenant.ID, account.ID)
+			tr.Name = fmt.Sprintf("tenant-trigger-%d", i)
+			require.NoError(t, triggerRepo.Create(ctx, tr))
+		}
+
+		// Personal creation still succeeds: tenant triggers do not count toward
+		// the account's trigger quota.
+		trigger, err := svc.Create(
+			ctx, account.ID, nil, "personal-trigger",
+			nil, nil, nil, nil,
+			false, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.OwnerTypeAccount, trigger.OwnerType)
+		assert.Equal(t, account.ID, trigger.OwnerID)
 	})
 }
 

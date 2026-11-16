@@ -34,7 +34,7 @@ func TestTriggerService_Create_TenantOwnership(t *testing.T) {
 	require.NoError(t, tenantRepo.Create(ctx, tenant))
 	require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, account.ID, domain.TenantRoleOwner, nil)))
 
-	svc := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo)
+	svc := service.NewTriggerService(triggerRepo, accountRepo).WithTenantMemberRepo(memberRepo).WithTenantRepo(tenantRepo)
 	trigger, err := svc.Create(
 		ctx, account.ID, &service.OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID}, "tenant-trigger",
 		nil, nil, nil, nil,

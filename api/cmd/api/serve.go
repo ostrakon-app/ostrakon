@@ -148,6 +148,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	triggerService.WithQuotaRepo(quotaRepo)
 	triggerService.WithGroupRepo(groupRepo)
 	triggerService.WithTenantMemberRepo(tenantMemberRepo)
+	triggerService.WithTenantRepo(tenantRepo)
 	eventService := service.NewEventService(ingestWorker, triggerRepo, accountRepo, eventRepo, quotaRepo)
 	eventService.WithTriggerAccessRepo(triggerAccessRepo)
 	eventService.WithTenantRepo(tenantRepo)
