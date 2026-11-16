@@ -37,7 +37,6 @@ function sanitizeError(responseText: string): string {
 
 class HttpClient {
   private baseUrl: string;
-  private refreshPromise: Promise<boolean> | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
@@ -58,29 +57,6 @@ class HttpClient {
     return headers;
   }
 
-  private async refreshToken(): Promise<boolean> {
-    try {
-      const response = await fetch(`${this.baseUrl}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        useAuthStore.getState().setTokens(data.access_token, data.expires_in);
-        // Notify SSE clients to reconnect with new token
-        window.dispatchEvent(new CustomEvent('auth:token-refreshed'));
-        return true;
-      }
-    } catch {
-      // Refresh failed
-    }
-
-    useAuthStore.getState().logout();
-    return false;
-  }
-
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     const { method = 'GET', body, headers = {}, skipAuth = false } = options;
 
@@ -91,15 +67,11 @@ class HttpClient {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
 
-    // Handle 401 with token refresh (only for authenticated requests)
+    // Handle 401 with token refresh (only for authenticated requests). The
+    // store owns the single in-flight refresh, so concurrent 401s and a
+    // PrivateRoute/PublicShell refresh all coalesce into one POST /auth/refresh.
     if (response.status === 401 && !skipAuth) {
-      // Prevent multiple concurrent refresh attempts
-      if (!this.refreshPromise) {
-        this.refreshPromise = this.refreshToken();
-      }
-
-      const refreshed = await this.refreshPromise;
-      this.refreshPromise = null;
+      const refreshed = await useAuthStore.getState().attemptRefresh();
 
       if (refreshed) {
         // Retry the original request with new token

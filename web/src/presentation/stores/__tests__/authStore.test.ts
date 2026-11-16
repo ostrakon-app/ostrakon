@@ -1,4 +1,4 @@
-import { useAuthStore } from '../authStore';
+import { REFRESH_TIMEOUT_MS, useAuthStore } from '../authStore';
 
 beforeEach(() => {
   useAuthStore.setState({
@@ -108,6 +108,7 @@ describe('useAuthStore', () => {
   describe('attemptRefresh', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
     it('coalesces concurrent attempts into a single request', async () => {
@@ -126,6 +127,46 @@ describe('useAuthStore', () => {
       expect(first).toBe(true);
       expect(second).toBe(true);
       expect(useAuthStore.getState().accessToken).toBe('fresh');
+    });
+
+    it('notifies SSE listeners once the refresh succeeds', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ access_token: 'fresh', expires_in: 900 }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const onTokenRefreshed = vi.fn();
+      window.addEventListener('auth:token-refreshed', onTokenRefreshed);
+
+      await useAuthStore.getState().attemptRefresh();
+
+      expect(onTokenRefreshed).toHaveBeenCalledTimes(1);
+      window.removeEventListener('auth:token-refreshed', onTokenRefreshed);
+    });
+
+    it('aborts and logs out when the refresh request times out', async () => {
+      useAuthStore.getState().setTokens('old-token', 900);
+
+      vi.useFakeTimers();
+      const fetchMock = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The operation was aborted.', 'AbortError'));
+            });
+          }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = useAuthStore.getState().attemptRefresh();
+      expect(useAuthStore.getState().isRefreshing).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(REFRESH_TIMEOUT_MS);
+      const refreshed = await pending;
+
+      expect(refreshed).toBe(false);
+      expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(useAuthStore.getState().isRefreshing).toBe(false);
     });
   });
 });

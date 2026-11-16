@@ -19,8 +19,18 @@ interface AuthState {
 }
 
 // In-flight cookie refresh, shared by every caller (PrivateRoute, PublicShell,
-// rehydration) so concurrent attempts coalesce into a single request.
+// rehydration, the httpClient 401 interceptor) so concurrent attempts coalesce
+// into a single request.
 let refreshInFlight: Promise<boolean> | null = null;
+
+// Upper bound for a /auth/refresh round-trip. The API rotates the refresh token
+// and revokes the whole family on reuse, so a second request with the same
+// cookie token is destructive — but only coalescing prevents that, and only a
+// timeout prevents a hung backend from freezing the shell and every pending
+// 401 request forever. 10s is far above the normal sub-second latency while
+// still well under the access-token lifetime, so a slow-but-healthy API always
+// finishes first.
+export const REFRESH_TIMEOUT_MS = 10_000;
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -69,20 +79,27 @@ export const useAuthStore = create<AuthState>()(
 
         refreshInFlight = (async () => {
           set({ isRefreshing: true });
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
           try {
             const response = await fetch(`${API_CONFIG.BASE_URL}/auth/refresh`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
+              signal: controller.signal,
             });
 
             if (response.ok) {
               const data = await response.json();
               get().setTokens(data.access_token, data.expires_in);
+              // Notify SSE clients to reconnect with the new access token.
+              window.dispatchEvent(new CustomEvent('auth:token-refreshed'));
               return true;
             }
           } catch {
-            // Refresh failed
+            // Network failure or timeout — treated as a failed refresh.
+          } finally {
+            clearTimeout(timeout);
           }
 
           get().logout();
