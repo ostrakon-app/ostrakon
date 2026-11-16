@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Select } from '@/presentation/components/ui/Select';
 import { Group } from '../../../domain/entities/Group';
 import { useGroups } from '../../hooks/useGroups';
 import { useUpdateTrigger } from '../../hooks/useTriggers';
@@ -19,12 +20,7 @@ export const TriggerGroupSelector: React.FC<TriggerGroupSelectorProps> = ({
   const updateMutation = useUpdateTrigger();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    if (value === '__create__') {
-      setIsCreateModalOpen(true);
-      return;
-    }
+  const handleChange = (value: string) => {
     updateMutation.mutate({
       id: triggerId,
       data: { group_id: value || null },
@@ -38,40 +34,42 @@ export const TriggerGroupSelector: React.FC<TriggerGroupSelectorProps> = ({
     });
   };
 
+  const selectedGroupColor =
+    currentGroupId && groups ? (groups.find((g) => g.id === currentGroupId)?.color ?? 'transparent') : undefined;
+
   return (
     <>
       <label className="flex flex-col gap-2">
         <p className="text-text-secondary text-sm font-medium leading-normal font-sans">
           {t('groups.title')}
         </p>
-        <div className="relative">
-          <select
-            className="flex w-full rounded-md text-text-primary focus:outline-0 focus:ring-2 focus:ring-primary border border-border bg-background h-12 placeholder:text-text-secondary px-4 text-base appearance-none cursor-pointer disabled:opacity-50"
-            value={currentGroupId ?? ''}
-            onChange={handleChange}
-            disabled={isLoading || updateMutation.isPending}
-          >
-            <option value="">—</option>
-            {groups?.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-            <option value="__create__">
+        <Select
+          value={currentGroupId ?? ''}
+          onChange={handleChange}
+          options={(groups ?? []).map((group) => ({ value: group.id, label: group.name }))}
+          aria-label={t('groups.title')}
+          disabled={isLoading || updateMutation.isPending}
+          placeholder="—"
+          className="w-full"
+          leading={
+            selectedGroupColor ? (
+              <span
+                aria-hidden="true"
+                className="size-3 shrink-0 rounded-full"
+                style={{ backgroundColor: selectedGroupColor }}
+              />
+            ) : undefined
+          }
+          footer={
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="text-text-secondary hover:bg-surface-hover hover:text-text-primary flex w-full items-center gap-2 px-3 py-2 text-sm"
+            >
               + {t('groups.create.createNew')}
-            </option>
-          </select>
-          {/* Color indicator */}
-          {currentGroupId && groups && (
-            <span
-              className="absolute right-3 top-1/2 -translate-y-1/2 size-3 rounded-full pointer-events-none"
-              style={{
-                backgroundColor:
-                  groups.find((g) => g.id === currentGroupId)?.color ?? 'transparent',
-              }}
-            />
-          )}
-        </div>
+            </button>
+          }
+        />
       </label>
 
       <CreateGroupModal

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { APIKeyCreatedResponse } from '@/domain/entities/ApiKey';
 import { Button } from '@/presentation/components/ui/Button';
 import { Modal } from '@/presentation/components/ui/Modal';
+import { Select } from '@/presentation/components/ui/Select';
 import { useCreateApiKey } from '@/presentation/hooks/useApiKeys';
 import { useTenants } from '@/presentation/hooks/useTenants';
 import { useTriggers } from '@/presentation/hooks/useTriggers';
@@ -255,21 +256,17 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                   ))}
                 </div>
                 {triggerTarget === 'specific' && (
-                  <select
+                  <Select
+                    aria-label={t('settings:apiKeys.target.selectTrigger')}
                     value={triggerId ?? ''}
-                    onChange={(e) => setTriggerId(e.target.value || undefined)}
+                    onChange={(value) => setTriggerId(value || undefined)}
+                    options={selectableTriggers.map((trigger) => ({
+                      value: trigger.id,
+                      label: trigger.name,
+                    }))}
                     disabled={isLoadingTriggers}
-                    className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
-                  >
-                    <option value="" disabled>
-                      {t('settings:apiKeys.target.selectTrigger')}
-                    </option>
-                    {selectableTriggers.map((trigger) => (
-                      <option key={trigger.id} value={trigger.id}>
-                        {trigger.name}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={t('settings:apiKeys.target.selectTrigger')}
+                  />
                 )}
               </div>
             )}
@@ -277,26 +274,23 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
             {resource === 'tenant' && (
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-sm text-text-secondary">{t('settings:apiKeys.target.tenant')}</span>
-                <select
+                <Select
+                  aria-label={t('settings:apiKeys.target.tenant')}
                   value={tenantSelectValue}
-                  onChange={(e) => {
-                    if (e.target.value === '*') {
+                  onChange={(value) => {
+                    if (value === '*') {
                       setTenantTarget('all');
                       setTenantId(undefined);
                     } else {
                       setTenantTarget('specific');
-                      setTenantId(e.target.value);
+                      setTenantId(value);
                     }
                   }}
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
-                >
-                  <option value="*">{t('settings:apiKeys.target.allTenants')}</option>
-                  {tenants.map((tenant) => (
-                    <option key={tenant.id} value={tenant.id}>
-                      {tenant.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '*', label: t('settings:apiKeys.target.allTenants') },
+                    ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.name })),
+                  ]}
+                />
                 <span className="text-xs text-text-muted">{t('settings:apiKeys.target.tenantHint')}</span>
               </div>
             )}

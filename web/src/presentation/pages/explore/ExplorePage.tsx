@@ -5,6 +5,7 @@ import { events, track } from '../../../lib/umami';
 import { PublicTriggerCard } from '../../components/features/PublicTriggerCard';
 import { Button } from '../../components/ui/Button';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Select } from '../../components/ui/Select';
 import { Toggle } from '../../components/ui/Toggle';
 import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { usePublicTriggers } from '../../hooks/usePublicTriggers';
@@ -198,31 +199,21 @@ export const ExplorePage: React.FC = () => {
           <span>{t('explore.onlyOpenTriggers')}</span>
         </label>
 
-        <select
+        <Select
           aria-label={t('explore.timePeriod')}
           value={range}
-          onChange={(e) => setRange(e.target.value as ExploreRange)}
-          className="cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-        >
-          {RANGE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {t(option.labelKey)}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setRange(value as ExploreRange)}
+          options={RANGE_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+          size="sm"
+        />
 
-        <select
+        <Select
           aria-label={t('explore.sortBy')}
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortBy)}
-          className="cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {t(option.labelKey)}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setSortBy(value as SortBy)}
+          options={SORT_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+          size="sm"
+        />
       </div>
 
       <section className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">

@@ -2,6 +2,7 @@ import { Zap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/presentation/components/ui/Button';
+import { Select } from '@/presentation/components/ui/Select';
 import { useTriggerEvent, useTriggers } from '@/presentation/hooks/useTriggers';
 
 type PlaygroundLanguage = 'curl' | 'javascript' | 'python';
@@ -68,20 +69,20 @@ requests.post(
       <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-text-secondary">{t('playground.trigger')}</span>
-          <select
+          <Select
+            aria-label={t('playground.trigger')}
             value={triggerId}
-            onChange={(e) => setSelectedTriggerId(e.target.value)}
+            onChange={setSelectedTriggerId}
+            options={triggers.map((trigger) => ({ value: trigger.id, label: trigger.name }))}
             disabled={isLoadingTriggers}
-            className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary outline-none focus:border-primary"
-          >
-            {isLoadingTriggers && <option>{t('playground.loadingTriggers')}</option>}
-            {!isLoadingTriggers && triggers.length === 0 && <option>{t('playground.noTriggers')}</option>}
-            {triggers.map((trigger) => (
-              <option key={trigger.id} value={trigger.id}>
-                {trigger.name}
-              </option>
-            ))}
-          </select>
+            placeholder={
+              isLoadingTriggers
+                ? t('playground.loadingTriggers')
+                : triggers.length === 0
+                  ? t('playground.noTriggers')
+                  : undefined
+            }
+          />
           <div className="flex-1" />
           <Button
             variant="primary"

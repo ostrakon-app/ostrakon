@@ -168,14 +168,14 @@ describe('TriggerSettingsTab', () => {
 
     expect(mocks.useGrantCandidates).toHaveBeenLastCalledWith(true);
 
-    const select = screen.getByLabelText('settings.access.accountId');
-    expect(select.tagName).toBe('SELECT');
+    const select = screen.getByRole('combobox', { name: 'settings.access.accountId' });
+    fireEvent.click(select);
     expect(
-      within(select).getByRole('option', { name: 'acc-other-987654 · Homelab' })
+      screen.getByRole('option', { name: 'acc-other-987654 · Homelab' })
     ).toBeInTheDocument();
     // The account that already has access is not offered again.
     expect(
-      within(select).queryByRole('option', { name: 'acc-member-123456 · Homelab' })
+      screen.queryByRole('option', { name: 'acc-member-123456 · Homelab' })
     ).not.toBeInTheDocument();
   });
 
@@ -236,9 +236,8 @@ describe('TriggerSettingsTab', () => {
   it('drops a pending transfer confirmation when the trigger changes', () => {
     const { rerender } = render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
 
-    fireEvent.change(screen.getByLabelText('settings.ownership.selectTenant'), {
-      target: { value: 'tenant-1' },
-    });
+    fireEvent.click(screen.getByRole('combobox', { name: 'settings.ownership.selectTenant' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Homelab' }));
     fireEvent.click(screen.getByRole('button', { name: 'settings.ownership.transfer' }));
 
     expect(screen.getByText('settings.ownership.confirmMessage')).toBeInTheDocument();

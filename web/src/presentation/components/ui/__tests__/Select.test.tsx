@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 import { Select, SelectOption } from '../Select';
 
@@ -263,5 +263,50 @@ describe('Select', () => {
     fireEvent.keyDown(trigger, { key: 'End' });
 
     expect(trigger).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('disables the trigger and does not open the list when disabled', () => {
+    render(<Select aria-label="Time range" value="1h" onChange={vi.fn()} options={options} disabled />);
+
+    const trigger = screen.getByRole('combobox');
+    expect(trigger).toBeDisabled();
+
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('applies the className to the root wrapper', () => {
+    render(
+      <Select
+        aria-label="Time range"
+        value="1h"
+        onChange={vi.fn()}
+        options={options}
+        className="min-w-[180px] flex-1"
+      />,
+    );
+
+    expect(screen.getByRole('combobox').parentElement).toHaveClass('min-w-[180px]', 'flex-1');
+  });
+
+  it('renders a leading node before the selected label', () => {
+    render(
+      <Select
+        aria-label="Fruit"
+        value="apple"
+        onChange={vi.fn()}
+        options={[
+          { value: 'apple', label: 'Apple' },
+          { value: 'banana', label: 'Banana' },
+        ]}
+        leading={<span aria-hidden="true" data-testid="leading-dot" />}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    expect(within(trigger).getByTestId('leading-dot')).toBeInTheDocument();
+    expect(trigger).toHaveTextContent('Apple');
   });
 });

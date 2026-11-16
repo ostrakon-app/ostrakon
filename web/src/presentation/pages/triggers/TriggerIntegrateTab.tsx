@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { Button } from '@/presentation/components/ui/Button';
+import { Select } from '@/presentation/components/ui/Select';
 
 type IntegrationLanguage = 'curl' | 'javascript' | 'python';
 type IntegrationCase = 'script' | 'ci' | 'web' | 'agent' | 'iot';
@@ -222,17 +223,15 @@ requests.post(
             <span className="text-xs uppercase tracking-widest text-text-muted">
               {t('integrate.ai.caseLabel')}
             </span>
-            <select
+            <Select
+              aria-label={t('integrate.ai.caseLabel')}
               value={caseId}
-              onChange={(event) => selectCase(event.target.value as IntegrationCase)}
-              className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {CASES.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {t(`integrate.ai.cases.${entry.id}.label`)}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => selectCase(value as IntegrationCase)}
+              options={CASES.map((entry) => ({
+                value: entry.id,
+                label: t(`integrate.ai.cases.${entry.id}.label`),
+              }))}
+            />
           </label>
 
           <div className="flex flex-wrap items-center gap-1.5">

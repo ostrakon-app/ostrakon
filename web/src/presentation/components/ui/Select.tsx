@@ -30,6 +30,9 @@ interface SelectProps {
   size?: 'sm' | 'md';
   placeholder?: string;
   footer?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+  leading?: React.ReactNode;
 }
 
 interface FlatOption extends SelectOption {
@@ -62,6 +65,9 @@ export const Select: React.FC<SelectProps> = ({
   size = 'md',
   placeholder,
   footer,
+  disabled = false,
+  className = '',
+  leading,
 }) => {
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -101,7 +107,7 @@ export const Select: React.FC<SelectProps> = ({
   };
 
   const openList = () => {
-    if (flat.length === 0) return;
+    if (disabled || flat.length === 0) return;
     typeaheadRef.current = { search: '', lastTime: 0 };
     setActiveIndex(initialActiveIndex());
     setIsOpen(true);
@@ -269,7 +275,7 @@ export const Select: React.FC<SelectProps> = ({
   const selectedLabel = selectedIndex >= 0 ? flat[selectedIndex].label : undefined;
 
   return (
-    <div ref={rootRef} className="relative inline-block">
+    <div ref={rootRef} className={`relative inline-block ${className}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -279,12 +285,18 @@ export const Select: React.FC<SelectProps> = ({
         aria-controls={listboxId}
         aria-activedescendant={activeDescendant}
         aria-label={ariaLabel}
+        disabled={disabled}
         onClick={toggle}
         onKeyDown={handleTriggerKeyDown}
-        className={`border-border bg-surface-hover text-text-primary hover:bg-surface focus-visible:ring-primary inline-flex w-full items-center justify-between gap-2 rounded-md border font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${TRIGGER_SIZES[size]}`}
+        className={`border-border bg-surface-hover text-text-primary hover:bg-surface focus-visible:ring-primary inline-flex w-full items-center justify-between gap-2 rounded-md border font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${TRIGGER_SIZES[size]} ${
+          disabled ? 'cursor-not-allowed opacity-50' : ''
+        }`}
       >
-        <span className={`truncate ${selectedLabel ? '' : 'text-text-muted'}`}>
-          {selectedLabel ?? placeholder ?? ''}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {leading}
+          <span className={`truncate ${selectedLabel ? '' : 'text-text-muted'}`}>
+            {selectedLabel ?? placeholder ?? ''}
+          </span>
         </span>
         <ChevronDown
           aria-hidden="true"

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import '@/shared/i18n';
@@ -98,15 +98,18 @@ describe('ExplorePage', () => {
     renderPage();
 
     const range = screen.getByRole('combobox', { name: 'Time Period' });
-    expect(within(range).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    fireEvent.click(range);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Last 24h',
       'Last 7d',
       'Last 30d',
       'All time',
     ]);
+    fireEvent.mouseDown(document.body);
 
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
-    expect(within(sort).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    fireEvent.click(sort);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Most active',
       'Most events',
       'Newest',
@@ -117,9 +120,8 @@ describe('ExplorePage', () => {
   it('skips the stats call and hides the in-range count for "All time"', () => {
     renderPage();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Time Period' }), {
-      target: { value: 'all' },
-    });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time Period' }));
+    fireEvent.click(screen.getByRole('option', { name: 'All time' }));
 
     expect(mocks.usePublicTriggers).toHaveBeenLastCalledWith({
       search: undefined,
@@ -172,9 +174,8 @@ describe('ExplorePage', () => {
     fireEvent.change(screen.getByPlaceholderText('Search public triggers...'), {
       target: { value: 'clicker' },
     });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Time Period' }), {
-      target: { value: 'all' },
-    });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time Period' }));
+    fireEvent.click(screen.getByRole('option', { name: 'All time' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(mocks.usePublicTriggers).toHaveBeenLastCalledWith({

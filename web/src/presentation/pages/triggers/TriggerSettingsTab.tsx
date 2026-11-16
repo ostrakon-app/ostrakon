@@ -26,6 +26,7 @@ import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
+import { Select } from '@/presentation/components/ui/Select';
 import { Toggle } from '@/presentation/components/ui/Toggle';
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useInvitations, useCreateInvitation, useDeleteInvitation } from '@/presentation/hooks/useInvitations';
@@ -828,21 +829,19 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-2">
                   {showCandidateSelect ? (
-                    <select
+                    <Select
                       value={accessAccountId}
-                      onChange={(event) => setAccessAccountId(event.target.value)}
+                      onChange={setAccessAccountId}
+                      options={grantCandidates.map((candidate) => ({
+                        value: candidate.accountId,
+                        label: candidate.tenantName
+                          ? `${candidate.accountId} · ${candidate.tenantName}`
+                          : candidate.accountId,
+                      }))}
                       aria-label={t('settings.access.accountId')}
-                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <option value="">{t('settings.access.accountPlaceholder')}</option>
-                      {grantCandidates.map((candidate) => (
-                        <option key={candidate.accountId} value={candidate.accountId}>
-                          {candidate.tenantName
-                            ? `${candidate.accountId} · ${candidate.tenantName}`
-                            : candidate.accountId}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={t('settings.access.accountPlaceholder')}
+                      className="min-w-[180px] flex-1"
+                    />
                   ) : (
                     <input
                       value={accessAccountId}
@@ -952,18 +951,15 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     }
                   />
                   <div className="flex-1" />
-                  <select
-                    value={invitationExpiration}
-                    onChange={(event) => setInvitationExpiration(Number(event.target.value))}
+                  <Select
+                    value={String(invitationExpiration)}
+                    onChange={(value) => setInvitationExpiration(Number(value))}
+                    options={EXPIRATION_OPTIONS.map((option) => ({
+                      value: String(option.hours),
+                      label: t(option.labelKey),
+                    }))}
                     aria-label={t('settings.invitations.expirationLabel')}
-                    className="rounded-md border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {EXPIRATION_OPTIONS.map((option) => (
-                      <option key={option.hours} value={option.hours}>
-                        {t(option.labelKey)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <Button
                     variant="primary"
                     icon={<Link2 className="size-4" />}
@@ -1123,19 +1119,14 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                   </div>
 
                   {transferType === 'tenant' ? (
-                    <select
+                    <Select
                       value={transferTenantId}
-                      onChange={(event) => setTransferTenantId(event.target.value)}
+                      onChange={setTransferTenantId}
+                      options={tenants.map((tenant) => ({ value: tenant.id, label: tenant.name }))}
                       aria-label={t('settings.ownership.selectTenant')}
-                      className="min-w-[180px] rounded-md border border-border bg-background px-2.5 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <option value="">{t('settings.ownership.selectTenant')}</option>
-                      {tenants.map((tenant) => (
-                        <option key={tenant.id} value={tenant.id}>
-                          {tenant.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder={t('settings.ownership.selectTenant')}
+                      className="min-w-[180px]"
+                    />
                   ) : (
                     <input
                       value={transferAccountId}

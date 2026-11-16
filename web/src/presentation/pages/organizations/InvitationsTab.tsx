@@ -2,7 +2,7 @@ import { Copy, Link2, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Badge, Button, ConfirmDialog, DataTable } from '@/presentation/components/ui';
+import { Badge, Button, ConfirmDialog, DataTable, Select } from '@/presentation/components/ui';
 import type { TableColumn, TableRow } from '@/presentation/components/ui';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { TenantInvitation, TenantRole } from '../../../domain/entities/Tenant';
@@ -147,26 +147,25 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-text-secondary">{t('invitations.role')}</span>
-          <select
+          <Select
+            aria-label={t('invitations.role')}
             value={role}
-            onChange={(event) => setRole(event.target.value as TenantRole)}
-            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            {assignableRoles(callerRole).map((option) => (
-              <option key={option} value={option}>
-                {t(`roles.${option}`)}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={(value) => setRole(value as TenantRole)}
+            options={assignableRoles(callerRole).map((option) => ({
+              value: option,
+              label: t(`roles.${option}`),
+            }))}
+          />
+          <Select
+            aria-label={t('invitations.columns.expires')}
             value={expiry}
-            onChange={(event) => setExpiry(event.target.value)}
-            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <option value="1">{t('invitations.expiryOptions.1day')}</option>
-            <option value="7">{t('invitations.expiryOptions.7days')}</option>
-            <option value="30">{t('invitations.expiryOptions.30days')}</option>
-          </select>
+            onChange={setExpiry}
+            options={[
+              { value: '1', label: t('invitations.expiryOptions.1day') },
+              { value: '7', label: t('invitations.expiryOptions.7days') },
+              { value: '30', label: t('invitations.expiryOptions.30days') },
+            ]}
+          />
           <div className="flex-1" />
           <Button
             variant="primary"

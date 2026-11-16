@@ -2,7 +2,7 @@ import { Link2, Lock, UserMinus } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Badge, Button, ConfirmDialog, DataTable } from '@/presentation/components/ui';
+import { Badge, Button, ConfirmDialog, DataTable, Select } from '@/presentation/components/ui';
 import type { TableColumn, TableRow } from '@/presentation/components/ui';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { TenantMember, TenantRole } from '../../../domain/entities/Tenant';
@@ -103,17 +103,15 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
       role: isOwnerMember || !editable ? (
         <RoleBadge role={member.role} />
       ) : (
-        <select
+        <Select
+          aria-label={t('members.columns.role')}
           value={member.role}
-          onChange={(event) => void handleRoleChange(member, event.target.value as TenantRole)}
-          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {roleOptions(member).map((option) => (
-            <option key={option} value={option}>
-              {t(`roles.${option}`)}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => void handleRoleChange(member, value as TenantRole)}
+          options={roleOptions(member).map((option) => ({
+            value: option,
+            label: t(`roles.${option}`),
+          }))}
+        />
       ),
       joined: <span className="whitespace-nowrap">{formatDate(member.joinedAt)}</span>,
       actions: removable ? (
