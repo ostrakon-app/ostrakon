@@ -12,8 +12,9 @@ const mocks = vi.hoisted(() => ({
   useGroupStats: vi.fn(),
   useGroupTriggers: vi.fn(),
   getScopedStats: vi.fn(),
-  getEvents: vi.fn(),
-  getMetadataSchema: vi.fn(),
+  getScopedEvents: vi.fn(),
+  getScopedMetadataSchema: vi.fn(),
+  getScopedMetadataFacets: vi.fn(),
   fire: vi.fn(),
   usePanes: vi.fn(),
   usePinnedPanes: vi.fn(),
@@ -35,8 +36,9 @@ vi.mock('@/presentation/hooks/useBatchedTriggerEvent', () => ({
 vi.mock('@/infrastructure/repositories', () => ({
   eventRepository: {
     getScopedStats: mocks.getScopedStats,
-    getEvents: mocks.getEvents,
-    getMetadataSchema: mocks.getMetadataSchema,
+    getScopedEvents: mocks.getScopedEvents,
+    getScopedMetadataSchema: mocks.getScopedMetadataSchema,
+    getScopedMetadataFacets: mocks.getScopedMetadataFacets,
   },
 }));
 
@@ -147,24 +149,35 @@ describe('GroupDetailsPage', () => {
       skippedTriggerIds: [],
       truncated: false,
     });
-    mocks.getEvents.mockImplementation((triggerId: string) =>
+    mocks.getScopedEvents.mockImplementation(() =>
       Promise.resolve({
-        triggerId,
-        events: [
-          {
-            id: `event-${triggerId}`,
-            triggerId,
-            time: bucketTime,
-            metadata: { env: 'prod' },
-          },
-        ],
+        events: ['trigger-1', 'trigger-2'].map((triggerId) => ({
+          triggerId,
+          time: bucketTime,
+          metadata: { env: 'prod' },
+        })),
         nextCursor: null,
         hasMore: false,
+        skippedTriggerIds: [],
+        truncated: false,
       }),
     );
-    mocks.getMetadataSchema.mockImplementation((triggerId: string) =>
-      Promise.resolve({ triggerId, fields: { env: 'string' }, totalEventsAnalyzed: 1 }),
-    );
+    mocks.getScopedMetadataSchema.mockResolvedValue({
+      fields: { env: 'string' },
+      totalEventsAnalyzed: 2,
+      skippedTriggerIds: [],
+      truncated: false,
+    });
+    mocks.getScopedMetadataFacets.mockResolvedValue({
+      field: 'env',
+      totalEvents: 2,
+      present: 2,
+      top: [{ value: 'prod', count: 2 }],
+      min: null,
+      max: null,
+      skippedTriggerIds: [],
+      truncated: false,
+    });
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     mocks.usePinnedPanes.mockReturnValue({ data: [], isLoading: false, isError: false });
     mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: false });
@@ -350,11 +363,8 @@ describe('GroupDetailsPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Events' }));
 
-    await waitFor(() => expect(mocks.getEvents).toHaveBeenCalledTimes(2));
-    expect(mocks.getEvents.mock.calls.map(([triggerId]) => triggerId)).toEqual([
-      'trigger-1',
-      'trigger-2',
-    ]);
+    await waitFor(() => expect(mocks.getScopedEvents).toHaveBeenCalledTimes(1));
+    expect(mocks.getScopedEvents.mock.calls[0][0]).toEqual({ groupId: 'group-1' });
     expect((await screen.findAllByText('2 events loaded')).length).toBeGreaterThan(0);
   });
 

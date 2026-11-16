@@ -4,3 +4,6 @@ export { getMetadataSchemaUseCase } from './getMetadataSchemaUseCase';
 export { exportTriggerEventsUseCase } from './exportTriggerEventsUseCase';
 export { getGeoStatsUseCase } from './getGeoStatsUseCase';
 export { getMetadataFacetsUseCase } from './getMetadataFacetsUseCase';
+export { getScopedEventsUseCase } from './getScopedEventsUseCase';
+export { getScopedMetadataSchemaUseCase } from './getScopedMetadataSchemaUseCase';
+export { getScopedMetadataFacetsUseCase } from './getScopedMetadataFacetsUseCase';

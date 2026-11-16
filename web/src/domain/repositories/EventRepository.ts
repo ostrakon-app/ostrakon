@@ -5,6 +5,9 @@ import {
   MetadataSchemaResponse,
   MetadataFacets,
   MetadataFacetsParams,
+  ScopedEventsResponse,
+  ScopedMetadataFacets,
+  ScopedMetadataSchema,
 } from '../entities/Event';
 import { ScopedStats, StatsResponse } from '../entities/Stats';
 
@@ -21,6 +24,9 @@ export type StatsScope =
   | { scope: 'all' }
   | { groupId: string }
   | { triggerIds: string[] };
+
+/** The triggers read by the scoped events, schema and facets endpoints. */
+export type EventsScope = StatsScope;
 
 export interface ExportEventsParams {
   from?: string;
@@ -39,6 +45,9 @@ export interface EventRepository {
   getStats(triggerId: string, params?: StatsParams): Promise<StatsResponse>;
   getScopedStats(scope: StatsScope, params?: StatsParams): Promise<ScopedStats>;
   getEvents(triggerId: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse>;
+  getScopedEvents(scope: EventsScope, params?: TriggerEventsParams): Promise<ScopedEventsResponse>;
+  getScopedMetadataSchema(scope: EventsScope): Promise<ScopedMetadataSchema>;
+  getScopedMetadataFacets(scope: EventsScope, params: MetadataFacetsParams): Promise<ScopedMetadataFacets>;
   getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse>;
   exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport>;
   getGeo(triggerId: string, params?: GeoParams): Promise<GeoStats>;

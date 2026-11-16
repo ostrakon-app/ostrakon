@@ -5,11 +5,15 @@ import {
   MetadataSchemaResponse,
   MetadataFacets,
   MetadataFacetsParams,
+  ScopedEventsResponse,
+  ScopedMetadataFacets,
+  ScopedMetadataSchema,
 } from '../../domain/entities/Event';
 import { ScopedStats, StatsResponse } from '../../domain/entities/Stats';
 import {
   EventRepository,
   EventsCsvExport,
+  EventsScope,
   ExportEventsParams,
   StatsParams,
   StatsScope,
@@ -35,6 +39,21 @@ export class EventRepositoryImpl implements EventRepository {
 
   async exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport> {
     return eventApi.exportEventsCsv(triggerId, params);
+  }
+
+  async getScopedEvents(scope: EventsScope, params?: TriggerEventsParams): Promise<ScopedEventsResponse> {
+    return eventApi.getScopedEvents(scope, params);
+  }
+
+  async getScopedMetadataSchema(scope: EventsScope): Promise<ScopedMetadataSchema> {
+    return eventApi.getScopedMetadataSchema(scope);
+  }
+
+  async getScopedMetadataFacets(
+    scope: EventsScope,
+    params: MetadataFacetsParams,
+  ): Promise<ScopedMetadataFacets> {
+    return eventApi.getScopedMetadataFacets(scope, params);
   }
 
   async getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse> {

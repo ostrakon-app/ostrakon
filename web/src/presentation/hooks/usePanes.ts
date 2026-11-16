@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { TriggerEvent } from '../../domain/entities/Event';
 import {
@@ -9,9 +9,7 @@ import {
   PANE_RANGE_TO_FROM,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
-import { Trigger } from '../../domain/entities/Trigger';
 import { eventRepository, paneRepository } from '../../infrastructure/repositories';
-import { useGroupTriggers } from './useGroups';
 
 export const PANES_QUERY_KEY = ['panes'];
 export const PINNED_PANES_QUERY_KEY = [...PANES_QUERY_KEY, 'pinned'];
@@ -20,9 +18,8 @@ export const PINNED_PANES_QUERY_KEY = [...PANES_QUERY_KEY, 'pinned'];
 // busy trigger cannot flood the dashboard.
 const PANE_EVENT_LIMIT = 500;
 
-// A group pane fans out one request per trigger. Cap the fan-out so a large
-// group multiplied by several pinned panes cannot issue hundreds of requests.
-const MAX_GROUP_TRIGGERS = 10;
+// `GET /events` caps a page at 200: a group pane reads one page of the group.
+const GROUP_PANE_EVENT_LIMIT = 200;
 
 export function usePanes(scopeType: PaneScopeType, scopeId: string | undefined) {
   return useQuery({
@@ -92,17 +89,16 @@ export function usePinPane() {
 interface PaneEvents {
   events: TriggerEvent[];
   isLoading: boolean;
-  /** True when a group pane only sampled the first MAX_GROUP_TRIGGERS triggers. */
+  /** True when a group pane only holds part of the group's events (one page, or a truncated scope). */
   isSampled: boolean;
 }
 
 const EMPTY_EVENTS: TriggerEvent[] = [];
-const EMPTY_TRIGGERS: Trigger[] = [];
 
 /**
  * Load the raw events a pane aggregates. Trigger panes hit the events endpoint
- * directly; group panes fan out over the group's triggers (capped) and merge
- * the pages.
+ * directly; group panes read one `GET /events?group_id=` page, whatever the
+ * number of triggers.
  */
 export function usePaneEvents(pane: Pane): PaneEvents {
   const range: PaneRange = pane.config.range;
@@ -124,40 +120,27 @@ export function usePaneEvents(pane: Pane): PaneEvents {
     enabled: pane.scopeType === 'trigger',
   });
 
-  const { data: groupTriggers, isLoading: isLoadingGroupTriggers } = useGroupTriggers(
-    pane.scopeType === 'group' ? pane.scopeId : '',
-  );
-
-  const groupTriggerList = groupTriggers ?? EMPTY_TRIGGERS;
-  const sampledTriggers =
-    pane.scopeType === 'group' ? groupTriggerList.slice(0, MAX_GROUP_TRIGGERS) : EMPTY_TRIGGERS;
-
-  const groupQueries = useQueries({
-    queries: sampledTriggers.map((trigger) => ({
-      queryKey: ['pane-events', 'trigger', trigger.id, range, filter],
-      queryFn: () =>
-        eventRepository.getEvents(trigger.id, {
-          from,
-          filter,
-          sort: 'desc',
-          limit: PANE_EVENT_LIMIT,
-        }),
-    })),
+  const groupQuery = useQuery({
+    queryKey: ['pane-events', 'group', pane.scopeId, range, filter],
+    queryFn: () =>
+      eventRepository.getScopedEvents(
+        { groupId: pane.scopeId },
+        { from, filter, sort: 'desc', limit: GROUP_PANE_EVENT_LIMIT },
+      ),
+    enabled: pane.scopeType === 'group',
   });
 
   const events = useMemo<TriggerEvent[]>(() => {
     if (pane.scopeType === 'trigger') return triggerQuery.data?.events ?? EMPTY_EVENTS;
-    return groupQueries.flatMap((query) => query.data?.events ?? EMPTY_EVENTS);
-  }, [pane.scopeType, triggerQuery.data, groupQueries]);
+    return groupQuery.data?.events ?? EMPTY_EVENTS;
+  }, [pane.scopeType, triggerQuery.data, groupQuery.data]);
 
-  const isLoading =
-    pane.scopeType === 'trigger'
-      ? triggerQuery.isLoading
-      : isLoadingGroupTriggers || groupQueries.some((query) => query.isLoading);
+  const isLoading = pane.scopeType === 'trigger' ? triggerQuery.isLoading : groupQuery.isLoading;
 
   return {
     events,
     isLoading,
-    isSampled: pane.scopeType === 'group' && groupTriggerList.length > MAX_GROUP_TRIGGERS,
+    isSampled:
+      pane.scopeType === 'group' && !!groupQuery.data && (groupQuery.data.hasMore || groupQuery.data.truncated),
   };
 }

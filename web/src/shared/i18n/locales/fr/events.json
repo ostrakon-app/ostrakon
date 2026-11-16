@@ -69,7 +69,8 @@
     "triggersDescription": "Les triggers sont nécessaires pour explorer les événements.",
     "unknownScope": "Portée de trigger inconnue : {{id}}. Il a peut-être été supprimé ou appartient à un autre compte.",
     "partial_one": "{{count}} trigger n'a pas pu être chargé ; ses événements sont manquants.",
-    "partial_other": "{{count}} triggers n'ont pas pu être chargés ; leurs événements sont manquants."
+    "partial_other": "{{count}} triggers n'ont pas pu être chargés ; leurs événements sont manquants.",
+    "truncated": "Seuls les triggers les plus anciens de cette portée sont affichés : la portée dépasse la limite du serveur."
   },
   "noTriggers": {
     "title": "Aucun trigger pour l'instant",

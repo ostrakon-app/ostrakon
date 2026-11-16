@@ -4,14 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { MetadataFilters } from '@/domain/entities/Event';
 import { Button } from '@/presentation/components/ui';
+import { useGroupTriggers } from '@/presentation/hooks/useGroups';
 import {
   buildEventsCsv,
   computeTableFields,
 } from '@/presentation/pages/events/eventsExplorerModel';
 import { EventsTable } from '@/presentation/pages/events/EventsTable';
 import { MetadataFacets } from '@/presentation/pages/events/MetadataFacets';
+import { useEventsExplorer } from '@/presentation/pages/events/useEventsExplorer';
 import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
-import { useGroupEventsExplorer } from './useGroupEventsExplorer';
 
 const EVENTS_RANGE = '24h' as const;
 
@@ -33,18 +34,28 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
     [jsonFilter, facetFilters],
   );
 
+  const groupScope = useMemo(() => ({ groupId }), [groupId]);
   const {
-    triggers,
     events,
     schema,
-    isLoading,
+    isLoadingEvents,
     isFetchingNextPage,
     isPlaceholderData,
     hasMore,
     loadMore,
-    failedTriggerIds,
-    refetch,
-  } = useGroupEventsExplorer(groupId, { filter: combinedFilter });
+    eventsError,
+    refetchEvents,
+    skippedTriggerIds,
+    truncated,
+  } = useEventsExplorer(groupScope, { timeRange: EVENTS_RANGE, filter: combinedFilter });
+
+  // Names and colors only: the events themselves come from one group-scoped request.
+  const { data: groupTriggers, isLoading: isLoadingTriggers } = useGroupTriggers(groupId);
+  const triggers = useMemo(
+    () => (groupTriggers ?? []).filter((trigger) => trigger.groupId === groupId),
+    [groupTriggers, groupId],
+  );
+  const isLoading = isLoadingTriggers || isLoadingEvents;
 
   const triggerNames = useMemo(
     () => Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.name])),
@@ -237,21 +248,22 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
         </div>
       </section>
 
-      {failedTriggerIds.length > 0 && (
+      {skippedTriggerIds.length > 0 && (
         <div
           role="status"
           className="border-warning/40 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs"
         >
-          {t('events:errors.partial', { count: failedTriggerIds.length })}
+          {t('events:errors.partial', { count: skippedTriggerIds.length })}
         </div>
       )}
+      {truncated && <p className="text-text-muted text-xs">{t('events:errors.truncated')}</p>}
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
         <MetadataFacets
           fields={schema.fields}
           totalEventsAnalyzed={schema.totalEventsAnalyzed}
           source={t('groups.details.events.schemaSource', { id: groupId })}
-          triggerIds={triggers.map((trigger) => trigger.id)}
+          scope={groupScope}
           from={TIME_RANGE_TO_FROM[EVENTS_RANGE]}
           activeFilters={combinedFilter}
           isLoading={isLoading}
@@ -267,9 +279,9 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
           isFetchingNextPage={isFetchingNextPage}
           isPlaceholderData={isPlaceholderData}
           hasMore={hasMore}
-          error={null}
+          error={eventsError}
           onLoadMore={loadMore}
-          onRetry={refetch}
+          onRetry={refetchEvents}
         />
       </div>
     </div>

@@ -69,7 +69,8 @@
     "triggersDescription": "Triggers are required to explore events.",
     "unknownScope": "Unknown trigger scope: {{id}}. It may have been deleted or belong to another account.",
     "partial_one": "{{count}} trigger could not be loaded; its events are missing.",
-    "partial_other": "{{count}} triggers could not be loaded; their events are missing."
+    "partial_other": "{{count}} triggers could not be loaded; their events are missing.",
+    "truncated": "Only the oldest triggers of this scope are shown: the scope exceeds the server limit."
   },
   "noTriggers": {
     "title": "No triggers yet",

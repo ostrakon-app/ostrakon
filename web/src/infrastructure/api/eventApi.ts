@@ -7,11 +7,15 @@ import {
   MetadataFieldType,
   MetadataFacets,
   MetadataFacetsParams,
+  ScopedEventsResponse,
+  ScopedMetadataFacets,
+  ScopedMetadataSchema,
 } from '../../domain/entities/Event';
 import { GeoParams, GeoStats } from '../../domain/entities/Geo';
 import { StatsResponse, BucketResponse, ScopedStats } from '../../domain/entities/Stats';
 import {
   EventsCsvExport,
+  EventsScope,
   ExportEventsParams,
   StatsParams,
   StatsScope,
@@ -100,6 +104,75 @@ const mapEventsResponse = (api: APITriggerEventsResponse): TriggerEventsResponse
   hasMore: api.has_more,
 });
 
+// API response of GET /events
+interface APIScopedEventsResponse {
+  events: APITriggerEventResponse[];
+  next_cursor?: string | null;
+  has_more: boolean;
+  skipped_trigger_ids: string[] | null;
+  truncated: boolean;
+}
+
+const mapScopedEventsResponse = (api: APIScopedEventsResponse): ScopedEventsResponse => ({
+  events: (api.events ?? []).map((e): TriggerEvent => ({
+    time: e.time,
+    triggerId: e.trigger_id,
+    metadata: e.metadata as EventMetadata,
+  })),
+  nextCursor: api.next_cursor ?? null,
+  hasMore: api.has_more,
+  skippedTriggerIds: api.skipped_trigger_ids ?? [],
+  truncated: api.truncated ?? false,
+});
+
+// API response of GET /events/schema
+interface APIScopedSchemaResponse {
+  fields: Record<string, string> | null;
+  total_events_analyzed: number;
+  skipped_trigger_ids: string[] | null;
+  truncated: boolean;
+}
+
+const mapScopedSchemaResponse = (api: APIScopedSchemaResponse): ScopedMetadataSchema => ({
+  fields: (api.fields ?? {}) as Record<string, MetadataFieldType>,
+  totalEventsAnalyzed: api.total_events_analyzed,
+  skippedTriggerIds: api.skipped_trigger_ids ?? [],
+  truncated: api.truncated ?? false,
+});
+
+// API response of GET /events/facets
+interface APIScopedFacetsResponse {
+  field: string;
+  total_events: number;
+  present: number;
+  top: Array<{ value: string | number | boolean; count: number }> | null;
+  min?: number;
+  max?: number;
+  skipped_trigger_ids: string[] | null;
+  truncated: boolean;
+}
+
+const mapScopedFacetsResponse = (api: APIScopedFacetsResponse): ScopedMetadataFacets => ({
+  field: api.field,
+  totalEvents: api.total_events,
+  present: api.present,
+  top: api.top ?? [],
+  min: api.min ?? null,
+  max: api.max ?? null,
+  skippedTriggerIds: api.skipped_trigger_ids ?? [],
+  truncated: api.truncated ?? false,
+});
+
+// Exactly one scope selector, shared by the scoped events, schema, facets and stats endpoints.
+const scopeQueryParams = (scope: EventsScope): URLSearchParams => {
+  const queryParams = new URLSearchParams();
+  if ('owner' in scope) queryParams.append('owner', scope.owner);
+  else if ('scope' in scope) queryParams.append('scope', scope.scope);
+  else if ('groupId' in scope) queryParams.append('group_id', scope.groupId);
+  else queryParams.append('trigger_ids', scope.triggerIds.join(','));
+  return queryParams;
+};
+
 // API response type for metadata schema
 interface APIMetadataSchemaResponse {
   trigger_id: string;
@@ -180,11 +253,7 @@ export const eventApi = {
 
   // One call for the sparklines of a whole list: exactly one scope selector, by=trigger.
   getScopedStats: async (scope: StatsScope, params?: StatsParams): Promise<ScopedStats> => {
-    const queryParams = new URLSearchParams();
-    if ('owner' in scope) queryParams.append('owner', scope.owner);
-    else if ('scope' in scope) queryParams.append('scope', scope.scope);
-    else if ('groupId' in scope) queryParams.append('group_id', scope.groupId);
-    else queryParams.append('trigger_ids', scope.triggerIds.join(','));
+    const queryParams = scopeQueryParams(scope);
     queryParams.append('by', 'trigger');
     statsQueryParams(params).forEach((value, key) => queryParams.append(key, value));
 
@@ -204,6 +273,39 @@ export const eventApi = {
     const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
     const response = await httpClient.get<APITriggerEventsResponse>(`/triggers/${triggerId}/events${query}`);
     return mapEventsResponse(response);
+  },
+
+  // One global page of a whole scope: the server merges the triggers in (time, id) order.
+  getScopedEvents: async (scope: EventsScope, params?: TriggerEventsParams): Promise<ScopedEventsResponse> => {
+    const queryParams = scopeQueryParams(scope);
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
+    if (params?.filter) queryParams.append('filter', params.filter);
+    if (params?.sort) queryParams.append('sort', params.sort);
+    if (params?.limit) queryParams.append('limit', params.limit.toString());
+    if (params?.cursor) queryParams.append('cursor', params.cursor);
+
+    const response = await httpClient.get<APIScopedEventsResponse>(`/events?${queryParams.toString()}`);
+    return mapScopedEventsResponse(response);
+  },
+
+  getScopedMetadataSchema: async (scope: EventsScope): Promise<ScopedMetadataSchema> => {
+    const response = await httpClient.get<APIScopedSchemaResponse>(
+      `/events/schema?${scopeQueryParams(scope).toString()}`
+    );
+    return mapScopedSchemaResponse(response);
+  },
+
+  getScopedMetadataFacets: async (scope: EventsScope, params: MetadataFacetsParams): Promise<ScopedMetadataFacets> => {
+    const queryParams = scopeQueryParams(scope);
+    queryParams.append('field', params.field);
+    if (params.from) queryParams.append('from', params.from);
+    if (params.to) queryParams.append('to', params.to);
+    if (params.filter) queryParams.append('filter', params.filter);
+    if (params.limit !== undefined) queryParams.append('limit', params.limit.toString());
+
+    const response = await httpClient.get<APIScopedFacetsResponse>(`/events/facets?${queryParams.toString()}`);
+    return mapScopedFacetsResponse(response);
   },
 
   exportEventsCsv: async (triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport> => {

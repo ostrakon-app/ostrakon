@@ -16,6 +16,17 @@ vi.mock('../useFieldFacets', () => ({
   useFieldFacets: vi.fn(),
 }));
 
+const triggersState = vi.hoisted(() => ({ data: [] as unknown[], isLoading: false }));
+
+vi.mock('@/presentation/hooks/useTriggers', () => ({
+  useTriggersUnscoped: () => ({
+    data: triggersState.data,
+    isLoading: triggersState.isLoading,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
 const facetsResult = (
   facets: { totalEvents: number; present: number; top?: Array<{ value: string; count: number }> },
   state: { isLoading?: boolean; isError?: boolean } = {},
@@ -62,11 +73,6 @@ const event: TriggerEvent = {
 };
 
 const mockResult = {
-  triggers: [trigger],
-  scopedTriggers: [trigger],
-  isLoadingTriggers: false,
-  triggersError: null,
-  refetchTriggers: vi.fn(),
   events: [event],
   schema: { fields: { source: 'string' as const }, totalEventsAnalyzed: 10 },
   nextCursor: null,
@@ -77,7 +83,8 @@ const mockResult = {
   loadMore: vi.fn(),
   eventsError: null,
   refetchEvents: vi.fn(),
-  failedTriggerIds: [],
+  skippedTriggerIds: [],
+  truncated: false,
   isLoadingSchema: false,
 };
 
@@ -88,7 +95,8 @@ const renderPage = (entry = '/events') =>
     </MemoryRouter>,
   );
 
-const lastParams = () => vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0];
+const lastScope = () => vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[0];
+const lastParams = () => vi.mocked(useEventsExplorer).mock.calls.at(-1)?.[1];
 
 const GoTo: React.FC<{ to: string }> = ({ to }) => {
   const navigate = useNavigate();
@@ -107,6 +115,8 @@ const LocationProbe: React.FC = () => {
 describe('EventsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    triggersState.data = [trigger];
+    triggersState.isLoading = false;
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
     vi.mocked(useFieldFacets).mockReturnValue(
       facetsResult({ totalEvents: 10, present: 10, top: [{ value: 'cron', count: 7 }] }),
@@ -128,12 +138,8 @@ describe('EventsPage', () => {
   });
 
   it('keeps the page title when the account has no triggers', () => {
-    vi.mocked(useEventsExplorer).mockReturnValue({
-      ...mockResult,
-      triggers: [],
-      scopedTriggers: [],
-      events: [],
-    });
+    triggersState.data = [];
+    vi.mocked(useEventsExplorer).mockReturnValue({ ...mockResult, events: [] });
 
     renderPage();
 
@@ -172,7 +178,7 @@ describe('EventsPage', () => {
   it('shows a partial-error banner when some triggers fail', () => {
     vi.mocked(useEventsExplorer).mockReturnValue({
       ...mockResult,
-      failedTriggerIds: ['t1'],
+      skippedTriggerIds: ['t1'],
     });
 
     renderPage();
@@ -180,6 +186,25 @@ describe('EventsPage', () => {
     expect(
       screen.getByText('1 trigger could not be loaded; its events are missing.'),
     ).toBeInTheDocument();
+  });
+
+  it('shows a discreet notice when the scope is truncated', () => {
+    vi.mocked(useEventsExplorer).mockReturnValue({ ...mockResult, truncated: true });
+
+    renderPage();
+
+    expect(
+      screen.getByText(
+        'Only the oldest triggers of this scope are shown: the scope exceeds the server limit.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows neither banner nor notice for a complete scope', () => {
+    renderPage();
+
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/exceeds the server limit/)).not.toBeInTheDocument();
   });
 
   it('renders jsonb object, array and null schema types', () => {
@@ -226,7 +251,11 @@ describe('EventsPage', () => {
     renderPage('/events?trigger=t1');
 
     expect(useFieldFacets).toHaveBeenCalledWith(
-      expect.objectContaining({ triggerIds: ['t1'], field: 'source', from: 'now-24h' }),
+      expect.objectContaining({
+        scope: { triggerIds: ['t1'] },
+        field: 'source',
+        from: 'now-24h',
+      }),
     );
 
     fireEvent.click(screen.getByRole('button', { name: /cron/ }));
@@ -283,13 +312,13 @@ describe('EventsPage', () => {
       </MemoryRouter>,
     );
 
-    expect(lastParams()?.triggerId).toBe('t1');
+    expect(lastScope()).toEqual({ triggerIds: ['t1'] });
     expect(screen.getByText('trigger = First')).toBeInTheDocument();
     expect(screen.getByTestId('location').textContent).toBe('?trigger=t1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter trigger = First' }));
 
-    expect(lastParams()?.triggerId).toBeNull();
+    expect(lastScope()).toEqual({ scope: 'all' });
     expect(screen.queryByText('trigger = First')).not.toBeInTheDocument();
     expect(screen.getByTestId('location').textContent).toBe('');
   });
@@ -304,25 +333,28 @@ describe('EventsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '/events?trigger=t1' }));
 
-    expect(lastParams()?.triggerId).toBe('t1');
+    expect(lastScope()).toEqual({ triggerIds: ['t1'] });
+  });
+
+  it('reads the whole overview as scope=all when no trigger is selected', () => {
+    renderPage();
+
+    expect(lastScope()).toEqual({ scope: 'all' });
   });
 
   it('explains an unknown trigger scope and lets the user clear it', () => {
-    vi.mocked(useEventsExplorer).mockReturnValue({
-      ...mockResult,
-      scopedTriggers: [],
-      events: [],
-    });
+    vi.mocked(useEventsExplorer).mockReturnValue({ ...mockResult, events: [] });
 
     renderPage('/events?trigger=ghost');
 
-    expect(lastParams()?.triggerId).toBe('ghost');
+    // Unknown trigger: the explorer queries are disabled.
+    expect(lastScope()).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent('Unknown trigger scope: ghost');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear scope' }));
 
-    expect(lastParams()?.triggerId).toBeNull();
+    expect(lastScope()).toEqual({ scope: 'all' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -347,6 +379,7 @@ describe('EventsPage server-side CSV export', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    triggersState.data = [trigger];
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
     vi.mocked(useFieldFacets).mockReturnValue(
       facetsResult({ totalEvents: 10, present: 10, top: [{ value: 'cron', count: 7 }] }),
@@ -391,6 +424,7 @@ describe('EventsPage server-side CSV export', () => {
 describe('EventsPage export button label', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    triggersState.data = [trigger];
   });
 
   it('says CSV export for a single trigger and flags loaded events for several', () => {
@@ -399,11 +433,8 @@ describe('EventsPage export button label', () => {
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
     unmount();
 
-    vi.mocked(useEventsExplorer).mockReturnValue({
-      ...mockResult,
-      triggers: [trigger, { ...trigger, id: 't2', name: 'Second' }],
-      scopedTriggers: [trigger, { ...trigger, id: 't2', name: 'Second' }],
-    });
+    triggersState.data = [trigger, { ...trigger, id: 't2', name: 'Second' }];
+    vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
     renderPage();
     expect(screen.getByRole('button', { name: 'Export CSV (loaded events)' })).toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MetadataFieldType, MetadataFilters } from '@/domain/entities/Event';
+import { EventsScope } from '@/domain/repositories/EventRepository';
 import { Skeleton } from '@/presentation/components/ui';
 import { facetCoveragePercent } from './eventsExplorerModel';
 import { useFieldFacets } from './useFieldFacets';
@@ -10,8 +11,8 @@ interface MetadataFacetsProps {
   fields: Record<string, MetadataFieldType>;
   totalEventsAnalyzed: number;
   source: string;
-  /** Triggers in scope; the facets are fetched per trigger and summed. */
-  triggerIds: string[];
+  /** Scope of the facets request; `null` disables it. */
+  scope: EventsScope | null;
   /** API `from` value of the explorer range. */
   from: string;
   activeFilters: MetadataFilters;
@@ -24,7 +25,7 @@ interface FacetFieldProps {
   type: MetadataFieldType;
   index: number;
   expanded: boolean;
-  triggerIds: string[];
+  scope: EventsScope | null;
   from: string;
   filter?: string;
   activeFilters: MetadataFilters;
@@ -48,7 +49,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
   type,
   index,
   expanded,
-  triggerIds,
+  scope,
   from,
   filter,
   activeFilters,
@@ -57,7 +58,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
 }) => {
   const { t } = useTranslation('events');
   const { facets, isLoading, isError, isPartial } = useFieldFacets({
-    triggerIds,
+    scope,
     field: fieldKey,
     from,
     filter,
@@ -169,7 +170,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   fields,
   totalEventsAnalyzed,
   source,
-  triggerIds,
+  scope,
   from,
   activeFilters,
   isLoading,
@@ -226,7 +227,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
             type={fields[key]}
             index={index}
             expanded={isOpen(key, index)}
-            triggerIds={triggerIds}
+            scope={scope}
             from={from}
             filter={filter}
             activeFilters={activeFilters}

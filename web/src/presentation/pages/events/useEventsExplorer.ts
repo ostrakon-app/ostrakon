@@ -1,46 +1,29 @@
-import { keepPreviousData, useInfiniteQuery, useQueries } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { MetadataFilters, TriggerEvent, TriggerEventsResponse } from '@/domain/entities/Event';
-import { TriggerWithStats } from '@/domain/entities/Trigger';
+import { MetadataFilters, TriggerEvent } from '@/domain/entities/Event';
+import { EventsScope } from '@/domain/repositories/EventRepository';
 import { eventRepository } from '@/infrastructure/repositories';
 import { TimeRange, TIME_RANGE_TO_FROM } from '@/shared/constants/config';
-import { getMetadataSchemaUseCase, getTriggerEventsUseCase } from '@/shared/useCases/events';
+import { getScopedEventsUseCase, getScopedMetadataSchemaUseCase } from '@/shared/useCases/events';
 import { METADATA_SCHEMA_QUERY_KEY } from '../../hooks/useMetadataSchema';
-import { useTriggersUnscoped } from '../../hooks/useTriggers';
-import {
-  MergedMetadataSchema,
-  mergeMetadataSchemas,
-  sortEventsByTimeDesc,
-} from './eventsExplorerModel';
+import { MergedMetadataSchema } from './eventsExplorerModel';
 
 export const EVENTS_EXPLORER_QUERY_KEY = ['eventsExplorer'] as const;
 
-const DEFAULT_LIMIT_PER_TRIGGER = 50;
-const NO_TRIGGERS: TriggerWithStats[] = [];
-
-interface EventsExplorerPage {
-  events: TriggerEvent[];
-  /** Per-trigger cursor; `null` means the trigger is exhausted. */
-  cursors: Record<string, string | null>;
-  hasMore: boolean;
-  failedTriggerIds: string[];
-}
+const DEFAULT_LIMIT = 100;
+const NO_SCHEMA: MergedMetadataSchema = { fields: {}, totalEventsAnalyzed: 0 };
 
 export interface UseEventsExplorerParams {
   timeRange: Exclude<TimeRange, 'custom'>;
-  triggerId?: string | null;
   filter?: MetadataFilters;
-  limitPerTrigger?: number;
+  /** Events per page (server max 200). */
+  limit?: number;
 }
 
 export interface UseEventsExplorerResult {
-  triggers: TriggerWithStats[];
-  scopedTriggers: TriggerWithStats[];
-  isLoadingTriggers: boolean;
-  triggersError: Error | null;
-  refetchTriggers: () => void;
   events: TriggerEvent[];
   schema: MergedMetadataSchema;
+  /** Opaque cursor of the next page; `null` on the last one. */
   nextCursor: string | null;
   isLoadingEvents: boolean;
   isFetchingNextPage: boolean;
@@ -49,39 +32,28 @@ export interface UseEventsExplorerResult {
   loadMore: () => void;
   eventsError: Error | null;
   refetchEvents: () => void;
-  failedTriggerIds: string[];
+  /** Requested triggers the server left out (missing or not readable). */
+  skippedTriggerIds: string[];
+  /** The scope exceeds the server trigger cap: only the oldest triggers are read. */
+  truncated: boolean;
   isLoadingSchema: boolean;
 }
 
 /**
- * Global events explorer.
+ * Events explorer of one scope (workspace, overview, group or trigger selection).
  *
- * The REST API is trigger-scoped, so "global" means fanning out one paginated
- * query per accessible trigger and merging the pages client-side. Each trigger
- * keeps its own cursor; "Load more" advances every trigger that still has
- * results.
+ * Two requests whatever the number of triggers: the events (one global
+ * descending cursor, merged server-side) and the schema. Facets are fetched per
+ * expanded field by `useFieldFacets`. `scope === null` disables the queries.
  */
-export function useEventsExplorer({
-  timeRange,
-  triggerId,
-  filter,
-  limitPerTrigger = DEFAULT_LIMIT_PER_TRIGGER,
-}: UseEventsExplorerParams): UseEventsExplorerResult {
-  const getEvents = getTriggerEventsUseCase(eventRepository);
-  const getSchema = getMetadataSchemaUseCase(eventRepository);
+export function useEventsExplorer(
+  scope: EventsScope | null,
+  { timeRange, filter, limit = DEFAULT_LIMIT }: UseEventsExplorerParams,
+): UseEventsExplorerResult {
+  const getEvents = getScopedEventsUseCase(eventRepository);
+  const getSchema = getScopedMetadataSchemaUseCase(eventRepository);
 
-  // The events explorer is cross-workspace (see the docstring), so it reads the
-  // unscoped trigger list rather than the active-workspace-scoped one.
-  const triggersQuery = useTriggersUnscoped();
-  const triggers = triggersQuery.data ?? NO_TRIGGERS;
-
-  const scopedTriggers = useMemo(
-    () => (triggerId ? triggers.filter((trigger) => trigger.id === triggerId) : triggers),
-    [triggers, triggerId],
-  );
-  const triggerIdsKey = scopedTriggers.map((trigger) => trigger.id).join(',');
-
-  const timeParams = useMemo(() => ({ from: TIME_RANGE_TO_FROM[timeRange] }), [timeRange]);
+  const from = TIME_RANGE_TO_FROM[timeRange];
 
   const filterJson = useMemo(() => {
     if (!filter) return undefined;
@@ -93,102 +65,60 @@ export function useEventsExplorer({
   }, [filter]);
 
   const eventsQuery = useInfiniteQuery({
-    queryKey: [
-      EVENTS_EXPLORER_QUERY_KEY,
-      triggerIdsKey,
-      timeParams.from,
-      filterJson,
-      limitPerTrigger,
-    ],
-    queryFn: async ({ pageParam }): Promise<EventsExplorerPage> => {
-      const cursors = pageParam;
-      const targets = cursors
-        ? scopedTriggers.filter((trigger) => cursors[trigger.id] !== null)
-        : scopedTriggers;
-
-      const settled = await Promise.allSettled(
-        targets.map(async (trigger) => {
-          const response = await getEvents(trigger.id, {
-            ...timeParams,
-            filter: filterJson,
-            sort: 'desc',
-            limit: limitPerTrigger,
-            cursor: cursors?.[trigger.id] ?? undefined,
-          });
-          return { triggerId: trigger.id, response };
-        }),
-      );
-
-      const pages: Array<{ triggerId: string; response: TriggerEventsResponse }> = [];
-      const failedTriggerIds: string[] = [];
-      settled.forEach((result, index) => {
-        if (result.status === 'fulfilled') {
-          pages.push(result.value);
-        } else {
-          // A 403/404 on one trigger must not blank the whole explorer. Mark it
-          // exhausted (its cursor stays `null`) and surface a partial-error banner.
-          failedTriggerIds.push(targets[index].id);
-        }
-      });
-
-      const nextCursors: Record<string, string | null> = {};
-      for (const trigger of scopedTriggers) {
-        nextCursors[trigger.id] = null;
-      }
-
-      let hasMore = false;
-      for (const { triggerId: id, response } of pages) {
-        if (response.hasMore && response.nextCursor) {
-          nextCursors[id] = response.nextCursor;
-          hasMore = true;
-        }
-      }
-
-      return {
-        events: pages.flatMap((page) => page.response.events),
-        cursors: nextCursors,
-        hasMore,
-        failedTriggerIds,
-      };
-    },
-    initialPageParam: null as Record<string, string | null> | null,
-    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.cursors : undefined),
-    enabled: scopedTriggers.length > 0,
+    queryKey: [...EVENTS_EXPLORER_QUERY_KEY, scope, from, filterJson, limit],
+    queryFn: ({ pageParam }) =>
+      getEvents(scope as EventsScope, {
+        from,
+        filter: filterJson,
+        sort: 'desc',
+        limit,
+        cursor: pageParam ?? undefined,
+      }),
+    initialPageParam: null as string | null,
+    // The cursor goes back to the server verbatim.
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? (lastPage.nextCursor ?? undefined) : undefined,
+    enabled: scope !== null,
     placeholderData: keepPreviousData,
   });
 
-  const schemaQueries = useQueries({
-    queries: scopedTriggers.map((trigger) => ({
-      queryKey: [...METADATA_SCHEMA_QUERY_KEY, trigger.id],
-      queryFn: () => getSchema(trigger.id),
-      staleTime: 5 * 60 * 1000,
-    })),
+  const schemaQuery = useQuery({
+    queryKey: [...METADATA_SCHEMA_QUERY_KEY, 'scoped', scope],
+    queryFn: () => getSchema(scope as EventsScope),
+    enabled: scope !== null,
+    staleTime: 5 * 60 * 1000,
   });
 
+  // The server already returns the pages in one global descending order.
   const events = useMemo(
-    () => sortEventsByTimeDesc(eventsQuery.data?.pages.flatMap((page) => page.events) ?? []),
+    () => eventsQuery.data?.pages.flatMap((page) => page.events) ?? [],
     [eventsQuery.data],
   );
 
-  const schema = mergeMetadataSchemas(schemaQueries.map((query) => query.data));
+  const schema = useMemo<MergedMetadataSchema>(
+    () =>
+      schemaQuery.data
+        ? {
+            fields: schemaQuery.data.fields,
+            totalEventsAnalyzed: schemaQuery.data.totalEventsAnalyzed,
+          }
+        : NO_SCHEMA,
+    [schemaQuery.data],
+  );
 
   const isPlaceholderData = eventsQuery.isPlaceholderData;
-  const lastPage = eventsQuery.data?.pages[eventsQuery.data.pages.length - 1];
-  const failedTriggerIds = isPlaceholderData
-    ? []
-    : [...new Set(eventsQuery.data?.pages.flatMap((page) => page.failedTriggerIds) ?? [])];
-  const nextCursor =
-    isPlaceholderData || !lastPage
-      ? null
-      : (Object.values(lastPage.cursors).find((cursor): cursor is string => cursor !== null) ??
-        null);
+  const pages = isPlaceholderData ? [] : (eventsQuery.data?.pages ?? []);
+  const skippedTriggerIds = [
+    ...new Set([
+      ...pages.flatMap((page) => page.skippedTriggerIds),
+      ...(schemaQuery.data?.skippedTriggerIds ?? []),
+    ]),
+  ];
+  const truncated = pages.some((page) => page.truncated) || (schemaQuery.data?.truncated ?? false);
+  const nextCursor = pages.length > 0 ? (pages[pages.length - 1].nextCursor ?? null) : null;
   // While placeholder data is shown, `hasNextPage` still reflects the previous
-  // query; using it would fire "Load more" with a stale cursor map and skip page 1.
+  // query; using it would fire "Load more" with a stale cursor and skip page 1.
   const hasMore = (eventsQuery.hasNextPage ?? false) && !isPlaceholderData;
-
-  const refetchTriggers = useCallback(() => {
-    void triggersQuery.refetch();
-  }, [triggersQuery]);
 
   const refetchEvents = useCallback(() => {
     void eventsQuery.refetch();
@@ -200,11 +130,6 @@ export function useEventsExplorer({
   }, [eventsQuery]);
 
   return {
-    triggers,
-    scopedTriggers,
-    isLoadingTriggers: triggersQuery.isLoading,
-    triggersError: triggersQuery.error,
-    refetchTriggers,
     events,
     schema,
     nextCursor,
@@ -215,7 +140,8 @@ export function useEventsExplorer({
     loadMore,
     eventsError: eventsQuery.error,
     refetchEvents,
-    failedTriggerIds,
-    isLoadingSchema: schemaQueries.some((query) => query.isLoading),
+    skippedTriggerIds,
+    truncated,
+    isLoadingSchema: schemaQuery.isLoading,
   };
 }

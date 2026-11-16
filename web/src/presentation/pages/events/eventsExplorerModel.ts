@@ -1,4 +1,4 @@
-import { MetadataFacets, MetadataFieldType, TriggerEvent } from '@/domain/entities/Event';
+import { MetadataFieldType, TriggerEvent } from '@/domain/entities/Event';
 
 /** Field columns the events table shows; shared with `computeTableFields`. */
 export const MAX_TABLE_FIELDS = 4;
@@ -14,33 +14,7 @@ export interface FacetValue {
   count: number;
 }
 
-/**
- * Merges the per-trigger metadata schemas into a single global schema.
- *
- * The backend only exposes the schema per trigger, so the explorer unions the
- * fields and sums the analyzed event counts. The first type seen for a key wins
- * to keep the sidebar stable while queries resolve.
- */
-export function mergeMetadataSchemas(
-  schemas: Array<
-    { fields: Record<string, MetadataFieldType>; totalEventsAnalyzed: number } | undefined
-  >,
-): MergedMetadataSchema {
-  const fields: Record<string, MetadataFieldType> = {};
-  let totalEventsAnalyzed = 0;
-
-  for (const schema of schemas) {
-    if (!schema) continue;
-    totalEventsAnalyzed += schema.totalEventsAnalyzed;
-    for (const [key, type] of Object.entries(schema.fields)) {
-      if (!Object.hasOwn(fields, key)) fields[key] = type;
-    }
-  }
-
-  return { fields, totalEventsAnalyzed };
-}
-
-/** A field's facets summed over the triggers in scope. */
+/** A field's facets over the triggers in scope. */
 export interface MergedFieldFacets {
   totalEvents: number;
   present: number;
@@ -49,61 +23,9 @@ export interface MergedFieldFacets {
   max: number | null;
 }
 
-/**
- * Sums the per-trigger facets of one field into the explorer scope.
- *
- * The API is trigger-scoped, so totals, presence and counts are summed
- * client-side; min/max are exact. The merged top-N is an approximation: each
- * trigger only returns its own top values, so a value that ranks below the
- * cut-off in one trigger is undercounted there. Callers over-fetch per trigger
- * to keep the error small.
- */
-export function mergeMetadataFacets(
-  results: Array<MetadataFacets | undefined>,
-  limit = 5,
-): MergedFieldFacets {
-  let totalEvents = 0;
-  let present = 0;
-  let min: number | null = null;
-  let max: number | null = null;
-  const counts = new Map<string, { value: string | number | boolean; count: number }>();
-
-  for (const result of results) {
-    if (!result) continue;
-    totalEvents += result.totalEvents;
-    present += result.present;
-    if (result.min !== null) min = min === null ? result.min : Math.min(min, result.min);
-    if (result.max !== null) max = max === null ? result.max : Math.max(max, result.max);
-    for (const { value, count } of result.top) {
-      // JSON.stringify keeps 1, "1" and true apart.
-      const key = JSON.stringify(value);
-      const existing = counts.get(key);
-      if (existing) {
-        existing.count += count;
-      } else {
-        counts.set(key, { value, count });
-      }
-    }
-  }
-
-  const top = [...counts.values()]
-    .sort((left, right) => right.count - left.count)
-    .slice(0, limit)
-    .map(({ value, count }) => ({ value, label: String(value), count }));
-
-  return { totalEvents, present, top, min, max };
-}
-
 /** Share of events carrying a field, as a whole percent. */
 export function facetCoveragePercent(present: number, totalEvents: number): number {
   return totalEvents === 0 ? 0 : Math.round((present / totalEvents) * 100);
-}
-
-/** Sorts events newest first without mutating the input array. */
-export function sortEventsByTimeDesc(events: TriggerEvent[]): TriggerEvent[] {
-  return [...events].sort(
-    (left, right) => new Date(right.time).getTime() - new Date(left.time).getTime(),
-  );
 }
 
 /** Sorted union of every metadata key present in the loaded events. */

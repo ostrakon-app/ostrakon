@@ -7,9 +7,11 @@ import { MetadataFilters } from '@/domain/entities/Event';
 import { eventRepository } from '@/infrastructure/repositories';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { Button, ErrorState } from '@/presentation/components/ui';
+import { useTriggersUnscoped } from '@/presentation/hooks/useTriggers';
 import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
 import { exportTriggerEventsUseCase } from '@/shared/useCases/events';
 import { buildEventsCsv, computeTableFields } from './eventsExplorerModel';
+import { resolveEventsScope } from './eventsScope';
 import { EventsTable } from './EventsTable';
 import { MetadataFacets } from './MetadataFacets';
 import { useEventsExplorer } from './useEventsExplorer';
@@ -45,12 +47,29 @@ export const EventsPage: React.FC = () => {
     [jsonFilter, facetFilters],
   );
 
+  // The events explorer is cross-workspace, so it reads the unscoped trigger
+  // list; it only serves names, colors and the single-trigger export.
+  const triggersQuery = useTriggersUnscoped();
+  const triggers = useMemo(() => triggersQuery.data ?? [], [triggersQuery.data]);
+  const isLoadingTriggers = triggersQuery.isLoading;
+  const triggersError = triggersQuery.error;
+  const refetchTriggers = () => void triggersQuery.refetch();
+
+  const scopedTriggers = useMemo(
+    () => (triggerId ? triggers.filter((trigger) => trigger.id === triggerId) : triggers),
+    [triggers, triggerId],
+  );
+
+  // A hand-typed or stale `?trigger=` id matches no accessible trigger: the
+  // queries are disabled, so say so instead of showing an empty "no events" table.
+  const unknownScope =
+    triggerId !== null &&
+    !isLoadingTriggers &&
+    !triggers.some((trigger) => trigger.id === triggerId);
+  const explorerScope =
+    triggerId !== null && (isLoadingTriggers || unknownScope) ? null : resolveEventsScope(triggerId);
+
   const {
-    triggers,
-    scopedTriggers,
-    isLoadingTriggers,
-    triggersError,
-    refetchTriggers,
     events,
     schema,
     nextCursor,
@@ -61,11 +80,11 @@ export const EventsPage: React.FC = () => {
     loadMore,
     eventsError,
     refetchEvents,
-    failedTriggerIds,
+    skippedTriggerIds,
+    truncated,
     isLoadingSchema,
-  } = useEventsExplorer({
+  } = useEventsExplorer(explorerScope, {
     timeRange: EVENTS_TIME_RANGE,
-    triggerId,
     filter: combinedFilter,
   });
 
@@ -82,13 +101,6 @@ export const EventsPage: React.FC = () => {
     const schemaKeys = Object.keys(schema.fields).sort((left, right) => left.localeCompare(right));
     return computeTableFields(schemaKeys, events);
   }, [schema.fields, events]);
-
-  // A hand-typed or stale `?trigger=` id matches no accessible trigger: the
-  // fan-out is disabled, so say so instead of showing an empty "no events" table.
-  const unknownScope =
-    triggerId !== null &&
-    !isLoadingTriggers &&
-    !triggers.some((trigger) => trigger.id === triggerId);
 
   const handleToggleFacet = (field: string, value: unknown) => {
     if (value === null || value === undefined || typeof value === 'object') return;
@@ -293,14 +305,15 @@ export const EventsPage: React.FC = () => {
     <div className="flex flex-col gap-4">
       {header}
 
-      {failedTriggerIds.length > 0 && (
+      {skippedTriggerIds.length > 0 && (
         <div
           role="status"
           className="border-warning/40 bg-warning/10 text-warning rounded-md border px-3 py-2 text-xs"
         >
-          {t('errors.partial', { count: failedTriggerIds.length })}
+          {t('errors.partial', { count: skippedTriggerIds.length })}
         </div>
       )}
+      {truncated && <p className="text-text-muted text-xs">{t('errors.truncated')}</p>}
 
       <section className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -372,7 +385,7 @@ export const EventsPage: React.FC = () => {
             fields={schema.fields}
             totalEventsAnalyzed={schema.totalEventsAnalyzed}
             source={schemaSource}
-            triggerIds={scopedTriggers.map((trigger) => trigger.id)}
+            scope={explorerScope}
             from={TIME_RANGE_TO_FROM[EVENTS_TIME_RANGE]}
             activeFilters={combinedFilter}
             isLoading={isLoadingSchema || isLoadingTriggers}

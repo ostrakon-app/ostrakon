@@ -68,6 +68,9 @@ const makeEventRepo = (overrides: Partial<EventRepository> = {}): EventRepositor
   exportEventsCsv: vi.fn(),
   getGeo: vi.fn(),
   getMetadataFacets: vi.fn(),
+  getScopedEvents: vi.fn(),
+  getScopedMetadataSchema: vi.fn(),
+  getScopedMetadataFacets: vi.fn(),
   ...overrides,
 });
 

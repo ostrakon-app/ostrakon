@@ -123,6 +123,121 @@ describe('eventApi', () => {
     });
   });
 
+  describe('getScopedEvents', () => {
+    const apiResponse = {
+      events: [{ time: '2024-01-01T00:00:00Z', trigger_id: 'trig-1', metadata: { a: 1 } }],
+      next_cursor: '2024-01-01T00:00:00Z|48213',
+      has_more: true,
+      skipped_trigger_ids: ['trig-9'],
+      truncated: true,
+    };
+
+    it('calls GET /events with the scope, window and the cursor verbatim', async () => {
+      mockGet.mockResolvedValue(apiResponse);
+
+      const result = await eventApi.getScopedEvents(
+        { groupId: 'g-1' },
+        { from: 'now-24h', sort: 'desc', limit: 100, cursor: '2024-01-02T00:00:00Z|7', filter: '{"a":1}' },
+      );
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/events?group_id=g-1&from=now-24h&filter=%7B%22a%22%3A1%7D&sort=desc&limit=100&cursor=2024-01-02T00%3A00%3A00Z%7C7',
+      );
+      expect(result).toEqual({
+        events: [{ time: '2024-01-01T00:00:00Z', triggerId: 'trig-1', metadata: { a: 1 } }],
+        nextCursor: '2024-01-01T00:00:00Z|48213',
+        hasMore: true,
+        skippedTriggerIds: ['trig-9'],
+        truncated: true,
+      });
+    });
+
+    it.each([
+      [{ owner: 'personal' }, 'owner=personal'],
+      [{ scope: 'all' as const }, 'scope=all'],
+      [{ triggerIds: ['a', 'b'] }, 'trigger_ids=a%2Cb'],
+    ])('sends exactly one scope selector (%j)', async (scope, expected) => {
+      mockGet.mockResolvedValue({ events: [], has_more: false, skipped_trigger_ids: null, truncated: false });
+
+      const result = await eventApi.getScopedEvents(scope);
+
+      expect(mockGet).toHaveBeenCalledWith(`/events?${expected}`);
+      expect(result.nextCursor).toBeNull();
+      expect(result.skippedTriggerIds).toEqual([]);
+    });
+  });
+
+  describe('getScopedMetadataSchema', () => {
+    it('calls GET /events/schema and maps the response', async () => {
+      mockGet.mockResolvedValue({
+        fields: { source: 'string' },
+        total_events_analyzed: 12,
+        skipped_trigger_ids: [],
+        truncated: true,
+      });
+
+      const result = await eventApi.getScopedMetadataSchema({ scope: 'all' });
+
+      expect(mockGet).toHaveBeenCalledWith('/events/schema?scope=all');
+      expect(result).toEqual({
+        fields: { source: 'string' },
+        totalEventsAnalyzed: 12,
+        skippedTriggerIds: [],
+        truncated: true,
+      });
+    });
+  });
+
+  describe('getScopedMetadataFacets', () => {
+    it('calls GET /events/facets with the scope and params and maps the response', async () => {
+      mockGet.mockResolvedValue({
+        field: 'source',
+        total_events: 10,
+        present: 8,
+        top: [{ value: 'cron', count: 5 }],
+        min: 1,
+        max: 9,
+        skipped_trigger_ids: ['t2'],
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedMetadataFacets(
+        { triggerIds: ['t1', 't2'] },
+        { field: 'source', from: 'now-24h', limit: 0 },
+      );
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/events/facets?trigger_ids=t1%2Ct2&field=source&from=now-24h&limit=0',
+      );
+      expect(result).toEqual({
+        field: 'source',
+        totalEvents: 10,
+        present: 8,
+        top: [{ value: 'cron', count: 5 }],
+        min: 1,
+        max: 9,
+        skippedTriggerIds: ['t2'],
+        truncated: false,
+      });
+    });
+
+    it('maps absent min and max to null', async () => {
+      mockGet.mockResolvedValue({
+        field: 'source',
+        total_events: 0,
+        present: 0,
+        top: [],
+        skipped_trigger_ids: [],
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedMetadataFacets({ owner: 'personal' }, { field: 'source' });
+
+      expect(result.min).toBeNull();
+      expect(result.max).toBeNull();
+    });
+  });
+
   describe('getEvents', () => {
     it('calls GET /triggers/:id/events with params', async () => {
       mockGet.mockResolvedValue({
