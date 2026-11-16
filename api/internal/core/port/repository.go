@@ -27,6 +27,11 @@ var ErrInvitationUnavailable = errors.New("invitation already used or expired")
 // the existing slug.
 var ErrTriggerSlugTaken = errors.New("trigger slug already taken")
 
+// ErrTriggerNameTaken is returned by TriggerRepository.Create and Update when the
+// name violates the per-owner unique index (uq_triggers_owner_name), typically a
+// concurrent create or rename that slipped past the service pre-check.
+var ErrTriggerNameTaken = errors.New("trigger name already taken")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner

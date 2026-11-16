@@ -257,3 +257,30 @@ func newCreateFixture(t *testing.T) (*mock.MockTriggerRepository, *TriggerServic
 	require.NoError(t, accounts.Create(context.Background(), account))
 	return triggers, NewTriggerService(triggers, accounts), account.ID
 }
+
+// The name index is per owner and a concurrent create or rename can lose the race
+// against the pre-check: the repository violation must become ErrTriggerNameExists
+// (the pre-check's error), not a wrapped 500.
+func TestTriggerService_NameTakenRaceMapping(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("create maps the repository name violation", func(t *testing.T) {
+		triggers, svc, accountID := newCreateFixture(t)
+		triggers.CreateErr = port.ErrTriggerNameTaken
+		got, err := svc.Create(ctx, accountID, nil, "t", nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
+		assert.NotErrorIs(t, err, ErrSlugExists)
+	})
+
+	t.Run("update maps the repository name violation", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		owner := uuid.New()
+		tr := factory.ValidTrigger(owner)
+		require.NoError(t, f.triggers.Create(ctx, tr))
+		f.triggers.UpdateErr = port.ErrTriggerNameTaken
+		got, err := f.svc.Update(ctx, owner, tr.ID, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
+	})
+}

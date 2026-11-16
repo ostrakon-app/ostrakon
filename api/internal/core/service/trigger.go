@@ -273,6 +273,9 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		if errors.Is(err, port.ErrTriggerSlugTaken) {
 			return nil, ErrSlugExists
 		}
+		if errors.Is(err, port.ErrTriggerNameTaken) {
+			return nil, ErrTriggerNameExists
+		}
 		return nil, fmt.Errorf("failed to create trigger: %w", err)
 	}
 
@@ -584,6 +587,9 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
 		if errors.Is(err, port.ErrTriggerSlugTaken) {
 			return nil, ErrSlugExists
+		}
+		if errors.Is(err, port.ErrTriggerNameTaken) {
+			return nil, ErrTriggerNameExists
 		}
 		return nil, fmt.Errorf("failed to update trigger: %w", err)
 	}

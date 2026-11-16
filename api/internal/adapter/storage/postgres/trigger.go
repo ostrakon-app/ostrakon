@@ -111,11 +111,21 @@ func scanPublicTrigger(row interface{ Scan(...any) error }) (*domain.Trigger, er
 	return &trigger, nil
 }
 
-// isTriggerSlugViolation reports a unique violation on the global slug index.
-// Other unique violations (uq_triggers_owner_name) keep their own path.
-func isTriggerSlugViolation(err error) bool {
+// triggerUniqueViolation maps a unique violation on a trigger constraint to its
+// port sentinel: the global slug index or the per-owner name index. It returns
+// nil for anything else, which keeps its own path.
+func triggerUniqueViolation(err error) error {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "idx_triggers_slug_unique"
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return nil
+	}
+	switch pgErr.ConstraintName {
+	case "idx_triggers_slug_unique":
+		return port.ErrTriggerSlugTaken
+	case "uq_triggers_owner_name":
+		return port.ErrTriggerNameTaken
+	}
+	return nil
 }
 
 func (r *TriggerRepository) Create(ctx context.Context, trigger *domain.Trigger) error {
@@ -144,8 +154,8 @@ func (r *TriggerRepository) Create(ctx context.Context, trigger *domain.Trigger)
 		trigger.GroupID,
 	)
 	if err != nil {
-		if isTriggerSlugViolation(err) {
-			return port.ErrTriggerSlugTaken
+		if taken := triggerUniqueViolation(err); taken != nil {
+			return taken
 		}
 		return fmt.Errorf("failed to create trigger: %w", err)
 	}
@@ -468,8 +478,8 @@ func (r *TriggerRepository) Update(ctx context.Context, trigger *domain.Trigger)
 
 	result, err := r.db.Pool.Exec(ctx, query, trigger.Name, trigger.Slug, trigger.Tags, trigger.Color, trigger.Description, trigger.Visibility, trigger.AllowPublicEvents, trigger.EventMode, trigger.MaxBatchSize, trigger.GroupID, trigger.OwnerType, trigger.OwnerID, trigger.AccountID, trigger.ID)
 	if err != nil {
-		if isTriggerSlugViolation(err) {
-			return port.ErrTriggerSlugTaken
+		if taken := triggerUniqueViolation(err); taken != nil {
+			return taken
 		}
 		return fmt.Errorf("failed to update trigger: %w", err)
 	}
