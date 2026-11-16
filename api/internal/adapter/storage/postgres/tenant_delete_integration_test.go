@@ -201,7 +201,7 @@ func TestTenantDeletion(t *testing.T) {
 				r.id := gen_random_uuid();
 				r.owner_type := 'tenant';
 				r.owner_id := OLD.owner_id;
-				r.visibility := 'tenant';
+				r.visibility := 'private';
 				r.account_id := '00000000-0000-0000-0000-000000000000';
 				r.name := 'straggler-' || r.id;
 				INSERT INTO triggers SELECT r.*;
