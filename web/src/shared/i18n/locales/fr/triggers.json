@@ -659,43 +659,8 @@
     }
   },
   "sharing": {
-    "title": "Partage",
-    "createButton": "Créer un lien d'invitation",
-    "activeInvitations": "Invitations actives",
-    "expires": "Expire",
-    "membersWithAccess": "Membres avec accès",
-    "added": "Ajouté",
-    "loadingAccess": "Chargement de la liste d'accès...",
-    "loadingInvitations": "Chargement des invitations...",
-    "noAccess": "Personne d'autre n'a accès à ce trigger pour l'instant",
-    "usedInvitations": "{{count}} invitation utilisée",
-    "usedInvitations_plural": "{{count}} invitations utilisées",
-    "usedBy": "Utilisé par",
-    "modal": {
-      "title": "Créer une invitation",
-      "permissions": "Permissions",
-      "elevated": "(élevé)",
-      "expiresIn": "Expire dans",
-      "cancel": "Annuler",
-      "createAndCopy": "Créer et copier le lien",
-      "warning": "Attention:",
-      "warningMessage": "Vous accordez des permissions élevées. L'utilisateur invité pourra supprimer ce trigger ou effectuer des actions administratives."
-    },
-    "expiration": {
-      "1hour": "1 heure",
-      "24hours": "24 heures",
-      "3days": "3 jours",
-      "7days": "7 jours"
-    },
     "toast": {
-      "selectPermission": "Sélectionnez au moins une permission",
-      "invitationCreated": "Invitation créée et lien copié !",
-      "invitationFailed": "Échec de la création de l'invitation",
-      "invitationRevoked": "Invitation révoquée",
-      "revokeFailed": "Échec de la révocation de l'invitation",
-      "accessRevoked": "Accès révoqué",
-      "accessRevokeFailed": "Échec de la révocation de l'accès",
-      "linkCopied": "Lien copié !"
+      "selectPermission": "Sélectionnez au moins une permission"
     }
   },
   "eventsLog": {

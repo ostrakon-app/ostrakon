@@ -87,10 +87,16 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
             <div className="flex items-center gap-2">
               {member.name ? (
                 <span className="truncate font-medium text-text-primary">{member.name}</span>
+              ) : member.email ? (
+                <span className="truncate font-mono text-xs text-text-primary">{member.email}</span>
               ) : (
-                // The member list only returns account ids today; keep the id
-                // readable until the API resolves a display name.
-                <span className="truncate font-mono text-xs text-text-primary">{member.accountId}</span>
+                // No name or email resolved: show a short id, full id on hover.
+                <span
+                  className="truncate font-mono text-xs text-text-primary"
+                  title={member.accountId}
+                >
+                  {member.accountId.slice(0, 8)}
+                </span>
               )}
               {isSelf && <Badge variant="primary">{t('members.you')}</Badge>}
             </div>

@@ -659,43 +659,8 @@
     }
   },
   "sharing": {
-    "title": "Sharing",
-    "createButton": "Create Invitation Link",
-    "activeInvitations": "Active Invitations",
-    "expires": "Expires",
-    "membersWithAccess": "Members with Access",
-    "added": "Added",
-    "loadingAccess": "Loading access list...",
-    "loadingInvitations": "Loading invitations...",
-    "noAccess": "No one else has access to this trigger yet",
-    "usedInvitations": "{{count}} used invitation",
-    "usedInvitations_plural": "{{count}} used invitations",
-    "usedBy": "Used by",
-    "modal": {
-      "title": "Create Invitation",
-      "permissions": "Permissions",
-      "elevated": "(elevated)",
-      "expiresIn": "Expires in",
-      "cancel": "Cancel",
-      "createAndCopy": "Create & Copy Link",
-      "warning": "Warning:",
-      "warningMessage": "You're granting elevated permissions. The invited user will be able to delete this trigger or perform administrative actions."
-    },
-    "expiration": {
-      "1hour": "1 hour",
-      "24hours": "24 hours",
-      "3days": "3 days",
-      "7days": "7 days"
-    },
     "toast": {
-      "selectPermission": "Select at least one permission",
-      "invitationCreated": "Invitation created and link copied!",
-      "invitationFailed": "Failed to create invitation",
-      "invitationRevoked": "Invitation revoked",
-      "revokeFailed": "Failed to revoke invitation",
-      "accessRevoked": "Access revoked",
-      "accessRevokeFailed": "Failed to revoke access",
-      "linkCopied": "Link copied!"
+      "selectPermission": "Select at least one permission"
     }
   },
   "eventsLog": {

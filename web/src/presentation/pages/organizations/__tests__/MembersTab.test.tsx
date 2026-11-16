@@ -45,11 +45,12 @@ describe('MembersTab', () => {
     expect(screen.queryByText('account-1')).not.toBeInTheDocument();
   });
 
-  it('falls back to the account id when the payload has no name', () => {
+  it('shows a short id with the full id as tooltip when the payload has no name or email', () => {
+    const accountId = '0b9f2c1e-7d34-4a5b-8c6d-1e2f3a4b5c6d';
     const member: TenantMember = {
       id: 'member-1',
       tenantId: 'tenant-1',
-      accountId: 'account-1',
+      accountId,
       role: 'member',
       joinedAt: '2026-01-01T00:00:00Z',
     };
@@ -57,6 +58,25 @@ describe('MembersTab', () => {
 
     renderTab();
 
-    expect(screen.getByText('account-1')).toBeInTheDocument();
+    const short = screen.getByText('0b9f2c1e');
+    expect(short).toHaveAttribute('title', accountId);
+    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+  });
+
+  it('falls back to the email when the payload has no name', () => {
+    const member: TenantMember = {
+      id: 'member-1',
+      tenantId: 'tenant-1',
+      accountId: '0b9f2c1e-7d34-4a5b-8c6d-1e2f3a4b5c6d',
+      email: 'ada@example.com',
+      role: 'member',
+      joinedAt: '2026-01-01T00:00:00Z',
+    };
+    mocks.useTenantMembers.mockReturnValue({ data: [member], isLoading: false });
+
+    renderTab();
+
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('0b9f2c1e')).not.toBeInTheDocument();
   });
 });

@@ -10,4 +10,3 @@ export { ChartControls } from './ChartControls';
 export { EventsLog } from './EventsLog';
 export { IntegrationGuide } from './IntegrationGuide';
 export { PublicTriggerCard } from './PublicTriggerCard';
-export { TriggerSharing } from './TriggerSharing';

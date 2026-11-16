@@ -222,10 +222,9 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
     setActiveWorkspace(id);
     setIsOpen(false);
     onNavigate?.();
-    // Per-tenant workspace filtering is not wired yet (P7 — organizations).
     // Navigate to the dashboard as the closest workspace view; the selection
-    // itself is shared through the workspace store, so the organization pages
-    // show it as current without a reload.
+    // itself is shared through the workspace store, so the dashboard filter
+    // and the organization pages show it as current without a reload.
     navigate('/dashboard');
   };
 
