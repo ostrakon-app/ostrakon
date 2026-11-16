@@ -396,6 +396,12 @@ func (r *EventRepository) ExportEvents(ctx context.Context, query port.EventsQue
 	defer rows.Close()
 
 	for rows.Next() {
+		// pgx serves rows already buffered on the connection without looking at
+		// the context, so a cancel can go unseen until the buffer runs dry (or
+		// forever on a short result). Check it between rows.
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("export cancelled: %w", err)
+		}
 		var e domain.Event
 		if err := rows.Scan(&e.Time, &e.TriggerID, &e.Metadata, &e.ExpiresAt); err != nil {
 			cancel()

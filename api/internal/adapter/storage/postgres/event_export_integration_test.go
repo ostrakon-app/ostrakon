@@ -97,12 +97,31 @@ func TestEventRepository_ExportEvents(t *testing.T) {
 			cancel()
 			return nil
 		})
-		require.Error(t, err)
-		assert.Less(t, n, total, "stream must stop soon after the cancel")
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Equal(t, 1, n, "stream must stop at the first row after the cancel, buffered or not")
 
 		_, err = db.Pool.Exec(ctx, "SELECT 1")
 		assert.NoError(t, err)
 		assert.Len(t, collect(t, port.EventsQuery{TriggerID: trigger.ID, From: "now-3h", To: "now"}), total)
+	})
+
+	t.Run("a cancel is seen even when the whole result is already buffered", func(t *testing.T) {
+		// Two rows fit in a single read: pgx serves them without touching the
+		// context, so only the repository's own check can report the cancel.
+		small := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, owner.ID, owner.ID, owner.ID, "export-small", domain.VisibilityPrivate)
+		require.NoError(t, eventRepo.BulkInsert(ctx, []*domain.Event{
+			{Time: base, TriggerID: small.ID, Metadata: json.RawMessage(`{}`), ExpiresAt: time.Now().Add(24 * time.Hour)},
+			{Time: base.Add(time.Second), TriggerID: small.ID, Metadata: json.RawMessage(`{}`), ExpiresAt: time.Now().Add(24 * time.Hour)},
+		}))
+		cctx, cancel := context.WithCancel(ctx)
+		n := 0
+		err := eventRepo.ExportEvents(cctx, port.EventsQuery{TriggerID: small.ID, From: "now-3h", To: "now"}, func(*domain.Event) error {
+			n++
+			cancel()
+			return nil
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Equal(t, 1, n)
 	})
 
 	t.Run("a callback error cancels the query and releases the connection", func(t *testing.T) {
