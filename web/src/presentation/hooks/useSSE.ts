@@ -1,5 +1,7 @@
 import { useQueryClient, InfiniteData } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useCallback, useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { Group } from '../../domain/entities/Group';
 import {
   SSEConnectionState,
@@ -58,6 +60,7 @@ interface BaseHandlers {
   onHeartbeat: (data: SSEHeartbeatData) => void;
   onConnected: (data: SSEConnectedData) => void;
   onStateChange: (state: SSEConnectionState) => void;
+  onReconnected: () => void;
   setLastEvent: (event: TriggerEvent | null) => void;
 }
 
@@ -75,6 +78,7 @@ function useSSEBase(
   onConnectionChange?: (state: SSEConnectionState) => void,
   listenTokenRefresh = false,
 ): UseSSEResult {
+  const { t } = useTranslation('common');
   const clientRef = useRef<SSEClient | null>(null);
   const streamId = useId();
   const [connectionState, setConnectionState] = useState<SSEConnectionState>(
@@ -101,6 +105,11 @@ function useSSEBase(
     [onConnectionChange, streamId]
   );
 
+  // Fixed id: several streams can reconnect together, the user sees one toast
+  const handleReconnected = useCallback(() => {
+    toast.success(t('sse.reconnected'), { id: 'sse-reconnected' });
+  }, [t]);
+
   const reconnect = useCallback(() => {
     clientRef.current?.reconnect();
   }, []);
@@ -114,6 +123,7 @@ function useSSEBase(
       onHeartbeat: handleHeartbeat,
       onConnected: handleConnected,
       onStateChange: handleStateChange,
+      onReconnected: handleReconnected,
       setLastEvent,
     });
 
@@ -312,6 +322,7 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
+        onReconnected: base.onReconnected,
       });
     },
     [enabled, isAuthenticated, owner, handleEvent, handleBatchEvent]
@@ -443,6 +454,7 @@ export function useSSETriggerEvents(
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
+        onReconnected: base.onReconnected,
       });
     },
     [enabled, isAuthenticated, triggerId, handleEvent, handleBatchEvent]
@@ -507,6 +519,7 @@ export function useSSEPublicTriggerEvents(
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
+        onReconnected: base.onReconnected,
       });
     },
     [enabled, triggerId, handleBatchEvent]
@@ -653,6 +666,7 @@ export function useSSEPublicTriggerBySlug(
         onHeartbeat: base.onHeartbeat,
         onConnected: base.onConnected,
         onStateChange: base.onStateChange,
+        onReconnected: base.onReconnected,
       });
     },
     [enabled, slug, handleEvent, handleBatchEvent]

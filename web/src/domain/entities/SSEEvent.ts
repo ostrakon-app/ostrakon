@@ -63,6 +63,8 @@ export interface SSEClientConfig {
   onConnected?: (data: SSEConnectedData) => void;
   onStateChange?: (state: SSEConnectionState) => void;
   onError?: (error: Error) => void;
+  /** Fired once when the stream is back after a server-side close (not on initial connect or plain error retries). */
+  onReconnected?: () => void;
   maxRetries?: number;
   initialRetryDelay?: number;
   maxRetryDelay?: number;

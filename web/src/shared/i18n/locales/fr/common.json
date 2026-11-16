@@ -319,7 +319,8 @@
     "reconnecting": "Reconnexion...",
     "disconnected": "Hors ligne",
     "error": "Erreur",
-    "lastPing": "Dernier ping : {{time}}"
+    "lastPing": "Dernier ping : {{time}}",
+    "reconnected": "Live reconnecté"
   },
   "plan": {
     "current": "Actuel"

@@ -55,6 +55,14 @@ class FatalError extends Error {
   }
 }
 
+// Raised from onclose so fetchEventSource routes a server-side close through onerror (backoff + retry cap)
+class ServerClosedError extends Error {
+  constructor() {
+    super('Stream closed by server');
+    this.name = 'ServerClosedError';
+  }
+}
+
 export class SSEClient {
   private abortController: AbortController | null = null;
   private config: InternalSSEClientConfig;
@@ -62,6 +70,8 @@ export class SSEClient {
   private connectionState: SSEConnectionState = SSEConnectionState.DISCONNECTED;
   private lastEventId: string | null = null;
   private isManualDisconnect = false;
+  // Set when the server closed the stream, consumed by the next successful connection
+  private closedByServer = false;
 
   constructor(config: SSEClientConfig) {
     this.config = {
@@ -71,6 +81,7 @@ export class SSEClient {
       onHeartbeat: config.onHeartbeat ?? (() => {}),
       onConnected: config.onConnected ?? (() => {}),
       onStateChange: config.onStateChange ?? (() => {}),
+      onReconnected: config.onReconnected ?? (() => {}),
       onError: config.onError ?? (() => {}),
       ...config,
     };
@@ -140,6 +151,16 @@ export class SSEClient {
     // Add random jitter (0-25% of delay) to prevent thundering herd
     const jitter = exponentialDelay * Math.random() * 0.25;
     return exponentialDelay + jitter;
+  }
+
+  private handleConnected(data: SSEConnectedData): void {
+    this.retryCount = 0; // Reset retry count on successful connection
+    this.setConnectionState(SSEConnectionState.CONNECTED);
+    this.config.onConnected(data);
+    if (this.closedByServer) {
+      this.closedByServer = false;
+      this.config.onReconnected();
+    }
   }
 
   connect(): void {
@@ -212,9 +233,7 @@ export class SSEClient {
 
           switch (event.event) {
             case 'connected':
-              this.retryCount = 0; // Reset retry count on successful connection
-              this.setConnectionState(SSEConnectionState.CONNECTED);
-              this.config.onConnected(data as SSEConnectedData);
+              this.handleConnected(data as SSEConnectedData);
               break;
 
             case 'heartbeat':
@@ -237,9 +256,7 @@ export class SSEClient {
             default:
               // Handle message event (default when no event type specified)
               if (data.type === 'connected') {
-                this.retryCount = 0;
-                this.setConnectionState(SSEConnectionState.CONNECTED);
-                this.config.onConnected(data as SSEConnectedData);
+                this.handleConnected(data as SSEConnectedData);
               } else if (data.type === 'heartbeat') {
                 this.config.onHeartbeat(data as SSEHeartbeatData);
               } else if (data.type === 'event') {
@@ -293,7 +310,9 @@ export class SSEClient {
       onclose: () => {
         if (!this.isManualDisconnect) {
           if (import.meta.env.DEV) console.log('[SSE] Connection closed by server');
-          this.setConnectionState(SSEConnectionState.DISCONNECTED);
+          this.closedByServer = true;
+          // Throwing hands the close to onerror, which applies the shared backoff and retry cap
+          throw new ServerClosedError();
         }
       },
     }).catch((err) => {
@@ -306,6 +325,7 @@ export class SSEClient {
 
   disconnect(): void {
     this.isManualDisconnect = true;
+    this.closedByServer = false;
 
     // Abort the fetch request
     if (this.abortController) {
