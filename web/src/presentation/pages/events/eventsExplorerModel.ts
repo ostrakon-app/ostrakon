@@ -1,4 +1,4 @@
-import { MetadataFieldType, TriggerEvent } from '@/domain/entities/Event';
+import { MetadataFacets, MetadataFieldType, TriggerEvent } from '@/domain/entities/Event';
 
 /** Field columns the events table shows; shared with `computeTableFields`. */
 export const MAX_TABLE_FIELDS = 4;
@@ -40,70 +40,63 @@ export function mergeMetadataSchemas(
   return { fields, totalEventsAnalyzed };
 }
 
-/**
- * Share of the loaded events that carry a metadata field, as a whole percent.
- *
- * The denominator is the rows currently in the browser, not the server-side
- * analyzed count, so the sidebar labels the value "of loaded". Metadata is
- * attacker-controlled, hence `Object.hasOwn`: `field in metadata` would count
- * inherited keys such as `constructor` as present in every event.
- */
-export function computeFieldCoverage(events: TriggerEvent[], field: string): number {
-  if (events.length === 0) return 0;
-  let present = 0;
-  for (const event of events) {
-    if (event.metadata && Object.hasOwn(event.metadata, field)) present += 1;
-  }
-  return Math.round((present / events.length) * 100);
+/** A field's facets summed over the triggers in scope. */
+export interface MergedFieldFacets {
+  totalEvents: number;
+  present: number;
+  top: FacetValue[];
+  min: number | null;
+  max: number | null;
 }
 
-/** Counts the values of a metadata field across the loaded events. */
-export function computeFieldFacets(events: TriggerEvent[], field: string, limit = 5): FacetValue[] {
-  const counts = new Map<string, { value: unknown; count: number }>();
+/**
+ * Sums the per-trigger facets of one field into the explorer scope.
+ *
+ * The API is trigger-scoped, so totals, presence and counts are summed
+ * client-side; min/max are exact. The merged top-N is an approximation: each
+ * trigger only returns its own top values, so a value that ranks below the
+ * cut-off in one trigger is undercounted there. Callers over-fetch per trigger
+ * to keep the error small.
+ */
+export function mergeMetadataFacets(
+  results: Array<MetadataFacets | undefined>,
+  limit = 5,
+): MergedFieldFacets {
+  let totalEvents = 0;
+  let present = 0;
+  let min: number | null = null;
+  let max: number | null = null;
+  const counts = new Map<string, { value: string | number | boolean; count: number }>();
 
-  for (const event of events) {
-    if (!event.metadata || !Object.hasOwn(event.metadata, field)) continue;
-    const value = event.metadata[field];
-    // Facets are clickable filters, so only keep values the API can match
-    // exactly (`metadata @> {key: value}`) with a primitive JSON value.
-    if (value === null || value === undefined || typeof value === 'object') continue;
-    const key = String(value);
-    const existing = counts.get(key);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      counts.set(key, { value, count: 1 });
+  for (const result of results) {
+    if (!result) continue;
+    totalEvents += result.totalEvents;
+    present += result.present;
+    if (result.min !== null) min = min === null ? result.min : Math.min(min, result.min);
+    if (result.max !== null) max = max === null ? result.max : Math.max(max, result.max);
+    for (const { value, count } of result.top) {
+      // JSON.stringify keeps 1, "1" and true apart.
+      const key = JSON.stringify(value);
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += count;
+      } else {
+        counts.set(key, { value, count });
+      }
     }
   }
 
-  return [...counts.values()]
+  const top = [...counts.values()]
     .sort((left, right) => right.count - left.count)
     .slice(0, limit)
-    .map((entry) => ({
-      value: entry.value,
-      label: entry.value == null ? 'null' : String(entry.value),
-      count: entry.count,
-    }));
+    .map(({ value, count }) => ({ value, label: String(value), count }));
+
+  return { totalEvents, present, top, min, max };
 }
 
-/** Returns the min/max of a numeric metadata field, ignoring other types. */
-export function computeNumericRange(
-  events: TriggerEvent[],
-  field: string,
-): { min: number; max: number } | null {
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  let found = false;
-
-  for (const event of events) {
-    const value = event.metadata?.[field];
-    if (typeof value !== 'number' || Number.isNaN(value)) continue;
-    found = true;
-    min = Math.min(min, value);
-    max = Math.max(max, value);
-  }
-
-  return found ? { min, max } : null;
+/** Share of events carrying a field, as a whole percent. */
+export function facetCoveragePercent(present: number, totalEvents: number): number {
+  return totalEvents === 0 ? 0 : Math.round((present / totalEvents) * 100);
 }
 
 /** Sorts events newest first without mutating the input array. */

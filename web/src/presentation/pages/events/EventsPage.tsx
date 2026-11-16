@@ -372,9 +372,10 @@ export const EventsPage: React.FC = () => {
             fields={schema.fields}
             totalEventsAnalyzed={schema.totalEventsAnalyzed}
             source={schemaSource}
-            events={events}
+            triggerIds={scopedTriggers.map((trigger) => trigger.id)}
+            from={TIME_RANGE_TO_FROM[EVENTS_TIME_RANGE]}
             activeFilters={combinedFilter}
-            isLoading={isLoadingSchema || isLoadingTriggers || isLoadingEvents}
+            isLoading={isLoadingSchema || isLoadingTriggers}
             onToggleValue={handleToggleFacet}
           />
           <EventsTable

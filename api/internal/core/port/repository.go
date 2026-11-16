@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -211,6 +212,9 @@ type EventRepository interface {
 	GetGeoStats(ctx context.Context, query GeoQuery) (*GeoStatsResult, error)
 	// GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query
 	GetStatsByTriggerIDs(ctx context.Context, query GroupStatsQuery) (*GroupStatsResult, error)
+	// GetMetadataFacets returns the top values, coverage and numeric range of one metadata key
+	// over every event of a trigger within the time range and filter
+	GetMetadataFacets(ctx context.Context, query FacetQuery) (*FacetResult, error)
 }
 
 // StatsQuery represents parameters for stats aggregation
@@ -278,6 +282,35 @@ type GeoCityCount struct {
 	Lat   float64 `json:"lat"`
 	Lon   float64 `json:"lon"`
 	Count int64   `json:"count"`
+}
+
+// FacetQuery represents parameters for the facets of one metadata field
+type FacetQuery struct {
+	TriggerID uuid.UUID
+	Field     string                 // metadata key
+	From      string                 // ISO date or relative (now-1h)
+	To        string                 // ISO date or relative (now)
+	Filter    map[string]interface{} // JSONB filter
+	Limit     int                    // Max top values (default: 5, max: 50)
+}
+
+// FacetResult holds the facets of one metadata field. From and To are the
+// effective bounds, after the lookback clamp.
+type FacetResult struct {
+	From        time.Time
+	To          time.Time
+	TotalEvents int64
+	Present     int64
+	Top         []FacetValue
+	Min         *float64 // nil unless at least one event holds a number
+	Max         *float64
+}
+
+// FacetValue is one top value of a field. Value is the raw JSON scalar
+// (string, number or boolean) so it can be sent back as an exact filter.
+type FacetValue struct {
+	Value json.RawMessage
+	Count int64
 }
 
 // APIKeyCache defines the interface for API key caching

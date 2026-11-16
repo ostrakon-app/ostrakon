@@ -5,6 +5,8 @@ import {
   EventMetadata,
   MetadataSchemaResponse,
   MetadataFieldType,
+  MetadataFacets,
+  MetadataFacetsParams,
 } from '../../domain/entities/Event';
 import { GeoParams, GeoStats } from '../../domain/entities/Geo';
 import { StatsResponse, BucketResponse } from '../../domain/entities/Stats';
@@ -103,6 +105,27 @@ export const geoQueryString = (params?: GeoParams): string => {
   return queryParams.toString() ? `?${queryParams.toString()}` : '';
 };
 
+// API response type for metadata facets
+interface APIMetadataFacetsResponse {
+  trigger_id: string;
+  field: string;
+  total_events: number;
+  present: number;
+  top: Array<{ value: string | number | boolean; count: number }>;
+  min?: number;
+  max?: number;
+}
+
+const mapMetadataFacetsResponse = (api: APIMetadataFacetsResponse): MetadataFacets => ({
+  triggerId: api.trigger_id,
+  field: api.field,
+  totalEvents: api.total_events,
+  present: api.present,
+  top: api.top,
+  min: api.min ?? null,
+  max: api.max ?? null,
+});
+
 export const eventApi = {
   create: async (triggerId: string, metadata?: Record<string, unknown>): Promise<void> => {
     await httpClient.post(`/triggers/${triggerId}/events`, { metadata });
@@ -159,5 +182,18 @@ export const eventApi = {
   getGeo: async (triggerId: string, params?: GeoParams): Promise<GeoStats> => {
     const response = await httpClient.get<APIGeoResponse>(`/triggers/${triggerId}/geo${geoQueryString(params)}`);
     return mapGeoResponse(response);
+  },
+
+  getMetadataFacets: async (triggerId: string, params: MetadataFacetsParams): Promise<MetadataFacets> => {
+    const queryParams = new URLSearchParams({ field: params.field });
+    if (params.from) queryParams.append('from', params.from);
+    if (params.to) queryParams.append('to', params.to);
+    if (params.filter) queryParams.append('filter', params.filter);
+    if (params.limit) queryParams.append('limit', params.limit.toString());
+
+    const response = await httpClient.get<APIMetadataFacetsResponse>(
+      `/triggers/${triggerId}/metadata/facets?${queryParams.toString()}`
+    );
+    return mapMetadataFacetsResponse(response);
   },
 };

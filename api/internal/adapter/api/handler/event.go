@@ -1341,6 +1341,114 @@ func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
 	return c.JSON(dto.NewMetadataSchemaResponse(triggerID, fields, total))
 }
 
+// GetMetadataFacets handles GET /api/v1/triggers/:id/metadata/facets
+// @Summary      Get metadata field facets
+// @Description  Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected "_" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*
+// @Tags         Events
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Security     ApiKeyAuth
+// @Param        id      path      string                       true   "Trigger ID (UUID)"
+// @Param        field   query     string                       true   "Metadata key (max 128 characters)"
+// @Param        from    query     string                       false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to      query     string                       false  "End (default: now). Supports relative time"
+// @Param        filter  query     string                       false  "JSON filter on metadata"
+// @Param        limit   query     int                          false  "Max top values (default: 5, max: 50)"
+// @Success      200     {object}  dto.MetadataFacetsResponse   "Facets of the field"
+// @Failure      400     {object}  dto.ErrorResponse            "Invalid request"
+// @Failure      401     {object}  dto.ErrorResponse            "Unauthorized"
+// @Failure      403     {object}  dto.ErrorResponse            "Insufficient permissions"
+// @Failure      404     {object}  dto.ErrorResponse            "Trigger not found"
+// @Failure      500     {object}  dto.ErrorResponse            "Internal error"
+// @Router       /triggers/{id}/metadata/facets [get]
+func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	// Parse trigger ID
+	triggerIDStr := c.Params("id")
+	triggerID, err := uuid.Parse(triggerIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid trigger ID",
+		})
+	}
+
+	// Parse query parameters
+	var req dto.MetadataFacetsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid query parameters",
+		})
+	}
+
+	if req.From == "" {
+		req.From = "now-1h"
+	}
+	if req.To == "" {
+		req.To = "now"
+	}
+	if req.Limit <= 0 {
+		req.Limit = 5
+	}
+	if req.Limit > 50 {
+		req.Limit = 50
+	}
+
+	// Parse filter if provided
+	var filter map[string]interface{}
+	if req.Filter != "" {
+		if err := json.Unmarshal([]byte(req.Filter), &filter); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid filter format",
+			})
+		}
+	}
+
+	result, err := h.eventService.GetMetadataFacets(c.Context(), auth.AccountID, triggerID, req.Field, req.From, req.To, filter, req.Limit)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidFacetField) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid field",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "trigger not found",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "trigger does not belong to your account",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		}
+		slog.Error("get metadata facets failed", "error", err, "trigger_id", triggerID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "metadata_facets_failed",
+			Message: "failed to get metadata facets",
+		})
+	}
+
+	return c.JSON(dto.NewMetadataFacetsResponse(triggerID, req.Field, result))
+}
+
 // GetMetadataSchemaPublic handles GET /api/v1/public/triggers/:id/metadata
 // @Summary      Get public event metadata schema
 // @Description  Returns discovered metadata fields and their inferred types from events of a public trigger

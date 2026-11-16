@@ -1,5 +1,11 @@
-import { TriggerEventsResponse, TriggerEventsParams, MetadataSchemaResponse } from '../../domain/entities/Event';
 import { GeoParams, GeoStats } from '../../domain/entities/Geo';
+import {
+  TriggerEventsResponse,
+  TriggerEventsParams,
+  MetadataSchemaResponse,
+  MetadataFacets,
+  MetadataFacetsParams,
+} from '../../domain/entities/Event';
 import { StatsResponse } from '../../domain/entities/Stats';
 import {
   EventRepository,
@@ -32,6 +38,8 @@ export class EventRepositoryImpl implements EventRepository {
 
   async getGeo(triggerId: string, params?: GeoParams): Promise<GeoStats> {
     return eventApi.getGeo(triggerId, params);
+  async getMetadataFacets(triggerId: string, params: MetadataFacetsParams): Promise<MetadataFacets> {
+    return eventApi.getMetadataFacets(triggerId, params);
   }
 }
 

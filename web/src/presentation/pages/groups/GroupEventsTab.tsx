@@ -10,6 +10,7 @@ import {
 } from '@/presentation/pages/events/eventsExplorerModel';
 import { EventsTable } from '@/presentation/pages/events/EventsTable';
 import { MetadataFacets } from '@/presentation/pages/events/MetadataFacets';
+import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
 import { useGroupEventsExplorer } from './useGroupEventsExplorer';
 
 const EVENTS_RANGE = '24h' as const;
@@ -250,7 +251,8 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
           fields={schema.fields}
           totalEventsAnalyzed={schema.totalEventsAnalyzed}
           source={t('groups.details.events.schemaSource', { id: groupId })}
-          events={events}
+          triggerIds={triggers.map((trigger) => trigger.id)}
+          from={TIME_RANGE_TO_FROM[EVENTS_RANGE]}
           activeFilters={combinedFilter}
           isLoading={isLoading}
           onToggleValue={handleToggleFacet}

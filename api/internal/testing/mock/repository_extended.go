@@ -252,12 +252,14 @@ type MockEventRepository struct {
 	// ExportBlock, when set, makes ExportEvents wait on it (or ctx) after streaming.
 	ExportBlock      chan struct{}
 	GetGeoStatsErr   error
+	GetFacetsErr     error
 	DeleteExpiredErr error
 
 	// For stats mocking
 	StatsResult  *port.StatsResult
 	EventsResult *port.EventsResult
 	GeoResult    *port.GeoStatsResult
+	FacetResult  *port.FacetResult
 
 	// For metadata schema mocking
 	MetadataSchema []port.MetadataField
@@ -267,6 +269,7 @@ type MockEventRepository struct {
 	LastStatsQuery  port.StatsQuery
 	LastEventsQuery port.EventsQuery
 	LastGeoQuery    port.GeoQuery
+	LastFacetQuery  port.FacetQuery
 }
 
 func NewMockEventRepository() *MockEventRepository {
@@ -414,6 +417,8 @@ func (m *MockEventRepository) Reset() {
 	m.StatsResult = nil
 	m.EventsResult = nil
 	m.GeoResult = nil
+	m.GetFacetsErr = nil
+	m.FacetResult = nil
 }
 
 func (m *MockEventRepository) GetAllEvents() []*domain.Event {
@@ -719,3 +724,14 @@ var _ port.APIKeyRepository = (*MockAPIKeyRepository)(nil)
 var _ port.EventRepository = (*MockEventRepository)(nil)
 var _ port.TriggerAccessRepository = (*MockTriggerAccessRepository)(nil)
 var _ port.TriggerInvitationRepository = (*MockTriggerInvitationRepository)(nil)
+
+func (m *MockEventRepository) GetMetadataFacets(ctx context.Context, query port.FacetQuery) (*port.FacetResult, error) {
+	m.LastFacetQuery = query
+	if m.GetFacetsErr != nil {
+		return nil, m.GetFacetsErr
+	}
+	if m.FacetResult != nil {
+		return m.FacetResult, nil
+	}
+	return &port.FacetResult{Top: []port.FacetValue{}}, nil
+}

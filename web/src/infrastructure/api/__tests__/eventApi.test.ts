@@ -142,6 +142,55 @@ describe('eventApi', () => {
       expect(result.cities[0]).toEqual({ name: 'Rennes', lat: 48.1, lon: -1.6, count: 2 });
     });
   });
+
+  describe('getMetadataFacets', () => {
+    it('calls GET /triggers/:id/metadata/facets with query params and maps response', async () => {
+      mockGet.mockResolvedValue({
+        trigger_id: 'trig-1',
+        field: 'country',
+        total_events: 120,
+        present: 100,
+        top: [{ value: 'FR', count: 60 }],
+        min: 1,
+        max: 9,
+      });
+
+      const result = await eventApi.getMetadataFacets('trig-1', {
+        field: 'country',
+        from: 'now-24h',
+        filter: '{"page":"/home"}',
+        limit: 5,
+      });
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/triggers/trig-1/metadata/facets?field=country&from=now-24h&filter=%7B%22page%22%3A%22%2Fhome%22%7D&limit=5'
+      );
+      expect(result).toEqual({
+        triggerId: 'trig-1',
+        field: 'country',
+        totalEvents: 120,
+        present: 100,
+        top: [{ value: 'FR', count: 60 }],
+        min: 1,
+        max: 9,
+      });
+    });
+
+    it('maps absent min/max to null', async () => {
+      mockGet.mockResolvedValue({
+        trigger_id: 'trig-1',
+        field: 'country',
+        total_events: 0,
+        present: 0,
+        top: [],
+      });
+
+      const result = await eventApi.getMetadataFacets('trig-1', { field: 'country' });
+
+      expect(result.min).toBeNull();
+      expect(result.max).toBeNull();
+    });
+  });
 });
 
 describe('eventApi.exportEventsCsv', () => {

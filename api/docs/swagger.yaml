@@ -605,6 +605,46 @@ definitions:
         example: a1b2c3d4e5f6g7h8i9j0...
         type: string
     type: object
+  dto.MetadataFacetItem:
+    properties:
+      count:
+        example: 420
+        type: integer
+      value:
+        example: FR
+        type: string
+    type: object
+  dto.MetadataFacetsResponse:
+    properties:
+      field:
+        example: country
+        type: string
+      from:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      max:
+        example: 99
+        type: number
+      min:
+        example: 1
+        type: number
+      present:
+        example: 14000
+        type: integer
+      to:
+        example: "2026-01-16T10:30:00Z"
+        type: string
+      top:
+        items:
+          $ref: '#/definitions/dto.MetadataFacetItem'
+        type: array
+      total_events:
+        example: 15234
+        type: integer
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
   dto.MetadataSchemaResponse:
     properties:
       fields:
@@ -4362,6 +4402,74 @@ paths:
       - BearerAuth: []
       - ApiKeyAuth: []
       summary: Get event metadata schema
+      tags:
+      - Events
+  /triggers/{id}/metadata/facets:
+    get:
+      consumes:
+      - application/json
+      description: Returns the top values, coverage (present vs total events) and
+        numeric min/max of one metadata field over ALL events of the range and filter.
+        The range is clamped to the last 30 days. Server-injected "_" keys are accepted
+        only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Metadata key (max 128 characters)
+        in: query
+        name: field
+        required: true
+        type: string
+      - description: 'Start (default: now-1h). Supports relative time: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'End (default: now). Supports relative time'
+        in: query
+        name: to
+        type: string
+      - description: JSON filter on metadata
+        in: query
+        name: filter
+        type: string
+      - description: 'Max top values (default: 5, max: 50)'
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Facets of the field
+          schema:
+            $ref: '#/definitions/dto.MetadataFacetsResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Insufficient permissions
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Get metadata field facets
       tags:
       - Events
   /triggers/{id}/panes:

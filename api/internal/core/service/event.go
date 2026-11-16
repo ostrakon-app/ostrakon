@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -926,4 +928,83 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 			Filter:    filter,
 		},
 	}, nil
+}
+
+// MaxFacetFieldLength is the maximum length, in characters, of a facet field name.
+const MaxFacetFieldLength = 128
+
+// ErrInvalidFacetField rejects a facet field that is malformed or reserved
+// without being exposed by the trigger's metadata schema.
+var ErrInvalidFacetField = errors.New("invalid facet field")
+
+// GetMetadataFacets returns the top values, coverage and numeric range of one
+// metadata field over all the events of a trigger (authenticated).
+func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, field, from, to string, filter map[string]interface{}, limit int) (*port.FacetResult, error) {
+	if !validFacetField(field) {
+		return nil, ErrInvalidFacetField
+	}
+
+	// Verify trigger exists
+	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get trigger: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrTriggerNotFound
+	}
+
+	// Verify caller owns this trigger or has "stats" permission via sharing
+	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
+		return nil, ErrTriggerForbidden
+	}
+
+	// Server-injected keys ("_"-prefixed) are readable only when the schema
+	// endpoint already exposes them for this trigger.
+	if domain.IsSystemMetadataKey(field) {
+		fields, _, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get metadata schema: %w", err)
+		}
+		exposed := false
+		for _, f := range fields {
+			if f.Key == field {
+				exposed = true
+				break
+			}
+		}
+		if !exposed {
+			return nil, ErrInvalidFacetField
+		}
+	}
+
+	result, err := s.eventRepo.GetMetadataFacets(ctx, port.FacetQuery{
+		TriggerID: triggerID,
+		Field:     field,
+		From:      from,
+		To:        to,
+		Filter:    filter,
+		Limit:     limit,
+	})
+	if err != nil {
+		if errors.Is(err, port.ErrInvalidTimeRange) {
+			return nil, ErrInvalidTimeRange
+		}
+		return nil, fmt.Errorf("failed to get metadata facets: %w", err)
+	}
+
+	return result, nil
+}
+
+// validFacetField accepts non-empty names of at most MaxFacetFieldLength
+// characters made of valid UTF-8 without control characters.
+func validFacetField(field string) bool {
+	if field == "" || !utf8.ValidString(field) || utf8.RuneCountInString(field) > MaxFacetFieldLength {
+		return false
+	}
+	for _, r := range field {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
 }

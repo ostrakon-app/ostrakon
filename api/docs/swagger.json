@@ -4904,6 +4904,107 @@
                 }
             }
         },
+        "/triggers/{id}/metadata/facets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected \"_\" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get metadata field facets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Metadata key (max 128 characters)",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End (default: now). Supports relative time",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON filter on metadata",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max top values (default: 5, max: 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Facets of the field",
+                        "schema": {
+                            "$ref": "#/definitions/dto.MetadataFacetsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Insufficient permissions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trigger not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/triggers/{id}/panes": {
             "get": {
                 "security": [
@@ -5990,6 +6091,62 @@
                 "refresh_token": {
                     "type": "string",
                     "example": "a1b2c3d4e5f6g7h8i9j0..."
+                }
+            }
+        },
+        "dto.MetadataFacetItem": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 420
+                },
+                "value": {
+                    "type": "string",
+                    "example": "FR"
+                }
+            }
+        },
+        "dto.MetadataFacetsResponse": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "example": "country"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "max": {
+                    "type": "number",
+                    "example": 99
+                },
+                "min": {
+                    "type": "number",
+                    "example": 1
+                },
+                "present": {
+                    "type": "integer",
+                    "example": 14000
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "top": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.MetadataFacetItem"
+                    }
+                },
+                "total_events": {
+                    "type": "integer",
+                    "example": 15234
+                },
+                "trigger_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },

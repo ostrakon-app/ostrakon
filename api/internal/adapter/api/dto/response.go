@@ -364,3 +364,41 @@ func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField,
 		TotalEventsAnalyzed: total,
 	}
 }
+
+// MetadataFacetsResponse represents the facets of one metadata field over a time range
+type MetadataFacetsResponse struct {
+	TriggerID   uuid.UUID           `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Field       string              `json:"field" example:"country"`
+	From        string              `json:"from" example:"2026-01-15T10:30:00Z"`
+	To          string              `json:"to" example:"2026-01-16T10:30:00Z"`
+	TotalEvents int64               `json:"total_events" example:"15234"`
+	Present     int64               `json:"present" example:"14000"`
+	Top         []MetadataFacetItem `json:"top"`
+	Min         *float64            `json:"min,omitempty" example:"1"`
+	Max         *float64            `json:"max,omitempty" example:"99"`
+}
+
+// MetadataFacetItem is one top value of a field. Value is a JSON string, number or boolean.
+type MetadataFacetItem struct {
+	Value json.RawMessage `json:"value" swaggertype:"string" example:"FR"`
+	Count int64           `json:"count" example:"420"`
+}
+
+// NewMetadataFacetsResponse creates a metadata facets response from the repository result
+func NewMetadataFacetsResponse(triggerID uuid.UUID, field string, result *port.FacetResult) *MetadataFacetsResponse {
+	top := make([]MetadataFacetItem, len(result.Top))
+	for i, v := range result.Top {
+		top[i] = MetadataFacetItem{Value: v.Value, Count: v.Count}
+	}
+	return &MetadataFacetsResponse{
+		TriggerID:   triggerID,
+		Field:       field,
+		From:        result.From.Format(time.RFC3339),
+		To:          result.To.Format(time.RFC3339),
+		TotalEvents: result.TotalEvents,
+		Present:     result.Present,
+		Top:         top,
+		Min:         result.Min,
+		Max:         result.Max,
+	}
+}

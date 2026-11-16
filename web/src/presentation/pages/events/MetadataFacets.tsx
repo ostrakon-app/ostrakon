@@ -1,21 +1,34 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MetadataFieldType, MetadataFilters, TriggerEvent } from '@/domain/entities/Event';
+import { MetadataFieldType, MetadataFilters } from '@/domain/entities/Event';
 import { Skeleton } from '@/presentation/components/ui';
-import {
-  computeFieldCoverage,
-  computeFieldFacets,
-  computeNumericRange,
-} from './eventsExplorerModel';
+import { facetCoveragePercent } from './eventsExplorerModel';
+import { useFieldFacets } from './useFieldFacets';
 
 interface MetadataFacetsProps {
   fields: Record<string, MetadataFieldType>;
   totalEventsAnalyzed: number;
   source: string;
-  events: TriggerEvent[];
+  /** Triggers in scope; the facets are fetched per trigger and summed. */
+  triggerIds: string[];
+  /** API `from` value of the explorer range. */
+  from: string;
   activeFilters: MetadataFilters;
   isLoading: boolean;
+  onToggleValue: (field: string, value: unknown) => void;
+}
+
+interface FacetFieldProps {
+  fieldKey: string;
+  type: MetadataFieldType;
+  index: number;
+  expanded: boolean;
+  triggerIds: string[];
+  from: string;
+  filter?: string;
+  activeFilters: MetadataFilters;
+  onToggle: (key: string, index: number) => void;
   onToggleValue: (field: string, value: unknown) => void;
 }
 
@@ -30,11 +43,125 @@ const TYPE_TEXT: Record<MetadataFieldType, string> = {
 
 const DEFAULT_OPEN_FIELDS = 4;
 
+const FacetField: React.FC<FacetFieldProps> = ({
+  fieldKey,
+  type,
+  index,
+  expanded,
+  triggerIds,
+  from,
+  filter,
+  activeFilters,
+  onToggle,
+  onToggleValue,
+}) => {
+  const { t } = useTranslation('events');
+  const { facets, isLoading, isError } = useFieldFacets({
+    triggerIds,
+    field: fieldKey,
+    from,
+    filter,
+  });
+
+  const panelId = `metadata-field-${fieldKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const coverage = facetCoveragePercent(facets.present, facets.totalEvents);
+  const hasRange = facets.min !== null && facets.max !== null;
+
+  const isActive = (value: unknown) =>
+    fieldKey in activeFilters && String(activeFilters[fieldKey]) === String(value);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => onToggle(fieldKey, index)}
+        aria-expanded={expanded}
+        aria-controls={expanded ? panelId : undefined}
+        className="focus-visible:ring-primary flex items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2"
+      >
+        {expanded ? (
+          <ChevronDown className="text-text-muted size-3 shrink-0" />
+        ) : (
+          <ChevronRight className="text-text-muted size-3 shrink-0" />
+        )}
+        <span className="text-primary min-w-0 flex-1 truncate font-mono text-xs font-medium">
+          {fieldKey}
+        </span>
+        <span
+          className={`border-border rounded border px-1.5 font-mono text-xs font-medium ${TYPE_TEXT[type]}`}
+        >
+          {t(`schema.types.${type}`)}
+        </span>
+      </button>
+
+      {isLoading ? (
+        <div role="status" aria-label={t('schema.loadingField', { field: fieldKey })}>
+          <Skeleton className="h-2 w-full" />
+        </div>
+      ) : (
+        <>
+          <div
+            title={t('schema.coverage', { percent: coverage })}
+            className="flex items-center gap-1.5"
+          >
+            <div className="bg-border h-[3px] flex-1 rounded-full">
+              <div className="bg-primary h-full rounded-full" style={{ width: `${coverage}%` }} />
+            </div>
+            <span className="text-text-muted shrink-0 text-right font-mono text-xs">
+              {t('schema.coverageValue', { percent: coverage })}
+            </span>
+          </div>
+
+          {expanded && (
+            <div id={panelId} className="flex flex-col gap-0.5 pl-4">
+              {isError ? (
+                <span className="text-error text-xs">{t('schema.facetsError')}</span>
+              ) : type === 'number' ? (
+                hasRange ? (
+                  <span className="text-text-secondary font-mono text-xs">
+                    {t('schema.range', { min: facets.min, max: facets.max })}
+                  </span>
+                ) : (
+                  <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+                )
+              ) : facets.top.length === 0 ? (
+                <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+              ) : (
+                facets.top.map((facet) => {
+                  const active = isActive(facet.value);
+                  return (
+                    <button
+                      key={facet.label}
+                      type="button"
+                      onClick={() => onToggleValue(fieldKey, facet.value)}
+                      aria-pressed={active}
+                      title={facet.label}
+                      className={`focus-visible:ring-primary flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 ${
+                        active
+                          ? 'bg-primary/15 text-primary'
+                          : 'text-text-secondary hover:bg-surface-hover'
+                      }`}
+                    >
+                      <span className="min-w-0 truncate">{facet.label}</span>
+                      <span className="text-text-muted">{facet.count}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
 export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   fields,
   totalEventsAnalyzed,
   source,
-  events,
+  triggerIds,
+  from,
   activeFilters,
   isLoading,
   onToggleValue,
@@ -43,14 +170,18 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
   const [openFields, setOpenFields] = useState<Record<string, boolean>>({});
   const fieldKeys = Object.keys(fields).sort((left, right) => left.localeCompare(right));
 
+  const filter = useMemo(() => {
+    const entries = Object.entries(activeFilters).filter(
+      ([, value]) => value !== undefined && value !== null && value !== '',
+    );
+    return entries.length > 0 ? JSON.stringify(Object.fromEntries(entries)) : undefined;
+  }, [activeFilters]);
+
   const isOpen = (key: string, index: number) => openFields[key] ?? index < DEFAULT_OPEN_FIELDS;
 
   const toggleField = (key: string, index: number) => {
     setOpenFields((previous) => ({ ...previous, [key]: !isOpen(key, index) }));
   };
-
-  const isActive = (field: string, value: unknown) =>
-    field in activeFilters && String(activeFilters[field]) === String(value);
 
   return (
     <aside
@@ -79,92 +210,21 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
       ) : fieldKeys.length === 0 ? (
         <p className="text-text-muted text-xs">{t('schema.empty')}</p>
       ) : (
-        fieldKeys.map((key, index) => {
-          const type = fields[key];
-          const expanded = isOpen(key, index);
-          const panelId = `metadata-field-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-          const facets = type === 'number' ? [] : computeFieldFacets(events, key);
-          const range = type === 'number' ? computeNumericRange(events, key) : null;
-          const coverage = computeFieldCoverage(events, key);
-
-          return (
-            <div key={key} className="flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={() => toggleField(key, index)}
-                aria-expanded={expanded}
-                aria-controls={expanded ? panelId : undefined}
-                className="focus-visible:ring-primary flex items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2"
-              >
-                {expanded ? (
-                  <ChevronDown className="text-text-muted size-3 shrink-0" />
-                ) : (
-                  <ChevronRight className="text-text-muted size-3 shrink-0" />
-                )}
-                <span className="text-primary min-w-0 flex-1 truncate font-mono text-xs font-medium">
-                  {key}
-                </span>
-                <span
-                  className={`border-border rounded border px-1.5 font-mono text-xs font-medium ${TYPE_TEXT[type]}`}
-                >
-                  {t(`schema.types.${type}`)}
-                </span>
-              </button>
-
-              <div
-                title={t('schema.coverage', { percent: coverage })}
-                className="flex items-center gap-1.5"
-              >
-                <div className="bg-border h-[3px] flex-1 rounded-full">
-                  <div
-                    className="bg-primary h-full rounded-full"
-                    style={{ width: `${coverage}%` }}
-                  />
-                </div>
-                <span className="text-text-muted shrink-0 text-right font-mono text-xs">
-                  {t('schema.coverageValue', { percent: coverage })}
-                </span>
-              </div>
-
-              {expanded && (
-                <div id={panelId} className="flex flex-col gap-0.5 pl-4">
-                  {type === 'number' ? (
-                    range ? (
-                      <span className="text-text-secondary font-mono text-xs">
-                        {t('schema.range', { min: range.min, max: range.max })}
-                      </span>
-                    ) : (
-                      <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
-                    )
-                  ) : facets.length === 0 ? (
-                    <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
-                  ) : (
-                    facets.map((facet) => {
-                      const active = isActive(key, facet.value);
-                      return (
-                        <button
-                          key={facet.label}
-                          type="button"
-                          onClick={() => onToggleValue(key, facet.value)}
-                          aria-pressed={active}
-                          title={facet.label}
-                          className={`focus-visible:ring-primary flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 ${
-                            active
-                              ? 'bg-primary/15 text-primary'
-                              : 'text-text-secondary hover:bg-surface-hover'
-                          }`}
-                        >
-                          <span className="min-w-0 truncate">{facet.label}</span>
-                          <span className="text-text-muted">{facet.count}</span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })
+        fieldKeys.map((key, index) => (
+          <FacetField
+            key={key}
+            fieldKey={key}
+            type={fields[key]}
+            index={index}
+            expanded={isOpen(key, index)}
+            triggerIds={triggerIds}
+            from={from}
+            filter={filter}
+            activeFilters={activeFilters}
+            onToggle={toggleField}
+            onToggleValue={onToggleValue}
+          />
+        ))
       )}
     </aside>
   );

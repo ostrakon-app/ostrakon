@@ -1,11 +1,10 @@
-import { TriggerEvent } from '@/domain/entities/Event';
+import { MetadataFacets, TriggerEvent } from '@/domain/entities/Event';
 import {
   buildEventsCsv,
   collectEventFields,
-  computeFieldCoverage,
-  computeFieldFacets,
-  computeNumericRange,
+  facetCoveragePercent,
   computeTableFields,
+  mergeMetadataFacets,
   mergeMetadataSchemas,
   sortEventsByTimeDesc,
 } from '../eventsExplorerModel';
@@ -46,90 +45,6 @@ describe('mergeMetadataSchemas', () => {
 
     expect(Object.hasOwn(merged.fields, 'constructor')).toBe(true);
     expect(merged.fields.constructor).toBe('string');
-  });
-});
-
-describe('computeFieldCoverage', () => {
-  it('returns the share of loaded events that carry the field', () => {
-    const events = [
-      event('2026-01-01T00:00:00Z', 'a', { source: 'cron' }),
-      event('2026-01-01T00:00:01Z', 'a', { source: null }),
-      event('2026-01-01T00:00:02Z', 'a', { other: 'x' }),
-      event('2026-01-01T00:00:03Z', 'a', { other: 'y' }),
-    ];
-
-    expect(computeFieldCoverage(events, 'source')).toBe(50);
-    expect(computeFieldCoverage(events, 'other')).toBe(50);
-    expect(computeFieldCoverage(events, 'missing')).toBe(0);
-  });
-
-  it('reports zero coverage when no events are loaded', () => {
-    expect(computeFieldCoverage([], 'source')).toBe(0);
-  });
-
-  it('ignores inherited object properties', () => {
-    const events = [
-      event('2026-01-01T00:00:00Z', 'a', { source: 'cron' }),
-      event('2026-01-01T00:00:01Z', 'a', {}),
-    ];
-
-    expect(computeFieldCoverage(events, 'constructor')).toBe(0);
-    expect(computeFieldCoverage(events, 'toString')).toBe(0);
-  });
-});
-
-describe('computeFieldFacets', () => {
-  it('counts values, sorts by count and respects the limit', () => {
-    const events = [
-      event('2026-01-01T00:00:00Z', 'a', { source: 'cron' }),
-      event('2026-01-01T00:00:01Z', 'a', { source: 'cron' }),
-      event('2026-01-01T00:00:02Z', 'a', { source: 'api' }),
-      event('2026-01-01T00:00:03Z', 'a', { source: 'webhook' }),
-      event('2026-01-01T00:00:04Z', 'a', { source: 'webhook' }),
-      event('2026-01-01T00:00:05Z', 'a', { other: 'x' }),
-    ];
-
-    expect(computeFieldFacets(events, 'source')).toEqual([
-      { value: 'cron', label: 'cron', count: 2 },
-      { value: 'webhook', label: 'webhook', count: 2 },
-      { value: 'api', label: 'api', count: 1 },
-    ]);
-    expect(computeFieldFacets(events, 'source', 1)).toHaveLength(1);
-  });
-
-  it('returns no facets for an absent field', () => {
-    expect(computeFieldFacets([event('2026-01-01T00:00:00Z', 'a', {})], 'missing')).toEqual([]);
-  });
-
-  it('does not treat inherited object properties as present', () => {
-    expect(computeFieldFacets([event('2026-01-01T00:00:00Z', 'a', {})], 'constructor')).toEqual([]);
-  });
-
-  it('skips values the API cannot match with an exact JSON filter', () => {
-    const events = [
-      event('2026-01-01T00:00:00Z', 'a', { payload: { ok: true } }),
-      event('2026-01-01T00:00:01Z', 'a', { payload: ['a'] }),
-      event('2026-01-01T00:00:02Z', 'a', { payload: null }),
-      event('2026-01-01T00:00:02Z', 'a', { payload: undefined }),
-      event('2026-01-01T00:00:03Z', 'a', { payload: 'kept' }),
-    ];
-
-    expect(computeFieldFacets(events, 'payload')).toEqual([
-      { value: 'kept', label: 'kept', count: 1 },
-    ]);
-  });
-});
-
-describe('computeNumericRange', () => {
-  it('ignores non numeric values', () => {
-    const events = [
-      event('2026-01-01T00:00:00Z', 'a', { latency: 12 }),
-      event('2026-01-01T00:00:01Z', 'a', { latency: '99' }),
-      event('2026-01-01T00:00:02Z', 'a', { latency: 42 }),
-    ];
-
-    expect(computeNumericRange(events, 'latency')).toEqual({ min: 12, max: 42 });
-    expect(computeNumericRange(events, 'missing')).toBeNull();
   });
 });
 
@@ -211,4 +126,83 @@ describe('buildEventsCsv', () => {
       expect(csv.split('\n')[1]).toContain(`"'${value}"`);
     },
   );
+});
+
+const facets = (partial: Partial<MetadataFacets>): MetadataFacets => ({
+  triggerId: 't',
+  field: 'source',
+  totalEvents: 0,
+  present: 0,
+  top: [],
+  min: null,
+  max: null,
+  ...partial,
+});
+
+describe('mergeMetadataFacets', () => {
+  it('sums totals and counts across triggers and sorts by count', () => {
+    const merged = mergeMetadataFacets([
+      facets({
+        totalEvents: 100,
+        present: 80,
+        top: [
+          { value: 'cron', count: 50 },
+          { value: 'api', count: 30 },
+        ],
+      }),
+      facets({
+        totalEvents: 20,
+        present: 20,
+        top: [
+          { value: 'api', count: 15 },
+          { value: 'webhook', count: 5 },
+        ],
+      }),
+      undefined,
+    ]);
+
+    expect(merged.totalEvents).toBe(120);
+    expect(merged.present).toBe(100);
+    expect(merged.top).toEqual([
+      { value: 'cron', label: 'cron', count: 50 },
+      { value: 'api', label: 'api', count: 45 },
+      { value: 'webhook', label: 'webhook', count: 5 },
+    ]);
+  });
+
+  it('keeps 1, "1" and true apart and respects the limit', () => {
+    const merged = mergeMetadataFacets(
+      [
+        facets({
+          top: [
+            { value: 1, count: 3 },
+            { value: '1', count: 2 },
+            { value: true, count: 1 },
+          ],
+        }),
+      ],
+      2,
+    );
+
+    expect(merged.top.map((facet) => facet.value)).toEqual([1, '1']);
+  });
+
+  it('takes the exact min and max over triggers, ignoring triggers without numbers', () => {
+    const merged = mergeMetadataFacets([
+      facets({ min: 4, max: 10 }),
+      facets({ min: null, max: null }),
+      facets({ min: -2, max: 7 }),
+    ]);
+
+    expect(merged.min).toBe(-2);
+    expect(merged.max).toBe(10);
+    expect(mergeMetadataFacets([facets({})]).min).toBeNull();
+  });
+});
+
+describe('facetCoveragePercent', () => {
+  it('rounds the share and guards an empty range', () => {
+    expect(facetCoveragePercent(1, 3)).toBe(33);
+    expect(facetCoveragePercent(0, 0)).toBe(0);
+  });
 });

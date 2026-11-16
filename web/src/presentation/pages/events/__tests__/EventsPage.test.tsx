@@ -6,10 +6,30 @@ import { TriggerWithStats } from '@/domain/entities/Trigger';
 import '@/shared/i18n';
 import { EventsPage } from '../EventsPage';
 import { useEventsExplorer } from '../useEventsExplorer';
+import { useFieldFacets } from '../useFieldFacets';
 
 vi.mock('../useEventsExplorer', () => ({
   useEventsExplorer: vi.fn(),
 }));
+
+vi.mock('../useFieldFacets', () => ({
+  useFieldFacets: vi.fn(),
+}));
+
+const facetsResult = (
+  facets: { totalEvents: number; present: number; top?: Array<{ value: string; count: number }> },
+  state: { isLoading?: boolean; isError?: boolean } = {},
+) => ({
+  facets: {
+    totalEvents: facets.totalEvents,
+    present: facets.present,
+    top: (facets.top ?? []).map((facet) => ({ ...facet, label: String(facet.value) })),
+    min: null,
+    max: null,
+  },
+  isLoading: state.isLoading ?? false,
+  isError: state.isError ?? false,
+});
 
 const trigger: TriggerWithStats = {
   id: 't1',
@@ -87,6 +107,9 @@ describe('EventsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useEventsExplorer).mockReturnValue(mockResult);
+    vi.mocked(useFieldFacets).mockReturnValue(
+      facetsResult({ totalEvents: 10, present: 10, top: [{ value: 'cron', count: 7 }] }),
+    );
   });
 
   it('renders the page title and toggles a row between collapsed and full JSON', () => {
@@ -188,16 +211,39 @@ describe('EventsPage', () => {
     expect(screen.getByText('GET /triggers/t1/metadata')).toBeInTheDocument();
   });
 
-  it('shows the per-field coverage of the loaded events', () => {
-    vi.mocked(useEventsExplorer).mockReturnValue({
-      ...mockResult,
-      events: [event, { time: '2026-01-01T09:00:00Z', triggerId: 't1', metadata: { other: 'x' } }],
-    });
+  it('shows the server-side coverage of the field', () => {
+    vi.mocked(useFieldFacets).mockReturnValue(facetsResult({ totalEvents: 4, present: 2 }));
 
     renderPage();
 
-    expect(screen.getByText('50% of loaded')).toBeInTheDocument();
-    expect(screen.getByTitle('present in 50% of loaded events')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByTitle('present in 50% of events')).toBeInTheDocument();
+    expect(screen.queryByText(/of loaded/)).not.toBeInTheDocument();
+  });
+
+  it('feeds the facets hook with the scope, range and active filter', () => {
+    renderPage('/events?trigger=t1');
+
+    expect(useFieldFacets).toHaveBeenCalledWith(
+      expect.objectContaining({ triggerIds: ['t1'], field: 'source', from: 'now-24h' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /cron/ }));
+
+    expect(useFieldFacets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ field: 'source', filter: '{"source":"cron"}' }),
+    );
+  });
+
+  it('shows a loading state per field while its facets load', () => {
+    vi.mocked(useFieldFacets).mockReturnValue(
+      facetsResult({ totalEvents: 0, present: 0 }, { isLoading: true }),
+    );
+
+    renderPage();
+
+    expect(screen.getByRole('status', { name: 'Loading source' })).toBeInTheDocument();
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
   });
 
   it('shows at most four metadata columns', () => {
@@ -280,21 +326,18 @@ describe('EventsPage', () => {
   });
 
   it('counts a null value as present for coverage while the facet panel has nothing to show', () => {
+    vi.mocked(useFieldFacets).mockReturnValue(facetsResult({ totalEvents: 2, present: 1 }));
     vi.mocked(useEventsExplorer).mockReturnValue({
       ...mockResult,
-      events: [
-        { time: '2026-01-01T10:00:00Z', triggerId: 't1', metadata: { payload: null } },
-        { time: '2026-01-01T09:00:00Z', triggerId: 't1', metadata: {} },
-      ],
       schema: { fields: { payload: 'object' }, totalEventsAnalyzed: 2 },
     });
 
     renderPage();
 
-    expect(screen.getByText('50% of loaded')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
     // The field is open by default (first four are), and the null value is not
-    // a clickable facet, so the panel has nothing to list.
-    expect(screen.getByText('Not present in loaded events.')).toBeInTheDocument();
+    // a returned facet, so the panel has nothing to list.
+    expect(screen.getByText('Not present in these events.')).toBeInTheDocument();
   });
 });
 

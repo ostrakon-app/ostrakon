@@ -50,6 +50,7 @@ const makeEventRepo = (overrides: Partial<EventRepository> = {}): EventRepositor
   getMetadataSchema: vi.fn(),
   exportEventsCsv: vi.fn(),
   getGeo: vi.fn(),
+  getMetadataFacets: vi.fn(),
   ...overrides,
 });
 

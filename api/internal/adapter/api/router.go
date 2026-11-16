@@ -259,6 +259,7 @@ func (r *Router) setupRoutes() {
 	triggers.Get("/:id/events", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetEvents)
 	triggers.Get("/:id/events/export", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.ExportEvents)
 	triggers.Get("/:id/metadata", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetMetadataSchema)
+	triggers.Get("/:id/metadata/facets", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetMetadataFacets)
 	triggers.Get("/:id/geo", r.rateLimiter.StatsMiddleware(), middleware.RequireScopeForTrigger("stats"), r.eventHandler.GetGeo)
 
 	// SSE routes (JWT or API Key auth with scopes)

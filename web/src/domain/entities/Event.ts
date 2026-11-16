@@ -37,3 +37,28 @@ export interface MetadataSchemaResponse {
 }
 
 export type MetadataFilters = Record<string, string | number | boolean>;
+
+export interface MetadataFacetValue {
+  value: string | number | boolean;
+  count: number;
+}
+
+/** Facets of one metadata field over all the events of a range, computed server-side. */
+export interface MetadataFacets {
+  triggerId: string;
+  field: string;
+  totalEvents: number;
+  present: number;
+  top: MetadataFacetValue[];
+  /** Only set when at least one event holds a number under the field. */
+  min: number | null;
+  max: number | null;
+}
+
+export interface MetadataFacetsParams {
+  field: string;
+  from?: string;
+  to?: string;
+  filter?: string;
+  limit?: number;
+}

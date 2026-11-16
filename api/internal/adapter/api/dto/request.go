@@ -113,3 +113,12 @@ type EventsExportRequest struct {
 	To     string `query:"to" example:"now"`
 	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
 }
+
+// MetadataFacetsRequest represents the metadata facets query parameters
+type MetadataFacetsRequest struct {
+	Field  string `query:"field" example:"country"`
+	From   string `query:"from" example:"now-24h"`
+	To     string `query:"to" example:"now"`
+	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
+	Limit  int    `query:"limit" example:"5"`
+}
