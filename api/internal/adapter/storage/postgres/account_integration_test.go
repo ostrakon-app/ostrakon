@@ -62,7 +62,7 @@ func newIntegrationTrigger(t *testing.T, repo *postgres.TriggerRepository, owner
 	return trigger
 }
 
-func TestAccountRepository_DeleteAccount(t *testing.T) {
+func TestAccountRepository_RequestDeletionAndPurge(t *testing.T) {
 	db := testhelpers.NewTestDB(t)
 	ctx := context.Background()
 
@@ -155,7 +155,10 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		require.NoError(t, tenantInvitationRepo.Create(ctx, usedByA))
 		require.NoError(t, tenantInvitationRepo.MarkUsed(ctx, usedByA.ID, accountA.ID))
 
-		require.NoError(t, accountRepo.DeleteAccount(ctx, accountA.ID))
+		require.NoError(t, accountRepo.RequestDeletion(ctx, accountA.ID))
+		purged, err := accountRepo.PurgeAccount(ctx, accountA.ID)
+		require.NoError(t, err)
+		require.True(t, purged)
 
 		// Everything A owned is gone.
 		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1`, accountA.ID))
@@ -202,7 +205,7 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(sharedTenant.ID, accountB.ID, domain.TenantRoleMember, nil)))
 		trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountA.ID, accountA.ID, accountA.ID, "shared-trigger", domain.VisibilityPrivate)
 
-		err := accountRepo.DeleteAccount(ctx, accountA.ID)
+		err := accountRepo.RequestDeletion(ctx, accountA.ID)
 		require.ErrorIs(t, err, port.ErrSharedTenantOwned)
 
 		// Nothing was deleted.
@@ -210,5 +213,7 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, sharedTenant.ID))
 		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE tenant_id = $1`, sharedTenant.ID))
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, trigger.ID))
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1 AND deletion_requested_at IS NOT NULL`, accountA.ID),
+			"a refused request must not mark the account")
 	})
 }

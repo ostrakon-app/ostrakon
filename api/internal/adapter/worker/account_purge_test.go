@@ -1,0 +1,35 @@
+package worker_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/adapter/worker"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+func TestAccountPurgeWorker_PurgesOnlyPendingAccounts(t *testing.T) {
+	ctx := context.Background()
+	repo := mock.NewMockAccountRepository()
+	live := factory.ValidAccount()
+	pending := factory.ValidAccount()
+	require.NoError(t, repo.Create(ctx, live))
+	require.NoError(t, repo.Create(ctx, pending))
+	require.NoError(t, repo.RequestDeletion(ctx, pending.ID))
+
+	w := worker.NewAccountPurgeWorker(repo, time.Hour)
+	w.Start()
+	w.Stop() // the first cycle runs at start; Stop waits for it
+
+	gone, err := repo.GetByID(ctx, pending.ID)
+	require.NoError(t, err)
+	assert.Nil(t, gone, "the pending account is purged")
+	kept, err := repo.GetByID(ctx, live.ID)
+	require.NoError(t, err)
+	assert.NotNil(t, kept, "a live account is never purged")
+}

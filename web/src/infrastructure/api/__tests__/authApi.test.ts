@@ -15,6 +15,7 @@ import { httpClient } from '../httpClient';
 
 const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
+const mockDelete = httpClient.delete as ReturnType<typeof vi.fn>;
 
 const apiLoginResponse = {
   access_token: 'at',
@@ -65,6 +66,16 @@ describe('authApi', () => {
       await authApi.logout();
 
       expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+    });
+  });
+
+  describe('deleteAccount', () => {
+    it('calls DELETE /auth/account with the OSP and returns the 202 payload', async () => {
+      mockDelete.mockResolvedValue({ success: true, message: 'account deletion accepted' });
+      const result = await authApi.deleteAccount('my-osp');
+
+      expect(mockDelete).toHaveBeenCalledWith('/auth/account', { body: { osp: 'my-osp' } });
+      expect(result).toEqual({ success: true, message: 'account deletion accepted' });
     });
   });
 

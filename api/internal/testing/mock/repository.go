@@ -25,14 +25,17 @@ type MockAccountRepository struct {
 	UpdatePlanErr       error
 	UpdatePassphraseErr error
 	DeleteErr           error
-	DeleteAccountErr    error
+	RequestDeletionErr  error
+	PurgeErr            error
 
 	// BlindIndexLookups records every blind index value queried via GetByBlindIndex,
 	// in order. Useful for asserting which lookup path a service took.
 	BlindIndexLookups []string
 
-	// DeletedAccountIDs records every DeleteAccount call, in order.
-	DeletedAccountIDs []uuid.UUID
+	// DeletionRequestedIDs records every RequestDeletion call, in order.
+	DeletionRequestedIDs []uuid.UUID
+	// PurgedAccountIDs records every account PurgeAccount erased, in order.
+	PurgedAccountIDs []uuid.UUID
 }
 
 func NewMockAccountRepository() *MockAccountRepository {
@@ -140,24 +143,54 @@ func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	return nil
 }
 
-// DeleteAccount simulates the transactional cascade for the account row only.
-// Owned rows live in other repositories, which this mock cannot reach; tests
-// assert the account is gone and that the cascade was requested once for the
-// caller's ID.
-func (m *MockAccountRepository) DeleteAccount(ctx context.Context, id uuid.UUID) error {
-	if m.DeleteAccountErr != nil {
-		return m.DeleteAccountErr
+// RequestDeletion stamps the account as pending deletion. Owned rows live in
+// other repositories, which this mock cannot reach.
+func (m *MockAccountRepository) RequestDeletion(ctx context.Context, id uuid.UUID) error {
+	if m.RequestDeletionErr != nil {
+		return m.RequestDeletionErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.DeletedAccountIDs = append(m.DeletedAccountIDs, id)
-	if account, ok := m.accounts[id]; ok {
-		if account.PassphraseBlindIndex != nil {
-			delete(m.byBlindIndex, *account.PassphraseBlindIndex)
-		}
-		delete(m.accounts, id)
+	m.DeletionRequestedIDs = append(m.DeletionRequestedIDs, id)
+	if account, ok := m.accounts[id]; ok && account.DeletionRequestedAt == nil {
+		now := time.Now()
+		account.DeletionRequestedAt = &now
 	}
 	return nil
+}
+
+func (m *MockAccountRepository) ListPendingDeletion(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []uuid.UUID
+	for id, account := range m.accounts {
+		if account.IsPendingDeletion() {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// PurgeAccount removes the account row when it is pending deletion.
+func (m *MockAccountRepository) PurgeAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+	if m.PurgeErr != nil {
+		return false, m.PurgeErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	account, ok := m.accounts[id]
+	if !ok {
+		return true, nil
+	}
+	if !account.IsPendingDeletion() {
+		return false, nil
+	}
+	if account.PassphraseBlindIndex != nil {
+		delete(m.byBlindIndex, *account.PassphraseBlindIndex)
+	}
+	delete(m.accounts, id)
+	m.PurgedAccountIDs = append(m.PurgedAccountIDs, id)
+	return true, nil
 }
 
 func (m *MockAccountRepository) Reset() {
@@ -172,9 +205,11 @@ func (m *MockAccountRepository) Reset() {
 	m.UpdatePlanErr = nil
 	m.UpdatePassphraseErr = nil
 	m.DeleteErr = nil
-	m.DeleteAccountErr = nil
+	m.RequestDeletionErr = nil
+	m.PurgeErr = nil
 	m.BlindIndexLookups = nil
-	m.DeletedAccountIDs = nil
+	m.DeletionRequestedIDs = nil
+	m.PurgedAccountIDs = nil
 }
 
 // MockRefreshTokenRepository implements port.RefreshTokenRepository for testing

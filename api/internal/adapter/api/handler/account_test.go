@@ -60,7 +60,7 @@ func newDeleteAccountRequest(t *testing.T, path string, body interface{}) *http.
 }
 
 func TestAuthHandler_DeleteAccount(t *testing.T) {
-	t.Run("deletes the account with a valid OSP", func(t *testing.T) {
+	t.Run("accepts the deletion with a valid OSP", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
 
 		testApp := testutil.NewTestApp()
@@ -71,12 +71,13 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{OSP: f.osp}))
 		defer resp.Body.Close()
 
-		testutil.AssertStatus(t, http.StatusOK, resp)
+		testutil.AssertStatus(t, http.StatusAccepted, resp)
 		testutil.AssertSuccessResponse(t, resp)
 
 		stored, err := f.accountRepo.GetByID(context.Background(), f.account.ID)
 		require.NoError(t, err)
-		assert.Nil(t, stored, "account should be deleted")
+		require.NotNil(t, stored, "the purge is asynchronous: the row survives the request")
+		assert.True(t, stored.IsPendingDeletion(), "account should be marked as being deleted")
 	})
 
 	t.Run("returns 400 when the OSP is missing", func(t *testing.T) {
@@ -134,7 +135,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 
 	t.Run("returns 409 when the account owns a shared tenant", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
-		f.accountRepo.DeleteAccountErr = port.ErrSharedTenantOwned
+		f.accountRepo.RequestDeletionErr = port.ErrSharedTenantOwned
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(f.account.ID)
@@ -262,10 +263,11 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		testutil.AssertStatus(t, http.StatusOK, resp)
+		testutil.AssertStatus(t, http.StatusAccepted, resp)
 
 		stored, err := f.accountRepo.GetByID(context.Background(), f.account.ID)
 		require.NoError(t, err)
-		assert.Nil(t, stored, "a JWT-authenticated caller should be able to delete the account")
+		require.NotNil(t, stored)
+		assert.True(t, stored.IsPendingDeletion(), "a JWT-authenticated caller should be able to delete the account")
 	})
 }

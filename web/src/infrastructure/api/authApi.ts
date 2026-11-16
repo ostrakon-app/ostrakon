@@ -85,6 +85,12 @@ export const authApi = {
     return mapRotateResponse(response);
   },
 
+  // Deletion is asynchronous: the API answers 202 once access is cut, the data
+  // purge continues in the background. The session is already gone server-side.
+  deleteAccount: async (osp: string): Promise<SuccessResponse> => {
+    return httpClient.delete<SuccessResponse>('/auth/account', { body: { osp } });
+  },
+
   getMe: async (): Promise<AccountResponse> => {
     const response = await httpClient.get<APIAccountResponse>('/auth/me');
     return mapAccountResponse(response);

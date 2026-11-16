@@ -172,3 +172,15 @@ describe('HttpClient.getBlob', () => {
     expect(result).toEqual({ blob, filename: 't-events.csv' });
   });
 });
+
+describe('HttpClient 202 Accepted', () => {
+  it('resolves a DELETE answered with 202 and its JSON body', async () => {
+    const fetchMock = vi.fn(async () => ok({ success: true, message: 'account deletion accepted' }, 202));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await httpClient.delete<{ success: boolean }>('/auth/account', { body: { osp: 'my-osp' } });
+
+    expect(result).toEqual({ success: true, message: 'account deletion accepted' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

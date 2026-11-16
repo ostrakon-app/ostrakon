@@ -212,6 +212,9 @@ func (m *AuthMiddleware) authenticateAPIKey(c *fiber.Ctx, key string) (*domain.A
 	if err != nil || account == nil {
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "account not found")
 	}
+	if account.IsPendingDeletion() {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
+	}
 
 	// The account row was just read, so only the denylist can still revoke it:
 	// a deletion that raced this lookup purged the cache and denied the account
@@ -278,8 +281,9 @@ func (m *AuthMiddleware) deniedByDenylist(c *fiber.Ctx, accountID uuid.UUID) (bo
 }
 
 // isAccountDenied is deniedByDenylist with a fallback to the account table when
-// the denylist is unreachable. A missing row means the account was deleted, so
-// a cache outage never re-validates a deleted account's credentials.
+// the denylist is unreachable. A missing row, or one pending deletion, means the
+// account was deleted, so a cache outage never re-validates a deleted account's
+// credentials.
 func (m *AuthMiddleware) isAccountDenied(c *fiber.Ctx, accountID uuid.UUID) (bool, error) {
 	if m.denylist != nil {
 		denied, err := m.deniedByDenylist(c, accountID)
@@ -295,7 +299,7 @@ func (m *AuthMiddleware) isAccountDenied(c *fiber.Ctx, accountID uuid.UUID) (boo
 		return false, fiber.NewError(fiber.StatusInternalServerError, "authentication unavailable")
 	}
 
-	return account == nil, nil
+	return account == nil || account.IsPendingDeletion(), nil
 }
 
 // GetAuthContext retrieves the auth context from the request

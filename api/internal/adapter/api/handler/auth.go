@@ -270,13 +270,13 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 
 // DeleteAccount handles DELETE /api/v1/auth/account
 // @Summary      Supprimer le compte authentifié
-// @Description  Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). Exige l'OSP du compte comme confirmation d'identité. Irréversible.
+// @Description  Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). L'accès est coupé immédiatement (sessions, clés API et JWT révoqués), l'effacement des données se poursuit en arrière-plan. Exige l'OSP du compte comme confirmation d'identité. Irréversible.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        request  body      dto.DeleteAccountRequest  true  "Confirmation OSP"
-// @Success      200      {object}  dto.SuccessResponse       "Compte supprimé"
+// @Success      202      {object}  dto.SuccessResponse       "Suppression acceptée, effacement en cours"
 // @Failure      400      {object}  dto.ErrorResponse         "OSP manquant"
 // @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
 // @Failure      403      {object}  dto.ErrorResponse         "OSP invalide"
@@ -336,11 +336,11 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 
 	// The session backing this request no longer exists.
 	ClearRefreshCookie(c, h.cookieCfg)
-	slog.Info("account deleted", "account_id", auth.AccountID)
+	slog.Info("account deletion accepted", "account_id", auth.AccountID)
 
-	return c.JSON(dto.SuccessResponse{
+	return c.Status(fiber.StatusAccepted).JSON(dto.SuccessResponse{
 		Success: true,
-		Message: "account deleted",
+		Message: "account deletion accepted",
 	})
 }
 

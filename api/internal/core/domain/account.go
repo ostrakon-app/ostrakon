@@ -7,11 +7,20 @@ import (
 )
 
 type Account struct {
-	ID                    uuid.UUID `json:"id"`
-	PassphraseHash        string    `json:"-"` // Never expose hash
-	PassphraseBlindIndex  *string   `json:"-"` // SHA256(osp) for O(1) lookup, never expose
-	Plan                  PlanTier  `json:"plan"`
-	CreatedAt             time.Time `json:"created_at"`
+	ID                   uuid.UUID `json:"id"`
+	PassphraseHash       string    `json:"-"` // Never expose hash
+	PassphraseBlindIndex *string   `json:"-"` // SHA256(osp) for O(1) lookup, never expose
+	Plan                 PlanTier  `json:"plan"`
+	CreatedAt            time.Time `json:"created_at"`
+	// DeletionRequestedAt is set once the owner asked for the account to be
+	// deleted: access is cut at once, the data is purged in the background.
+	DeletionRequestedAt *time.Time `json:"-"`
+}
+
+// IsPendingDeletion reports whether the account is being deleted and must no
+// longer authenticate.
+func (a *Account) IsPendingDeletion() bool {
+	return a.DeletionRequestedAt != nil
 }
 
 func NewAccount(passphraseHash string, blindIndex *string) *Account {

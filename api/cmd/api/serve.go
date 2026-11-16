@@ -268,6 +268,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 	retentionWorker.WithSessionRepo(sessionRepo)
 	retentionWorker.Start()
 
+	// Account purge worker: finishes the deletions DELETE /auth/account accepted
+	// (and resumes the ones a restart interrupted).
+	accountPurgeWorker := worker.NewAccountPurgeWorker(accountRepo, 10*time.Second)
+	accountPurgeWorker.Start()
+
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(authService)
 	authHandler.WithRateLimiter(rateLimiter)                                        // Enable usage RPM tracking
@@ -378,6 +383,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Stop retention worker
 	retentionWorker.Stop()
+
+	// Stop account purge worker (pending purges resume on the next start)
+	accountPurgeWorker.Stop()
 
 	// Flush ingest buffer
 	ingestWorker.Shutdown(10 * time.Second)

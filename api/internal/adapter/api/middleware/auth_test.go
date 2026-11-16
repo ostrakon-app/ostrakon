@@ -328,3 +328,52 @@ func TestRequireScopeForTenant_ForbiddenNamesRequiredScope(t *testing.T) {
 	require.Equal(t, "forbidden", errResp.Error)
 	require.Contains(t, errResp.Message, "tenant:write:"+tenantID.String())
 }
+
+// TestAuthMiddleware_Required_PendingDeletion covers the window between the
+// deletion request and the purge: the account row still exists, but nothing
+// may authenticate as it.
+func TestAuthMiddleware_Required_PendingDeletion(t *testing.T) {
+	t.Run("rejects a JWT when the denylist is unavailable", func(t *testing.T) {
+		auth, jwtService, accountRepo, _ := newJWTTestMiddlewareWithRepos()
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+		require.NoError(t, accountRepo.RequestDeletion(context.Background(), account.ID))
+
+		token, err := jwtService.Generate(account.ID, domain.PlanFree)
+		require.NoError(t, err)
+
+		denylist := mock.NewMockCredentialCache()
+		denylist.IsAccountDeniedErr = context.DeadlineExceeded
+		auth.WithAccountDenylist(denylist)
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		resp := ta.PerformRequestNoError(bearerRequest(t, "/me", token))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+
+	t.Run("rejects an API key read from the database", func(t *testing.T) {
+		auth, _, accountRepo, apiKeyRepo := newJWTTestMiddlewareWithRepos()
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+		rawKey := "sk_test_pending_deletion"
+		require.NoError(t, apiKeyRepo.Create(context.Background(), factory.NewAPIKeyBuilder().
+			WithAccountID(account.ID).
+			WithKeyHash(service.HashSHA256(rawKey)).
+			Build()))
+		require.NoError(t, accountRepo.RequestDeletion(context.Background(), account.ID))
+
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+
+		req := testutil.NewGetRequest("/me")
+		req.Header.Set("X-API-Key", rawKey)
+		resp := ta.PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+}

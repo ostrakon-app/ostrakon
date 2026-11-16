@@ -24,12 +24,16 @@ var ErrAccountOwnsSharedTenant = errors.New("account owns a tenant with other me
 // DeleteAccount permanently erases the account and everything it owns.
 //
 // The OSP is the identity confirmation: deletion is irreversible, so a live JWT
-// is not enough, the caller must prove it still holds the account secret. The
-// cascade itself runs in a single transaction in the repository
-// (AccountRepository.DeleteAccount); this method verifies the OSP and maps the
-// repository's tenant-ownership refusal to a domain error. Once the cascade
-// commits, it revokes the account's live credentials: cached API keys are
-// purged, unexpired JWTs are denied, and open SSE streams are closed.
+// is not enough, the caller must prove it still holds the account secret.
+//
+// Deletion is asynchronous. This method verifies the OSP, then marks the
+// account as being deleted in a short transaction
+// (AccountRepository.RequestDeletion, which also drops its refresh tokens,
+// sessions and API keys) and maps the repository's tenant-ownership refusal to
+// a domain error. The data purge runs later in the background
+// (worker.AccountPurgeWorker). Once the request commits, it revokes the
+// account's live credentials: cached API keys are purged, unexpired JWTs are
+// denied, and open SSE streams are closed.
 func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, osp string) error {
 	// The reserved system account (uuid.Nil) owns the global triggers and must
 	// never be deletable through this path. Its unparseable hash would already
@@ -54,16 +58,16 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, os
 		return ErrInvalidOSP
 	}
 
-	if err := s.accountRepo.DeleteAccount(ctx, accountID); err != nil {
+	if err := s.accountRepo.RequestDeletion(ctx, accountID); err != nil {
 		if errors.Is(err, port.ErrSharedTenantOwned) {
 			return ErrAccountOwnsSharedTenant
 		}
-		return fmt.Errorf("failed to delete account: %w", err)
+		return fmt.Errorf("failed to request account deletion: %w", err)
 	}
 
-	// The rows are gone, but credentials issued before the deletion are still
+	// The account is cut off, but credentials issued before the deletion are still
 	// live: purge the cached API keys, deny the unexpired JWTs, and close the
-	// open SSE streams. The deletion is committed, so these are best-effort and
+	// open SSE streams. The request is committed, so these are best-effort and
 	// never turn into a failure — each error is logged instead. The context is
 	// detached from the request — a client hanging up must not leave credentials
 	// valid behind it — but bounded, so a hung cache cannot stall the response.

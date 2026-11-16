@@ -70,7 +70,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). Exige l'OSP du compte comme confirmation d'identité. Irréversible.",
+                "description": "Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). L'accès est coupé immédiatement (sessions, clés API et JWT révoqués), l'effacement des données se poursuit en arrière-plan. Exige l'OSP du compte comme confirmation d'identité. Irréversible.",
                 "consumes": [
                     "application/json"
                 ],
@@ -93,8 +93,8 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Compte supprimé",
+                    "202": {
+                        "description": "Suppression acceptée, effacement en cours",
                         "schema": {
                             "$ref": "#/definitions/dto.SuccessResponse"
                         }

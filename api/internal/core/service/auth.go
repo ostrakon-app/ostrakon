@@ -145,7 +145,9 @@ func (s *AuthService) Login(ctx context.Context, osp string, client domain.Clien
 
 	valid, _ := VerifyArgon2(osp, hashToVerify, s.cfg)
 
-	if account == nil || !valid {
+	// An account being deleted can no longer log in. The refusal is the same as
+	// for a wrong OSP, so it reveals nothing.
+	if account == nil || !valid || account.IsPendingDeletion() {
 		return nil, ErrInvalidOSP
 	}
 
@@ -241,7 +243,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 	if err != nil {
 		return nil, fmt.Errorf("failed to get account: %w", err)
 	}
-	if account == nil {
+	if account == nil || account.IsPendingDeletion() {
 		return nil, ErrAccountNotFound
 	}
 
@@ -359,7 +361,7 @@ func (s *AuthService) refreshWithinGrace(ctx context.Context, rt *domain.Refresh
 	if err != nil {
 		return nil, fmt.Errorf("failed to get account: %w", err)
 	}
-	if account == nil {
+	if account == nil || account.IsPendingDeletion() {
 		return nil, ErrAccountNotFound
 	}
 
@@ -441,7 +443,7 @@ func (s *AuthService) GetAccount(ctx context.Context, accountID uuid.UUID) (*dom
 	if err != nil {
 		return nil, fmt.Errorf("failed to get account: %w", err)
 	}
-	if account == nil {
+	if account == nil || account.IsPendingDeletion() {
 		return nil, ErrAccountNotFound
 	}
 	return account, nil
@@ -454,7 +456,7 @@ func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID, client
 	if err != nil {
 		return "", fmt.Errorf("failed to get account: %w", err)
 	}
-	if account == nil {
+	if account == nil || account.IsPendingDeletion() {
 		return "", ErrAccountNotFound
 	}
 
@@ -608,7 +610,7 @@ func (s *AuthService) GetUsage(ctx context.Context, accountID uuid.UUID) (*Usage
 	if err != nil {
 		return nil, fmt.Errorf("failed to get account: %w", err)
 	}
-	if account == nil {
+	if account == nil || account.IsPendingDeletion() {
 		return nil, ErrAccountNotFound
 	}
 
