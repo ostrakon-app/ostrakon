@@ -264,10 +264,11 @@ describe('GroupDetailsPage', () => {
   it('lets the user pick the bucket interval explicitly', () => {
     renderPage();
 
-    const interval = screen.getByLabelText('Interval');
-    expect(interval).toHaveValue('1h');
+    const interval = screen.getByRole('combobox', { name: 'Interval' });
+    expect(interval).toHaveTextContent('1h');
 
-    fireEvent.change(interval, { target: { value: '6h' } });
+    fireEvent.click(interval);
+    fireEvent.click(screen.getByRole('option', { name: '6h' }));
 
     const calls = mocks.useGroupStats.mock.calls;
     expect(calls[calls.length - 1]?.[1]).toMatchObject({ interval: '6h' });

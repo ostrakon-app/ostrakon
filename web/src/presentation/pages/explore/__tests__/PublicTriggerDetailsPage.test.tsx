@@ -29,6 +29,7 @@ vi.mock('@/presentation/hooks/useSSE', () => ({
 vi.mock('@/presentation/components/ui/charts', () => ({
   Bars: () => <div data-testid="bar-chart" />,
   LineChart: () => <div data-testid="line-chart" />,
+  AreaChart: () => <div data-testid="area-chart" />,
 }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -171,6 +172,28 @@ describe('PublicTriggerDetailsPage', () => {
     renderPage();
 
     expect(screen.getByTestId('public-trigger-skeleton')).toBeInTheDocument();
+  });
+
+  it('offers the interval selector and the three chart types', () => {
+    renderPage();
+
+    expect(screen.getByRole('combobox', { name: 'Interval' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Bar' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Line' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Area' })).toBeInTheDocument();
+  });
+
+  it('renders the chart primitive for the selected chart type', () => {
+    renderPage();
+
+    expect(screen.getByTestId('bar-chart')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Line' }));
+    expect(screen.getByTestId('line-chart')).toBeInTheDocument();
+    expect(screen.queryByTestId('bar-chart')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Area' }));
+    expect(screen.getByTestId('area-chart')).toBeInTheDocument();
   });
 });
 

@@ -403,20 +403,6 @@
     "integration": {
       "title": "Guide d'implémentation"
     },
-    "timeRanges": {
-      "groups": {
-        "short": "Court",
-        "medium": "Moyen",
-        "long": "Long"
-      },
-      "custom": "Personnalisé"
-    },
-    "customRange": {
-      "from": "Du",
-      "to": "Au",
-      "apply": "Appliquer",
-      "back": "Retour"
-    },
     "filters": {
       "button": "Filtrer",
       "clearAll": "Effacer",

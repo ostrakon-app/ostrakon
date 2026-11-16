@@ -11,23 +11,13 @@ import {
   hourSlot,
 } from '../../domain/models/dashboardModel';
 import {
-  allowedIntervals,
-  ChartType,
   INTERVAL_MS,
-  minIntervalForRange,
-  resolveInterval,
   StatsInterval,
   TimeRange,
-  TIME_RANGE_TO_FROM,
-  TIME_RANGE_TO_INTERVAL,
   TIME_RANGE_TO_MS,
 } from '../../shared/constants/config';
-import {
-  CustomDateRange,
-  formatDateForApi,
-  formatDateForInput,
-  parseDateFromInput,
-} from '../../shared/types/dateRange';import { useBatchedTriggerEvent } from '../hooks/useBatchedTriggerEvent';
+import { useBatchedTriggerEvent } from '../hooks/useBatchedTriggerEvent';
+import { useChartControls } from '../hooks/useChartControls';
 import { useGroups } from '../hooks/useGroups';
 import { useSSEAllEvents } from '../hooks/useSSE';
 import { useTriggers } from '../hooks/useTriggers';
@@ -37,8 +27,6 @@ import { computeEventsPerMinute, useSSEStatusStore } from '../stores/sseStatusSt
 // chart card carries its own range and interval.
 const DASHBOARD_STATS = { from: 'now-24h', interval: '1h' };
 const DEFAULT_RANGE = '24h' as const satisfies TimeRange;
-const DEFAULT_INTERVAL: StatsInterval = '1h';
-const CUSTOM_RANGE_DAYS = 7;
 const FEED_LIMIT = 50;
 const RATE_TICK_MS = 30_000;
 const NO_TRIGGERS: TriggerWithStats[] = [];
@@ -134,42 +122,15 @@ export function useDashboardViewModel() {
   const kpis = useMemo(() => computeDashboardKpis(triggerList), [triggerList]);
 
   // --- Chart window controls ------------------------------------------------
-  const [timeRange, setTimeRange] = useState<TimeRange>(DEFAULT_RANGE);
-  const [chartInterval, setChartInterval] = useState<StatsInterval>(DEFAULT_INTERVAL);
-  const [chartType, setChartType] = useState<ChartType>('bar');
-  const [customFrom, setCustomFrom] = useState(() =>
-    formatDateForInput(new Date(Date.now() - CUSTOM_RANGE_DAYS * DAY_MS)),
-  );
-  const [customTo, setCustomTo] = useState(() => formatDateForInput(new Date()));
+  const controls = useChartControls();
 
-  const customRange = useMemo<CustomDateRange | null>(() => {
-    if (timeRange !== 'custom') return null;
-    const from = parseDateFromInput(customFrom);
-    const to = parseDateFromInput(customTo);
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null;
-    to.setHours(23, 59, 59, 999);
-    return from <= to ? { from, to } : { from, to: new Date(from.getTime() + DAY_MS - 1) };
-  }, [timeRange, customFrom, customTo]);
-
-  const minInterval = minIntervalForRange(timeRange, customRange);
-  const intervalOptions = useMemo(() => allowedIntervals(minInterval), [minInterval]);
-  const effectiveInterval = resolveInterval(chartInterval, minInterval);
-  const intervalMs = INTERVAL_MS[effectiveInterval];
+  const intervalMs = INTERVAL_MS[controls.interval];
 
   // `custom` without a usable date pair falls back to the default window.
-  const isCustomWindow = timeRange === 'custom' && customRange !== null;
-  const relativeRange = timeRange === 'custom' ? DEFAULT_RANGE : timeRange;
+  const isCustomWindow = controls.timeRange === 'custom' && controls.customRange !== null;
+  const relativeRange = controls.timeRange === 'custom' ? DEFAULT_RANGE : controls.timeRange;
 
-  const chartParams = useMemo(() => {
-    if (isCustomWindow && customRange) {
-      return {
-        from: formatDateForApi(customRange.from),
-        to: formatDateForApi(customRange.to),
-        interval: effectiveInterval,
-      };
-    }
-    return { from: TIME_RANGE_TO_FROM[relativeRange], interval: effectiveInterval };
-  }, [isCustomWindow, customRange, relativeRange, effectiveInterval]);
+  const chartParams = controls.queryParams;
 
   // A second stats query only fires when the chart leaves the 24h/hourly
   // window; at the default window both calls share one cache entry.
@@ -180,7 +141,7 @@ export function useDashboardViewModel() {
     refetch: refetchChart,
   } = useTriggers(undefined, chartParams);
 
-  const intervalUnit = INTERVAL_UNIT[effectiveInterval];
+  const intervalUnit = INTERVAL_UNIT[controls.interval];
 
   const formatSlot = useCallback(
     (slotMs: number) => {
@@ -212,10 +173,10 @@ export function useDashboardViewModel() {
   );
 
   const chartWindow = useMemo(() => {
-    if (isCustomWindow && customRange) {
+    if (isCustomWindow && controls.customRange) {
       return {
-        fromMs: customRange.from.getTime(),
-        toMs: customRange.to.getTime(),
+        fromMs: controls.customRange.from.getTime(),
+        toMs: controls.customRange.to.getTime(),
         intervalMs,
       };
     }
@@ -224,7 +185,7 @@ export function useDashboardViewModel() {
       toMs: bucketAlignedNow,
       intervalMs,
     };
-  }, [bucketAlignedNow, intervalMs, isCustomWindow, customRange, relativeRange]);
+  }, [bucketAlignedNow, intervalMs, isCustomWindow, controls.customRange, relativeRange]);
 
   const chartSeries = useMemo(
     () => buildChartSeries(triggerList, groupList, ungroupedLabel, ungroupedColor),
@@ -252,15 +213,15 @@ export function useDashboardViewModel() {
 
   const chartWindowLabel = useMemo(() => {
     const cadence = t(`chart.cadence.${intervalUnit}`);
-    if (isCustomWindow && customRange) {
+    if (isCustomWindow && controls.customRange) {
       const formatDay = new Intl.DateTimeFormat(i18n.language, {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
       });
       return t('chart.customWindow', {
-        from: formatDay.format(customRange.from),
-        to: formatDay.format(customRange.to),
+        from: formatDay.format(controls.customRange.from),
+        to: formatDay.format(controls.customRange.to),
         cadence,
       });
     }
@@ -268,19 +229,7 @@ export function useDashboardViewModel() {
       range: t(`chart.rangeLabels.${relativeRange}`),
       cadence,
     });
-  }, [isCustomWindow, customRange, intervalUnit, relativeRange, i18n.language, t]);
-
-  const handleTimeRangeChange = useCallback(
-    (range: TimeRange) => {
-      setTimeRange(range);
-      setChartInterval(
-        range === 'custom'
-          ? minIntervalForRange('custom', customRange)
-          : (TIME_RANGE_TO_INTERVAL[range] as StatsInterval),
-      );
-    },
-    [customRange],
-  );
+  }, [isCustomWindow, controls.customRange, intervalUnit, relativeRange, i18n.language, t]);
 
   const groupRows = useMemo(
     () =>
@@ -319,19 +268,9 @@ export function useDashboardViewModel() {
     isChartLoading,
     chartError,
     refetchChart,
-    chartType,
-    setChartType,
+    controls,
     chartWindowLabel,
     intervalUnit,
-    intervalOptions,
-    effectiveInterval,
-    timeRange,
-    handleTimeRangeChange,
-    setChartInterval,
-    customFrom,
-    setCustomFrom,
-    customTo,
-    setCustomTo,
     groupRows,
     feed,
     handleTrigger,

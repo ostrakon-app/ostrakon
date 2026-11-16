@@ -12,7 +12,6 @@ export type { SelectOption, SelectOptionGroup } from './Select';
 export { Collapsible } from './Collapsible';
 export { LiveStatusBubble } from './LiveStatusBubble';
 export { MetadataFilterSelector } from './MetadataFilterSelector';
-export { TimeRangeSelector } from './TimeRangeSelector';
 export { RangeSelector } from './RangeSelector';
 export { Toggle } from './Toggle';
 export { Breadcrumbs } from './Breadcrumbs';

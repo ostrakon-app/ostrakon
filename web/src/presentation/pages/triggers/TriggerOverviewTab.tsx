@@ -4,36 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { buildSlots } from '@/domain/models/chartSlots';
+import { ChartControls } from '@/presentation/components/features/ChartControls';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
-import { ChartTypeToggle } from '@/presentation/components/ui/ChartTypeToggle';
 import { KpiCard } from '@/presentation/components/ui/KpiCard';
-import {
-  ChartType,
-  INTERVAL_MS,
-  StatsInterval,
-  TIME_RANGES,
-  TIME_RANGE_TO_MS,
-  TimeRange,
-} from '@/shared/constants/config';
-import { CustomDateRange, formatDateForInput, parseDateFromInput } from '@/shared/types/dateRange';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import type { ChartControlsState } from '@/presentation/hooks/useChartControls';
+import { INTERVAL_MS, TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
+import { formatDateForInput } from '@/shared/types/dateRange';
 
 interface TriggerOverviewTabProps {
   trigger: TriggerWithStats;
   isLoading: boolean;
   totalCount: number;
-  timeRange: TimeRange;
-  onTimeRangeChange: (range: TimeRange) => void;
-  chartFrom: string;
-  interval: StatsInterval;
-  intervalOptions: StatsInterval[];
-  onIntervalChange: (interval: StatsInterval) => void;
-  chartType: ChartType;
-  onChartTypeChange: (type: ChartType) => void;
-  customDateRange: CustomDateRange | null;
-  onCustomDateRangeChange: (range: CustomDateRange) => void;
+  controls: ChartControlsState;
   formatBucket: (bucket: string) => string;
   formatDate: (input: string | Date) => string;
 }
@@ -42,20 +25,11 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
   trigger,
   isLoading,
   totalCount,
-  timeRange,
-  onTimeRangeChange,
-  chartFrom,
-  interval,
-  intervalOptions,
-  onIntervalChange,
-  chartType,
-  onChartTypeChange,
-  customDateRange,
-  onCustomDateRangeChange,
+  controls,
   formatBucket,
   formatDate,
 }) => {
-  const { t } = useTranslation('triggers');
+  const { t } = useTranslation(['triggers', 'common']);
   const [copied, setCopied] = useState(false);
   // Ticking clock so the moving edge of the window advances with the buckets.
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -64,16 +38,17 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  const intervalMs = INTERVAL_MS[interval];
-  const isCustomWindow = timeRange === 'custom' && customDateRange !== null;
+  const intervalMs = INTERVAL_MS[controls.interval];
+  const customRange = controls.customRange;
+  const isCustomWindow = controls.timeRange === 'custom' && customRange !== null;
   // Align the moving edge to the bucket grid so the axis only moves when a new
   // bucket starts, and span the whole window (24 hourly slots for 24h/1h).
   const windowEnd = isCustomWindow
-    ? customDateRange.to.getTime()
+    ? customRange.to.getTime()
     : Math.floor(nowMs / intervalMs) * intervalMs;
   const windowStart = isCustomWindow
-    ? customDateRange.from.getTime()
-    : windowEnd - TIME_RANGE_TO_MS[timeRange as Exclude<TimeRange, 'custom'>] + intervalMs;
+    ? customRange.from.getTime()
+    : windowEnd - TIME_RANGE_TO_MS[controls.timeRange as Exclude<TimeRange, 'custom'>] + intervalMs;
 
   // The stats endpoint only returns non-empty buckets; zero-fill the rest of
   // the window so a single event renders as one narrow bar at its slot.
@@ -104,36 +79,12 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
   };
 
   const rangeLabel =
-    timeRange === 'custom' ? t('details.timeRanges.custom') : timeRange;
+    controls.timeRange === 'custom' ? t('chartControls.custom') : controls.timeRange;
 
   const fromLabel =
-    timeRange === 'custom' && customDateRange
-      ? formatDateForInput(customDateRange.from)
-      : chartFrom;
-
-  const handleRangeChange = (value: TimeRange) => {
-    if (value === 'custom') {
-      onTimeRangeChange('custom');
-      if (!customDateRange) {
-        const to = new Date();
-        onCustomDateRangeChange({ from: new Date(to.getTime() - 7 * DAY_MS), to });
-      }
-      return;
-    }
-    onTimeRangeChange(value);
-  };
-
-  const updateCustomDate = (edge: 'from' | 'to', value: string) => {
-    if (!customDateRange || !value) return;
-    const date = parseDateFromInput(value);
-    if (Number.isNaN(date.getTime())) return;
-    const next = edge === 'from' ? { ...customDateRange, from: date } : { ...customDateRange, to: date };
-    if (next.from > next.to) return;
-    onCustomDateRangeChange(next);
-  };
-
-  const selectClassName =
-    'rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary';
+    controls.timeRange === 'custom' && controls.customRange
+      ? formatDateForInput(controls.customRange.from)
+      : controls.queryParams.from;
 
   const exploreHref = `/trigger/${trigger.id}?tab=explore`;
 
@@ -147,7 +98,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
         <KpiCard
           label={t('overview.kpi.range')}
           value={isLoading ? '…' : totalCount.toLocaleString()}
-          sub={t('overview.kpi.rangeSub', { range: timeRange })}
+          sub={t('overview.kpi.rangeSub', { range: controls.timeRange })}
         />
         <KpiCard
           label={t('overview.kpi.maxBatch')}
@@ -184,61 +135,14 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
               {t('overview.chart.titleRange', { range: rangeLabel })}
             </h2>
             <p className="font-mono text-xs text-text-muted">
-              {t('overview.chart.params', { from: fromLabel, interval })}
+              {t('overview.chart.params', { from: fromLabel, interval: controls.interval })}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={timeRange}
-              onChange={(event) => handleRangeChange(event.target.value as TimeRange)}
-              title={t('overview.chart.range')}
-              aria-label={t('overview.chart.range')}
-              className={selectClassName}
-            >
-              {TIME_RANGES.map((range) => (
-                <option key={range} value={range}>
-                  {range === 'custom' ? t('details.timeRanges.custom') : range}
-                </option>
-              ))}
-            </select>
-            {timeRange === 'custom' && customDateRange && (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  value={formatDateForInput(customDateRange.from)}
-                  onChange={(event) => updateCustomDate('from', event.target.value)}
-                  aria-label={t('details.customRange.from')}
-                  className={selectClassName}
-                />
-                <span className="text-text-muted">→</span>
-                <input
-                  type="date"
-                  value={formatDateForInput(customDateRange.to)}
-                  onChange={(event) => updateCustomDate('to', event.target.value)}
-                  aria-label={t('details.customRange.to')}
-                  className={selectClassName}
-                />
-              </div>
-            )}
-            <select
-              value={interval}
-              onChange={(event) => onIntervalChange(event.target.value as StatsInterval)}
-              title={t('overview.chart.interval')}
-              aria-label={t('overview.chart.interval')}
-              className={selectClassName}
-            >
-              {intervalOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-            <ChartTypeToggle value={chartType} onChange={onChartTypeChange} />
-          </div>
+          <ChartControls controls={controls} />
         </div>
         <StatsChart
           data={chartData}
-          chartType={chartType}
+          chartType={controls.chartType}
           strokeColor={trigger.strokeColor || 'var(--color-primary)'}
           isLoading={isLoading}
           formatBucket={formatBucket}

@@ -9,12 +9,12 @@ import { buildSparkline } from '@/domain/models/dashboardModel';
 import { formatBucketLabel } from '@/domain/models/statsModel';
 import { enrichTriggerWithStats } from '@/domain/models/triggerModel';
 import { eventRepository } from '@/infrastructure/repositories';
+import { ChartControls } from '@/presentation/components/features/ChartControls';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { groupIconNode } from '@/presentation/components/features/groupIcons';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
 import { TriggerOwnerBadge } from '@/presentation/components/features/TriggerOwnerBadge';
-import { ChartTypeToggle } from '@/presentation/components/ui/ChartTypeToggle';
 import { NotFound } from '@/presentation/components/ui/NotFound';
 import { Skeleton } from '@/presentation/components/ui/Skeleton';
 import {
@@ -25,26 +25,10 @@ import {
 } from '@/presentation/components/ui/Table';
 import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
 import { useBatchedTriggerEvent } from '@/presentation/hooks/useBatchedTriggerEvent';
+import { useChartControls } from '@/presentation/hooks/useChartControls';
 import { useGroup, useGroupStats, useGroupTriggers } from '@/presentation/hooks/useGroups';
-import {
-  ChartType,
-  INTERVAL_MS,
-  StatsInterval,
-  TIME_RANGES,
-  TIME_RANGE_TO_FROM,
-  TIME_RANGE_TO_INTERVAL,
-  TIME_RANGE_TO_MS,
-  TimeRange,
-  allowedIntervals,
-  minIntervalForRange,
-  resolveInterval,
-} from '@/shared/constants/config';
-import {
-  CustomDateRange,
-  formatDateForApi,
-  formatDateForInput,
-  parseDateFromInput,
-} from '@/shared/types/dateRange';
+import { INTERVAL_MS, TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
+import { formatDateForInput } from '@/shared/types/dateRange';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { GroupEventsTab } from './GroupEventsTab';
 import { GroupExploreTab } from './GroupExploreTab';
@@ -52,31 +36,15 @@ import { GroupExploreTab } from './GroupExploreTab';
 // Per-trigger stats power the 24h column and the 12h sparkline.
 const TRIGGER_STATS = { from: 'now-24h', interval: '1h' };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Default bucket width for a range, before the user picks one explicitly. */
-const defaultIntervalFor = (
-  range: TimeRange,
-  customRange: CustomDateRange | null,
-): StatsInterval => {
-  if (range === 'custom') {
-    return customRange ? minIntervalForRange('custom', customRange) : '1h';
-  }
-  return TIME_RANGE_TO_INTERVAL[range] as StatsInterval;
-};
-
 export const GroupDetailsPage: React.FC = () => {
-  const { t } = useTranslation('triggers');
+  const { t } = useTranslation(['triggers', 'common']);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { format: formatDate } = useDateFormatter();
   const { trigger: fireTrigger } = useBatchedTriggerEvent(250);
 
-  const [timeRange, setTimeRangeState] = useState<TimeRange>('24h');
-  const [chartInterval, setChartInterval] = useState<StatsInterval>('1h');
-  const [chartType, setChartType] = useState<ChartType>('bar');
-  const [customDateRange, setCustomDateRangeState] = useState<CustomDateRange | null>(null);
+  const controls = useChartControls();
   // Ticking clock so the moving edge of the window advances with the buckets.
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -85,21 +53,7 @@ export const GroupDetailsPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  const minInterval = minIntervalForRange(timeRange, customDateRange);
-  const intervalOptions = allowedIntervals(minInterval);
-  const effectiveInterval = resolveInterval(chartInterval, minInterval);
-
-  const statsParams =
-    timeRange === 'custom' && customDateRange
-      ? {
-          from: formatDateForApi(customDateRange.from),
-          to: formatDateForApi(customDateRange.to),
-          interval: effectiveInterval,
-        }
-      : {
-          from: TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>],
-          interval: effectiveInterval,
-        };
+  const statsParams = controls.queryParams;
   const { data: group, isLoading: isLoadingGroup } = useGroup(id ?? '');
   const { data: stats, isLoading: isLoadingStats } = useGroupStats(id ?? '', statsParams);
   const { data: groupTriggerList, isLoading: isLoadingGroupTriggers } = useGroupTriggers(id ?? '');
@@ -131,14 +85,15 @@ export const GroupDetailsPage: React.FC = () => {
 
   // Align the moving edge to the bucket grid so the axis only moves when a new
   // bucket starts, and span the whole window (24 hourly slots for 24h/1h).
-  const intervalMs = INTERVAL_MS[effectiveInterval];
-  const isCustomWindow = timeRange === 'custom' && customDateRange !== null;
+  const customRange = controls.customRange;
+  const intervalMs = INTERVAL_MS[controls.interval];
+  const isCustomWindow = controls.timeRange === 'custom' && customRange !== null;
   const windowEnd = isCustomWindow
-    ? customDateRange.to.getTime()
+    ? customRange.to.getTime()
     : Math.floor(nowMs / intervalMs) * intervalMs;
   const windowStart = isCustomWindow
-    ? customDateRange.from.getTime()
-    : windowEnd - TIME_RANGE_TO_MS[timeRange as Exclude<TimeRange, 'custom'>] + intervalMs;
+    ? customRange.from.getTime()
+    : windowEnd - TIME_RANGE_TO_MS[controls.timeRange as Exclude<TimeRange, 'custom'>] + intervalMs;
 
   // The stats endpoint only returns non-empty buckets; zero-fill the rest of the
   // window so a single bucket does not stretch into one full-width bar.
@@ -182,51 +137,15 @@ export const GroupDetailsPage: React.FC = () => {
 
   const total24h = triggers.reduce((sum, trigger) => sum + trigger.count, 0);
   const triggerCount = isLoadingGroupTriggers ? group.triggerCount : triggers.length;
-  const formatBucket = (bucket: string) => formatBucketLabel(bucket, timeRange);
+  const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange);
   const shareOf = (count: number) => (total24h > 0 ? Math.round((count / total24h) * 100) : 0);
 
-  const rangeLabel = timeRange === 'custom' ? t('details.timeRanges.custom') : timeRange;
+  const rangeLabel =
+    controls.timeRange === 'custom' ? t('chartControls.custom') : controls.timeRange;
   const fromLabel =
-    timeRange === 'custom' && customDateRange
-      ? formatDateForInput(customDateRange.from)
-      : TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
-
-  const setTimeRange = (range: TimeRange) => {
-    setTimeRangeState(range);
-    // Changing the window resets the bucket width to the range default; the
-    // user can then widen it from the interval select.
-    setChartInterval(defaultIntervalFor(range, customDateRange));
-  };
-
-  const setCustomDateRange = (range: CustomDateRange) => {
-    setCustomDateRangeState(range);
-    setChartInterval(defaultIntervalFor('custom', range));
-  };
-
-  const handleRangeChange = (value: TimeRange) => {
-    if (value === 'custom') {
-      setTimeRange('custom');
-      if (!customDateRange) {
-        const to = new Date();
-        setCustomDateRange({ from: new Date(to.getTime() - 7 * DAY_MS), to });
-      }
-      return;
-    }
-    setTimeRange(value);
-  };
-
-  const updateCustomDate = (edge: 'from' | 'to', value: string) => {
-    if (!customDateRange || !value) return;
-    const date = parseDateFromInput(value);
-    if (Number.isNaN(date.getTime())) return;
-    const next =
-      edge === 'from' ? { ...customDateRange, from: date } : { ...customDateRange, to: date };
-    if (next.from > next.to) return;
-    setCustomDateRange(next);
-  };
-
-  const selectClassName =
-    'rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary';
+    controls.timeRange === 'custom' && controls.customRange
+      ? formatDateForInput(controls.customRange.from)
+      : controls.queryParams.from;
 
   const columns: TableColumn[] = [
     { id: 'trigger', label: t('groups.details.table.trigger') },
@@ -310,62 +229,15 @@ export const GroupDetailsPage: React.FC = () => {
                 <p className="text-text-muted font-mono text-xs">
                   {t('groups.details.chart.params', {
                     from: fromLabel,
-                    interval: effectiveInterval,
+                    interval: controls.interval,
                   })}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={timeRange}
-                  onChange={(event) => handleRangeChange(event.target.value as TimeRange)}
-                  title={t('groups.details.chart.range')}
-                  aria-label={t('groups.details.chart.range')}
-                  className={selectClassName}
-                >
-                  {TIME_RANGES.map((range) => (
-                    <option key={range} value={range}>
-                      {range === 'custom' ? t('details.timeRanges.custom') : range}
-                    </option>
-                  ))}
-                </select>
-                {timeRange === 'custom' && customDateRange && (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="date"
-                      value={formatDateForInput(customDateRange.from)}
-                      onChange={(event) => updateCustomDate('from', event.target.value)}
-                      aria-label={t('details.customRange.from')}
-                      className={selectClassName}
-                    />
-                    <span className="text-text-muted">→</span>
-                    <input
-                      type="date"
-                      value={formatDateForInput(customDateRange.to)}
-                      onChange={(event) => updateCustomDate('to', event.target.value)}
-                      aria-label={t('details.customRange.to')}
-                      className={selectClassName}
-                    />
-                  </div>
-                )}
-                <select
-                  value={effectiveInterval}
-                  onChange={(event) => setChartInterval(event.target.value as StatsInterval)}
-                  title={t('groups.details.chart.interval')}
-                  aria-label={t('groups.details.chart.interval')}
-                  className={selectClassName}
-                >
-                  {intervalOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-                <ChartTypeToggle value={chartType} onChange={setChartType} />
-              </div>
+              <ChartControls controls={controls} />
             </div>
             <StatsChart
               data={chartData}
-              chartType={chartType}
+              chartType={controls.chartType}
               strokeColor={group.color || 'var(--color-primary)'}
               isLoading={isLoadingStats}
               formatBucket={formatBucket}

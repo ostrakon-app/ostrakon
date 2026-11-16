@@ -1,21 +1,22 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
+import type { ChartControlsState } from '@/presentation/hooks/useChartControls';
 import { TriggerOverviewTab } from '../TriggerOverviewTab';
 
 const mocks = vi.hoisted(() => ({
   usePinnedPanes: vi.fn(),
   usePaneEvents: vi.fn(),
-  onTimeRangeChange: vi.fn(),
-  onIntervalChange: vi.fn(),
-  onChartTypeChange: vi.fn(),
-  onCustomDateRangeChange: vi.fn(),
 }));
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return {
+    ...actual,
+    useTranslation: () => ({ t: (key: string) => key }),
+  };
+});
 
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
@@ -29,9 +30,15 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   usePaneEvents: mocks.usePaneEvents,
 }));
 
-vi.mock('@/presentation/components/ui', () => ({
-  Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  Skeleton: () => <div data-testid="skeleton" />,
+vi.mock('@/presentation/components/features/ChartControls', () => ({
+  ChartControls: ({ controls }: { controls: ChartControlsState }) => (
+    <div
+      data-testid="chart-controls"
+      data-range={controls.timeRange}
+      data-interval={controls.interval}
+      data-chart-type={controls.chartType}
+    />
+  ),
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
@@ -42,21 +49,20 @@ vi.mock('@/presentation/components/features/StatsChart', () => ({
   StatsChart: ({
     data,
     height,
+    chartType,
   }: {
     data: { bucket: string; count: number }[];
     height?: number;
+    chartType?: string;
   }) => (
     <div
       data-testid="stats-chart"
       data-height={height}
+      data-type={chartType}
       data-points={data.length}
       data-counts={JSON.stringify(data.map((point) => point.count))}
     />
   ),
-}));
-
-vi.mock('@/presentation/components/ui/ChartTypeToggle', () => ({
-  ChartTypeToggle: () => <div data-testid="chart-type-toggle" />,
 }));
 
 vi.mock('@/presentation/components/ui/KpiCard', () => ({
@@ -105,22 +111,34 @@ const otherPane: Pane = {
   name: 'Other pane',
 };
 
-const renderTab = ({ trigger: tabTrigger = trigger }: { trigger?: TriggerWithStats } = {}) =>
+const makeControls = (overrides: Partial<ChartControlsState> = {}): ChartControlsState => ({
+  timeRange: '24h',
+  setTimeRange: vi.fn(),
+  customRange: null,
+  setCustomRange: vi.fn(),
+  interval: '1h',
+  setInterval: vi.fn(),
+  chartType: 'bar',
+  setChartType: vi.fn(),
+  minInterval: '30m',
+  intervalOptions: ['30m', '1h', '6h', '12h', '1d', '7d', '30d'],
+  queryParams: { from: 'now-24h', interval: '1h' },
+  ...overrides,
+});
+
+const renderTab = ({
+  trigger: tabTrigger = trigger,
+  controls = makeControls(),
+}: {
+  trigger?: TriggerWithStats;
+  controls?: ChartControlsState;
+} = {}) =>
   render(
     <TriggerOverviewTab
       trigger={tabTrigger}
       isLoading={false}
       totalCount={7}
-      timeRange="24h"
-      onTimeRangeChange={mocks.onTimeRangeChange}
-      chartFrom="now-24h"
-      interval="1h"
-      intervalOptions={['1h', '6h', '12h', '1d', '7d', '30d']}
-      onIntervalChange={mocks.onIntervalChange}
-      chartType="bar"
-      onChartTypeChange={mocks.onChartTypeChange}
-      customDateRange={null}
-      onCustomDateRangeChange={mocks.onCustomDateRangeChange}
+      controls={controls}
       formatBucket={(bucket) => bucket}
       formatDate={(date) => String(date)}
     />,
@@ -162,18 +180,13 @@ describe('TriggerOverviewTab', () => {
     expect(counts[counts.length - 2]).toBe(3);
   });
 
-  it('wires the inline range and interval selects', () => {
+  it('hands the chart controls state to ChartControls and StatsChart', () => {
     renderTab();
 
-    fireEvent.change(screen.getByLabelText('overview.chart.range'), {
-      target: { value: '7d' },
-    });
-    expect(mocks.onTimeRangeChange).toHaveBeenCalledWith('7d');
-
-    fireEvent.change(screen.getByLabelText('overview.chart.interval'), {
-      target: { value: '1d' },
-    });
-    expect(mocks.onIntervalChange).toHaveBeenCalledWith('1d');
+    expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-range', '24h');
+    expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-interval', '1h');
+    expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-chart-type', 'bar');
+    expect(screen.getByTestId('stats-chart')).toHaveAttribute('data-type', 'bar');
   });
 
   it('renders only the pinned panes of this trigger', () => {

@@ -1,5 +1,5 @@
 import { Globe, Lock, Zap } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -7,22 +7,20 @@ import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { formatBucketLabel } from '../../../domain/models/statsModel';
-import { TIME_RANGE_TO_INTERVAL, TIME_RANGE_TO_FROM, TimeRange, ChartType } from '../../../shared/constants/config';
-import { CustomDateRange, calculateCustomInterval, formatDateForApi } from '../../../shared/types/dateRange';
 import { CodeBlock } from '../../components/features/docs/CodeBlock';
+import { ChartControls } from '../../components/features/ChartControls';
 import {
   Badge,
   Button,
-  ChartTypeToggle,
   ErrorState,
   KpiCard,
   LiveStatusBubble,
   NotFound,
   Skeleton,
-  TimeRangeSelector,
 } from '../../components/ui';
-import { Bars, LineChart } from '../../components/ui/charts';
+import { AreaChart, Bars, LineChart } from '../../components/ui/charts';
 import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
+import { useChartControls } from '../../hooks/useChartControls';
 import {
   useCreatePublicEvent,
   usePublicTrigger,
@@ -40,19 +38,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const { t } = useTranslation('common');
   const { format: formatDate } = useDateFormatter();
   const isInAppShell = useIsAuthenticated();
-  const [timeRange, setTimeRange] = useState<TimeRange>('24h');
-  const [chartType, setChartType] = useState<ChartType>('bar');
-  const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
-
-  const statsParams = timeRange === 'custom' && customDateRange
-    ? {
-        from: formatDateForApi(customDateRange.from),
-        interval: calculateCustomInterval(customDateRange.from, customDateRange.to),
-      }
-    : {
-        interval: TIME_RANGE_TO_INTERVAL[timeRange as Exclude<TimeRange, 'custom'>],
-        from: TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>],
-      };
+  const controls = useChartControls();
 
   const {
     data: trigger,
@@ -60,11 +46,14 @@ export const PublicTriggerDetailsPage: React.FC = () => {
     isError: triggerError,
     refetch: refetchTrigger,
   } = usePublicTrigger(id || '');
-  const { data: stats, isLoading: statsLoading } = usePublicTriggerStats(id || '', statsParams);
+  const { data: stats, isLoading: statsLoading } = usePublicTriggerStats(
+    id || '',
+    controls.queryParams,
+  );
   const { data: eventsData } = usePublicTriggerEvents(id || '', {
     limit: RECENT_EVENTS_LIMIT,
     sort: 'desc',
-    from: statsParams.from,
+    from: controls.queryParams.from,
   });
   const createEventMutation = useCreatePublicEvent();
   const { connectionState, lastHeartbeat } = useSSEPublicTriggerEvents(id);
@@ -72,7 +61,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const isLive = connectionState === SSEConnectionState.CONNECTED;
 
   const chartData = stats?.buckets?.map((bucket) => ({
-    label: formatBucketLabel(bucket.time, timeRange),
+    label: formatBucketLabel(bucket.time, controls.timeRange),
     value: bucket.count,
   })) || [];
 
@@ -81,10 +70,10 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const averageCount = stats?.buckets?.length ? Math.round(totalCount / stats.buckets.length) : 0;
   const recentEvents = (eventsData?.events ?? []).slice(0, RECENT_EVENTS_LIMIT);
 
-  const rangeLabel = timeRange === 'custom' ? t('explore.custom') : timeRange.toUpperCase();
-  const chartParams = timeRange === 'custom' && customDateRange
-    ? `${formatDateForApi(customDateRange.from)} → ${formatDateForApi(customDateRange.to)} · ${calculateCustomInterval(customDateRange.from, customDateRange.to)}`
-    : `${TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>]} · ${TIME_RANGE_TO_INTERVAL[timeRange as Exclude<TimeRange, 'custom'>]}`;
+  const rangeLabel = controls.timeRange === 'custom' ? t('explore.custom') : controls.timeRange.toUpperCase();
+  const chartParams = controls.queryParams.to
+    ? `${controls.queryParams.from} → ${controls.queryParams.to} · ${controls.interval}`
+    : `${controls.queryParams.from} · ${controls.interval}`;
 
   const containerClass = isInAppShell
     ? 'mx-auto flex w-full max-w-5xl flex-col gap-4'
@@ -216,21 +205,17 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             </h2>
             <p className="font-mono text-xs text-text-muted">{chartParams}</p>
           </div>
-          <TimeRangeSelector
-            value={timeRange}
-            onChange={setTimeRange}
-            customRange={customDateRange}
-            onCustomRangeChange={setCustomDateRange}
-          />
-          <ChartTypeToggle value={chartType} onChange={setChartType} types={['bar', 'line']} />
+          <ChartControls controls={controls} />
         </div>
 
         {statsLoading ? (
           <Skeleton className="h-48 w-full rounded-md" />
-        ) : chartType === 'bar' ? (
+        ) : controls.chartType === 'bar' ? (
           <Bars data={chartData} color={triggerColor} height={150} />
-        ) : (
+        ) : controls.chartType === 'line' ? (
           <LineChart data={chartData} color={triggerColor} height={150} />
+        ) : (
+          <AreaChart data={chartData} color={triggerColor} height={150} />
         )}
       </section>
 

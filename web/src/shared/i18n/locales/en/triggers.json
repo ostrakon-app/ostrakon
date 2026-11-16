@@ -403,20 +403,6 @@
     "integration": {
       "title": "Implementation Guide"
     },
-    "timeRanges": {
-      "groups": {
-        "short": "Short",
-        "medium": "Medium",
-        "long": "Long"
-      },
-      "custom": "Custom"
-    },
-    "customRange": {
-      "from": "From",
-      "to": "To",
-      "apply": "Apply",
-      "back": "Back"
-    },
     "filters": {
       "button": "Filter",
       "clearAll": "Clear",

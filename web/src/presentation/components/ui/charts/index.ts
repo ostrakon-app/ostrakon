@@ -10,6 +10,8 @@ export { Punchcard } from './Punchcard';
 export type { PunchCell, PunchRow } from './Punchcard';
 export { LineChart } from './LineChart';
 export type { LineDatum } from './LineChart';
+export { AreaChart } from './AreaChart';
+export type { AreaDatum } from './AreaChart';
 export { ChartTable } from './ChartTable';
 export type { ChartTableRow } from './ChartTable';
 export { CHART_SERIES_COLORS } from './chartTheme';

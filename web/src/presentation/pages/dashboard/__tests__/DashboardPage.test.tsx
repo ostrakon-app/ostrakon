@@ -9,11 +9,10 @@ import { DashboardPage } from '../DashboardPage';
 const mocks = vi.hoisted(() => ({
   viewModel: vi.fn(),
   openCreateTrigger: vi.fn(),
-  handleTimeRangeChange: vi.fn(),
+  setTimeRange: vi.fn(),
   setChartType: vi.fn(),
-  setChartInterval: vi.fn(),
-  setCustomFrom: vi.fn(),
-  setCustomTo: vi.fn(),
+  setInterval: vi.fn(),
+  setCustomRange: vi.fn(),
   refetchChart: vi.fn(),
 }));
 
@@ -79,6 +78,20 @@ const groupRow: DashboardGroupRow = {
   ],
 };
 
+const baseControls = () => ({
+  timeRange: '24h' as const,
+  setTimeRange: mocks.setTimeRange,
+  customRange: null as { from: Date; to: Date } | null,
+  setCustomRange: mocks.setCustomRange,
+  interval: '1h' as const,
+  setInterval: mocks.setInterval,
+  chartType: 'bar' as const,
+  setChartType: mocks.setChartType,
+  minInterval: '30m' as const,
+  intervalOptions: ['30m', '1h', '6h'],
+  queryParams: { from: 'now-24h', interval: '1h' },
+});
+
 const baseViewModel = () => ({
   triggers: [trigger],
   groups: [{ id: 'g1' }, { id: 'g2' }],
@@ -91,22 +104,12 @@ const baseViewModel = () => ({
     data: [{ label: '14:00', __ungrouped__: 4 }],
     series: [{ key: '__ungrouped__', label: 'Ungrouped', color: 'var(--color-primary)' }],
   },
-  chartType: 'bar',
-  setChartType: mocks.setChartType,
   isChartLoading: false,
   chartError: null,
   refetchChart: mocks.refetchChart,
+  controls: baseControls(),
   chartWindowLabel: 'Last 24 hours · hourly',
   intervalUnit: 'hour',
-  intervalOptions: ['30m', '1h', '6h'],
-  effectiveInterval: '1h',
-  timeRange: '24h',
-  handleTimeRangeChange: mocks.handleTimeRangeChange,
-  setChartInterval: mocks.setChartInterval,
-  customFrom: '2026-11-08',
-  setCustomFrom: mocks.setCustomFrom,
-  customTo: '2026-11-15',
-  setCustomTo: mocks.setCustomTo,
   groupRows: [groupRow],
   feed: [],
   handleTrigger: vi.fn(),
@@ -128,8 +131,8 @@ describe('DashboardPage', () => {
   it('renders the chart range, interval and type controls', () => {
     renderPage();
 
-    expect(screen.getByLabelText('Range')).toBeInTheDocument();
-    expect(screen.getByLabelText('Interval')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Time range' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Interval' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Chart type' })).toBeInTheDocument();
     expect(screen.getByText('Events per hour')).toBeInTheDocument();
     expect(screen.getByText('Last 24 hours · hourly')).toBeInTheDocument();
@@ -138,9 +141,10 @@ describe('DashboardPage', () => {
   it('forwards a range change to the view model', () => {
     renderPage();
 
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '7d' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
+    fireEvent.click(screen.getByRole('option', { name: '7d' }));
 
-    expect(mocks.handleTimeRangeChange).toHaveBeenCalledWith('7d');
+    expect(mocks.setTimeRange).toHaveBeenCalledWith('7d');
   });
 
   it('wires the selected chart type into the chart', () => {
@@ -156,12 +160,21 @@ describe('DashboardPage', () => {
     const { rerender } = renderPage();
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
 
-    mocks.viewModel.mockReturnValue({ ...baseViewModel(), timeRange: 'custom' });
+    mocks.viewModel.mockReturnValue({
+      ...baseViewModel(),
+      controls: {
+        ...baseControls(),
+        timeRange: 'custom',
+        customRange: { from: new Date('2026-11-08'), to: new Date('2026-11-15') },
+      },
+    });
     rerender(
       <MemoryRouter>
         <DashboardPage />
       </MemoryRouter>,
     );
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
 
     expect(screen.getByLabelText('From')).toHaveValue('2026-11-08');
     expect(screen.getByLabelText('To')).toHaveValue('2026-11-15');

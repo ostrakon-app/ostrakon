@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
-  ChartTypeToggle,
   ErrorState,
   KpiCard,
   Skeleton,
@@ -14,12 +13,8 @@ import {
 import { TriggerEvent } from '../../../domain/entities/SSEEvent';
 import { TriggerWithStats } from '../../../domain/entities/Trigger';
 import { DashboardGroupRow } from '../../../domain/models/dashboardModel';
-import {
-  GROUP_ICONS,
-  StatsInterval,
-  TIME_RANGES,
-  TimeRange,
-} from '../../../shared/constants/config';
+import { GROUP_ICONS } from '../../../shared/constants/config';
+import { ChartControls } from '../../components/features/ChartControls';
 import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
 import { useCreateTriggerModal } from '../../hooks';
@@ -42,9 +37,6 @@ const SKELETON_BAR_HEIGHTS = [
   30, 74, 56, 40, 80, 50, 64, 36, 72, 46, 60, 44,
 ];
 const SKELETON_ROW_WIDTHS = ['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5'];
-
-const CONTROL_CLASS =
-  'cursor-pointer rounded-md border border-border bg-background px-2 py-1 font-mono text-xs text-text-primary outline-none transition-colors hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary';
 
 const iconForGroup = (icon: string | null): React.ReactNode =>
   GROUP_ICONS.find((entry) => entry.value === icon)?.icon ?? <Folder className="size-4" />;
@@ -317,19 +309,9 @@ export const DashboardPage: React.FC = () => {
     isChartLoading,
     chartError,
     refetchChart,
-    chartType,
-    setChartType,
+    controls,
     chartWindowLabel,
     intervalUnit,
-    intervalOptions,
-    effectiveInterval,
-    timeRange,
-    handleTimeRangeChange,
-    setChartInterval,
-    customFrom,
-    setCustomFrom,
-    customTo,
-    setCustomTo,
     groupRows,
     feed,
     handleTrigger,
@@ -556,50 +538,7 @@ export const DashboardPage: React.FC = () => {
                       <p className="text-xs text-text-muted">{chartWindowLabel}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        aria-label={t('chart.range')}
-                        value={timeRange}
-                        onChange={(event) => handleTimeRangeChange(event.target.value as TimeRange)}
-                        className={CONTROL_CLASS}
-                      >
-                        {TIME_RANGES.map((range) => (
-                          <option key={range} value={range}>
-                            {range === 'custom' ? t('chart.customRange') : range}
-                          </option>
-                        ))}
-                      </select>
-                      {timeRange === 'custom' && (
-                        <>
-                          <input
-                            type="date"
-                            aria-label={t('chart.customFrom')}
-                            value={customFrom}
-                            onChange={(event) => setCustomFrom(event.target.value)}
-                            className={CONTROL_CLASS}
-                          />
-                          <span className="text-text-muted">→</span>
-                          <input
-                            type="date"
-                            aria-label={t('chart.customTo')}
-                            value={customTo}
-                            onChange={(event) => setCustomTo(event.target.value)}
-                            className={CONTROL_CLASS}
-                          />
-                        </>
-                      )}
-                      <select
-                        aria-label={t('chart.interval')}
-                        value={effectiveInterval}
-                        onChange={(event) => setChartInterval(event.target.value as StatsInterval)}
-                        className={CONTROL_CLASS}
-                      >
-                        {intervalOptions.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                      <ChartTypeToggle value={chartType} onChange={setChartType} />
+                      <ChartControls controls={controls} />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
                       {chart.series.map((series) => (
@@ -639,7 +578,7 @@ export const DashboardPage: React.FC = () => {
                     <StackedBars
                       data={chart.data}
                       series={chart.series}
-                      chartType={chartType}
+                      chartType={controls.chartType}
                       height={170}
                     />
                   )}

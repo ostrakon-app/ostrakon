@@ -38,16 +38,7 @@ export const TriggerDetailsPage: React.FC = () => {
   const { data: tenants = [] } = useTenants();
   const {
     trigger,
-    timeRange,
-    setTimeRange,
-    chartFrom,
-    chartInterval,
-    setChartInterval,
-    intervalOptions,
-    chartType,
-    setChartType,
-    customDateRange,
-    setCustomDateRange,
+    controls,
     isLoading,
     totalCount,
     formatBucket,
@@ -66,8 +57,8 @@ export const TriggerDetailsPage: React.FC = () => {
     hasNextPage,
     fetchNextPage,
   } = useTriggerEvents(id, {
-    timeRange,
-    customRange: customDateRange,
+    timeRange: controls.timeRange,
+    customRange: controls.customRange,
     filter:
       Object.keys(metadataFilters).length > 0 ? JSON.stringify(metadataFilters) : undefined,
   });
@@ -141,16 +132,7 @@ export const TriggerDetailsPage: React.FC = () => {
           trigger={trigger}
           isLoading={isLoading}
           totalCount={totalCount}
-          timeRange={timeRange}
-          onTimeRangeChange={setTimeRange}
-          chartFrom={chartFrom}
-          interval={chartInterval}
-          intervalOptions={intervalOptions}
-          onIntervalChange={setChartInterval}
-          chartType={chartType}
-          onChartTypeChange={setChartType}
-          customDateRange={customDateRange}
-          onCustomDateRangeChange={setCustomDateRange}
+          controls={controls}
           formatBucket={formatBucket}
           formatDate={formatDate}
         />
@@ -182,7 +164,7 @@ export const TriggerDetailsPage: React.FC = () => {
           metadataSchema={metadataSchema}
           color={trigger.color ?? 'var(--color-primary)'}
           isLoading={isLoadingEvents}
-          timeRange={timeRange}
+          timeRange={controls.timeRange}
         />
       ),
     },

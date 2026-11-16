@@ -95,8 +95,8 @@ describe('useDashboardViewModel chart window', () => {
       from: 'now-24h',
       interval: '1h',
     });
-    expect(result.current.timeRange).toBe('24h');
-    expect(result.current.effectiveInterval).toBe('1h');
+    expect(result.current.controls.timeRange).toBe('24h');
+    expect(result.current.controls.interval).toBe('1h');
     expect(result.current.intervalUnit).toBe('hour');
   });
 
@@ -111,19 +111,23 @@ describe('useDashboardViewModel chart window', () => {
   it('re-queries the chart stats when the range changes', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 
-    act(() => result.current.handleTimeRangeChange('7d'));
+    act(() => result.current.controls.setTimeRange('7d'));
 
-    expect(result.current.timeRange).toBe('7d');
-    expect(result.current.effectiveInterval).toBe('1d');
-    expect(lastStatsParams()).toEqual({ from: 'now-168h', interval: '1d' });
+    expect(result.current.controls.timeRange).toBe('7d');
+    expect(result.current.controls.interval).toBe('1h');
+    expect(lastStatsParams()).toEqual({ from: 'now-168h', interval: '1h' });
   });
 
   it('sends the custom window to the stats query', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 
-    act(() => result.current.handleTimeRangeChange('custom'));
-    act(() => result.current.setCustomFrom('2026-11-01'));
-    act(() => result.current.setCustomTo('2026-11-05'));
+    act(() => result.current.controls.setTimeRange('custom'));
+    act(() =>
+      result.current.controls.setCustomRange({
+        from: new Date('2026-11-01'),
+        to: new Date('2026-11-05'),
+      }),
+    );
 
     const params = lastStatsParams() as { from: string; to: string; interval: string };
     expect(params).toHaveProperty('to');
@@ -149,7 +153,7 @@ describe('useDashboardViewModel chart window', () => {
         : { data: [trigger], isLoading: false, error: null, refetch: vi.fn() },
     );
 
-    act(() => result.current.handleTimeRangeChange('7d'));
+    act(() => result.current.controls.setTimeRange('7d'));
 
     expect(result.current.isChartLoading).toBe(true);
     expect(result.current.chart.data).toEqual([]);
@@ -166,7 +170,7 @@ describe('useDashboardViewModel chart window', () => {
     );
 
     const { result } = renderHook(() => useDashboardViewModel());
-    act(() => result.current.handleTimeRangeChange('7d'));
+    act(() => result.current.controls.setTimeRange('7d'));
 
     expect(result.current.chartError).toBe(error);
   });
@@ -174,19 +178,19 @@ describe('useDashboardViewModel chart window', () => {
   it('clamps the interval to the range minimum', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 
-    act(() => result.current.handleTimeRangeChange('1y'));
-    act(() => result.current.setChartInterval('1h'));
+    act(() => result.current.controls.setTimeRange('1y'));
+    act(() => result.current.controls.setInterval('1h'));
 
-    expect(result.current.effectiveInterval).toBe('7d');
+    expect(result.current.controls.interval).toBe('7d');
     expect(lastStatsParams()).toEqual({ from: 'now-8760h', interval: '7d' });
   });
 
   it('keeps the chart type selection', () => {
     const { result } = renderHook(() => useDashboardViewModel());
 
-    act(() => result.current.setChartType('line'));
+    act(() => result.current.controls.setChartType('line'));
 
-    expect(result.current.chartType).toBe('line');
+    expect(result.current.controls.chartType).toBe('line');
   });
 });
 
