@@ -72,13 +72,50 @@
       "title": "Sessions",
       "subtitle": "Sessions actives",
       "description": "Appareils actuellement connectés à votre compte.",
-      "comingSoon": "Bientôt disponible."
+      "loading": "Chargement des sessions...",
+      "error": "Impossible de charger vos sessions. Veuillez réessayer.",
+      "empty": "Aucune session active.",
+      "current": "Cette session",
+      "unknownDevice": "Appareil inconnu",
+      "columns": {
+        "device": "Appareil",
+        "ip": "Adresse IP",
+        "lastActive": "Dernière activité",
+        "created": "Créée"
+      },
+      "revoke": "Révoquer",
+      "revokeError": "Impossible de révoquer la session. Veuillez réessayer.",
+      "confirmRevoke": {
+        "title": "Révoquer la session",
+        "message": "Cet appareil sera déconnecté. Il devra se reconnecter."
+      }
+
     },
     "loginHistory": {
       "title": "Historique de connexion",
       "subtitle": "Connexions récentes",
       "description": "Consultez où et quand votre compte a été utilisé.",
-      "comingSoon": "Bientôt disponible."
+      "loading": "Chargement de l'historique...",
+      "error": "Impossible de charger votre historique de connexion. Veuillez réessayer.",
+      "empty": "Aucun historique de connexion.",
+      "loadMore": "Charger plus",
+      "columns": {
+        "date": "Date",
+        "event": "Événement",
+        "device": "Appareil",
+        "ip": "Adresse IP",
+        "status": "Statut"
+      },
+      "events": {
+        "register": "Inscription",
+        "login": "Connexion",
+        "logout": "Déconnexion",
+        "rotate": "Rotation du mot de passe",
+        "revoke": "Session révoquée"
+      },
+      "success": "Réussie",
+      "failure": "Échouée"
+
     },
     "confirmRegenerate": {
       "title": "Régénérer le mot de passe",

@@ -71,3 +71,10 @@ export {
   PANES_QUERY_KEY,
   PINNED_PANES_QUERY_KEY,
 } from './usePanes';
+export {
+  useSessions,
+  useRevokeSession,
+  useLoginHistory,
+  SESSIONS_QUERY_KEY,
+  LOGIN_HISTORY_QUERY_KEY,
+} from './useSessions';

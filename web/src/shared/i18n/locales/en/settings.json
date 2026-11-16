@@ -72,13 +72,50 @@
       "title": "Sessions",
       "subtitle": "Active sessions",
       "description": "Devices currently signed in to your account.",
-      "comingSoon": "Coming soon."
+      "loading": "Loading sessions...",
+      "error": "Could not load your sessions. Please try again.",
+      "empty": "No active sessions.",
+      "current": "This session",
+      "unknownDevice": "Unknown device",
+      "columns": {
+        "device": "Device",
+        "ip": "IP address",
+        "lastActive": "Last active",
+        "created": "Created"
+      },
+      "revoke": "Revoke",
+      "revokeError": "Could not revoke the session. Please try again.",
+      "confirmRevoke": {
+        "title": "Revoke session",
+        "message": "This device will be signed out. It will need to sign in again."
+      }
+
     },
     "loginHistory": {
       "title": "Login history",
       "subtitle": "Recent sign-ins",
       "description": "Review where and when your account was accessed.",
-      "comingSoon": "Coming soon."
+      "loading": "Loading login history...",
+      "error": "Could not load your login history. Please try again.",
+      "empty": "No login history yet.",
+      "loadMore": "Load more",
+      "columns": {
+        "date": "Date",
+        "event": "Event",
+        "device": "Device",
+        "ip": "IP address",
+        "status": "Status"
+      },
+      "events": {
+        "register": "Registration",
+        "login": "Sign-in",
+        "logout": "Sign-out",
+        "rotate": "Password rotation",
+        "revoke": "Session revoked"
+      },
+      "success": "Success",
+      "failure": "Failed"
+
     },
     "confirmRegenerate": {
       "title": "Regenerate password",

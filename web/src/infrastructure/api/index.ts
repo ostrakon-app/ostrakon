@@ -3,6 +3,7 @@ export { authApi } from './authApi';
 export { triggerApi, mapApiTriggerToDomain } from './triggerApi';
 export { eventApi } from './eventApi';
 export { apiKeyApi } from './apiKeyApi';
+export { sessionApi } from './sessionApi';
 export { tenantApi } from './tenantApi';
 export { SSEClient, createSSEClient, mapEventToDomain } from './sseClient';
 export { invitationApi } from './invitationApi';
