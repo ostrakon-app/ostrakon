@@ -286,6 +286,9 @@ func (c *Config) Validate() error {
 	if len(c.Auth.JWTSecret) < 32 {
 		errs = append(errs, errors.New("auth.jwt_secret must be at least 32 characters"))
 	}
+	if c.Auth.RefreshReuseGrace < 0 {
+		errs = append(errs, errors.New("auth.refresh_reuse_grace must not be negative (0 disables the grace)"))
+	}
 	if c.Auth.OSPPepper == "" {
 		errs = append(errs, errors.New("auth.osp_pepper is required"))
 	}

@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -65,4 +66,37 @@ func TestRefreshReuseGrace(t *testing.T) {
 	third, err := svc.Refresh(ctx, first.RefreshToken)
 	require.NoError(t, err)
 	assert.NotEmpty(t, third.RefreshToken)
+
+	// Concurrent refreshes of one token: the conditional rotation lets exactly
+	// one win, the others are served by the grace and nothing is revoked.
+	const n = 6
+	contested := third.RefreshToken
+	results := make([]*service.LoginResult, n)
+	errs := make([]error, n)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			results[i], errs[i] = svc.Refresh(ctx, contested)
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	winners := 0
+	var winner string
+	for i := range results {
+		require.NoError(t, errs[i])
+		if results[i].RefreshToken != "" {
+			winners++
+			winner = results[i].RefreshToken
+		}
+	}
+	assert.Equal(t, 1, winners)
+	after, err := svc.Refresh(ctx, winner)
+	require.NoError(t, err)
+	assert.NotEmpty(t, after.RefreshToken)
 }

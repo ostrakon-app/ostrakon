@@ -47,7 +47,10 @@ type RefreshTokenRepository interface {
 	DeleteExpired(ctx context.Context) (int64, error)
 
 	// Rotation support methods
-	MarkRotated(ctx context.Context, id uuid.UUID) error
+	// Rotate atomically marks the token rotated and stores its child. It reports
+	// false, with nothing stored, when the token was already rotated or revoked:
+	// the caller lost a concurrent refresh and must not issue a refresh token.
+	Rotate(ctx context.Context, id uuid.UUID, child *domain.RefreshToken) (bool, error)
 	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
 	DeleteOldRotated(ctx context.Context) (int64, error)
 }

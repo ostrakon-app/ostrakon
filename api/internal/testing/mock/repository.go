@@ -184,14 +184,15 @@ type MockRefreshTokenRepository struct {
 	byHash map[string]*domain.RefreshToken
 
 	// Error injection
-	CreateErr            error
-	GetByHashErr         error
-	DeleteByIDErr        error
-	DeleteByAccountIDErr error
-	DeleteExpiredErr     error
-	MarkRotatedErr       error
-	RevokeFamilyErr      error
-	DeleteOldRotatedErr  error
+	CreateErr                error
+	GetByHashErr             error
+	DeleteByIDErr            error
+	DeleteByAccountIDErr     error
+	DeleteExpiredErr         error
+	RotateErr                error
+	GetByFamilyGenerationErr error
+	RevokeFamilyErr          error
+	DeleteOldRotatedErr      error
 }
 
 func NewMockRefreshTokenRepository() *MockRefreshTokenRepository {
@@ -225,17 +226,21 @@ func (m *MockRefreshTokenRepository) GetByHash(ctx context.Context, hash string)
 }
 
 func (m *MockRefreshTokenRepository) GetByFamilyGeneration(ctx context.Context, familyID uuid.UUID, generation int) (*domain.RefreshToken, error) {
-	if m.GetByHashErr != nil {
-		return nil, m.GetByHashErr
+	if m.GetByFamilyGenerationErr != nil {
+		return nil, m.GetByFamilyGenerationErr
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	// Newest first, like the postgres implementation, so a forked generation
+	// resolves deterministically.
+	var newest *domain.RefreshToken
 	for _, token := range m.tokens {
-		if token.FamilyID == familyID && token.Generation == generation {
-			return token, nil
+		if token.FamilyID == familyID && token.Generation == generation &&
+			(newest == nil || token.CreatedAt.After(newest.CreatedAt)) {
+			newest = token
 		}
 	}
-	return nil, nil
+	return newest, nil
 }
 
 func (m *MockRefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) error {
@@ -284,17 +289,24 @@ func (m *MockRefreshTokenRepository) DeleteExpired(ctx context.Context) (int64, 
 	return count, nil
 }
 
-func (m *MockRefreshTokenRepository) MarkRotated(ctx context.Context, id uuid.UUID) error {
-	if m.MarkRotatedErr != nil {
-		return m.MarkRotatedErr
+func (m *MockRefreshTokenRepository) Rotate(ctx context.Context, id uuid.UUID, child *domain.RefreshToken) (bool, error) {
+	if m.RotateErr != nil {
+		return false, m.RotateErr
+	}
+	if m.CreateErr != nil {
+		return false, m.CreateErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if token, ok := m.tokens[id]; ok {
-		now := time.Now()
-		token.RotatedAt = &now
+	token, ok := m.tokens[id]
+	if !ok || token.RotatedAt != nil || token.RevokedAt != nil {
+		return false, nil
 	}
-	return nil
+	now := time.Now()
+	token.RotatedAt = &now
+	m.tokens[child.ID] = child
+	m.byHash[child.TokenHash] = child
+	return true, nil
 }
 
 func (m *MockRefreshTokenRepository) RevokeFamily(ctx context.Context, familyID uuid.UUID) error {
@@ -339,7 +351,8 @@ func (m *MockRefreshTokenRepository) Reset() {
 	m.DeleteByIDErr = nil
 	m.DeleteByAccountIDErr = nil
 	m.DeleteExpiredErr = nil
-	m.MarkRotatedErr = nil
+	m.RotateErr = nil
+	m.GetByFamilyGenerationErr = nil
 	m.RevokeFamilyErr = nil
 	m.DeleteOldRotatedErr = nil
 }

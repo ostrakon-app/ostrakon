@@ -136,16 +136,38 @@ func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-// MarkRotated marks a token as rotated (used for rotation tracking)
-func (r *RefreshTokenRepository) MarkRotated(ctx context.Context, id uuid.UUID) error {
-	query := `UPDATE refresh_tokens SET rotated_at = NOW() WHERE id = $1`
-
-	_, err := r.db.Pool.Exec(ctx, query, id)
+// Rotate marks a token rotated and stores its child in one transaction. The
+// conditional UPDATE is the compare-and-set: of two concurrent refreshes of the
+// same token only one matches the row, the other blocks on its lock, then sees
+// rotated_at set and reports false once the winner has committed its child.
+func (r *RefreshTokenRepository) Rotate(ctx context.Context, id uuid.UUID, child *domain.RefreshToken) (bool, error) {
+	tx, err := r.db.Pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to mark token as rotated: %w", err)
+		return false, fmt.Errorf("failed to begin rotation: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx,
+		`UPDATE refresh_tokens SET rotated_at = NOW()
+		 WHERE id = $1 AND rotated_at IS NULL AND revoked_at IS NULL`, id)
+	if err != nil {
+		return false, fmt.Errorf("failed to mark token as rotated: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return false, nil
 	}
 
-	return nil
+	_, err = tx.Exec(ctx, `
+		INSERT INTO refresh_tokens (id, account_id, token_hash, family_id, generation, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		child.ID, child.AccountID, child.TokenHash, child.FamilyID, child.Generation, child.ExpiresAt, child.CreatedAt)
+	if err != nil {
+		return false, fmt.Errorf("failed to store rotated refresh token: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("failed to commit rotation: %w", err)
+	}
+	return true, nil
 }
 
 // RevokeFamily revokes all tokens in a family (for reuse detection security)

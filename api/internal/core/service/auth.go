@@ -212,21 +212,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		// SECURITY: Token was already rotated - potential theft!
 		// Revoke entire family to invalidate attacker's stolen token
 		if rt.IsRotated() {
-			// Concurrent refresh (two tabs, a retry): the token was rotated a moment
-			// ago and its child is still live. Grant an access token only.
-			if result, err := s.refreshWithinGrace(ctx, rt); err != nil {
-				return nil, err
-			} else if result != nil {
-				return result, nil
-			}
-			// SECURITY: Critical operation - revoke entire token family
-			if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
-				return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
-			}
-			// The session of the token family is compromised too: the replayed
-			// hash was already rotated away, so revoke by the stable family.
-			s.revokeSessionFamily(ctx, rt.FamilyID)
-			return nil, ErrRefreshTokenReuse
+			return s.handleRotatedReplay(ctx, rt)
 		}
 
 		// Token was revoked (family revocation happened)
@@ -278,14 +264,15 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		time.Now().Add(s.cfg.RefreshExpiry),
 	)
 
-	// Store new token
-	if err := s.refreshTokenRepo.Create(ctx, newRT); err != nil {
-		return nil, fmt.Errorf("failed to store refresh token: %w", err)
+	// Atomically mark the old token rotated (kept for reuse detection) and store
+	// its child. Of two concurrent refreshes of the same token only one wins; the
+	// loser must not fork the family with a second child.
+	rotated, err := s.refreshTokenRepo.Rotate(ctx, rt.ID, newRT)
+	if err != nil {
+		return nil, fmt.Errorf("failed to rotate refresh token: %w", err)
 	}
-
-	// Mark old token as rotated (not deleted - kept for reuse detection)
-	if err := s.refreshTokenRepo.MarkRotated(ctx, rt.ID); err != nil {
-		// Non-fatal - new token is still valid
+	if !rotated {
+		return s.refreshLostRace(ctx, hash)
 	}
 
 	// Move the session onto the new token and refresh its last-seen time.
@@ -296,6 +283,45 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		RefreshToken: newToken, // Return NEW token
 		ExpiresIn:    int64(s.jwtService.GetExpiry().Seconds()),
 	}, nil
+}
+
+// handleRotatedReplay runs when an already-rotated token is presented: inside
+// the grace window with a live child it yields an access token only, otherwise
+// it is reuse and the whole family is revoked.
+func (s *AuthService) handleRotatedReplay(ctx context.Context, rt *domain.RefreshToken) (*LoginResult, error) {
+	// Concurrent refresh (two tabs, a retry): the token was rotated a moment
+	// ago and its child is still live. Grant an access token only.
+	result, err := s.refreshWithinGrace(ctx, rt)
+	if err != nil {
+		return nil, err
+	}
+	if result != nil {
+		return result, nil
+	}
+
+	// SECURITY: Token was already rotated - potential theft!
+	// Revoke entire family to invalidate attacker's stolen token
+	if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
+		return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
+	}
+	// The session of the token family is compromised too: the replayed
+	// hash was already rotated away, so revoke by the stable family.
+	s.revokeSessionFamily(ctx, rt.FamilyID)
+	return nil, ErrRefreshTokenReuse
+}
+
+// refreshLostRace handles a refresh that read the token valid but lost the
+// atomic rotation to a concurrent request. The token is reloaded to see what
+// the winner did, then treated like any replay of a rotated token.
+func (s *AuthService) refreshLostRace(ctx context.Context, hash string) (*LoginResult, error) {
+	rt, err := s.refreshTokenRepo.GetByHash(ctx, hash)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get refresh token: %w", err)
+	}
+	if rt == nil || !rt.IsRotated() || rt.IsRevoked() {
+		return nil, ErrInvalidRefreshToken
+	}
+	return s.handleRotatedReplay(ctx, rt)
 }
 
 // refreshWithinGrace handles the replay of a just-rotated refresh token. It
@@ -310,8 +336,10 @@ func (s *AuthService) refreshWithinGrace(ctx context.Context, rt *domain.Refresh
 	if s.cfg.RefreshReuseGrace <= 0 || rt.RotatedAt == nil || rt.IsRevoked() {
 		return nil, nil
 	}
+	// RotatedAt is stamped by the database clock: a negative age is skew, not
+	// a fresh rotation, and does not qualify.
 	age := time.Since(*rt.RotatedAt)
-	if age > s.cfg.RefreshReuseGrace {
+	if age < 0 || age > s.cfg.RefreshReuseGrace {
 		return nil, nil
 	}
 
@@ -346,8 +374,15 @@ func (s *AuthService) refreshWithinGrace(ctx context.Context, rt *domain.Refresh
 	if !s.rotatedChildIsLive(ctx, rt) {
 		return nil, nil
 	}
+	revoked, err = s.isSessionFamilyRevoked(ctx, rt.FamilyID)
+	if err != nil {
+		return nil, err
+	}
+	if revoked {
+		return nil, ErrInvalidRefreshToken
+	}
 
-	slog.Info("refresh token replayed within grace window, access token only",
+	slog.Warn("refresh token replayed within grace window, access token only",
 		"family_id", rt.FamilyID,
 		"account_id", rt.AccountID,
 		"generation", rt.Generation,

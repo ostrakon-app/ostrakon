@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,4 +65,14 @@ func TestLoadReadsOSPPepperFromEnv(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "pepper-from-env-at-least-32-characters", cfg.Auth.OSPPepper)
+}
+
+func TestConfigValidateRejectsNegativeRefreshReuseGrace(t *testing.T) {
+	cfg := validConfig()
+	cfg.Auth.RefreshReuseGrace = -time.Second
+
+	err := cfg.Validate()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "auth.refresh_reuse_grace must not be negative")
 }
