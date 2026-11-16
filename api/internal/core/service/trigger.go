@@ -430,10 +430,7 @@ func (s *TriggerService) getForAction(ctx context.Context, id uuid.UUID, account
 
 	// Use centralized authorization service if available (handles tenant membership, access grants, etc.)
 	if s.authzService != nil {
-		subject := &AuthSubject{
-			Type:      "account",
-			AccountID: accountID,
-		}
+		subject := subjectFromContext(ctx, accountID)
 		canAccess, err := s.authzService.CanAccessTrigger(ctx, subject, id, action)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check access: %w", err)
@@ -472,7 +469,9 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 
 	// Update name if provided
 	if name != nil && *name != "" && trigger.Name != *name {
-		existing, err := s.triggerRepo.GetByAccountIDAndName(ctx, accountID, *name)
+		// Uniqueness is per owner (uq_triggers_owner_name), not per caller: the caller
+		// may be an org member or a manage grantee renaming a trigger they do not own.
+		existing, err := s.triggerRepo.GetByOwnerAndName(ctx, string(trigger.OwnerType), trigger.OwnerID, *name)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check existing trigger: %w", err)
 		}

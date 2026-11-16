@@ -239,6 +239,16 @@ func (s *PermissionService) AcceptInvitation(ctx context.Context, token string, 
 		return nil, ErrCannotShareWithSelf
 	}
 
+	// Claim the invitation first: MarkUsed is an atomic compare-and-set, so of N
+	// concurrent accepts exactly one proceeds to the grant. If the grant then
+	// fails the invitation stays consumed (fail closed) and must be re-issued.
+	if err := s.invitationRepo.MarkUsed(ctx, invitation.ID, acceptingAccountID); err != nil {
+		if errors.Is(err, port.ErrInvitationUnavailable) {
+			return nil, ErrInvitationAlreadyUsed
+		}
+		return nil, fmt.Errorf("failed to claim invitation: %w", err)
+	}
+
 	// Create access grant
 	access := domain.NewTriggerAccess(
 		invitation.TriggerID,
@@ -250,12 +260,6 @@ func (s *PermissionService) AcceptInvitation(ctx context.Context, token string, 
 
 	if err := s.accessRepo.Grant(ctx, access); err != nil {
 		return nil, fmt.Errorf("failed to grant access: %w", err)
-	}
-
-	// Mark invitation as used
-	if err := s.invitationRepo.MarkUsed(ctx, invitation.ID, acceptingAccountID); err != nil {
-		// Access was granted, but marking used failed - log but don't fail
-		// The invitation will be unusable since access is already granted
 	}
 
 	return access, nil

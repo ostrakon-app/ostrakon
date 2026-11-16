@@ -600,16 +600,19 @@ func (s *TenantService) AcceptInvitation(ctx context.Context, accountID uuid.UUI
 		return nil, ErrAlreadyMember
 	}
 
+	// Claim the invitation first: MarkUsed is an atomic compare-and-set, so of N
+	// concurrent accepts exactly one creates a membership.
+	if err := s.invitationRepo.MarkUsed(ctx, invitation.ID, accountID); err != nil {
+		if errors.Is(err, port.ErrInvitationUnavailable) {
+			return nil, ErrInvitationAlreadyUsed
+		}
+		return nil, fmt.Errorf("failed to claim invitation: %w", err)
+	}
+
 	// Create membership
 	member := domain.NewTenantMember(invitation.TenantID, accountID, invitation.Role, &invitation.CreatedBy)
 	if err := s.memberRepo.Create(ctx, member); err != nil {
 		return nil, fmt.Errorf("failed to create membership: %w", err)
-	}
-
-	// Mark invitation as used
-	if err := s.invitationRepo.MarkUsed(ctx, invitation.ID, accountID); err != nil {
-		// Membership created, but marking as used failed - log but don't fail
-		// The invitation will eventually expire
 	}
 
 	return member, nil

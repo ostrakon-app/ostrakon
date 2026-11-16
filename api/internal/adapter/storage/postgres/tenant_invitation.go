@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 )
 
 type TenantInvitationRepository struct {
@@ -118,8 +119,10 @@ func (r *TenantInvitationRepository) GetByTenantID(ctx context.Context, tenantID
 	return invitations, nil
 }
 
+// MarkUsed atomically claims an invitation: the single UPDATE only matches an unused,
+// unexpired row, so of N concurrent callers exactly one succeeds.
 func (r *TenantInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error {
-	query := `UPDATE tenant_invitations SET used_by = $1, used_at = $2 WHERE id = $3 AND used_by IS NULL`
+	query := `UPDATE tenant_invitations SET used_by = $1, used_at = $2 WHERE id = $3 AND used_by IS NULL AND expires_at > $2`
 
 	result, err := r.db.Pool.Exec(ctx, query, usedBy, time.Now(), id)
 	if err != nil {
@@ -127,7 +130,7 @@ func (r *TenantInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID,
 	}
 
 	if result.RowsAffected() == 0 {
-		return nil
+		return port.ErrInvitationUnavailable
 	}
 
 	return nil

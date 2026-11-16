@@ -43,6 +43,24 @@ func NewAuthSubjectFromContext(auth *domain.AuthContext) *AuthSubject {
 	return subject
 }
 
+type authSubjectCtxKey struct{}
+
+// WithAuthSubject returns a context carrying the authenticated subject, so services that
+// take a bare accountID (TriggerService) still apply API key scopes in the service layer
+// instead of relying only on the RequireScopeForTrigger middleware.
+func WithAuthSubject(ctx context.Context, auth *domain.AuthContext) context.Context {
+	return context.WithValue(ctx, authSubjectCtxKey{}, NewAuthSubjectFromContext(auth))
+}
+
+// subjectFromContext returns the subject set by WithAuthSubject when it matches
+// accountID, otherwise a plain account subject (full access, as before).
+func subjectFromContext(ctx context.Context, accountID uuid.UUID) *AuthSubject {
+	if s, ok := ctx.Value(authSubjectCtxKey{}).(*AuthSubject); ok && s.AccountID == accountID {
+		return s
+	}
+	return &AuthSubject{Type: "account", AccountID: accountID}
+}
+
 // NewPublicSubject creates an AuthSubject for public/anonymous access
 func NewPublicSubject() *AuthSubject {
 	return &AuthSubject{
@@ -115,12 +133,21 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 		return s.checkPublicAccess(trigger, action), nil
 	}
 
-	// 2. Check direct ownership for account-owned triggers
+	// 2. API keys: the scope must match BEFORE any ownership/membership/grant
+	// short-circuit. A key scoped to one trigger never reaches another one.
+	if subject.Type == "api_key" {
+		requiredScope := domain.BuildScope(string(domain.ResourceTrigger), string(action), trigger.ID.String())
+		if !domain.MatchScope(subject.Scopes, requiredScope) {
+			return false, nil
+		}
+	}
+
+	// 3. Check direct ownership for account-owned triggers
 	if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
 		return true, nil
 	}
 
-	// 3. Check tenant membership for tenant-owned triggers
+	// 4. Check tenant membership for tenant-owned triggers
 	if trigger.OwnerType == domain.OwnerTypeTenant {
 		if s.tenantMemberRepo == nil {
 			// SECURITY: Tenant repo not initialized for tenant-owned trigger
@@ -142,20 +169,6 @@ func (s *AuthorizationService) canAccessTriggerInternal(
 			if hasPermission {
 				return true, nil
 			}
-		}
-	}
-
-	// 4. Check API key scopes
-	if subject.Type == "api_key" {
-		// Build required scope
-		requiredScope := domain.BuildScope(string(domain.ResourceTrigger), string(action), trigger.ID.String())
-		if !domain.MatchScope(subject.Scopes, requiredScope) {
-			return false, nil
-		}
-
-		// Even with scope, must have ownership or access grant
-		if trigger.OwnerType == domain.OwnerTypeAccount && trigger.OwnerID == subject.AccountID {
-			return true, nil
 		}
 	}
 

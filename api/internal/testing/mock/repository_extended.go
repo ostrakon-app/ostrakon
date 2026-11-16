@@ -660,9 +660,11 @@ func (m *MockTriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if invitation, ok := m.invitations[id]; ok {
-		invitation.MarkUsed(usedBy)
+	invitation, ok := m.invitations[id]
+	if !ok || invitation.IsUsed() || invitation.IsExpired() {
+		return port.ErrInvitationUnavailable
 	}
+	invitation.MarkUsed(usedBy)
 	return nil
 }
 

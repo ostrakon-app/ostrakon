@@ -17,6 +17,10 @@ var ErrInvalidTimeRange = errors.New("invalid time range")
 // ErrSharedTenantOwned is returned by AccountRepository.RequestDeletion when the
 // account owns a tenant that still has other members. Deleting the account
 // would silently destroy their workspace, so the deletion is refused.
+// ErrInvitationUnavailable is returned by the invitation MarkUsed methods when the
+// invitation was already used (or has expired) at the time of the atomic claim.
+var ErrInvitationUnavailable = errors.New("invitation already used or expired")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner
@@ -309,7 +313,9 @@ type TriggerInvitationRepository interface {
 	GetByToken(ctx context.Context, token string) (*domain.TriggerInvitation, error)
 	// GetByTrigger returns all invitations for a trigger
 	GetByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.TriggerInvitation, error)
-	// MarkUsed marks an invitation as used
+	// MarkUsed atomically claims an unused, unexpired invitation. It returns
+	// ErrInvitationUnavailable when the invitation was already used or has expired,
+	// so exactly one concurrent caller wins.
 	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
 	// Delete deletes an invitation
 	Delete(ctx context.Context, id uuid.UUID) error
@@ -393,7 +399,9 @@ type TenantInvitationRepository interface {
 	GetByToken(ctx context.Context, token string) (*domain.TenantInvitation, error)
 	// GetByTenantID returns all invitations for a tenant
 	GetByTenantID(ctx context.Context, tenantID uuid.UUID) ([]*domain.TenantInvitation, error)
-	// MarkUsed marks an invitation as used
+	// MarkUsed atomically claims an unused, unexpired invitation. It returns
+	// ErrInvitationUnavailable when the invitation was already used or has expired,
+	// so exactly one concurrent caller wins.
 	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
 	// Delete deletes an invitation scoped to its tenant
 	Delete(ctx context.Context, tenantID, id uuid.UUID) error

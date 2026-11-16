@@ -1,0 +1,94 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+type invitationFixture struct {
+	svc         *PermissionService
+	access      *mock.MockTriggerAccessRepository
+	invitations *mock.MockTriggerInvitationRepository
+	invitation  *domain.TriggerInvitation
+}
+
+func newInvitationFixture(t *testing.T) *invitationFixture {
+	t.Helper()
+	ctx := context.Background()
+	triggers := mock.NewMockTriggerRepository()
+	access := mock.NewMockTriggerAccessRepository()
+	invitations := mock.NewMockTriggerInvitationRepository()
+
+	owner := uuid.New()
+	tr := factory.ValidTrigger(owner)
+	require.NoError(t, triggers.Create(ctx, tr))
+	inv := factory.NewTriggerInvitationBuilder().WithTriggerID(tr.ID).WithCreatedBy(owner).WithReadPermission().Build()
+	require.NoError(t, invitations.Create(ctx, inv))
+
+	return &invitationFixture{
+		svc:         NewPermissionService(triggers, access, invitations),
+		access:      access,
+		invitations: invitations,
+		invitation:  inv,
+	}
+}
+
+func TestPermissionService_AcceptInvitation_MarkUsedFailureFailsAcceptance(t *testing.T) {
+	f := newInvitationFixture(t)
+	f.invitations.MarkUsedErr = errors.New("db down")
+	acceptor := uuid.New()
+
+	got, err := f.svc.AcceptInvitation(context.Background(), f.invitation.Token, acceptor)
+	require.Error(t, err)
+	assert.Nil(t, got)
+
+	grant, _ := f.access.GetAccess(context.Background(), f.invitation.TriggerID, domain.SubjectTypeAccount, acceptor)
+	assert.Nil(t, grant, "no access may be granted when the invitation could not be claimed")
+}
+
+func TestPermissionService_AcceptInvitation_SecondAcceptFails(t *testing.T) {
+	f := newInvitationFixture(t)
+	ctx := context.Background()
+
+	_, err := f.svc.AcceptInvitation(ctx, f.invitation.Token, uuid.New())
+	require.NoError(t, err)
+
+	second := uuid.New()
+	_, err = f.svc.AcceptInvitation(ctx, f.invitation.Token, second)
+	assert.ErrorIs(t, err, ErrInvitationAlreadyUsed)
+}
+
+// Both callers pass the stale IsUsed pre-check; the claim in MarkUsed decides.
+func TestPermissionService_AcceptInvitation_ConcurrentAcceptsOneWinner(t *testing.T) {
+	f := newInvitationFixture(t)
+	const n = 20
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	wins := 0
+	start := make(chan struct{})
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if _, err := f.svc.AcceptInvitation(context.Background(), f.invitation.Token, uuid.New()); err == nil {
+				mu.Lock()
+				wins++
+				mu.Unlock()
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	assert.Equal(t, 1, wins)
+}

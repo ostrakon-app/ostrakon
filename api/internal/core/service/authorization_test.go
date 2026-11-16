@@ -182,3 +182,21 @@ func TestAuthorizationService_CanAccessTrigger_SystemTrigger(t *testing.T) {
 	assert.True(t, f.can(t, s, tr, domain.ActionHit))
 	assert.False(t, f.can(t, s, tr, domain.ActionManage), "nobody manages the system trigger through authz")
 }
+
+// The API key scope applies before the ownership short-circuit: a key without a
+// matching scope never reaches a trigger, even one its account owns.
+func TestAuthorizationService_CanAccessTrigger_APIKeyScope(t *testing.T) {
+	f := newAuthzFixture()
+	owner := uuid.New()
+	tr := f.seed(t, factory.ValidTrigger(owner))
+	other := f.seed(t, factory.ValidTrigger(owner))
+
+	key := &AuthSubject{Type: "api_key", AccountID: owner, Scopes: []string{"trigger:read:" + tr.ID.String()}}
+
+	assert.True(t, f.can(t, key, tr, domain.ActionRead))
+	assert.False(t, f.can(t, key, tr, domain.ActionManage), "read scope must not grant manage on its own trigger")
+	assert.False(t, f.can(t, key, other, domain.ActionRead), "scope is bound to one trigger")
+
+	wildcard := &AuthSubject{Type: "api_key", AccountID: owner, Scopes: []string{"trigger:manage:*"}}
+	assert.True(t, f.can(t, wildcard, other, domain.ActionManage))
+}

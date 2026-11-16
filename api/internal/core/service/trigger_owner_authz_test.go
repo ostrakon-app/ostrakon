@@ -1,0 +1,146 @@
+package service
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hoka/becounted/internal/testing/mock"
+)
+
+type triggerAuthzFixture struct {
+	triggers *mock.MockTriggerRepository
+	access   *mock.MockTriggerAccessRepository
+	members  *mock.MockTenantMemberRepository
+	svc      *TriggerService
+}
+
+func newTriggerAuthzFixture() *triggerAuthzFixture {
+	f := &triggerAuthzFixture{
+		triggers: mock.NewMockTriggerRepository(),
+		access:   mock.NewMockTriggerAccessRepository(),
+		members:  mock.NewMockTenantMemberRepository(),
+	}
+	authz := NewAuthorizationService(f.triggers, f.access).WithTenantMemberRepo(f.members)
+	f.svc = NewTriggerService(f.triggers, mock.NewMockAccountRepository()).WithAuthorizationService(authz)
+	return f
+}
+
+func (f *triggerAuthzFixture) rename(ctx context.Context, caller, triggerID uuid.UUID, name string) (*domain.Trigger, error) {
+	return f.svc.Update(ctx, caller, triggerID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+}
+
+// The name uniqueness check must run against the trigger's owner
+// (uq_triggers_owner_name), not against the caller's personal triggers.
+func TestTriggerService_Update_NameUniquenessUsesOwner(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("org member renaming to a name taken in the org conflicts", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		tenantID, member := uuid.New(), uuid.New()
+		require.NoError(t, f.members.Create(ctx, factory.ValidTenantMember(tenantID, member, domain.TenantRoleAdmin)))
+		taken := factory.NewTriggerBuilder().AsTenantOwned(tenantID, member).WithName("taken").Build()
+		target := factory.NewTriggerBuilder().AsTenantOwned(tenantID, member).WithName("target").Build()
+		require.NoError(t, f.triggers.Create(ctx, taken))
+		require.NoError(t, f.triggers.Create(ctx, target))
+
+		got, err := f.rename(ctx, member, target.ID, "taken")
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, ErrTriggerNameExists)
+	})
+
+	t.Run("org member renaming to a name only used in their personal triggers succeeds", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		tenantID, member := uuid.New(), uuid.New()
+		require.NoError(t, f.members.Create(ctx, factory.ValidTenantMember(tenantID, member, domain.TenantRoleAdmin)))
+		personal := factory.ValidTrigger(member)
+		personal.Name = "mine"
+		target := factory.NewTriggerBuilder().AsTenantOwned(tenantID, member).WithName("target").Build()
+		require.NoError(t, f.triggers.Create(ctx, personal))
+		require.NoError(t, f.triggers.Create(ctx, target))
+
+		got, err := f.rename(ctx, member, target.ID, "mine")
+		require.NoError(t, err)
+		assert.Equal(t, "mine", got.Name)
+	})
+
+	t.Run("manage grantee renaming checks the owner's names", func(t *testing.T) {
+		f := newTriggerAuthzFixture()
+		owner, grantee := uuid.New(), uuid.New()
+		taken := factory.ValidTrigger(owner)
+		taken.Name = "taken"
+		target := factory.ValidTrigger(owner)
+		target.Name = "target"
+		own := factory.ValidTrigger(grantee)
+		own.Name = "grantee-own"
+		require.NoError(t, f.triggers.Create(ctx, taken))
+		require.NoError(t, f.triggers.Create(ctx, target))
+		require.NoError(t, f.triggers.Create(ctx, own))
+		require.NoError(t, f.access.Grant(ctx, factory.ValidTriggerAccess(target.ID, grantee, owner, []string{domain.PermissionManage})))
+
+		_, err := f.rename(ctx, grantee, target.ID, "taken")
+		assert.ErrorIs(t, err, ErrTriggerNameExists, "name taken in the owner's namespace")
+
+		got, err := f.rename(ctx, grantee, target.ID, "grantee-own")
+		require.NoError(t, err, "name only used by the grantee's own triggers is free for the owner")
+		assert.Equal(t, "grantee-own", got.Name)
+	})
+}
+
+// An API key scoped to one trigger must be refused on any other trigger by the
+// service itself, even when it owns that trigger (the middleware is not in play).
+func TestTriggerService_Update_APIKeyScopeEnforcedInService(t *testing.T) {
+	f := newTriggerAuthzFixture()
+	owner := uuid.New()
+	own := factory.ValidTrigger(owner)
+	own.Name = "scoped"
+	other := factory.ValidTrigger(owner)
+	other.Name = "other"
+	require.NoError(t, f.triggers.Create(context.Background(), own))
+	require.NoError(t, f.triggers.Create(context.Background(), other))
+
+	auth := &domain.AuthContext{
+		AccountID: owner,
+		AuthType:  domain.AuthTypeAPIKey,
+		Scopes:    []string{"trigger:read:" + own.ID.String()},
+	}
+	ctx := WithAuthSubject(context.Background(), auth)
+
+	t.Run("read-only scope cannot PATCH its own trigger", func(t *testing.T) {
+		_, err := f.rename(ctx, owner, own.ID, "renamed")
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("scope on another trigger does not reach this one", func(t *testing.T) {
+		_, err := f.rename(ctx, owner, other.ID, "renamed")
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("read of the scoped trigger still works", func(t *testing.T) {
+		got, err := f.svc.GetByIDForAccount(ctx, own.ID, owner)
+		require.NoError(t, err)
+		assert.Equal(t, own.ID, got.ID)
+	})
+
+	t.Run("manage scope on the trigger allows the update", func(t *testing.T) {
+		manage := &domain.AuthContext{
+			AccountID: owner,
+			AuthType:  domain.AuthTypeAPIKey,
+			Scopes:    []string{"trigger:manage:" + own.ID.String()},
+		}
+		got, err := f.rename(WithAuthSubject(context.Background(), manage), owner, own.ID, "renamed")
+		require.NoError(t, err)
+		assert.Equal(t, "renamed", got.Name)
+	})
+
+	t.Run("JWT context is unaffected", func(t *testing.T) {
+		jwt := &domain.AuthContext{AccountID: owner, AuthType: domain.AuthTypeJWT}
+		_, err := f.rename(WithAuthSubject(context.Background(), jwt), owner, other.ID, "renamed-jwt")
+		require.NoError(t, err)
+	})
+}

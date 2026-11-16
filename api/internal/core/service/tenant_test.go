@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
 )
@@ -434,5 +436,40 @@ func TestTenantServiceAcceptInvitationRoleRecheck(t *testing.T) {
 		member, err := f.svc.AcceptInvitation(ctx, invitee.ID, invitation.Token)
 		require.NoError(t, err)
 		assert.Equal(t, domain.TenantRoleMember, member.Role)
+	})
+}
+
+// MarkUsed failing must fail the acceptance: no membership, and a used invitation
+// cannot be accepted a second time.
+func TestTenantServiceAcceptInvitationClaim(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("claim failure creates no membership", func(t *testing.T) {
+		f := newTenantFixture(t, domain.TenantRoleAdmin)
+		invitation := factory.ValidTenantInvitation(f.tenant.ID, f.owner.ID)
+		require.NoError(t, f.invitationRepo.Create(ctx, invitation))
+		f.invitationRepo.MarkUsedErr = errors.New("db down")
+
+		invitee := factory.ValidAccount()
+		_, err := f.svc.AcceptInvitation(ctx, invitee.ID, invitation.Token)
+		require.Error(t, err)
+
+		stored, repoErr := f.memberRepo.GetMembership(ctx, f.tenant.ID, invitee.ID)
+		require.NoError(t, repoErr)
+		assert.Nil(t, stored)
+	})
+
+	t.Run("lost claim race is reported as already used", func(t *testing.T) {
+		f := newTenantFixture(t, domain.TenantRoleAdmin)
+		invitation := factory.ValidTenantInvitation(f.tenant.ID, f.owner.ID)
+		require.NoError(t, f.invitationRepo.Create(ctx, invitation))
+
+		_, err := f.svc.AcceptInvitation(ctx, factory.ValidAccount().ID, invitation.Token)
+		require.NoError(t, err)
+
+		// Simulate a concurrent accept that passed the IsUsed pre-check before the first claim.
+		loser := factory.ValidAccount()
+		err = f.invitationRepo.MarkUsed(ctx, invitation.ID, loser.ID)
+		assert.ErrorIs(t, err, port.ErrInvitationUnavailable)
 	})
 }

@@ -384,7 +384,7 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 		})
 	}
 
-	trigger, err := h.triggerService.GetByIDForAccount(c.Context(), id, auth.AccountID)
+	trigger, err := h.triggerService.GetByIDForAccount(service.WithAuthSubject(c.Context(), auth), id, auth.AccountID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) || errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -499,7 +499,7 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	trigger, err := h.triggerService.Update(c.Context(), auth.AccountID, id, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.Visibility, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
+	trigger, err := h.triggerService.Update(service.WithAuthSubject(c.Context(), auth), auth.AccountID, id, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.Visibility, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) || errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -610,7 +610,7 @@ func (h *TriggerHandler) Delete(c *fiber.Ctx) error {
 		})
 	}
 
-	err = h.triggerService.Delete(c.Context(), auth.AccountID, id)
+	err = h.triggerService.Delete(service.WithAuthSubject(c.Context(), auth), auth.AccountID, id)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) || errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{

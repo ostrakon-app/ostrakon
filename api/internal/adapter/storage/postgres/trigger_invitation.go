@@ -12,6 +12,7 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 )
 
 // TriggerInvitationRepository implements port.TriggerInvitationRepository
@@ -121,12 +122,13 @@ func (r *TriggerInvitationRepository) GetByTrigger(ctx context.Context, triggerI
 	return invitations, nil
 }
 
-// MarkUsed marks an invitation as used
+// MarkUsed atomically claims an invitation: the single UPDATE only matches an unused,
+// unexpired row, so of N concurrent callers exactly one succeeds.
 func (r *TriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error {
 	query := `
 		UPDATE trigger_invitations
 		SET used_by = $2, used_at = $3
-		WHERE id = $1 AND used_by IS NULL
+		WHERE id = $1 AND used_by IS NULL AND expires_at > $3
 	`
 
 	result, err := r.db.Pool.Exec(ctx, query, id, usedBy, time.Now())
@@ -135,7 +137,7 @@ func (r *TriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID
 	}
 
 	if result.RowsAffected() == 0 {
-		return nil
+		return port.ErrInvitationUnavailable
 	}
 
 	return nil
