@@ -315,6 +315,26 @@ type TenantRepository interface {
 	Update(ctx context.Context, tenant *domain.Tenant) error
 	// Delete deletes a tenant
 	Delete(ctx context.Context, id uuid.UUID) error
+	// DeleteWithTriggers deletes the tenant and everything it owns in a single
+	// transaction. With transferTriggers the tenant's triggers move to the
+	// tenant owner's personal account; without it they are deleted along with
+	// their events, panes, access grants and invitations. Groups owned by the
+	// tenant are deleted in both modes. Any failure rolls the whole deletion
+	// back. An unknown tenant is a no-op returning an empty result. The result
+	// lists the members and transferred triggers as they were at commit, for
+	// the stream notifications the caller emits afterwards.
+	DeleteWithTriggers(ctx context.Context, id uuid.UUID, transferTriggers bool) (*TenantDeletion, error)
+}
+
+// TenantDeletion reports what a committed tenant deletion changed.
+type TenantDeletion struct {
+	// OwnerID is the tenant owner, the new owner of transferred triggers.
+	OwnerID uuid.UUID
+	// MemberIDs are the accounts that were members when the tenant was deleted.
+	MemberIDs []uuid.UUID
+	// TransferredTriggerIDs are the triggers moved to OwnerID; empty when the
+	// triggers were deleted instead.
+	TransferredTriggerIDs []uuid.UUID
 }
 
 // TenantMemberRepository defines the interface for tenant member persistence

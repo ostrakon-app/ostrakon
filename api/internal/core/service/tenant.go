@@ -268,7 +268,9 @@ func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantI
 	return tenant, nil
 }
 
-// Delete deletes a tenant (owner only)
+// Delete deletes a tenant (owner only). The triggers are transferred to the
+// owner or deleted, and the tenant removed, in one repository transaction; the
+// stream notifications go out only once it has committed.
 func (s *TenantService) Delete(ctx context.Context, accountID uuid.UUID, tenantID uuid.UUID, transferTriggers bool) error {
 	tenant, member, err := s.GetByIDForAccount(ctx, tenantID, accountID)
 	if err != nil {
@@ -280,52 +282,26 @@ func (s *TenantService) Delete(ctx context.Context, accountID uuid.UUID, tenantI
 		return ErrTenantForbidden
 	}
 
-	// Transfer triggers to owner account if requested
-	if transferTriggers && s.triggerRepo != nil {
-		// This would require a method to transfer all tenant triggers
-		// For now, we'll handle this in a separate method
-		if err := s.transferAllTriggersToOwner(ctx, tenantID, tenant.OwnerID); err != nil {
-			return fmt.Errorf("failed to transfer triggers: %w", err)
-		}
-	}
-
-	// Delete tenant (cascade will handle members, invitations)
-	if err := s.tenantRepo.Delete(ctx, tenantID); err != nil {
+	deletion, err := s.tenantRepo.DeleteWithTriggers(ctx, tenantID, transferTriggers)
+	if err != nil {
 		return fmt.Errorf("failed to delete tenant: %w", err)
 	}
 
-	return nil
-}
-
-// transferAllTriggersToOwner transfers all tenant triggers to the owner's account
-func (s *TenantService) transferAllTriggersToOwner(ctx context.Context, tenantID uuid.UUID, ownerAccountID uuid.UUID) error {
-	triggers, err := s.triggerRepo.GetByOwner(ctx, string(domain.OwnerTypeTenant), tenantID)
-	if err != nil {
-		return fmt.Errorf("failed to list tenant triggers: %w", err)
+	// Committed: everything below is best-effort and cannot fail the call.
+	if s.streams == nil {
+		return nil
 	}
 
-	// Streams are told once, after the loop, about every update that committed,
-	// including those before a failure part-way through.
-	transferred := make([]*domain.Trigger, 0, len(triggers))
-	defer func() {
-		for _, trigger := range transferred {
-			s.revokeTriggerStreams(trigger)
-		}
-	}()
+	// A transferred trigger leaves the streams that lose access to it.
+	for _, triggerID := range deletion.TransferredTriggerIDs {
+		s.streams.RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, tenant.OwnerID)
+	}
 
-	for _, trigger := range triggers {
-		trigger.OwnerType = domain.OwnerTypeAccount
-		trigger.OwnerID = ownerAccountID
-		trigger.AccountID = ownerAccountID // Update legacy field
-		trigger.Visibility = domain.VisibilityPrivate
-		trigger.GroupID = nil // Clear group assignment on transfer
-		trigger.UpdatedAt = time.Now()
-
-		if err := s.triggerRepo.Update(ctx, trigger); err != nil {
-			return fmt.Errorf("failed to transfer trigger %s: %w", trigger.ID, err)
-		}
-
-		transferred = append(transferred, trigger)
+	// Every member's streams resolved their subscriptions at connect and would
+	// keep receiving the tenant's events, whether its triggers were transferred
+	// or deleted. The members come from the transaction, not from before it.
+	for _, memberID := range deletion.MemberIDs {
+		s.streams.CloseTenantStreams(memberID, tenantID)
 	}
 
 	return nil

@@ -17,14 +17,20 @@ type MockTenantRepository struct {
 	bySlug  map[string]*domain.Tenant
 
 	// Error injection
-	CreateErr         error
-	GetByIDErr        error
-	GetBySlugErr      error
-	GetByOwnerIDErr   error
-	GetByAccountIDErr error
-	CountByOwnerIDErr error
-	UpdateErr         error
-	DeleteErr         error
+	CreateErr             error
+	GetByIDErr            error
+	GetBySlugErr          error
+	GetByOwnerIDErr       error
+	GetByAccountIDErr     error
+	CountByOwnerIDErr     error
+	UpdateErr             error
+	DeleteErr             error
+	DeleteWithTriggersErr error
+
+	// Deletion is what DeleteWithTriggers reports; DeleteWithTriggersCalls records
+	// its invocations.
+	Deletion                *port.TenantDeletion
+	DeleteWithTriggersCalls []DeleteWithTriggersCall
 }
 
 func NewMockTenantRepository() *MockTenantRepository {
@@ -133,6 +139,33 @@ func (m *MockTenantRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// DeleteWithTriggers records the call, fails with DeleteWithTriggersErr leaving
+// the tenant in place (a rolled-back transaction), or removes the tenant and
+// reports the configured Deletion. The mock holds no triggers: what is moved or
+// deleted is checked by the postgres integration tests.
+func (m *MockTenantRepository) DeleteWithTriggers(ctx context.Context, id uuid.UUID, transferTriggers bool) (*port.TenantDeletion, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.DeleteWithTriggersCalls = append(m.DeleteWithTriggersCalls, DeleteWithTriggersCall{TenantID: id, TransferTriggers: transferTriggers})
+	if m.DeleteWithTriggersErr != nil {
+		return nil, m.DeleteWithTriggersErr
+	}
+	if tenant, ok := m.tenants[id]; ok {
+		delete(m.bySlug, tenant.Slug)
+		delete(m.tenants, id)
+	}
+	if m.Deletion == nil {
+		return &port.TenantDeletion{}, nil
+	}
+	return m.Deletion, nil
+}
+
+// DeleteWithTriggersCall is one recorded DeleteWithTriggers invocation.
+type DeleteWithTriggersCall struct {
+	TenantID         uuid.UUID
+	TransferTriggers bool
+}
+
 func (m *MockTenantRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -146,6 +179,9 @@ func (m *MockTenantRepository) Reset() {
 	m.CountByOwnerIDErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil
+	m.DeleteWithTriggersErr = nil
+	m.Deletion = nil
+	m.DeleteWithTriggersCalls = nil
 }
 
 // MockTenantMemberRepository implements port.TenantMemberRepository for testing

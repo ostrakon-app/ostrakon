@@ -177,6 +177,29 @@ func (r *AccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 // chunking keeps each statement bounded.
 const deleteAccountEventChunk = 10000
 
+// deleteEventsInChunks removes the events of the given triggers in bounded
+// statements inside tx. Shared by account and tenant deletion.
+func deleteEventsInChunks(ctx context.Context, tx pgx.Tx, triggerIDs []uuid.UUID) error {
+	for len(triggerIDs) > 0 {
+		tag, err := tx.Exec(ctx, `
+			DELETE FROM events e
+			USING (
+				SELECT trigger_id, time FROM events
+				WHERE trigger_id = ANY($1)
+				LIMIT $2
+			) doomed
+			WHERE e.trigger_id = doomed.trigger_id AND e.time = doomed.time`,
+			triggerIDs, deleteAccountEventChunk)
+		if err != nil {
+			return fmt.Errorf("failed to delete events: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			break
+		}
+	}
+	return nil
+}
+
 // DeleteAccount erases the account and everything it owns in one transaction.
 //
 // Most rows reference accounts with ON DELETE CASCADE (triggers, API keys,
@@ -267,22 +290,8 @@ func (r *AccountRepository) DeleteAccount(ctx context.Context, id uuid.UUID) err
 
 	// Delete the events in bounded chunks before the triggers go. The final
 	// trigger DELETE still cascades whatever is left (normally nothing).
-	for len(triggerIDs) > 0 {
-		tag, err := tx.Exec(ctx, `
-			DELETE FROM events e
-			USING (
-				SELECT trigger_id, time FROM events
-				WHERE trigger_id = ANY($1)
-				LIMIT $2
-			) doomed
-			WHERE e.trigger_id = doomed.trigger_id AND e.time = doomed.time`,
-			triggerIDs, deleteAccountEventChunk)
-		if err != nil {
-			return fmt.Errorf("failed to delete events: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			break
-		}
+	if err := deleteEventsInChunks(ctx, tx, triggerIDs); err != nil {
+		return err
 	}
 
 	// Rows owned by the account's tenants: no foreign key on owner_id, so the

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 )
 
 type TenantRepository struct {
@@ -201,4 +202,113 @@ func (r *TenantRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	return nil
+}
+
+// DeleteWithTriggers deletes the tenant and everything it owns in one
+// transaction, so a failure part-way leaves the tenant and its triggers
+// untouched.
+//
+// triggers.owner_id and groups.owner_id are polymorphic and carry no foreign
+// key to tenants, so the tenant DELETE cascades only to members and
+// invitations; triggers and groups are handled explicitly. The tenant row is
+// locked first: tenant_members inserts take a FOR KEY SHARE lock on it, so a
+// concurrent join either commits before the member list is read here or waits
+// and then fails, and no member is missed by the stream notifications.
+func (r *TenantRepository) DeleteWithTriggers(ctx context.Context, id uuid.UUID, transferTriggers bool) (*port.TenantDeletion, error) {
+	tx, err := r.db.Pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin tenant deletion: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	result := &port.TenantDeletion{}
+	err = tx.QueryRow(ctx, `SELECT owner_id FROM tenants WHERE id = $1 FOR UPDATE`, id).Scan(&result.OwnerID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return &port.TenantDeletion{}, nil
+		}
+		return nil, fmt.Errorf("failed to lock tenant: %w", err)
+	}
+
+	if result.MemberIDs, err = queryUUIDs(ctx, tx, `SELECT account_id FROM tenant_members WHERE tenant_id = $1`, id); err != nil {
+		return nil, fmt.Errorf("failed to list tenant members: %w", err)
+	}
+
+	if transferTriggers {
+		// Same effect as the per-trigger transfer: personal account, private,
+		// out of any group.
+		result.TransferredTriggerIDs, err = queryUUIDs(ctx, tx, `
+			UPDATE triggers
+			SET owner_type = 'account', owner_id = $2, account_id = $2,
+			    visibility = 'private', group_id = NULL
+			WHERE owner_type = 'tenant' AND owner_id = $1
+			RETURNING id`, id, result.OwnerID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to transfer tenant triggers: %w", err)
+		}
+	} else {
+		triggerIDs, err := queryUUIDs(ctx, tx, `
+			SELECT id FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, id)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list tenant triggers: %w", err)
+		}
+
+		// Same strategy as account deletion: events in bounded chunks first,
+		// the trigger DELETE then cascades quotas, access grants, invitations.
+		if err := deleteEventsInChunks(ctx, tx, triggerIDs); err != nil {
+			return nil, err
+		}
+		// panes.scope_id is polymorphic too: no cascade from the trigger.
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM panes WHERE scope_type = 'trigger' AND scope_id = ANY($1)`, triggerIDs); err != nil {
+			return nil, fmt.Errorf("failed to delete trigger panes: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, id); err != nil {
+			return nil, fmt.Errorf("failed to delete tenant triggers: %w", err)
+		}
+	}
+
+	// Groups: panes scoped to them have no cascade either. Triggers still in a
+	// deleted group are already gone or reset above (group_id SET NULL anyway).
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM panes
+		WHERE scope_type = 'group'
+		  AND scope_id IN (SELECT id FROM groups WHERE owner_type = 'tenant' AND owner_id = $1)`, id); err != nil {
+		return nil, fmt.Errorf("failed to delete tenant group panes: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM groups WHERE owner_type = 'tenant' AND owner_id = $1`, id); err != nil {
+		return nil, fmt.Errorf("failed to delete tenant groups: %w", err)
+	}
+
+	// Cascades to members and invitations.
+	if _, err := tx.Exec(ctx, `DELETE FROM tenants WHERE id = $1`, id); err != nil {
+		return nil, fmt.Errorf("failed to delete tenant: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit tenant deletion: %w", err)
+	}
+
+	return result, nil
+}
+
+// queryUUIDs runs a query returning one UUID column and collects it.
+func queryUUIDs(ctx context.Context, tx pgx.Tx, query string, args ...any) ([]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }

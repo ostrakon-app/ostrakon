@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/mock"
 )
@@ -261,55 +263,134 @@ func TestTenantServiceTransferRevokesTriggerStreams(t *testing.T) {
 	})
 }
 
-// TestTenantServiceDeleteTransferRevokesTriggerStreams covers the organization
-// deletion path: every transferred trigger is revoked toward the owner.
-func TestTenantServiceDeleteTransferRevokesTriggerStreams(t *testing.T) {
+// TestTenantServiceDeleteStreams covers BEC-178: the deletion is one repository
+// call, and the stream notifications follow the commit only. Every member gets
+// close-tenant whatever transfer_triggers says, transferred triggers are
+// revoked toward the owner, and a failed deletion tells nobody.
+func TestTenantServiceDeleteStreams(t *testing.T) {
+	ctx := context.Background()
+
+	setup := func(t *testing.T) (*TenantService, *domain.Account, *domain.Tenant, *mock.MockTenantRepository, *mock.MockStreamRegistry) {
+		t.Helper()
+		accountRepo := mock.NewMockAccountRepository()
+		tenantRepo := mock.NewMockTenantRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+
+		owner := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(ctx, owner))
+		tenant := factory.ValidTenant(owner.ID)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, factory.OwnerMember(tenant.ID, owner.ID)))
+
+		streams := mock.NewMockStreamRegistry()
+		svc := NewTenantService(tenantRepo, memberRepo, mock.NewMockTenantInvitationRepository(), accountRepo).
+			WithStreamRegistry(streams)
+		return svc, owner, tenant, tenantRepo, streams
+	}
+
+	for _, transfer := range []bool{true, false} {
+		name := "delete triggers"
+		if transfer {
+			name = "transfer triggers"
+		}
+		t.Run(name+": closes every member and revokes transferred triggers", func(t *testing.T) {
+			svc, owner, tenant, tenantRepo, streams := setup(t)
+			member := uuid.New()
+			first, second := uuid.New(), uuid.New()
+			deletion := &port.TenantDeletion{OwnerID: owner.ID, MemberIDs: []uuid.UUID{owner.ID, member}}
+			if transfer {
+				deletion.TransferredTriggerIDs = []uuid.UUID{first, second}
+			}
+			tenantRepo.Deletion = deletion
+
+			require.NoError(t, svc.Delete(ctx, owner.ID, tenant.ID, transfer))
+
+			assert.Equal(t, []mock.DeleteWithTriggersCall{{TenantID: tenant.ID, TransferTriggers: transfer}}, tenantRepo.DeleteWithTriggersCalls)
+			assert.ElementsMatch(t, []mock.TenantStreamClose{
+				{AccountID: owner.ID, TenantID: tenant.ID},
+				{AccountID: member, TenantID: tenant.ID},
+			}, streams.ClosedTenants())
+
+			revocations := streams.Revocations()
+			if !transfer {
+				assert.Empty(t, revocations)
+				return
+			}
+			require.Len(t, revocations, 2)
+			for _, r := range revocations {
+				assert.Equal(t, domain.OwnerTypeAccount, r.OwnerType)
+				assert.Equal(t, owner.ID, r.OwnerID)
+			}
+			assert.ElementsMatch(t, []uuid.UUID{first, second},
+				[]uuid.UUID{revocations[0].TriggerID, revocations[1].TriggerID})
+		})
+	}
+
+	t.Run("failed deletion emits nothing and keeps the tenant", func(t *testing.T) {
+		svc, owner, tenant, tenantRepo, streams := setup(t)
+		tenantRepo.Deletion = &port.TenantDeletion{OwnerID: owner.ID, MemberIDs: []uuid.UUID{owner.ID}, TransferredTriggerIDs: []uuid.UUID{uuid.New()}}
+		tenantRepo.DeleteWithTriggersErr = errors.New("boom")
+
+		err := svc.Delete(ctx, owner.ID, tenant.ID, true)
+
+		require.Error(t, err)
+		assert.Empty(t, streams.ClosedTenants())
+		assert.Empty(t, streams.Revocations())
+		got, getErr := tenantRepo.GetByID(ctx, tenant.ID)
+		require.NoError(t, getErr)
+		assert.NotNil(t, got)
+	})
+
+	t.Run("non-owner is refused before anything runs", func(t *testing.T) {
+		svc, _, tenant, tenantRepo, streams := setup(t)
+		outsider := uuid.New()
+
+		require.Error(t, svc.Delete(ctx, outsider, tenant.ID, false))
+		assert.Empty(t, tenantRepo.DeleteWithTriggersCalls)
+		assert.Empty(t, streams.ClosedTenants())
+	})
+}
+
+// TestTenantServiceDeleteEmitsAfterCommit pins the ordering: no notification is
+// sent while the repository transaction is still open.
+func TestTenantServiceDeleteEmitsAfterCommit(t *testing.T) {
 	ctx := context.Background()
 	accountRepo := mock.NewMockAccountRepository()
-	tenantRepo := mock.NewMockTenantRepository()
 	memberRepo := mock.NewMockTenantMemberRepository()
-	triggerRepo := mock.NewMockTriggerRepository()
-
 	owner := factory.ValidAccount()
 	require.NoError(t, accountRepo.Create(ctx, owner))
-	tenant := factory.ValidTenant(owner.ID)
-	require.NoError(t, tenantRepo.Create(ctx, tenant))
-	require.NoError(t, memberRepo.Create(ctx, factory.OwnerMember(tenant.ID, owner.ID)))
 
-	first := factory.TenantTrigger(tenant.ID, owner.ID)
-	second := factory.TenantTrigger(tenant.ID, owner.ID)
-	require.NoError(t, triggerRepo.Create(ctx, first))
-	require.NoError(t, triggerRepo.Create(ctx, second))
+	mockRepo := mock.NewMockTenantRepository()
+	tenant := factory.ValidTenant(owner.ID)
+	require.NoError(t, mockRepo.Create(ctx, tenant))
+	require.NoError(t, memberRepo.Create(ctx, factory.OwnerMember(tenant.ID, owner.ID)))
+	mockRepo.Deletion = &port.TenantDeletion{
+		OwnerID:               owner.ID,
+		MemberIDs:             []uuid.UUID{owner.ID},
+		TransferredTriggerIDs: []uuid.UUID{uuid.New()},
+	}
 
 	streams := mock.NewMockStreamRegistry()
-	deleting := &orderedTenantRepo{MockTenantRepository: tenantRepo, streams: streams}
-	svc := NewTenantService(deleting, memberRepo, mock.NewMockTenantInvitationRepository(), accountRepo).
-		WithTriggerRepo(triggerRepo).WithStreamRegistry(streams)
+	repo := &orderedTenantRepo{MockTenantRepository: mockRepo, streams: streams}
+	svc := NewTenantService(repo, memberRepo, mock.NewMockTenantInvitationRepository(), accountRepo).
+		WithStreamRegistry(streams)
 
 	require.NoError(t, svc.Delete(ctx, owner.ID, tenant.ID, true))
 
-	assert.Equal(t, 2, deleting.revokedAtDelete,
-		"every revocation must be emitted once the triggers are transferred, before the tenant row is deleted")
-
-	revocations := streams.Revocations()
-	require.Len(t, revocations, 2)
-	for _, r := range revocations {
-		assert.Equal(t, domain.OwnerTypeAccount, r.OwnerType)
-		assert.Equal(t, owner.ID, r.OwnerID)
-	}
-	assert.ElementsMatch(t, []uuid.UUID{first.ID, second.ID},
-		[]uuid.UUID{revocations[0].TriggerID, revocations[1].TriggerID})
+	assert.Equal(t, 0, repo.emittedAtDelete, "nothing may be emitted before the deletion commits")
+	assert.Len(t, streams.Revocations(), 1)
+	assert.Len(t, streams.ClosedTenants(), 1)
 }
 
-// orderedTenantRepo records how many revocations were emitted when the tenant
-// was deleted.
+// orderedTenantRepo records how many notifications were emitted when the
+// deletion ran.
 type orderedTenantRepo struct {
 	*mock.MockTenantRepository
 	streams         *mock.MockStreamRegistry
-	revokedAtDelete int
+	emittedAtDelete int
 }
 
-func (r *orderedTenantRepo) Delete(ctx context.Context, id uuid.UUID) error {
-	r.revokedAtDelete = len(r.streams.Revocations())
-	return r.MockTenantRepository.Delete(ctx, id)
+func (r *orderedTenantRepo) DeleteWithTriggers(ctx context.Context, id uuid.UUID, transfer bool) (*port.TenantDeletion, error) {
+	r.emittedAtDelete = len(r.streams.Revocations()) + len(r.streams.ClosedTenants())
+	return r.MockTenantRepository.DeleteWithTriggers(ctx, id, transfer)
 }
