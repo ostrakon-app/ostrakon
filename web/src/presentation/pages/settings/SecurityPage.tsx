@@ -108,6 +108,22 @@ const SectionHeader: React.FC<{ subtitle: string; description: string }> = ({ su
   </div>
 );
 
+const InlineError: React.FC<{ message: string; onRetry: () => void; isRetrying?: boolean }> = ({
+  message,
+  onRetry,
+  isRetrying,
+}) => {
+  const { t } = useTranslation('common');
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2.5">
+      <span className="text-sm text-error">{message}</span>
+      <Button variant="outline" size="sm" onClick={onRetry} isLoading={isRetrying}>
+        {t('errorState.retry')}
+      </Button>
+    </div>
+  );
+};
+
 const TableMessage: React.FC<{ children: React.ReactNode; tone?: 'default' | 'error' }> = ({
   children,
   tone = 'default',
@@ -120,7 +136,9 @@ const TableMessage: React.FC<{ children: React.ReactNode; tone?: 'default' | 'er
 const SessionsSection: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);
   const { format: formatDate } = useDateFormatter();
-  const { data: sessions = [], isLoading, isError } = useSessions();
+  const { data: sessions = [], isLoading, isError, isFetching, refetch } = useSessions();
+  // A failed refetch keeps the cached list: only a failure with nothing to show is a full error.
+  const hasSessions = sessions.length > 0;
   const { mutate: revokeSession, isPending: isRevoking } = useRevokeSession();
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
@@ -156,13 +174,14 @@ const SessionsSection: React.FC = () => {
             </div>
 
             {isLoading && <TableMessage>{t('settings:security.sessions.loading')}</TableMessage>}
-            {isError && <TableMessage tone="error">{t('settings:security.sessions.error')}</TableMessage>}
+            {isError && !hasSessions && (
+              <TableMessage tone="error">{t('settings:security.sessions.error')}</TableMessage>
+            )}
             {!isLoading && !isError && sessions.length === 0 && (
               <TableMessage>{t('settings:security.sessions.empty')}</TableMessage>
             )}
 
             {!isLoading &&
-              !isError &&
               sessions.map((session) => (
                 <div
                   key={session.id}
@@ -201,6 +220,14 @@ const SessionsSection: React.FC = () => {
               ))}
           </div>
         </div>
+
+        {isError && hasSessions && (
+          <InlineError
+            message={t('settings:security.sessions.refreshError')}
+            onRetry={() => refetch()}
+            isRetrying={isFetching}
+          />
+        )}
       </div>
 
       <ConfirmDialog
@@ -222,8 +249,20 @@ const SessionsSection: React.FC = () => {
 const LoginHistorySection: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);
   const { format: formatDate } = useDateFormatter();
-  const { data, isLoading, isError, hasNextPage, fetchNextPage, isFetchingNextPage } = useLoginHistory();
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetchNextPageError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetching,
+    refetch,
+  } = useLoginHistory();
   const events = data?.pages.flatMap((page) => page.events) ?? [];
+  // Pages already loaded stay visible when a later fetch fails.
+  const hasEvents = events.length > 0;
 
   return (
     <SettingsSection title={t('settings:security.loginHistory.title')}>
@@ -244,13 +283,14 @@ const LoginHistorySection: React.FC = () => {
             </div>
 
             {isLoading && <TableMessage>{t('settings:security.loginHistory.loading')}</TableMessage>}
-            {isError && <TableMessage tone="error">{t('settings:security.loginHistory.error')}</TableMessage>}
+            {isError && !hasEvents && (
+              <TableMessage tone="error">{t('settings:security.loginHistory.error')}</TableMessage>
+            )}
             {!isLoading && !isError && events.length === 0 && (
               <TableMessage>{t('settings:security.loginHistory.empty')}</TableMessage>
             )}
 
             {!isLoading &&
-              !isError &&
               events.map((event) => (
                 <div
                   key={event.id}
@@ -276,7 +316,15 @@ const LoginHistorySection: React.FC = () => {
           </div>
         </div>
 
-        {hasNextPage && (
+        {isError && hasEvents && (
+          <InlineError
+            message={t('settings:security.loginHistory.loadMoreError')}
+            onRetry={() => (isFetchNextPageError ? fetchNextPage() : refetch())}
+            isRetrying={isFetchingNextPage || isFetching}
+          />
+        )}
+
+        {hasNextPage && !isError && (
           <Button
             variant="outline"
             className="self-start"

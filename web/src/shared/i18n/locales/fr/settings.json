@@ -74,6 +74,7 @@
       "description": "Appareils actuellement connectés à votre compte.",
       "loading": "Chargement des sessions...",
       "error": "Impossible de charger vos sessions. Veuillez réessayer.",
+      "refreshError": "Impossible d'actualiser vos sessions. Dernière liste connue affichée.",
       "empty": "Aucune session active.",
       "current": "Cette session",
       "unknownDevice": "Appareil inconnu",
@@ -97,6 +98,7 @@
       "description": "Consultez où et quand votre compte a été utilisé.",
       "loading": "Chargement de l'historique...",
       "error": "Impossible de charger votre historique de connexion. Veuillez réessayer.",
+      "loadMoreError": "Impossible de charger plus d'historique de connexion.",
       "empty": "Aucun historique de connexion.",
       "loadMore": "Charger plus",
       "columns": {

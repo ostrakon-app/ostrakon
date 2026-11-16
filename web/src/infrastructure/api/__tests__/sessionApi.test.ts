@@ -43,6 +43,14 @@ describe('sessionApi', () => {
     expect(httpClient.delete).toHaveBeenCalledWith('/auth/sessions/s1');
   });
 
+  it('encodes the session id in the revoke path', async () => {
+    vi.mocked(httpClient.delete).mockResolvedValue(undefined);
+
+    await sessionApi.revoke('a/b?c');
+
+    expect(httpClient.delete).toHaveBeenCalledWith('/auth/sessions/a%2Fb%3Fc');
+  });
+
   it('fetches login history with an encoded cursor', async () => {
     vi.mocked(httpClient.get).mockResolvedValue({
       events: [{ id: 'e1', event_type: 'login', success: true, ip: 'i', device: 'd', created_at: 't' }],

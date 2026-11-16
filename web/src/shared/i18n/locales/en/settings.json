@@ -74,6 +74,7 @@
       "description": "Devices currently signed in to your account.",
       "loading": "Loading sessions...",
       "error": "Could not load your sessions. Please try again.",
+      "refreshError": "Could not refresh your sessions. Showing the last known list.",
       "empty": "No active sessions.",
       "current": "This session",
       "unknownDevice": "Unknown device",
@@ -97,6 +98,7 @@
       "description": "Review where and when your account was accessed.",
       "loading": "Loading login history...",
       "error": "Could not load your login history. Please try again.",
+      "loadMoreError": "Could not load more login history.",
       "empty": "No login history yet.",
       "loadMore": "Load more",
       "columns": {

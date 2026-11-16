@@ -54,7 +54,7 @@ export const sessionApi = {
   },
 
   revoke: async (id: string): Promise<void> => {
-    await httpClient.delete(`/auth/sessions/${id}`);
+    await httpClient.delete(`/auth/sessions/${encodeURIComponent(id)}`);
   },
 
   loginHistory: async (cursor?: string): Promise<LoginHistoryPage> => {
