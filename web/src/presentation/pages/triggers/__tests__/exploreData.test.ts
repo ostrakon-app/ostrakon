@@ -1,5 +1,12 @@
 import { TriggerEvent } from '@/domain/entities/Event';
-import { aggregateEvents, buildPunchcardRows, dimensionValue } from '../exploreData';
+import {
+  aggregateEvents,
+  buildPunchcardRows,
+  defaultVisualization,
+  dimensionLabelKey,
+  dimensionValue,
+  visualizationsFor,
+} from '../exploreData';
 
 // Local timestamps (no trailing Z) keep the assertions timezone-independent.
 const event = (time: string, metadata: Record<string, unknown> = {}): TriggerEvent => ({
@@ -99,5 +106,33 @@ describe('buildPunchcardRows', () => {
 
     expect(rows[0].day).toBe('L');
     expect(rows[0].cells[9].label).toBe('L 9:00: 1');
+  });
+});
+
+describe('map visualization options', () => {
+  it('offers the map first for the country dimension only', () => {
+    expect(visualizationsFor('@country', null)).toEqual(['map', 'bars', 'line', 'donut', 'table']);
+    expect(visualizationsFor('hour', null)).not.toContain('map');
+    expect(visualizationsFor('env', null)).not.toContain('map');
+  });
+
+  it('drops the map when a breakdown is set', () => {
+    expect(visualizationsFor('@country', 'env')).toEqual(['heatmap', 'stack']);
+  });
+
+  it('defaults to the first option', () => {
+    expect(defaultVisualization('@country', null)).toBe('map');
+    expect(defaultVisualization('hour', null)).toBe('bars');
+    expect(defaultVisualization('@country', 'env')).toBe('heatmap');
+  });
+
+  it('reads the country from the server-injected geo key', () => {
+    const event = { time: '2026-01-01T10:00:00Z', triggerId: 't', metadata: { _geo_country: 'FR' } };
+    expect(dimensionValue(event as never, '@country')).toBe('FR');
+  });
+
+  it('labels the country dimension through i18n', () => {
+    expect(dimensionLabelKey('@country')).toBe('explore.dimensions.country');
+    expect(dimensionLabelKey('env')).toBeNull();
   });
 });

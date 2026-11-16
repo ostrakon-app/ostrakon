@@ -73,7 +73,9 @@
     "scopeTrigger": "Trigger",
     "scopeGroup": "Group",
     "sampled": "Sampled",
-    "open": "Open"
+    "open": "Open",
+    "edit": "Edit in Explore",
+    "remove": "Remove from Overview"
   },
   "table": {
     "trigger": "Trigger",

@@ -1,7 +1,7 @@
 import { Pencil, Pin, PinOff, Save, Trash2 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { MetadataSchemaResponse, TriggerEvent } from '@/domain/entities/Event';
 import type {
   Pane,
@@ -24,19 +24,13 @@ import {
   useUpdatePane,
 } from '@/presentation/hooks/usePanes';
 import { TimeRange } from '@/shared/constants/config';
-
-type ExploreVisualization =
-  | 'bars'
-  | 'donut'
-  | 'punch'
-  | 'table'
-  | 'line'
-  | 'heatmap'
-  | 'stack';
-
-// A second dimension unlocks the cross-tabulated views.
-const BASE_VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', 'table', 'line'];
-const CROSS_VISUALIZATIONS: ExploreVisualization[] = ['heatmap', 'stack'];
+import {
+  COUNTRY_DIMENSION,
+  defaultVisualization,
+  dimensionLabelKey,
+  visualizationsFor,
+  type ExploreVisualization,
+} from './exploreData';
 
 const VISUALIZATION_TO_VIZ: Record<ExploreVisualization, PaneViz> = {
   bars: 'bars',
@@ -46,11 +40,11 @@ const VISUALIZATION_TO_VIZ: Record<ExploreVisualization, PaneViz> = {
   line: 'line',
   heatmap: 'heatmap',
   stack: 'stack',
+  map: 'map',
 };
 
-// `cols` is rendered as bars; `map` has no builder control and is preserved
-// from the pane's own config when re-saving.
-const VIZ_TO_VISUALIZATION: Record<PaneViz, ExploreVisualization | null> = {
+// `cols` is rendered as bars.
+const VIZ_TO_VISUALIZATION: Record<PaneViz, ExploreVisualization> = {
   bars: 'bars',
   cols: 'bars',
   donut: 'donut',
@@ -59,7 +53,7 @@ const VIZ_TO_VISUALIZATION: Record<PaneViz, ExploreVisualization | null> = {
   line: 'line',
   heatmap: 'heatmap',
   stack: 'stack',
-  map: null,
+  map: 'map',
 };
 
 // The page's selectable range drives the events it loads. Map it to the pane
@@ -87,6 +81,8 @@ const PANE_INTERVAL_BY_TIME_RANGE: Record<Exclude<TimeRange, 'custom'>, PaneInte
   '6m': '1d',
   '1y': '1d',
 };
+
+const CROSS_ONLY: ExploreVisualization[] = ['heatmap', 'stack'];
 
 const chipClassName = (active: boolean): string =>
   `rounded-full border px-2.5 py-1 font-mono text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
@@ -144,29 +140,30 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
   const { t } = useTranslation('triggers');
   const { events, isLoading } = usePaneEvents(pane);
 
-  const dimensionLabel = (key: string) =>
-    key === 'hour' || key === 'weekday' ? t(`explore.dimensions.${key}`) : key;
-
-  const vizLabel = (viz: PaneViz): string => {
-    const builderViz = VIZ_TO_VISUALIZATION[viz];
-    return builderViz ? t(`explore.visualizations.${builderViz}`) : t(`explore.visualizations.${viz}`);
+  const dimensionLabel = (key: string) => {
+    const labelKey = dimensionLabelKey(key);
+    return labelKey ? t(labelKey) : key;
   };
+
+  const vizLabel = (viz: PaneViz): string => t(`explore.visualizations.${VIZ_TO_VISUALIZATION[viz]}`);
 
   return (
     <article
       className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-4 ${
-        isActive ? 'border-primary' : 'border-border'
-      }`}
+        pane.config.viz === 'map' ? 'col-span-full ' : ''
+      }${isActive ? 'border-primary' : 'border-border'}`}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
           <p className="font-mono text-xs text-text-muted">
-            {t('explore.panes.summary', {
-              dimension: dimensionLabel(pane.config.dimension),
-              viz: vizLabel(pane.config.viz),
-              range: pane.config.range,
-            })}
+            {pane.config.viz === 'map'
+              ? t('explore.map.subtitle')
+              : t('explore.panes.summary', {
+                  dimension: dimensionLabel(pane.config.dimension),
+                  viz: vizLabel(pane.config.viz),
+                  range: pane.config.range,
+                })}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -235,15 +232,15 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 }) => {
   const { t } = useTranslation(['triggers', 'common']);
   const { id: routeId } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const scopeType = scope?.type ?? 'trigger';
   const scopeId = scope?.id ?? routeId;
   const metadataKeys = Object.keys(metadataSchema?.fields ?? {}).sort();
-  const baseDimensions = ['hour', 'weekday', ...metadataKeys];
+  const baseDimensions = ['hour', 'weekday', COUNTRY_DIMENSION, ...metadataKeys];
 
   const [dimension, setDimension] = useState('hour');
   const [cross, setCross] = useState<string | null>(null);
   const [visualization, setVisualization] = useState<ExploreVisualization>('bars');
-  const [preservedViz, setPreservedViz] = useState<PaneViz | null>(null);
   const [paneName, setPaneName] = useState('');
   const [activePaneId, setActivePaneId] = useState<string | null>(null);
   const [appliedConfig, setAppliedConfig] = useState<PaneConfig | null>(null);
@@ -273,7 +270,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     cross && dimensions.includes(cross) && cross !== activeDimension ? cross : null;
   const crossOptions = dimensions.filter((key) => key !== activeDimension);
 
-  const builderViz = preservedViz ?? VISUALIZATION_TO_VIZ[visualization];
+  const builderViz = VISUALIZATION_TO_VIZ[visualization];
   const builderConfig: PaneConfig = {
     viz: builderViz,
     dimension: activeDimension,
@@ -285,16 +282,28 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   // filters) until the user edits the builder, so re-saving never rewrites it.
   const chartConfig = appliedConfig ?? builderConfig;
 
+  // The Overview pencil links here with `?pane=<id>`: load that pane in the
+  // builder once the list is in, then drop the param.
+  const requestedPaneId = searchParams.get('pane');
+  useEffect(() => {
+    if (!requestedPaneId || !panes) return;
+    const requested = panes.find((pane) => pane.id === requestedPaneId);
+    if (requested) applyPane(requested);
+    const next = new URLSearchParams(searchParams);
+    next.delete('pane');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedPaneId, panes]);
+
   const activePane = panes?.find((pane) => pane.id === activePaneId) ?? null;
   const isEditing = appliedConfig !== null && activePane !== null;
 
-  const dimensionLabel = (key: string) =>
-    key === 'hour' || key === 'weekday' ? t(`explore.dimensions.${key}`) : key;
-
-  const vizLabel = (viz: PaneViz): string => {
-    const builderViz = VIZ_TO_VISUALIZATION[viz];
-    return builderViz ? t(`explore.visualizations.${builderViz}`) : t(`explore.visualizations.${viz}`);
+  const dimensionLabel = (key: string) => {
+    const labelKey = dimensionLabelKey(key);
+    return labelKey ? t(labelKey) : key;
   };
+
+  const vizLabel = (viz: PaneViz): string => t(`explore.visualizations.${VIZ_TO_VISUALIZATION[viz]}`);
 
   const autoTitle = activeCross
     ? t('explore.autoTitle.cross', {
@@ -306,11 +315,14 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       : t('explore.autoTitle.by', { dimension: dimensionLabel(activeDimension) });
 
   const paneTitle = paneName.trim() || autoTitle;
-  const liveSummary = t('explore.panes.summary', {
-    dimension: dimensionLabel(activeDimension),
-    viz: vizLabel(builderViz),
-    range: paneRange,
-  });
+  const liveSummary =
+    builderViz === 'map'
+      ? t('explore.map.subtitle')
+      : t('explore.panes.summary', {
+          dimension: dimensionLabel(activeDimension),
+          viz: vizLabel(builderViz),
+          range: paneRange,
+        });
 
   const focusBuilder = () => {
     builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -362,13 +374,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setDimension(pane.config.dimension);
     setCross(pane.config.cross ?? null);
     setPaneName(pane.name);
-    const builderViz = VIZ_TO_VISUALIZATION[pane.config.viz];
-    if (builderViz) {
-      setVisualization(builderViz);
-      setPreservedViz(null);
-    } else {
-      setPreservedViz(pane.config.viz);
-    }
+    setVisualization(VIZ_TO_VISUALIZATION[pane.config.viz]);
   };
 
   const editPane = (pane: Pane) => {
@@ -439,42 +445,42 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     });
   };
 
-  const handleDimensionChange = (value: string) => {
-    setDimension(value);
-    if (cross === value) {
-      // A cross-only viz cannot survive losing its cross: fall back to bars so
-      // the builder and the saved config agree with what PaneChart renders.
-      setCross(null);
-      if (CROSS_VISUALIZATIONS.includes(visualization)) setVisualization('bars');
-    }
-    setPreservedViz(null);
+  const resetApplied = () => {
     setPaneName('');
     setActivePaneId(null);
     setAppliedConfig(null);
+  };
+
+  const handleDimensionChange = (value: string) => {
+    setDimension(value);
+    const nextCross = cross === value ? null : cross;
+    if (nextCross !== cross) setCross(nextCross);
+    // `@country` proposes the map first. A map cannot follow another dimension,
+    // and a cross-only viz cannot survive losing its cross: both fall back to
+    // the default so the builder and the saved config agree with PaneChart.
+    const lostCross = nextCross !== cross && CROSS_ONLY.includes(visualization);
+    if (value === COUNTRY_DIMENSION && !nextCross) {
+      setVisualization('map');
+    } else if (visualization === 'map' || lostCross) {
+      setVisualization(defaultVisualization(value, nextCross));
+    }
+    resetApplied();
   };
 
   const handleCrossChange = (value: string | null) => {
     setCross(value);
-    setPreservedViz(null);
-    setPaneName('');
-    if (value && !CROSS_VISUALIZATIONS.includes(visualization)) {
-      setVisualization('heatmap');
-    } else if (!value && CROSS_VISUALIZATIONS.includes(visualization)) {
-      setVisualization('bars');
+    if (!visualizationsFor(activeDimension, value).includes(visualization)) {
+      setVisualization(defaultVisualization(activeDimension, value));
     }
-    setActivePaneId(null);
-    setAppliedConfig(null);
+    resetApplied();
   };
 
   const handleVisualizationChange = (value: ExploreVisualization) => {
     setVisualization(value);
-    setPreservedViz(null);
-    setPaneName('');
-    setActivePaneId(null);
-    setAppliedConfig(null);
+    resetApplied();
   };
 
-  const vizOptions = activeCross ? CROSS_VISUALIZATIONS : BASE_VISUALIZATIONS;
+  const vizOptions = visualizationsFor(activeDimension, activeCross);
   const canSave = !!scopeId && !isCustomRange;
   const canPin = !!scopeId && !pinPane.isPending && (!!activePane || !isCustomRange);
 
@@ -520,13 +526,10 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
           </ChipRow>
 
           <ChipRow label={t('explore.as')}>
-            {preservedViz && (
-              <span className={chipClassName(true)}>{vizLabel(preservedViz)}</span>
-            )}
             {vizOptions.map((value) => (
               <Chip
                 key={value}
-                active={!preservedViz && visualization === value}
+                active={visualization === value}
                 onClick={() => handleVisualizationChange(value)}
               >
                 {t(`explore.visualizations.${value}`)}
@@ -600,7 +603,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               <p className="text-xs text-text-muted">{t('explore.panes.customRange')}</p>
             )}
 
-            {!isLoading && events.length === 0 ? (
+            {chartConfig.viz !== 'map' && !isLoading && events.length === 0 ? (
               <EmptyState
                 title={t('explore.emptyTitle')}
                 description={t('explore.emptyDescription')}

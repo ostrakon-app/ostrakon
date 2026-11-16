@@ -24,6 +24,46 @@ export interface ExploreBucket {
   value: number;
 }
 
+/** Server-derived dimension: the sender country, located from the IP (BEC-211). */
+export const COUNTRY_DIMENSION = '@country';
+const COUNTRY_METADATA_KEY = '_geo_country';
+
+export type ExploreVisualization =
+  | 'map'
+  | 'bars'
+  | 'donut'
+  | 'punch'
+  | 'table'
+  | 'line'
+  | 'heatmap'
+  | 'stack';
+
+const BASE_VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', 'table', 'line'];
+const COUNTRY_VISUALIZATIONS: ExploreVisualization[] = ['map', 'bars', 'line', 'donut', 'table'];
+const CROSS_VISUALIZATIONS: ExploreVisualization[] = ['heatmap', 'stack'];
+
+/** Visualizations offered for a dimension; the map only fits `@country` without a Y breakdown. */
+export const visualizationsFor = (
+  dimension: string,
+  cross: string | null,
+): ExploreVisualization[] => {
+  if (cross) return CROSS_VISUALIZATIONS;
+  return dimension === COUNTRY_DIMENSION ? COUNTRY_VISUALIZATIONS : BASE_VISUALIZATIONS;
+};
+
+/** First proposed visualization, selected when the dimension or breakdown changes. */
+export const defaultVisualization = (
+  dimension: string,
+  cross: string | null,
+): ExploreVisualization => visualizationsFor(dimension, cross)[0];
+
+/** i18n key (triggers namespace) of a dimension label, or null for a raw metadata key. */
+export const dimensionLabelKey = (dimension: string): string | null => {
+  if (dimension === 'hour' || dimension === 'weekday') return `explore.dimensions.${dimension}`;
+  if (dimension === COUNTRY_DIMENSION) return 'explore.dimensions.country';
+  return null;
+};
+
 /** Resolve the grouping key of one event for a builtin or metadata dimension. */
 export const dimensionValue = (
   event: TriggerEvent,
@@ -36,7 +76,7 @@ export const dimensionValue = (
   if (dimension === 'weekday') {
     return labels.weekdays[(new Date(event.time).getDay() + 6) % 7];
   }
-  const value = event.metadata[dimension];
+  const value = event.metadata[dimension === COUNTRY_DIMENSION ? COUNTRY_METADATA_KEY : dimension];
   if (value === undefined || value === null || value === '') return null;
   return String(value);
 };

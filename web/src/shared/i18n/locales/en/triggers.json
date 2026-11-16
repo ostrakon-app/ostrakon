@@ -173,7 +173,8 @@
     "nameHint": "optional · shown as the pane title",
     "dimensions": {
       "hour": "Hour of day",
-      "weekday": "Weekday"
+      "weekday": "Weekday",
+      "country": "Country"
     },
     "weekdays": {
       "mon": "Mon",
@@ -211,7 +212,6 @@
     "noValues": "No values for this dimension.",
     "emptyTitle": "Nothing to explore yet",
     "emptyDescription": "Events will show up here once this trigger starts receiving them.",
-    "unsupported": "This visualization is not supported here yet.",
     "panes": {
       "title": "Saved panes",
       "save": "Save pane",
@@ -235,6 +235,9 @@
       "pinSuccess": "Pane pinned",
       "unpinSuccess": "Pane unpinned",
       "pinError": "Could not update the pin"
+    },
+    "map": {
+      "subtitle": "Located from the sender IP · darker means more events"
     }
   },
   "integrate": {
@@ -683,7 +686,7 @@
   },
   "geo": {
     "title": "Locations",
-    "empty": "No geolocated events in this range",
+    "empty": "No located events in this range",
     "loading": "Loading locations…",
     "error": "Could not load locations",
     "topCountries": "Top countries",
@@ -692,6 +695,8 @@
     "legendHigh": "More events",
     "cities": "Cities",
     "events_one": "{{count}} event",
-    "events_other": "{{count}} events"
+    "events_other": "{{count}} events",
+    "other": "Other countries",
+    "tableLabel": "Events by country"
   }
 }

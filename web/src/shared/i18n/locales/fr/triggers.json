@@ -173,7 +173,8 @@
     "nameHint": "optionnel · affiché comme titre du pane",
     "dimensions": {
       "hour": "Heure de la journée",
-      "weekday": "Jour de la semaine"
+      "weekday": "Jour de la semaine",
+      "country": "Pays"
     },
     "weekdays": {
       "mon": "Lun",
@@ -211,7 +212,6 @@
     "noValues": "Aucune valeur pour cette dimension.",
     "emptyTitle": "Rien à explorer pour l'instant",
     "emptyDescription": "Les événements apparaîtront ici dès que ce trigger en recevra.",
-    "unsupported": "Cette visualisation n'est pas encore disponible ici.",
     "panes": {
       "title": "Panes enregistrés",
       "save": "Enregistrer un pane",
@@ -235,6 +235,9 @@
       "pinSuccess": "Pane épinglé",
       "unpinSuccess": "Pane désépinglé",
       "pinError": "Impossible de mettre à jour l'épinglage"
+    },
+    "map": {
+      "subtitle": "Localisé depuis l'IP de l'expéditeur · plus foncé = plus d'événements"
     }
   },
   "integrate": {
@@ -683,7 +686,7 @@
   },
   "geo": {
     "title": "Localisations",
-    "empty": "Aucun événement géolocalisé sur cette période",
+    "empty": "Aucun événement localisé sur cette période",
     "loading": "Chargement des localisations…",
     "error": "Impossible de charger les localisations",
     "topCountries": "Pays principaux",
@@ -692,6 +695,8 @@
     "legendHigh": "Plus d’événements",
     "cities": "Villes",
     "events_one": "{{count}} événement",
-    "events_other": "{{count}} événements"
+    "events_other": "{{count}} événements",
+    "other": "Autres pays",
+    "tableLabel": "Événements par pays"
   }
 }

@@ -1,3 +1,4 @@
+import { Pencil, X } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -5,7 +6,8 @@ import type { Pane, PaneScopeType } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
-import { usePaneEvents, usePinnedPanes } from '@/presentation/hooks/usePanes';
+import { usePaneEvents, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
+import { dimensionLabelKey } from '@/presentation/pages/triggers/exploreData';
 
 const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
   pane,
@@ -15,23 +17,32 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
   const navigate = useNavigate();
   const { events, isLoading, isSampled } = usePaneEvents(pane);
 
-  const dimensionLabel =
-    pane.config.dimension === 'hour' || pane.config.dimension === 'weekday'
-      ? t(`triggers:explore.dimensions.${pane.config.dimension}`)
-      : pane.config.dimension;
+  const pinPane = usePinPane();
+
+  const labelKey = dimensionLabelKey(pane.config.dimension);
+  const dimensionLabel = labelKey ? t(`triggers:${labelKey}`) : pane.config.dimension;
+  const isMap = pane.config.viz === 'map';
 
   const openScope = () => navigate(`/trigger/${pane.scopeId}?tab=explore`);
+  const editPane = () => navigate(`/${pane.scopeType}/${pane.scopeId}?tab=explore&pane=${pane.id}`);
+  const unpin = () => pinPane.mutate({ id: pane.id, pinned: false });
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+    <section
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4${
+        isMap ? ' col-span-full' : ''
+      }`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
           <p className="font-mono text-xs text-text-muted">
-            {t('pinned.subtitle', {
-              dimension: dimensionLabel,
-              range: pane.config.range,
-            })}
+            {isMap
+              ? t('triggers:explore.map.subtitle')
+              : t('pinned.subtitle', {
+                  dimension: dimensionLabel,
+                  range: pane.config.range,
+                })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -50,6 +61,24 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
               {t('pinned.open')} →
             </button>
           )}
+          <button
+            type="button"
+            onClick={editPane}
+            title={t('pinned.edit')}
+            aria-label={t('pinned.edit')}
+            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={unpin}
+            title={t('pinned.remove')}
+            aria-label={t('pinned.remove')}
+            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <X className="size-3.5" />
+          </button>
         </div>
       </div>
       <PaneChart
@@ -57,7 +86,7 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
         config={pane.config}
         scope={{ type: pane.scopeType, id: pane.scopeId }}
         isLoading={isLoading}
-        height={200}
+        height={isMap ? 300 : 200}
       />
     </section>
   );

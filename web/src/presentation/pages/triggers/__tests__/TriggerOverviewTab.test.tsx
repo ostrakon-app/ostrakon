@@ -28,6 +28,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
   usePaneEvents: mocks.usePaneEvents,
+  usePinPane: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock('@/presentation/components/features/ChartControls', () => ({

@@ -171,7 +171,6 @@ describe('PaneChart', () => {
         />,
       );
       expect(screen.getByTestId('geo-map')).toBeInTheDocument();
-      expect(screen.queryByText('explore.unsupported')).not.toBeInTheDocument();
       expect(geoMocks.useGeoStats).toHaveBeenCalledWith('trigger', 't1', {
         from: 'now-168h',
         filter: '{"env":"prod"}',

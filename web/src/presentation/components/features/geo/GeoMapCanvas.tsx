@@ -6,6 +6,7 @@ import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import countriesTopology from 'world-atlas/countries-110m.json';
 import type { GeoStats } from '@/domain/entities/Geo';
+import { topCountries, unmatchedCount } from '@/domain/models/geoModel';
 import { featureAlpha2 } from './countryCodes';
 
 // Loaded lazily through GeoMap: d3-geo, topojson-client and the atlas stay out
@@ -15,8 +16,8 @@ const WIDTH = 960;
 const HEIGHT = 480;
 const MIN_SHADE = 18;
 const MAX_SHADE = 88;
-const MIN_DOT = 3;
-const MAX_DOT = 12;
+const MIN_DOT = 2.5;
+const MAX_DOT = 10;
 
 const shade = (count: number, max: number): string => {
   const ratio = max > 0 ? Math.sqrt(count / max) : 0;
@@ -37,10 +38,11 @@ const buildShapes = (): CountryShape[] => {
   const collection = feature(topology, topology.objects.countries as GeometryCollection<{ name: string }>);
   const path = geoPath(createProjection());
   return collection.features.flatMap((item: Feature<Geometry, { name: string }>) => {
+    const code = featureAlpha2(item.id, item.properties.name);
+    // Antarctica never holds a sender and only eats map space.
+    if (code === 'AQ') return [];
     const d = path(item);
-    return d
-      ? [{ code: featureAlpha2(item.id, item.properties.name), name: item.properties.name, d }]
-      : [];
+    return d ? [{ code, name: item.properties.name, d }] : [];
   });
 };
 
@@ -78,6 +80,14 @@ export const GeoMapCanvas: React.FC<GeoMapCanvasProps> = ({ geo, className }) =>
     }
   };
 
+  // Countries the 110m atlas has no shape for stay counted in an "other" total.
+  const knownCodes = useMemo(
+    () => new Set(shapes.flatMap((shape) => (shape.code ? [shape.code] : []))),
+    [shapes],
+  );
+  const otherCount = unmatchedCount(geo.countries, knownCodes);
+  const listing = topCountries(geo.countries, Number.POSITIVE_INFINITY);
+
   const maxCountry = Math.max(0, ...Object.values(geo.countries));
   const cities = geo.cities.filter((city) => city.count > 0);
   const maxCity = Math.max(0, ...cities.map((city) => city.count));
@@ -103,7 +113,7 @@ export const GeoMapCanvas: React.FC<GeoMapCanvasProps> = ({ geo, className }) =>
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
         aria-label={t('geo.mapLabel')}
-        className="h-auto w-full"
+        className="h-auto max-h-[300px] w-full"
         onMouseLeave={() => setHover(null)}
       >
         <g>
@@ -159,7 +169,24 @@ export const GeoMapCanvas: React.FC<GeoMapCanvasProps> = ({ geo, className }) =>
         />
         <span>{t('geo.legendHigh')}</span>
         <span className="font-mono">({maxCountry.toLocaleString()})</span>
+        {otherCount > 0 && (
+          <span className="ml-auto">
+            {t('geo.other')}: <span className="font-mono">{otherCount.toLocaleString()}</span>
+          </span>
+        )}
       </div>
+
+      <table className="sr-only">
+        <caption>{t('geo.tableLabel')}</caption>
+        <tbody>
+          {listing.map(({ code, count }) => (
+            <tr key={code}>
+              <th scope="row">{countryName(code, code)}</th>
+              <td>{count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       {hover && (
         <div
@@ -168,8 +195,8 @@ export const GeoMapCanvas: React.FC<GeoMapCanvasProps> = ({ geo, className }) =>
           className="pointer-events-none absolute z-10 rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs text-text-primary"
         >
           <span className="font-semibold">{hover.title}</span>
-          <span className="ml-2 font-mono text-text-secondary">
-            {t('geo.events', { count: hover.count })}
+          <span className="font-mono text-text-secondary">
+            : {t('geo.events', { count: hover.count })}
           </span>
         </div>
       )}

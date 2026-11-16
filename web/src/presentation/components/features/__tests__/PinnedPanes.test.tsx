@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   usePinnedPanes: vi.fn(),
   usePaneEvents: vi.fn(),
   navigate: vi.fn(),
+  pinMutate: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -20,6 +21,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
   usePaneEvents: mocks.usePaneEvents,
+  usePinPane: () => ({ mutate: mocks.pinMutate }),
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
@@ -97,6 +99,32 @@ describe('PinnedPanes', () => {
     expect(screen.getByTestId('pane-chart')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /pinned.open/ }));
     expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore');
+  });
+
+  it('edits a map pane in Explore with its id and spans the full grid width', () => {
+    const mapPane: Pane = {
+      ...triggerPane,
+      id: 'pane-map',
+      name: 'Map pane',
+      config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
+    };
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [mapPane] });
+
+    render(<PinnedPanes />);
+
+    expect(screen.getByText('triggers:explore.map.subtitle')).toBeInTheDocument();
+    expect(screen.getByText('Map pane').closest('section')).toHaveClass('col-span-full');
+    fireEvent.click(screen.getByRole('button', { name: 'pinned.edit' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore&pane=pane-map');
+  });
+
+  it('removes a pane from the Overview by unpinning it', () => {
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+
+    render(<PinnedPanes />);
+    fireEvent.click(screen.getByRole('button', { name: 'pinned.remove' }));
+
+    expect(mocks.pinMutate).toHaveBeenCalledWith({ id: 'pane-1', pinned: false });
   });
 
   it('does not show a dead-end open link for a group pane', () => {

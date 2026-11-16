@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   updateMutate: vi.fn(),
   deleteMutate: vi.fn(),
   pinMutate: vi.fn(),
+  searchParams: new URLSearchParams(),
+  setSearchParams: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -23,6 +25,7 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'trigger-1' }),
+  useSearchParams: () => [mocks.searchParams, mocks.setSearchParams],
 }));
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
@@ -128,6 +131,7 @@ const liveChart = () => screen.getAllByTestId('pane-chart')[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.searchParams = new URLSearchParams();
   mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
   mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false });
   mocks.useCreatePane.mockReturnValue({ mutate: mocks.createMutate, isPending: false });
@@ -135,6 +139,132 @@ beforeEach(() => {
   mocks.useDeletePane.mockReturnValue({ mutate: mocks.deleteMutate, isPending: false });
   mocks.usePinPane.mockReturnValue({ mutate: mocks.pinMutate, isPending: false });
   mocks.confirm.mockResolvedValue(true);
+});
+
+const mapPane: Pane = {
+  ...pane,
+  id: 'pane-map',
+  name: 'Map pane',
+  config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
+};
+
+const asRow = () => screen.getByText('explore.as').parentElement as HTMLElement;
+const showRow = () => screen.getByText('explore.show').parentElement as HTMLElement;
+const crossRow = () => screen.getByText('explore.crossWith').parentElement as HTMLElement;
+const chipNames = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+
+describe('TriggerExploreTab map visualization', () => {
+  beforeEach(() => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  });
+
+  it('offers the map first, only for the country dimension', () => {
+    renderTab();
+    expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
+
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    expect(chipNames(asRow())).toEqual([
+      'explore.visualizations.map',
+      'explore.visualizations.bars',
+      'explore.visualizations.line',
+      'explore.visualizations.donut',
+      'explore.visualizations.table',
+    ]);
+  });
+
+  it('selects the map by default when choosing the country dimension', () => {
+    renderTab();
+
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+    expect(
+      within(asRow()).getByRole('button', { name: 'explore.visualizations.map' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the map even when the trigger has no events', () => {
+    renderTab({ events: [] });
+
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    expect(screen.queryByText('explore.emptyTitle')).not.toBeInTheDocument();
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+  });
+
+  it('drops the map when a breakdown is added or the dimension changes', () => {
+    renderTab();
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
+    expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
+
+    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.crossNone' }));
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    expect(liveChart()).toHaveAttribute('data-viz', 'bars');
+  });
+
+  it('serialises a map pane with the country dimension when saving', () => {
+    renderTab({ timeRange: '7d' });
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    fireEvent.click(screen.getByText('explore.panes.save'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('pins a new map pane in one step', () => {
+    renderTab();
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pinned: true,
+        config: expect.objectContaining({ viz: 'map', dimension: '@country' }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('deserialises a saved map pane back into the builder with the map selected', () => {
+    mocks.usePanes.mockReturnValue({ data: [mapPane], isLoading: false });
+    renderTab();
+
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+    expect(
+      within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(asRow()).getByRole('button', { name: 'explore.visualizations.map' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByText('explore.map.subtitle').length).toBeGreaterThan(0);
+  });
+
+  it('opens the pane named in the query string, as linked from the Overview', () => {
+    mocks.usePanes.mockReturnValue({ data: [mapPane], isLoading: false });
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-map');
+    renderTab();
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+    expect(screen.getByLabelText('explore.name')).toHaveValue('Map pane');
+    expect(mocks.setSearchParams).toHaveBeenCalled();
+  });
 });
 
 describe('TriggerExploreTab panes', () => {

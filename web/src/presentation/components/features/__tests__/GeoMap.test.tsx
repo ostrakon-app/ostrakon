@@ -28,6 +28,39 @@ describe('GeoMap', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('keeps countries missing from the atlas in a visible other total', async () => {
+    const { container } = render(
+      <GeoMap geo={{ countries: { FR: 10, XX: 7, ZZ: 3 }, cities: [] }} />,
+    );
+    await screen.findByRole('img');
+
+    expect(screen.getByText(/geo.other/)).toHaveTextContent('10');
+    expect(container.querySelector('path[data-country="FR"]')).toBeInTheDocument();
+  });
+
+  it('shows no other total when every country has a shape', async () => {
+    render(<GeoMap geo={geo} />);
+    await screen.findByRole('img');
+    expect(screen.queryByText(/geo.other/)).not.toBeInTheDocument();
+  });
+
+  it('excludes Antarctica from the map', async () => {
+    const { container } = render(<GeoMap geo={geo} />);
+    await screen.findByRole('img');
+    expect(container.querySelector('path[data-country="AQ"]')).not.toBeInTheDocument();
+  });
+
+  it('offers a screen-reader table of countries sorted by count', async () => {
+    render(<GeoMap geo={{ countries: { US: 45, FR: 120 }, cities: [] }} />);
+    await screen.findByRole('img');
+
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('France');
+    expect(rows[0]).toHaveTextContent('120');
+    expect(rows[1]).toHaveTextContent('United States');
+  });
+
   it('treats zero-count buckets as empty', () => {
     render(<GeoMap geo={{ countries: { FR: 0 }, cities: [{ name: 'X', lat: 0, lon: 0, count: 0 }] }} />);
     expect(screen.getByText('geo.empty')).toBeInTheDocument();
