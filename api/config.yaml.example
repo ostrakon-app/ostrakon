@@ -11,6 +11,9 @@ server:
   # trusted_proxies:
   #   - "127.0.0.1"
   #   - "::1"
+  # Header carrying the client IP, honoured only from trusted_proxies (rightmost non-trusted entry).
+  # Empty disables it (client IP = TCP peer). Env: BECOUNTED_SERVER_PROXY_HEADER
+  # proxy_header: "X-Forwarded-For"
 
 database:
   host: "localhost"

@@ -6,7 +6,7 @@ Copy `api/config.yaml.example` → `api/config.yaml`. Override with `BECOUNTED_*
 
 Only single-word field names and manually handled vars are supported via env.
 Fields with underscores (e.g. `jwt_secret`, `ssl_mode`) must be set in config.yaml.
-Exceptions handled manually: `BECOUNTED_SERVER_TRUSTED_PROXIES`, `BECOUNTED_COOKIE_SECURE`,
+Exceptions handled manually: `BECOUNTED_SERVER_TRUSTED_PROXIES`, `BECOUNTED_SERVER_PROXY_HEADER`, `BECOUNTED_COOKIE_SECURE`,
 `BECOUNTED_COOKIE_DOMAIN`, and `BECOUNTED_AUTH_OSP_PEPPER`.
 
 ```bash
@@ -14,6 +14,7 @@ Exceptions handled manually: `BECOUNTED_SERVER_TRUSTED_PROXIES`, `BECOUNTED_COOK
 BECOUNTED_SERVER_HOST=0.0.0.0
 BECOUNTED_SERVER_PORT=3000
 BECOUNTED_SERVER_TRUSTED_PROXIES=127.0.0.1,::1    # comma-separated CIDRs
+BECOUNTED_SERVER_PROXY_HEADER=X-Forwarded-For         # header carrying the client IP; empty = disabled
 
 # Database
 BECOUNTED_DATABASE_HOST=localhost
@@ -27,6 +28,16 @@ BECOUNTED_REDIS_HOST=localhost
 BECOUNTED_REDIS_PORT=6379
 BECOUNTED_REDIS_PASSWORD=
 BECOUNTED_REDIS_DB=0
+
+# Client IP behind a reverse proxy (server.proxy_header, server.trusted_proxies):
+#   The proxy header is honoured ONLY when the TCP peer is in trusted_proxies (CIDRs or IPs, default
+#   127.0.0.1 and ::1). Otherwise the client IP is the TCP peer (RemoteAddr), so without a trusted_proxies
+#   config matching your proxy behaviour is unchanged: every request appears to come from the proxy.
+#   With a multi-valued X-Forwarded-For the retained IP is the RIGHTMOST entry that is not a trusted
+#   proxy (the leftmost entries are client-forgeable). Malformed entries fall back to the peer address.
+#   In Docker prod set trusted_proxies to the becounted-internal subnet only, never 0.0.0.0/0: a too
+#   broad list lets any host in range spoof its IP. The proxy must overwrite, not append, the header.
+#   This feeds _source_ip, GeoIP, per-IP rate limits, public quotas, sessions and login events.
 
 # Auth (set JWT secret in config.yaml — only single-word fields work via env)
 BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper

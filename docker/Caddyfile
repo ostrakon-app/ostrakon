@@ -21,25 +21,15 @@
 
 	# Proxy API requests to backend
 	handle /api/* {
-		# Use matcher to detect CloudFlare requests
-		@has_cf_ip header Cf-Connecting-Ip *
-
-		# When CloudFlare is in front, use their Cf-Connecting-Ip header
-		handle @has_cf_ip {
-			reverse_proxy api:3000 {
-				header_up X-Real-IP {http.request.header.Cf-Connecting-Ip}
-				header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
-				header_up X-Forwarded-Proto {scheme}
-			}
-		}
-
-		# For direct connections, use remote host IP
-		handle {
-			reverse_proxy api:3000 {
-				header_up X-Real-IP {remote_host}
-				header_up X-Forwarded-For {remote_host}
-				header_up X-Forwarded-Proto {scheme}
-			}
+		# Caddy is the edge: it OVERWRITES (header_up sets, never appends) the client IP headers
+		# with the TCP peer address, so nothing a client sends in X-Forwarded-For survives.
+		# The API honours X-Forwarded-For only from BECOUNTED_SERVER_TRUSTED_PROXIES.
+		# Cf-Connecting-Ip is no longer trusted (no Cloudflare in front, header is forgeable).
+		reverse_proxy api:3000 {
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Cf-Connecting-Ip
 		}
 	}
 

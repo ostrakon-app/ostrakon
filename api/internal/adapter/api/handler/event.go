@@ -33,7 +33,7 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 // client IP.
 func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 	opts := service.IngestOptions{
-		SourceIP:  c.IP(),
+		SourceIP:  middleware.GetClientIP(c),
 		UserAgent: c.Get("User-Agent"),
 	}
 	if info, ok := middleware.GetGeoIPInfo(c); ok {

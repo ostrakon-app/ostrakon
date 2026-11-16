@@ -76,3 +76,23 @@ func TestConfigValidateRejectsNegativeRefreshReuseGrace(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "auth.refresh_reuse_grace must not be negative")
 }
+
+func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {
+	t.Helper()
+	t.Setenv("BECOUNTED_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
+	if set {
+		t.Setenv("BECOUNTED_SERVER_PROXY_HEADER", value)
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n"), 0o600))
+	cfg, err := config.Load(path)
+	require.NoError(t, err)
+	return cfg
+}
+
+func TestLoadProxyHeader(t *testing.T) {
+	assert.Equal(t, "X-Forwarded-For", loadWithProxyEnv(t, false, "").Server.ProxyHeader)
+	assert.Equal(t, "X-Real-IP", loadWithProxyEnv(t, true, "X-Real-IP").Server.ProxyHeader)
+	// Set-but-empty disables header parsing.
+	assert.Empty(t, loadWithProxyEnv(t, true, "").Server.ProxyHeader)
+}

@@ -313,6 +313,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		CORSOrigins:         cfg.CORS.Origins,
 		SwaggerHost:         cfg.Server.SwaggerHost,
 		TrustedProxies:      cfg.Server.TrustedProxies,
+		ProxyHeader:         cfg.Server.ProxyHeader,
 		CookieConfig:        cfg.Cookie,
 	})
 

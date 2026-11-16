@@ -489,7 +489,7 @@ func (r *PublicRateLimiter) WithRegisterLimit(rph int) *PublicRateLimiter {
 func (r *PublicRateLimiter) Middleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		// Rate limit by IP address
-		ip := c.IP()
+		ip := GetClientIP(c)
 		key := fmt.Sprintf("public_ratelimit:%s:%d", ip, time.Now().Unix()/60)
 
 		current, err := r.increment(c.Context(), key)
@@ -517,7 +517,7 @@ func (r *PublicRateLimiter) Middleware() fiber.Handler {
 // StatsMiddleware returns a rate limiting middleware for public stats endpoints (more permissive)
 func (r *PublicRateLimiter) StatsMiddleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		ip := c.IP()
+		ip := GetClientIP(c)
 		key := fmt.Sprintf("public_ratelimit:stats:%s:%d", ip, time.Now().Unix()/60)
 
 		current, err := r.increment(c.Context(), key)
@@ -551,7 +551,7 @@ func (r *PublicRateLimiter) RegisterMiddleware() fiber.Handler {
 	}
 
 	return func(c *fiber.Ctx) error {
-		ip := c.IP()
+		ip := GetClientIP(c)
 		key := fmt.Sprintf("register_ratelimit:%s:%d", ip, time.Now().Unix()/3600)
 
 		current, err := r.incrementTTL(c.Context(), key, 7200) // 2h TTL for hourly window

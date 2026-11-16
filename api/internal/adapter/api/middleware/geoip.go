@@ -20,7 +20,7 @@ type GeoIPResolver interface {
 func GeoIP(resolver GeoIPResolver) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if resolver != nil {
-			if info := resolver.Lookup(c.IP()); info.Found() {
+			if info := resolver.Lookup(GetClientIP(c)); info.Found() {
 				c.Locals(GeoIPInfoKey, info)
 			}
 		}

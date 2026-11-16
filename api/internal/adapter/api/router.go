@@ -41,6 +41,7 @@ type Router struct {
 	groupHandler        *handler.GroupHandler
 	paneHandler         *handler.PaneHandler
 	geoIPResolver       middleware.GeoIPResolver
+	clientIP            fiber.Handler
 	sessionHandler      *handler.SessionHandler
 	loginHistoryHandler *handler.LoginHistoryHandler
 	corsOrigins         string
@@ -70,6 +71,7 @@ type RouterConfig struct {
 	CORSOrigins         string                   // Comma-separated list of allowed origins
 	SwaggerHost         string                   // Host for Swagger UI (e.g., "api.example.com")
 	TrustedProxies      []string                 // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
+	ProxyHeader         string                   // Header carrying the client IP, honoured only from TrustedProxies (empty = RemoteAddr only)
 	CookieConfig        config.CookieConfig
 }
 
@@ -89,6 +91,8 @@ func NewRouter(cfg RouterConfig) *Router {
 		ErrorHandler: customErrorHandler,
 		// SECURITY: Limit request body size to prevent OOM attacks
 		BodyLimit: 10 * 1024 * 1024, // 10MB max
+		// ProxyHeader is deliberately NOT set: fiber would return the leftmost (forgeable)
+		// X-Forwarded-For entry from c.IP(). Client IP comes from middleware.ClientIP.
 		// SECURITY: Only trust proxy headers from known proxies
 		// Configure via server.trusted_proxies in config.yaml or BECOUNTED_SERVER_TRUSTED_PROXIES env var
 		EnableTrustedProxyCheck: true,
@@ -112,6 +116,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		groupHandler:        cfg.GroupHandler,
 		paneHandler:         cfg.PaneHandler,
 		geoIPResolver:       cfg.GeoIPResolver,
+		clientIP:            middleware.ClientIP(cfg.ProxyHeader, trustedProxies),
 		sessionHandler:      cfg.SessionHandler,
 		loginHistoryHandler: cfg.LoginHistoryHandler,
 		corsOrigins:         cfg.CORSOrigins,
@@ -128,6 +133,9 @@ func NewRouter(cfg RouterConfig) *Router {
 func (r *Router) setupMiddleware() {
 	// 1. Recover from panics
 	r.app.Use(recover.New())
+
+	// 1b. Resolve the client IP (trusted-proxy aware); must precede every consumer
+	r.app.Use(r.clientIP)
 
 	// 2. Request ID
 	r.app.Use(requestid.New())
@@ -500,7 +508,7 @@ func (r *Router) failsafePublicLimiter() fiber.Handler {
 	const limit = 60 // 60 req/min per IP
 
 	return func(c *fiber.Ctx) error {
-		ip := c.IP()
+		ip := middleware.GetClientIP(c)
 		key := ip + ":" + strconv.FormatInt(time.Now().Unix()/60, 10)
 
 		mu.Lock()

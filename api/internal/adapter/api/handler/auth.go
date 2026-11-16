@@ -480,7 +480,7 @@ func maxInt(a, b int) int {
 // events. The service layer never touches the HTTP framework.
 func clientInfo(c *fiber.Ctx) domain.ClientInfo {
 	return domain.ClientInfo{
-		IP:        c.IP(),
+		IP:        middleware.GetClientIP(c),
 		UserAgent: c.Get("User-Agent"),
 	}
 }

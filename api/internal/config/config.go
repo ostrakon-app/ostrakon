@@ -35,6 +35,7 @@ type ServerConfig struct {
 	SwaggerHost     string        `koanf:"swagger_host"`
 	MetricsSecret   string        `koanf:"metrics_secret"`  // Bearer token for /metrics endpoint. Empty = no auth (warning logged).
 	TrustedProxies  []string      `koanf:"trusted_proxies"` // CIDR ranges or IPs trusted for X-Forwarded-For. Env: BECOUNTED_SERVER_TRUSTED_PROXIES (comma-separated)
+	ProxyHeader     string        `koanf:"proxy_header"`    // Header carrying the client IP, honoured only from trusted proxies. Empty = disabled. Env: BECOUNTED_SERVER_PROXY_HEADER
 }
 
 type DatabaseConfig struct {
@@ -132,6 +133,7 @@ func defaultConfig() *Config {
 			ShutdownTimeout: 30 * time.Second,
 			SwaggerHost:     "localhost:3000",
 			TrustedProxies:  []string{"127.0.0.1", "::1"},
+			ProxyHeader:     "X-Forwarded-For",
 		},
 		Database: DatabaseConfig{
 			Host:            "localhost",
@@ -237,6 +239,10 @@ func Load(configPaths ...string) (*Config, error) {
 	// BECOUNTED_SERVER_TRUSTED_PROXIES -> server.trusted_proxies (not server.trusted.proxies)
 	if v := os.Getenv("BECOUNTED_SERVER_TRUSTED_PROXIES"); v != "" {
 		cfg.Server.TrustedProxies = strings.Split(v, ",")
+	}
+	// BECOUNTED_SERVER_PROXY_HEADER -> server.proxy_header; set-but-empty disables header parsing
+	if v, ok := os.LookupEnv("BECOUNTED_SERVER_PROXY_HEADER"); ok {
+		cfg.Server.ProxyHeader = strings.TrimSpace(v)
 	}
 	// Cookie env vars with underscored field names
 	if v := os.Getenv("BECOUNTED_COOKIE_SECURE"); v != "" {
