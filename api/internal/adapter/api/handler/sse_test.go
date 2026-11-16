@@ -41,6 +41,7 @@ func newSSETestHandler(testApp *testutil.TestApp) (*handler.SSEHandler, *sse.Man
 
 	authzService := service.NewAuthorizationService(testApp.TriggerRepo, testApp.TriggerAccessRepo).
 		WithTenantMemberRepo(testApp.TenantMemberRepo)
+	triggerService.WithAuthorizationService(authzService)
 
 	return handler.NewSSEHandler(manager, triggerService, authzService), manager
 }

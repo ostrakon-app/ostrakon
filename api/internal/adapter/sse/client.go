@@ -34,6 +34,11 @@ type Client struct {
 	ownerType domain.OwnerType
 	ownerID   uuid.UUID
 
+	// publicOnly holds the triggers the client reads through their public
+	// visibility alone (not owner, member nor grantee). Those get the anonymous
+	// payload, like the public stream. Guarded by triggersMu.
+	publicOnly map[uuid.UUID]struct{}
+
 	// Metrics
 	dropped     atomic.Int64
 	lastDropped atomic.Value // time.Time
@@ -126,6 +131,33 @@ func (c *Client) removeTrigger(triggerID uuid.UUID) {
 	defer c.triggersMu.Unlock()
 
 	delete(c.triggers, triggerID)
+	delete(c.publicOnly, triggerID)
+}
+
+// SetPublicOnly records whether the client reads the trigger through its public
+// visibility alone. A public-only client receives the sanitized payload.
+func (c *Client) SetPublicOnly(triggerID uuid.UUID, publicOnly bool) {
+	c.triggersMu.Lock()
+	defer c.triggersMu.Unlock()
+
+	if !publicOnly {
+		delete(c.publicOnly, triggerID)
+		return
+	}
+	if c.publicOnly == nil {
+		c.publicOnly = make(map[uuid.UUID]struct{})
+	}
+	c.publicOnly[triggerID] = struct{}{}
+}
+
+// isPublicOnly reports whether the client reads the trigger through its public
+// visibility alone.
+func (c *Client) isPublicOnly(triggerID uuid.UUID) bool {
+	c.triggersMu.RLock()
+	defer c.triggersMu.RUnlock()
+
+	_, ok := c.publicOnly[triggerID]
+	return ok
 }
 
 // Send sends a message to the client (non-blocking, returns false if buffer full

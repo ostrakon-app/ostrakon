@@ -36,6 +36,10 @@ type Manager struct {
 	// stats. Optional: see RevokeTriggerAccess.
 	accessChecker TriggerAccessChecker
 
+	// publicOnlyChecker reports whether an account reads a trigger through its
+	// public visibility alone. Optional: see RevokeTriggerAccess.
+	publicOnlyChecker PublicOnlyChecker
+
 	config       config.SSEConfig
 	totalCount   atomic.Int32
 	shuttingDown atomic.Bool
@@ -44,6 +48,10 @@ type Manager struct {
 // TriggerAccessChecker reports whether the account can read a trigger's stats,
 // as the unscoped stream resolves it at connect.
 type TriggerAccessChecker func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error)
+
+// PublicOnlyChecker reports whether the account reads the trigger through its
+// public visibility alone, as the single-trigger stream resolves it at connect.
+type PublicOnlyChecker func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error)
 
 const (
 	// accessCheckTimeout is the one deadline shared by every access check of a
@@ -58,6 +66,13 @@ const (
 // for unscoped streams.
 func (m *Manager) WithTriggerAccessChecker(checker TriggerAccessChecker) *Manager {
 	m.accessChecker = checker
+	return m
+}
+
+// WithPublicOnlyChecker sets the checker RevokeTriggerAccess uses to re-evaluate
+// which streams read a trigger through its public visibility alone.
+func (m *Manager) WithPublicOnlyChecker(checker PublicOnlyChecker) *Manager {
+	m.publicOnlyChecker = checker
 	return m
 }
 
@@ -400,6 +415,11 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 		}
 	}
 
+	// The streams that keep the trigger may have changed kind: a member who left
+	// a tenant of a public trigger now reads it through its visibility alone, a
+	// new owner or grantee no longer does. Re-evaluate the flag, per account.
+	m.refreshPublicOnly(holders, allowed, triggerID)
+
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
 
@@ -416,6 +436,47 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 	return updated
 }
 
+// refreshPublicOnly re-evaluates, for the unscoped streams of accounts that kept
+// the trigger, whether they read it through its public visibility alone. A failed
+// or timed-out check marks the stream public-only: it then gets the sanitized
+// payload, the safe side. Without a checker the flags are left untouched.
+func (m *Manager) refreshPublicOnly(holders []*Client, allowed map[uuid.UUID]bool, triggerID uuid.UUID) {
+	if m.publicOnlyChecker == nil {
+		return
+	}
+
+	var accounts []uuid.UUID
+	seen := make(map[uuid.UUID]struct{})
+	for _, client := range holders {
+		if client.AccountID() == nil || !allowed[*client.AccountID()] {
+			continue
+		}
+		if _, _, scoped := client.OwnerScope(); scoped {
+			continue
+		}
+		if _, ok := seen[*client.AccountID()]; !ok {
+			seen[*client.AccountID()] = struct{}{}
+			accounts = append(accounts, *client.AccountID())
+		}
+	}
+
+	publicOnly := m.runAccountChecks(accounts, true, func(ctx context.Context, accountID uuid.UUID) (bool, error) {
+		return m.publicOnlyChecker(ctx, accountID, triggerID)
+	})
+
+	for _, client := range holders {
+		if client.AccountID() == nil {
+			continue
+		}
+		if _, _, scoped := client.OwnerScope(); scoped {
+			continue
+		}
+		if value, ok := publicOnly[*client.AccountID()]; ok {
+			client.SetPublicOnly(triggerID, value)
+		}
+	}
+}
+
 // checkAccounts decides which accounts' unscoped streams keep a trigger after an
 // owner change. Checks run concurrently, capped by accessCheckConcurrency, under
 // one shared deadline. A failed or timed-out check is a denial.
@@ -427,6 +488,20 @@ func (m *Manager) checkAccounts(accounts []uuid.UUID, triggerID uuid.UUID, owner
 			allowed[accountID] = ownerType == domain.OwnerTypeAccount && ownerID == accountID
 		}
 		return allowed
+	}
+
+	return m.runAccountChecks(accounts, false, func(ctx context.Context, accountID uuid.UUID) (bool, error) {
+		return m.accessChecker(ctx, accountID, triggerID)
+	})
+}
+
+// runAccountChecks runs check for every account concurrently, capped by
+// accessCheckConcurrency, under one shared accessCheckTimeout deadline. An
+// account whose check fails or does not run before the deadline gets failValue.
+func (m *Manager) runAccountChecks(accounts []uuid.UUID, failValue bool, check func(ctx context.Context, accountID uuid.UUID) (bool, error)) map[uuid.UUID]bool {
+	results := make(map[uuid.UUID]bool, len(accounts))
+	for _, accountID := range accounts {
+		results[accountID] = failValue
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), accessCheckTimeout)
@@ -449,21 +524,21 @@ func (m *Manager) checkAccounts(accounts []uuid.UUID, triggerID uuid.UUID, owner
 				return
 			}
 
-			ok, err := m.accessChecker(ctx, accountID, triggerID)
+			ok, err := check(ctx, accountID)
 			if err != nil {
-				slog.Warn("failed to check trigger access, revoking subscription",
-					"account_id", accountID, "trigger_id", triggerID, "error", err)
+				slog.Warn("failed to check trigger access, failing closed",
+					"account_id", accountID, "error", err)
 				return
 			}
 
 			mu.Lock()
-			allowed[accountID] = ok
+			results[accountID] = ok
 			mu.Unlock()
 		}(accountID)
 	}
 	wg.Wait()
 
-	return allowed
+	return results
 }
 
 // subscribeToTriggerLocked adds a client to a trigger's subscriber list. The
@@ -500,7 +575,8 @@ func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.U
 // Only explicit subscribers of that trigger receive it: there is no wildcard
 // subscription, so an account with no triggers receives nothing.
 // Anonymous (public) clients receive a sanitized copy without server-generated
-// metadata (_source_ip, _user_agent, _geo_*).
+// metadata (_source_ip, _user_agent, _geo_*) and no emitter identity, and so do
+// authenticated clients that read the trigger through its public visibility alone.
 func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 	sent := 0
 	dropped := 0
@@ -518,7 +594,7 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 
 	// Send to clients subscribed to this specific trigger
 	if subscribers, ok := m.triggers.Load(triggerID); ok {
-		s, d := m.distributeTo(subscribers.(*sync.Map), message, sanitizedForPublic)
+		s, d := m.distributeTo(triggerID, subscribers.(*sync.Map), message, sanitizedForPublic)
 		sent += s
 		dropped += d
 	}
@@ -532,9 +608,10 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 }
 
 // distributeTo sends message to every subscriber in the set, using the sanitized
-// payload for anonymous clients. A nil sanitized payload drops the message for
+// payload for anonymous clients and for clients that read the trigger through its
+// public visibility alone. A nil sanitized payload drops the message for
 // anonymous clients instead of falling back to the raw one.
-func (m *Manager) distributeTo(subscribers *sync.Map, message []byte, sanitizedForPublic func() []byte) (sent, dropped int) {
+func (m *Manager) distributeTo(triggerID uuid.UUID, subscribers *sync.Map, message []byte, sanitizedForPublic func() []byte) (sent, dropped int) {
 	subscribers.Range(func(clientID, _ interface{}) bool {
 		clientVal, ok := m.clients.Load(clientID)
 		if !ok {
@@ -543,7 +620,7 @@ func (m *Manager) distributeTo(subscribers *sync.Map, message []byte, sanitizedF
 		client := clientVal.(*Client)
 
 		payload := message
-		if client.AccountID() == nil {
+		if client.AccountID() == nil || client.isPublicOnly(triggerID) {
 			payload = sanitizedForPublic()
 			if payload == nil {
 				dropped++

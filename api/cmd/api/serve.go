@@ -260,6 +260,15 @@ func runServe(cmd *cobra.Command, args []string) error {
 		sseManager.WithTriggerAccessChecker(func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error) {
 			return authorizationService.CanAccessTrigger(ctx, &service.AuthSubject{Type: "account", AccountID: accountID}, triggerID, domain.ActionStats)
 		})
+		// Streams re-evaluate whether they read a trigger through its public
+		// visibility alone when its access is revoked or transferred (BEC-222).
+		sseManager.WithPublicOnlyChecker(func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error) {
+			trigger, err := triggerService.GetByID(ctx, triggerID)
+			if err != nil {
+				return false, err
+			}
+			return authorizationService.IsPublicOnlyAccess(ctx, &service.AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats), nil
+		})
 		streamControl = sse.NewClusterStreams(sseManager, ssePublisher)
 		authService.WithStreamRegistry(streamControl)
 		tenantService.WithStreamRegistry(streamControl)

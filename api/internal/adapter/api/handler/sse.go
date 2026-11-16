@@ -129,7 +129,7 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 		return resolve()
 	}
 
-	return h.streamEvents(c, &auth.AccountID, triggerIDs, ownerFilter, refresh)
+	return h.streamEvents(c, &auth.AccountID, triggerIDs, ownerFilter, refresh, false)
 }
 
 // StreamTrigger handles GET /api/v1/events/stream/:id
@@ -168,7 +168,7 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 	}
 
 	// Verify access to trigger
-	_, err = h.triggerService.GetByIDForAccount(c.Context(), triggerID, auth.AccountID)
+	trigger, err := h.triggerService.GetByIDForAccount(c.Context(), triggerID, auth.AccountID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -188,7 +188,12 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 		})
 	}
 
-	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil, nil)
+	// A reader whose access comes from the trigger's public visibility alone gets
+	// the anonymous payload, like the public stream (BEC-222).
+	publicOnly := h.authzService != nil &&
+		h.authzService.IsPublicOnlyAccess(c.Context(), service.NewAuthSubjectFromContext(auth), trigger, domain.ActionStats)
+
+	return h.streamEvents(c, &auth.AccountID, []uuid.UUID{triggerID}, nil, nil, publicOnly)
 }
 
 // StreamPublic handles GET /api/v1/public/events/stream/:id
@@ -229,7 +234,7 @@ func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
 	}
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{triggerID}, nil, nil)
+	return h.streamEvents(c, nil, []uuid.UUID{triggerID}, nil, nil, false)
 }
 
 // StreamPublicBySlug handles GET /api/v1/public/events/stream/trigger/:slug
@@ -274,13 +279,21 @@ func (h *SSEHandler) StreamPublicBySlug(c *fiber.Ctx) error {
 	)
 
 	// Public stream - no account ID
-	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID}, nil, nil)
+	return h.streamEvents(c, nil, []uuid.UUID{trigger.ID}, nil, nil, false)
 }
 
-// streamEvents establishes an SSE connection and streams events
-func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID, ownerFilter *service.OwnerFilter, refresh func() ([]uuid.UUID, error)) error {
+// streamEvents establishes an SSE connection and streams events. publicOnly marks
+// every given trigger as read through its public visibility alone, so the client
+// gets the anonymous payload.
+func (h *SSEHandler) streamEvents(c *fiber.Ctx, accountID *uuid.UUID, triggers []uuid.UUID, ownerFilter *service.OwnerFilter, refresh func() ([]uuid.UUID, error), publicOnly bool) error {
 	// Create SSE client
 	client := sse.NewClient(accountID, triggers, h.manager.Config().ClientBufferSize)
+	if publicOnly {
+		// Set before registration: no event may reach the client unsanitized.
+		for _, triggerID := range triggers {
+			client.SetPublicOnly(triggerID, true)
+		}
+	}
 	if ownerFilter != nil {
 		client.SetOwnerScope(ownerFilter.OwnerType, ownerFilter.OwnerID)
 	}
