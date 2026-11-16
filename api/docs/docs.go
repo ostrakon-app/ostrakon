@@ -610,7 +610,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Établit une connexion SSE pour recevoir tous les événements des triggers accessibles",
+                "description": "Établit une connexion SSE pour recevoir tous les événements des triggers accessibles. Optionnellement scoper le stream à un owner workspace.",
                 "produces": [
                     "text/event-stream"
                 ],
@@ -624,6 +624,12 @@ const docTemplate = `{
                         "description": "JWT token (fallback pour EventSource)",
                         "name": "token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Scope the stream to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "name": "owner",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -633,8 +639,20 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "400": {
+                        "description": "Invalid owner filter",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

@@ -7,6 +7,7 @@ import type { StatsResponse } from '@/domain/entities/Stats';
 import type { PublicTrigger, TriggerWithStats } from '@/domain/entities/Trigger';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
+import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
 import { useSSEAllEvents, useSSEPublicTriggerEvents } from '../useSSE';
 
 const mocks = vi.hoisted(() => ({ allEvents: vi.fn(), publicTriggerEvents: vi.fn() }));
@@ -73,12 +74,28 @@ describe('useSSEAllEvents batch events', () => {
     vi.clearAllMocks();
     mocks.allEvents.mockReturnValue(fakeClient);
     useSSEStatusStore.getState().reset();
+    useWorkspaceStore.getState().setActiveWorkspace('personal');
     useAuthStore.setState({
       accessToken: 'token',
       tokenExpiry: Date.now() + 3_600_000,
       account,
       _hasHydrated: true,
     });
+  });
+
+  it('reconnects with the new owner when the workspace changes', () => {
+    renderHook(() => useSSEAllEvents({}), { wrapper: createWrapper() });
+
+    expect(lastClientConfig().owner).toBe('personal');
+    expect(mocks.allEvents).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useWorkspaceStore.getState().setActiveWorkspace('org-1');
+    });
+
+    expect(mocks.allEvents).toHaveBeenCalledTimes(2);
+    expect(lastClientConfig().owner).toBe('tenant:org-1');
+    expect(fakeClient.disconnect).toHaveBeenCalled();
   });
 
   it('forwards a batch event from another account to onBatchEvent', () => {

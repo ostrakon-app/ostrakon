@@ -55,6 +55,8 @@ export interface SSEClientConfig {
   endpoint: 'stream' | 'stream/{id}' | 'public/stream/{id}' | 'public/stream/trigger/{slug}';
   triggerId?: string;
   triggerSlug?: string;
+  /** Owner workspace filter for the authenticated all-events stream: 'personal' or 'tenant:<id>'. */
+  owner?: string;
   onEvent?: (data: SSEEventData) => void;
   onBatchEvent?: (data: SSEBatchEventData) => void;
   onHeartbeat?: (data: SSEHeartbeatData) => void;

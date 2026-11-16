@@ -44,8 +44,8 @@ const DEFAULT_CONFIG = {
   maxRetryDelay: 30000,
 };
 
-// Internal config type with optional triggerId/triggerSlug but required callbacks
-type InternalSSEClientConfig = Required<Omit<SSEClientConfig, 'triggerId' | 'triggerSlug'>> & Pick<SSEClientConfig, 'triggerId' | 'triggerSlug'>;
+// Internal config type with optional triggerId/triggerSlug/owner but required callbacks
+type InternalSSEClientConfig = Required<Omit<SSEClientConfig, 'triggerId' | 'triggerSlug' | 'owner'>> & Pick<SSEClientConfig, 'triggerId' | 'triggerSlug' | 'owner'>;
 
 // Custom error class to signal that we should stop retrying
 class FatalError extends Error {
@@ -108,6 +108,11 @@ export class SSEClient {
 
     // Use window.location.origin as base for relative URLs
     const url = new URL(`${baseUrl}${path}`, window.location.origin);
+
+    // The authenticated all-events stream is scoped to the active workspace.
+    if (this.config.endpoint === 'stream' && this.config.owner) {
+      url.searchParams.set('owner', this.config.owner);
+    }
 
     // Add last event ID for resumption after reconnection
     if (this.lastEventId) {

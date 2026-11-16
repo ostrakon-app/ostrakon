@@ -1492,11 +1492,15 @@ paths:
   /events/stream:
     get:
       description: Établit une connexion SSE pour recevoir tous les événements des
-        triggers accessibles
+        triggers accessibles. Optionnellement scoper le stream à un owner workspace.
       parameters:
       - description: JWT token (fallback pour EventSource)
         in: query
         name: token
+        type: string
+      - description: 'Scope the stream to an owner workspace: ''personal'' or ''tenant:<id>'''
+        in: query
+        name: owner
         type: string
       produces:
       - text/event-stream
@@ -1505,8 +1509,16 @@ paths:
           description: SSE stream
           schema:
             type: string
+        "400":
+          description: Invalid owner filter
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Not a member of this tenant
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "503":

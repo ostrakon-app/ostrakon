@@ -14,8 +14,10 @@ import {
 import { StatsResponse } from '../../domain/entities/Stats';
 import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
+import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useAuthStore } from '../stores/authStore';
 import { useSSEStatusStore } from '../stores/sseStatusStore';
+import { useWorkspaceStore } from '../stores/workspaceStore';
 import { useDebouncedInvalidation } from './useDebouncedInvalidation';
 import { GROUPS_QUERY_KEY } from './useGroups';
 import { PUBLIC_TRIGGERS_QUERY_KEY, PUBLIC_TRIGGER_EVENTS_QUERY_KEY } from './usePublicTriggers';
@@ -164,6 +166,8 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
   const { enabled = true, onEvent, onBatchEvent, onConnectionChange } = options;
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => !!s.accessToken && !!(s.tokenExpiry && Date.now() < s.tokenExpiry - 60000));
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const owner = ownerFilterFromWorkspace(activeWorkspaceId);
 
   const handleEvent = useCallback(
     (data: SSEEventData, base: BaseHandlers) => {
@@ -297,6 +301,7 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
 
       debug('[SSE] Connecting to all events stream');
       return createSSEClient.allEvents({
+        owner,
         onEvent: (data) => handleEvent(data, base),
         onBatchEvent: handleBatchEvent,
         onHeartbeat: base.onHeartbeat,
@@ -304,12 +309,12 @@ export function useSSEAllEvents(options: UseSSEOptions = {}): UseSSEResult {
         onStateChange: base.onStateChange,
       });
     },
-    [enabled, isAuthenticated, handleEvent, handleBatchEvent]
+    [enabled, isAuthenticated, owner, handleEvent, handleBatchEvent]
   );
 
   return useSSEBase(
     createClientFn,
-    [enabled, isAuthenticated, handleEvent, handleBatchEvent],
+    [enabled, isAuthenticated, owner, handleEvent, handleBatchEvent],
     onConnectionChange,
     true, // listenTokenRefresh
   );

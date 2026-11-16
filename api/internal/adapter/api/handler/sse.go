@@ -41,14 +41,17 @@ func NewSSEHandler(
 
 // StreamAll handles GET /api/v1/events/stream
 // @Summary      Stream tous les événements
-// @Description  Établit une connexion SSE pour recevoir tous les événements des triggers accessibles
+// @Description  Établit une connexion SSE pour recevoir tous les événements des triggers accessibles. Optionnellement scoper le stream à un owner workspace.
 // @Tags         SSE
 // @Produce      text/event-stream
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        token  query     string  false  "JWT token (fallback pour EventSource)"
+// @Param        owner  query     string  false  "Scope the stream to an owner workspace: 'personal' or 'tenant:<id>'"
 // @Success      200    {string}  string  "SSE stream"
+// @Failure      400    {object}  dto.ErrorResponse  "Invalid owner filter"
 // @Failure      401    {object}  dto.ErrorResponse  "Non autorisé"
+// @Failure      403    {object}  dto.ErrorResponse  "Not a member of this tenant"
 // @Failure      503    {object}  dto.ErrorResponse  "Trop de connexions"
 // @Router       /events/stream [get]
 func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
@@ -60,13 +63,60 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 		})
 	}
 
-	// Resolve every trigger the account may read stats on: owned, explicitly
-	// granted, and tenant-owned through membership. An account with no
-	// accessible trigger subscribes to nothing — the empty list is never
-	// expanded into a wildcard over all triggers.
-	subject := service.NewAuthSubjectFromContext(auth)
-	triggerIDs, err := h.authzService.GetAccessibleTriggerIDs(c.Context(), subject, domain.ActionStats)
+	// The authenticated stream is optionally scoped to a single owner workspace
+	// ("personal" or "tenant:<id>"), mirroring the BEC-150 owner filter on the
+	// trigger/group lists. Without `owner` the stream keeps its current behavior:
+	// every trigger the account can read stats on.
+	ownerFilter, err := service.ParseOwnerFilter(c.Query("owner"), auth.AccountID)
 	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid owner filter (expected 'personal' or 'tenant:<id>')",
+		})
+	}
+
+	// Tenant-scoped streams require the credential's tenant:read:<id> scope in
+	// addition to the service-level membership check. JWTs have full access, so
+	// the dashboard path is unchanged.
+	if ownerFilter != nil && ownerFilter.OwnerType == domain.OwnerTypeTenant {
+		requiredScope := domain.ScopeTenantRead(ownerFilter.OwnerID.String())
+		if !auth.HasScope(requiredScope) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s)", requiredScope),
+			})
+		}
+	}
+
+	// resolve returns the trigger IDs this stream must subscribe to. Scoped
+	// streams resolve only the owner workspace's triggers; the unscoped path
+	// keeps the historical behavior of every trigger the account may read.
+	resolve := func() ([]uuid.UUID, error) {
+		if ownerFilter == nil {
+			subject := service.NewAuthSubjectFromContext(auth)
+			return h.authzService.GetAccessibleTriggerIDs(c.Context(), subject, domain.ActionStats)
+		}
+
+		triggers, err := h.triggerService.ListByOwner(c.Context(), auth.AccountID, ownerFilter)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]uuid.UUID, len(triggers))
+		for i, trigger := range triggers {
+			ids[i] = trigger.ID
+		}
+		return ids, nil
+	}
+
+	triggerIDs, err := resolve()
+	if err != nil {
+		if errors.Is(err, service.ErrTenantForbidden) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: "not a member of this tenant",
+			})
+		}
+		slog.Error("failed to resolve SSE subscriptions", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "internal_error",
 			Message: "failed to get accessible triggers",
@@ -76,7 +126,7 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 	// Resolved again once the client is registered: a trigger created in
 	// between would otherwise be missing from the stream.
 	refresh := func() ([]uuid.UUID, error) {
-		return h.authzService.GetAccessibleTriggerIDs(c.Context(), subject, domain.ActionStats)
+		return resolve()
 	}
 
 	return h.streamEvents(c, &auth.AccountID, triggerIDs, refresh)
