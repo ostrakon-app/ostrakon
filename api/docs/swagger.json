@@ -3012,7 +3012,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Deletes a tenant. Owner only. Optionally transfer triggers to owner account.",
+                "description": "Deletes a tenant. Owner only. With transfer_triggers=true its triggers move to the owner's personal account (private, out of any group); with false (the default when the body is omitted) they are deleted with their events, panes and access grants. Returns 409 trigger_name_conflict, with the colliding names, when a transferred trigger shares its name with one the owner already has; nothing is changed.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3066,6 +3066,12 @@
                         "description": "Tenant not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Trigger name conflict on transfer",
+                        "schema": {
+                            "$ref": "#/definitions/dto.TriggerNameConflictResponse"
                         }
                     },
                     "500": {
@@ -5487,6 +5493,7 @@
             "type": "object",
             "properties": {
                 "transfer_triggers": {
+                    "description": "TransferTriggers moves the tenant's triggers to the owner's personal account\n(private, out of any group) instead of deleting them with their events.\nDefaults to false.",
                     "type": "boolean",
                     "example": true
                 }
@@ -6377,6 +6384,29 @@
                 },
                 "trigger_id": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.TriggerNameConflictResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "trigger_name_conflict"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "trigger names already used by the owner"
+                },
+                "names": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "signups",
+                        "deploys"
+                    ]
                 }
             }
         },

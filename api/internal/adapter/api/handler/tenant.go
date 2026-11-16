@@ -269,7 +269,7 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 
 // Delete handles DELETE /api/v1/tenants/:id
 // @Summary      Delete a tenant
-// @Description  Deletes a tenant. Owner only. Optionally transfer triggers to owner account.
+// @Description  Deletes a tenant. Owner only. With transfer_triggers=true its triggers move to the owner's personal account (private, out of any group); with false (the default when the body is omitted) they are deleted with their events, panes and access grants. Returns 409 trigger_name_conflict, with the colliding names, when a transferred trigger shares its name with one the owner already has; nothing is changed.
 // @Tags         Tenants
 // @Accept       json
 // @Produce      json
@@ -281,6 +281,7 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 // @Failure      401      {object}  dto.ErrorResponse       "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse       "Not the owner"
 // @Failure      404      {object}  dto.ErrorResponse       "Tenant not found"
+// @Failure      409      {object}  dto.TriggerNameConflictResponse "Trigger name conflict on transfer"
 // @Failure      500      {object}  dto.ErrorResponse       "Internal error"
 // @Router       /tenants/{id} [delete]
 func (h *TenantHandler) Delete(c *fiber.Ctx) error {
@@ -315,6 +316,14 @@ func (h *TenantHandler) Delete(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",
 				Message: "only the owner can delete a tenant",
+			})
+		}
+		var conflict *service.TransferNameConflictError
+		if errors.As(err, &conflict) {
+			return c.Status(fiber.StatusConflict).JSON(dto.TriggerNameConflictResponse{
+				Error:   "trigger_name_conflict",
+				Message: "trigger names already used by the owner",
+				Names:   conflict.Names,
 			})
 		}
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{

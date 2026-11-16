@@ -260,6 +260,14 @@ type ErrorResponse struct {
 	Message string `json:"message,omitempty" example:"Invalid request body"`
 }
 
+// TriggerNameConflictResponse is the 409 body when transferring an organization's
+// triggers collides with trigger names the owner already uses.
+type TriggerNameConflictResponse struct {
+	Error   string   `json:"error" example:"trigger_name_conflict"`
+	Message string   `json:"message,omitempty" example:"trigger names already used by the owner"`
+	Names   []string `json:"names" example:"signups,deploys"`
+}
+
 // SuccessResponse represents a generic success response
 type SuccessResponse struct {
 	Success bool   `json:"success" example:"true"`

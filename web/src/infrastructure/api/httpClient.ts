@@ -14,6 +14,8 @@ interface RequestOptions {
 // (e.g. a 403 means lost access, not a transient failure).
 export interface HttpError extends Error {
   status?: number;
+  // Parsed JSON error body, when the server sent one (e.g. an error code).
+  data?: Record<string, unknown>;
 }
 
 // Sanitize backend error responses to avoid leaking internal details
@@ -33,6 +35,15 @@ function sanitizeError(responseText: string): string {
 
   // Never expose raw non-JSON responses
   return 'An unexpected error occurred';
+}
+
+function parseErrorBody(responseText: string): Record<string, unknown> | undefined {
+  try {
+    const json: unknown = JSON.parse(responseText);
+    return json && typeof json === 'object' && !Array.isArray(json) ? (json as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // One auth:logout notification per session-expiry episode: several concurrent
@@ -113,6 +124,7 @@ class HttpClient {
       const text = await response.text().catch(() => '');
       const error = new Error(sanitizeError(text || 'Request failed')) as HttpError;
       error.status = response.status;
+      error.data = parseErrorBody(text);
       throw error;
     }
 

@@ -127,6 +127,7 @@
     "deleteConsequence": "Supprimer l'organisation retire ses membres et ses invitations. Ses triggers reviennent à votre compte.",
     "deleteSuccess": "Organisation supprimée",
     "deleteError": "Échec de la suppression de l'organisation",
+    "deleteNameConflict": "Votre compte a déjà des triggers nommés : {{names}}. Renommez-les ou renommez ceux de l'organisation, puis réessayez.",
     "deleteConfirm": "Supprimer"
   },
   "invite": {

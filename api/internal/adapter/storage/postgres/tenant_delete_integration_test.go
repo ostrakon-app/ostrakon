@@ -18,6 +18,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/testing/testhelpers"
 )
@@ -119,6 +120,7 @@ func TestTenantDeletion(t *testing.T) {
 			"no orphan event")
 		assert.Empty(t, got.TransferredTriggerIDs)
 		assert.ElementsMatch(t, []uuid.UUID{f.owner.ID, f.member.ID}, got.MemberIDs)
+		assert.Len(t, got.DeletedTriggerIDs, 2)
 
 		// Another tenant is untouched.
 		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, other.tenant.ID))
@@ -154,6 +156,74 @@ func TestTenantDeletion(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, got.MemberIDs)
 		assert.Empty(t, got.TransferredTriggerIDs)
+	})
+
+	// A transfer whose names collide with the owner's personal triggers fails
+	// with the conflicting names and rolls everything back (BEC-184).
+	t.Run("transfer name conflict reports the names and rolls back", func(t *testing.T) {
+		f := newFixture(t, "clash")
+		personal := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, f.owner.ID, f.owner.ID, f.owner.ID, "clash-personal", domain.VisibilityPrivate)
+		clashing := f.triggers[1]
+		clashing.Name = personal.Name
+		require.NoError(t, triggerRepo.Update(ctx, clashing))
+
+		got, err := tenantRepo.DeleteWithTriggers(ctx, f.tenant.ID, true)
+
+		require.Error(t, err)
+		assert.Nil(t, got)
+		var conflict *port.TransferNameConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, []string{personal.Name}, conflict.Names)
+
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenants WHERE id = $1`, f.tenant.ID))
+		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM tenant_members WHERE tenant_id = $1`, f.tenant.ID))
+		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, f.tenant.ID),
+			"no trigger may have moved")
+		assert.Equal(t, 4, countRows(t, db.Pool, `SELECT COUNT(*) FROM events WHERE trigger_id = ANY($1)`, triggerIDs(f)))
+		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM groups WHERE id = $1`, f.group.ID))
+		first, err := triggerRepo.GetByID(ctx, f.triggers[0].ID)
+		require.NoError(t, err)
+		require.NotNil(t, first.GroupID, "group_id must not be reset by a rolled-back transfer")
+	})
+
+	// A trigger committed for the tenant while the deletion runs has no foreign
+	// key to stop it. The injected row trigger inserts one the moment the
+	// transfer moves a trigger, standing in for that concurrent creation: it
+	// must go with the tenant instead of keeping a dead owner_id, and it must be
+	// reported so its streams are cleaned up. The transferred ones stay.
+	t.Run("transfer mode sweeps triggers created during the deletion", func(t *testing.T) {
+		f := newFixture(t, "race")
+		_, err := db.Pool.Exec(ctx, `
+			CREATE OR REPLACE FUNCTION spawn_tenant_straggler() RETURNS trigger AS $$
+			DECLARE r triggers;
+			BEGIN
+				r := NEW;
+				r.id := gen_random_uuid();
+				r.owner_type := 'tenant';
+				r.owner_id := OLD.owner_id;
+				r.visibility := 'tenant';
+				r.account_id := '00000000-0000-0000-0000-000000000000';
+				r.name := 'straggler-' || r.id;
+				INSERT INTO triggers SELECT r.*;
+				RETURN NULL;
+			END; $$ LANGUAGE plpgsql;
+			CREATE TRIGGER spawn_tenant_straggler AFTER UPDATE ON triggers
+			FOR EACH ROW WHEN (OLD.owner_type = 'tenant' AND NEW.owner_type = 'account')
+			EXECUTE FUNCTION spawn_tenant_straggler();`)
+		require.NoError(t, err)
+		t.Cleanup(func() { _, _ = db.Pool.Exec(ctx, `DROP TRIGGER IF EXISTS spawn_tenant_straggler ON triggers`) })
+
+		got, err := tenantRepo.DeleteWithTriggers(ctx, f.tenant.ID, true)
+		require.NoError(t, err)
+
+		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, f.tenant.ID),
+			"no trigger may outlive the tenant with a dead owner_id")
+		assert.ElementsMatch(t, triggerIDs(f), got.TransferredTriggerIDs)
+		assert.Len(t, got.DeletedTriggerIDs, 2, "the stragglers are reported as deleted")
+		for _, id := range triggerIDs(f) {
+			assert.NotContains(t, got.DeletedTriggerIDs, id, "a transferred trigger must not be swept")
+		}
+		assert.Equal(t, 2, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = ANY($1) AND owner_type = 'account'`, triggerIDs(f)))
 	})
 
 	// A failure after the transfer (here the final tenant DELETE) must undo the

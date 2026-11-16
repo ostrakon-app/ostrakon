@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -300,6 +301,8 @@ func TestTenantServiceDeleteStreams(t *testing.T) {
 			deletion := &port.TenantDeletion{OwnerID: owner.ID, MemberIDs: []uuid.UUID{owner.ID, member}}
 			if transfer {
 				deletion.TransferredTriggerIDs = []uuid.UUID{first, second}
+			} else {
+				deletion.DeletedTriggerIDs = []uuid.UUID{first, second}
 			}
 			tenantRepo.Deletion = deletion
 
@@ -312,14 +315,17 @@ func TestTenantServiceDeleteStreams(t *testing.T) {
 			}, streams.ClosedTenants())
 
 			revocations := streams.Revocations()
-			if !transfer {
-				assert.Empty(t, revocations)
-				return
-			}
 			require.Len(t, revocations, 2)
+			// Transferred triggers now belong to the owner's account; deleted ones
+			// are revoked against the tenant that no longer grants access, so they
+			// leave the unscoped streams too (BEC-184).
+			wantType, wantOwner := domain.OwnerTypeTenant, tenant.ID
+			if transfer {
+				wantType, wantOwner = domain.OwnerTypeAccount, owner.ID
+			}
 			for _, r := range revocations {
-				assert.Equal(t, domain.OwnerTypeAccount, r.OwnerType)
-				assert.Equal(t, owner.ID, r.OwnerID)
+				assert.Equal(t, wantType, r.OwnerType)
+				assert.Equal(t, wantOwner, r.OwnerID)
 			}
 			assert.ElementsMatch(t, []uuid.UUID{first, second},
 				[]uuid.UUID{revocations[0].TriggerID, revocations[1].TriggerID})
@@ -339,6 +345,20 @@ func TestTenantServiceDeleteStreams(t *testing.T) {
 		got, getErr := tenantRepo.GetByID(ctx, tenant.ID)
 		require.NoError(t, getErr)
 		assert.NotNil(t, got)
+	})
+
+	t.Run("transfer name conflict surfaces the sentinel with the names and emits nothing", func(t *testing.T) {
+		svc, owner, tenant, tenantRepo, streams := setup(t)
+		tenantRepo.DeleteWithTriggersErr = fmt.Errorf("wrapped: %w", &port.TransferNameConflictError{Names: []string{"a", "b"}})
+
+		err := svc.Delete(ctx, owner.ID, tenant.ID, true)
+
+		require.ErrorIs(t, err, ErrTransferNameConflict)
+		var conflict *TransferNameConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, []string{"a", "b"}, conflict.Names)
+		assert.Empty(t, streams.ClosedTenants())
+		assert.Empty(t, streams.Revocations())
 	})
 
 	t.Run("non-owner is refused before anything runs", func(t *testing.T) {

@@ -85,6 +85,22 @@ describe('SettingsTab', () => {
     );
   });
 
+  it('keeps the delete dialog open and names the conflicting triggers on a 409', async () => {
+    mocks.deleteTenant.mockRejectedValue(
+      Object.assign(new Error('Trigger name conflict'), {
+        status: 409,
+        data: { error: 'trigger_name_conflict', names: ['signups', 'deploys'] },
+      }),
+    );
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete organization' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText(/signups, deploys/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  });
+
   it('does not render the transfer-triggers section', () => {
     renderTab();
 

@@ -12,6 +12,7 @@ import (
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/adapter/api/handler"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/core/port"
 	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/testing/factory"
 	"github.com/hoka/becounted/internal/testing/testutil"
@@ -182,4 +183,25 @@ func TestTenantRoutes_ColorWritePath(t *testing.T) {
 			assert.Equal(t, tc.wantColor, payload.Color)
 		})
 	}
+}
+
+// TestTenantRoutes_DeleteNameConflict covers BEC-184: a transfer whose trigger
+// names collide with the owner's own is a 409 carrying the colliding names,
+// not an opaque 500.
+func TestTenantRoutes_DeleteNameConflict(t *testing.T) {
+	app, account, tenant := newTenantFixture(t)
+	tenantHandler := handler.NewTenantHandler(service.NewTenantService(app.TenantRepo, app.TenantMemberRepo, app.TenantInvitationRepo, app.AccountRepo))
+	app.RegisterProtectedRoute(http.MethodDelete, "/tenants/:id", tenantHandler.Delete)
+	app.SetJWTAuth(account.ID)
+
+	app.TenantRepo.DeleteWithTriggersErr = &port.TransferNameConflictError{Names: []string{"signups", "deploys"}}
+
+	resp := app.PerformRequestNoError(testutil.NewRequest(http.MethodDelete, "/tenants/"+tenant.ID.String(), testutil.JSONBody(t, dto.DeleteTenantRequest{TransferTriggers: true})))
+	defer resp.Body.Close()
+
+	testutil.AssertStatus(t, http.StatusConflict, resp)
+	var body dto.TriggerNameConflictResponse
+	testutil.ParseJSONResponse(t, resp, &body)
+	assert.Equal(t, "trigger_name_conflict", body.Error)
+	assert.Equal(t, []string{"signups", "deploys"}, body.Names)
 }

@@ -127,6 +127,7 @@
     "deleteConsequence": "Deleting the organization removes its members and invitations. Its triggers move back to your account.",
     "deleteSuccess": "Organization deleted",
     "deleteError": "Failed to delete organization",
+    "deleteNameConflict": "Your account already has triggers named: {{names}}. Rename them or the organization's triggers, then try again.",
     "deleteConfirm": "Delete"
   },
   "invite": {

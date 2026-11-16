@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button, ColorPicker, ConfirmDialog } from '@/presentation/components/ui';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
 import { Tenant, TenantRole, UpdateTenantRequest } from '../../../domain/entities/Tenant';
+import type { HttpError } from '../../../infrastructure/api/httpClient';
 import { useDeleteTenant, useLeaveTenant, useUpdateTenant } from '../../hooks/useTenants';
 import { RoleBadge } from './RoleBadge';
 import { isAdmin } from './roles';
@@ -34,6 +35,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
   const [color, setColor] = useState(tenant.color ?? '');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Trigger names that block transferring the triggers to the owner (409).
+  const [conflictNames, setConflictNames] = useState<string[] | null>(null);
 
   // Keep the form in sync when the tenant is renamed elsewhere or after a save
   // refetch. Only resets when the server values actually change, so in-flight
@@ -94,12 +97,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
     try {
       await deleteTenant.mutateAsync({ tenantId, data: { transferTriggers: true } });
       toast.success(t('settings.deleteSuccess'));
+      setConfirmDelete(false);
       navigate('/orgs');
-    } catch {
+    } catch (error) {
+      const { status, data } = error as HttpError;
+      if (status === 409 && data?.error === 'trigger_name_conflict' && Array.isArray(data.names)) {
+        // Keep the dialog open: it explains what to rename.
+        setConflictNames(data.names.map(String));
+        return;
+      }
       toast.error(t('settings.deleteError'));
-    } finally {
       setConfirmDelete(false);
     }
+  };
+
+  const handleDeleteOpenChange = (open: boolean) => {
+    setConfirmDelete(open);
+    if (!open) setConflictNames(null);
   };
 
   // "Transfer triggers" has no counterpart in the design and is not part of
@@ -218,9 +232,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
 
       <ConfirmDialog
         open={confirmDelete}
-        onOpenChange={setConfirmDelete}
+        onOpenChange={handleDeleteOpenChange}
         title={t('settings.deleteTitle')}
-        consequence={t('settings.deleteConsequence')}
+        consequence={
+          conflictNames
+            ? t('settings.deleteNameConflict', { names: conflictNames.join(', ') })
+            : t('settings.deleteConsequence')
+        }
         confirmLabel={t('settings.deleteConfirm')}
         onConfirm={() => void handleDelete()}
         isLoading={deleteTenant.isPending}

@@ -328,6 +328,10 @@ definitions:
   dto.DeleteTenantRequest:
     properties:
       transfer_triggers:
+        description: |-
+          TransferTriggers moves the tenant's triggers to the owner's personal account
+          (private, out of any group) instead of deleting them with their events.
+          Defaults to false.
         example: true
         type: boolean
     type: object
@@ -959,6 +963,22 @@ definitions:
         type: array
       trigger_id:
         type: string
+    type: object
+  dto.TriggerNameConflictResponse:
+    properties:
+      error:
+        example: trigger_name_conflict
+        type: string
+      message:
+        example: trigger names already used by the owner
+        type: string
+      names:
+        example:
+        - signups
+        - deploys
+        items:
+          type: string
+        type: array
     type: object
   dto.TriggerResponse:
     properties:
@@ -2966,8 +2986,12 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Deletes a tenant. Owner only. Optionally transfer triggers to owner
-        account.
+      description: Deletes a tenant. Owner only. With transfer_triggers=true its triggers
+        move to the owner's personal account (private, out of any group); with false
+        (the default when the body is omitted) they are deleted with their events,
+        panes and access grants. Returns 409 trigger_name_conflict, with the colliding
+        names, when a transferred trigger shares its name with one the owner already
+        has; nothing is changed.
       parameters:
       - description: Tenant ID (UUID)
         in: path
@@ -3000,6 +3024,10 @@ paths:
           description: Tenant not found
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Trigger name conflict on transfer
+          schema:
+            $ref: '#/definitions/dto.TriggerNameConflictResponse'
         "500":
           description: Internal error
           schema:

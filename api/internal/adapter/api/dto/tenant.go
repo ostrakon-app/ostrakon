@@ -31,6 +31,9 @@ type UpdateTenantRequest struct {
 
 // DeleteTenantRequest represents the delete tenant request body
 type DeleteTenantRequest struct {
+	// TransferTriggers moves the tenant's triggers to the owner's personal account
+	// (private, out of any group) instead of deleting them with their events.
+	// Defaults to false.
 	TransferTriggers bool `json:"transfer_triggers" example:"true"`
 }
 

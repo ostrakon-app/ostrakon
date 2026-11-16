@@ -3,6 +3,7 @@ package port
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,17 @@ var ErrInvalidTimeRange = errors.New("invalid time range")
 // account owns a tenant that still has other members. Deleting the account
 // would silently destroy their workspace, so the deletion is refused.
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
+
+// TransferNameConflictError reports that moving a tenant's triggers to its owner
+// collides with triggers the owner already has under the same names
+// (uq_triggers_owner_name). Names lists the colliding trigger names.
+type TransferNameConflictError struct {
+	Names []string
+}
+
+func (e *TransferNameConflictError) Error() string {
+	return "trigger names already used by the owner: " + strings.Join(e.Names, ", ")
+}
 
 // AccountRepository defines the interface for account persistence
 type AccountRepository interface {
@@ -320,8 +332,9 @@ type TenantRepository interface {
 	// tenant owner's personal account; without it they are deleted along with
 	// their events, panes, access grants and invitations. Groups owned by the
 	// tenant are deleted in both modes. Any failure rolls the whole deletion
-	// back. An unknown tenant is a no-op returning an empty result. The result
-	// lists the members and transferred triggers as they were at commit, for
+	// back, and a transfer colliding with a trigger name the owner already
+	// uses fails with *TransferNameConflictError. An unknown tenant is a no-op
+	// returning an empty result. The result lists the members and transferred triggers as they were at commit, for
 	// the stream notifications the caller emits afterwards.
 	DeleteWithTriggers(ctx context.Context, id uuid.UUID, transferTriggers bool) (*TenantDeletion, error)
 }
@@ -335,6 +348,9 @@ type TenantDeletion struct {
 	// TransferredTriggerIDs are the triggers moved to OwnerID; empty when the
 	// triggers were deleted instead.
 	TransferredTriggerIDs []uuid.UUID
+	// DeletedTriggerIDs are the triggers deleted with the tenant, including any
+	// created concurrently and swept up just before the tenant row went.
+	DeletedTriggerIDs []uuid.UUID
 }
 
 // TenantMemberRepository defines the interface for tenant member persistence

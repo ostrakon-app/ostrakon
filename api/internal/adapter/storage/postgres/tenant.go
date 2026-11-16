@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
@@ -244,30 +245,33 @@ func (r *TenantRepository) DeleteWithTriggers(ctx context.Context, id uuid.UUID,
 			WHERE owner_type = 'tenant' AND owner_id = $1
 			RETURNING id`, id, result.OwnerID)
 		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_triggers_owner_name" {
+				// The transaction is aborted: roll back, then name the culprits.
+				_ = tx.Rollback(ctx)
+				names, namesErr := r.transferConflictNames(ctx, id, result.OwnerID)
+				if namesErr != nil {
+					return nil, fmt.Errorf("failed to list conflicting trigger names: %w", namesErr)
+				}
+				return nil, &port.TransferNameConflictError{Names: names}
+			}
 			return nil, fmt.Errorf("failed to transfer tenant triggers: %w", err)
 		}
 	} else {
-		triggerIDs, err := queryUUIDs(ctx, tx, `
-			SELECT id FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, id)
-		if err != nil {
-			return nil, fmt.Errorf("failed to list tenant triggers: %w", err)
-		}
-
-		// Same strategy as account deletion: events in bounded chunks first,
-		// the trigger DELETE then cascades quotas, access grants, invitations.
-		if err := deleteEventsInChunks(ctx, tx, triggerIDs); err != nil {
+		if result.DeletedTriggerIDs, err = deleteTenantTriggers(ctx, tx, id); err != nil {
 			return nil, err
 		}
-		// panes.scope_id is polymorphic too: no cascade from the trigger.
-		if _, err := tx.Exec(ctx, `
-			DELETE FROM panes WHERE scope_type = 'trigger' AND scope_id = ANY($1)`, triggerIDs); err != nil {
-			return nil, fmt.Errorf("failed to delete trigger panes: %w", err)
-		}
-		if _, err := tx.Exec(ctx, `
-			DELETE FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, id); err != nil {
-			return nil, fmt.Errorf("failed to delete tenant triggers: %w", err)
-		}
 	}
+
+	// A trigger created for the tenant while the deletion ran has no foreign key
+	// to keep it out and would outlive the tenant with a dead owner_id. In
+	// transfer mode the transferred ones no longer belong to the tenant, so this
+	// only catches the leftovers.
+	swept, err := deleteTenantTriggers(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	result.DeletedTriggerIDs = append(result.DeletedTriggerIDs, swept...)
 
 	// Groups: panes scoped to them have no cascade either. Triggers still in a
 	// deleted group are already gone or reset above (group_id SET NULL anyway).
@@ -311,4 +315,58 @@ func queryUUIDs(ctx context.Context, tx pgx.Tx, query string, args ...any) ([]uu
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// deleteTenantTriggers deletes the triggers the tenant owns, with their events
+// (in bounded chunks, as account deletion does) and panes, and returns their
+// IDs. The trigger DELETE cascades quotas, access grants and invitations.
+func deleteTenantTriggers(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	triggerIDs, err := queryUUIDs(ctx, tx, `
+		SELECT id FROM triggers WHERE owner_type = 'tenant' AND owner_id = $1`, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tenant triggers: %w", err)
+	}
+	if len(triggerIDs) == 0 {
+		return nil, nil
+	}
+
+	if err := deleteEventsInChunks(ctx, tx, triggerIDs); err != nil {
+		return nil, err
+	}
+	// panes.scope_id is polymorphic too: no cascade from the trigger.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM panes WHERE scope_type = 'trigger' AND scope_id = ANY($1)`, triggerIDs); err != nil {
+		return nil, fmt.Errorf("failed to delete trigger panes: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM triggers WHERE id = ANY($1)`, triggerIDs); err != nil {
+		return nil, fmt.Errorf("failed to delete tenant triggers: %w", err)
+	}
+	return triggerIDs, nil
+}
+
+// transferConflictNames lists the names of the tenant's triggers that the owner
+// already uses for a personal trigger. Run after the transfer rolled back.
+func (r *TenantRepository) transferConflictNames(ctx context.Context, tenantID, ownerID uuid.UUID) ([]string, error) {
+	rows, err := r.db.Pool.Query(ctx, `
+		SELECT t.name FROM triggers t
+		WHERE t.owner_type = 'tenant' AND t.owner_id = $1
+		  AND EXISTS (
+			SELECT 1 FROM triggers a
+			WHERE a.owner_type = 'account' AND a.owner_id = $2 AND a.name = t.name)
+		ORDER BY t.name`, tenantID, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
 }

@@ -19,6 +19,7 @@ var (
 	ErrTenantSlugExists         = errors.New("tenant slug already exists")
 	ErrTenantLimitReached       = errors.New("tenant limit reached for plan")
 	ErrTenantForbidden          = errors.New("not authorized to access this tenant")
+	ErrTransferNameConflict     = errors.New("trigger names conflict with the owner's triggers")
 	ErrMemberNotFound           = errors.New("member not found")
 	ErrAlreadyMember            = errors.New("account is already a member")
 	ErrCannotRemoveOwner        = errors.New("cannot remove owner from tenant")
@@ -268,6 +269,17 @@ func (s *TenantService) Update(ctx context.Context, accountID uuid.UUID, tenantI
 	return tenant, nil
 }
 
+// TransferNameConflictError is returned by Delete when transferring the tenant's
+// triggers collides with trigger names the owner already uses. It matches
+// ErrTransferNameConflict and carries the colliding names.
+type TransferNameConflictError struct {
+	Names []string
+}
+
+func (e *TransferNameConflictError) Error() string { return ErrTransferNameConflict.Error() }
+
+func (e *TransferNameConflictError) Unwrap() error { return ErrTransferNameConflict }
+
 // Delete deletes a tenant (owner only). The triggers are transferred to the
 // owner or deleted, and the tenant removed, in one repository transaction; the
 // stream notifications go out only once it has committed.
@@ -284,6 +296,10 @@ func (s *TenantService) Delete(ctx context.Context, accountID uuid.UUID, tenantI
 
 	deletion, err := s.tenantRepo.DeleteWithTriggers(ctx, tenantID, transferTriggers)
 	if err != nil {
+		var conflict *port.TransferNameConflictError
+		if errors.As(err, &conflict) {
+			return &TransferNameConflictError{Names: conflict.Names}
+		}
 		return fmt.Errorf("failed to delete tenant: %w", err)
 	}
 
@@ -295,6 +311,12 @@ func (s *TenantService) Delete(ctx context.Context, accountID uuid.UUID, tenantI
 	// A transferred trigger leaves the streams that lose access to it.
 	for _, triggerID := range deletion.TransferredTriggerIDs {
 		s.streams.RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, tenant.OwnerID)
+	}
+
+	// A deleted trigger leaves every stream: its tenant no longer grants access,
+	// and the row is gone, so the access check drops it from unscoped streams.
+	for _, triggerID := range deletion.DeletedTriggerIDs {
+		s.streams.RevokeTriggerAccess(triggerID, domain.OwnerTypeTenant, tenantID)
 	}
 
 	// Every member's streams resolved their subscriptions at connect and would
