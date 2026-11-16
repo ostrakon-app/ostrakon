@@ -46,6 +46,10 @@ type StreamRegistry interface {
 	// the tenant's events — the streams scoped to the tenant and the account's
 	// unscoped streams — and returns how many were closed.
 	CloseTenantStreams(accountID, tenantID uuid.UUID) int
+	// RevokeTriggerAccess removes a trigger that changed owner from the streams
+	// whose account no longer has access to it under the new owner, without
+	// closing them, and returns how many streams were updated.
+	RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int
 }
 
 // StreamSubscriptions updates the trigger subscriptions of live streams.

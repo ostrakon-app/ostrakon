@@ -27,6 +27,10 @@ const (
 	controlCloseTenantFmt  = controlChannelPrefix + "close-tenant:"
 	controlSubscribeFmt    = controlChannelPrefix + "subscribe:"
 	controlUnsubscribeFmt  = controlChannelPrefix + "unsubscribe:"
+	// unsubscribe-trigger carries {trigger}:{owner-type}:{owner-id}, the new owner
+	// of a trigger that changed hands. Its colon after "unsubscribe" keeps it
+	// distinct from the account-level unsubscribe prefix above.
+	controlUnsubscribeTriggerFmt = controlChannelPrefix + "unsubscribe-trigger:"
 )
 
 // Publisher publishes events to Redis Pub/Sub for cross-instance distribution
@@ -214,6 +218,13 @@ func (p *Publisher) PublishSubscribeAccountToTrigger(ctx context.Context, accoun
 // account's streams from the trigger.
 func (p *Publisher) PublishUnsubscribeAccountFromTrigger(ctx context.Context, accountID, triggerID uuid.UUID) error {
 	return p.publishControl(ctx, controlUnsubscribeFmt+accountID.String()+":"+triggerID.String())
+}
+
+// PublishRevokeTriggerAccess asks every instance to remove the trigger from the
+// streams of clients that no longer have access to it under its new owner. An
+// instance from before BEC-176 treats the channel as unknown and ignores it.
+func (p *Publisher) PublishRevokeTriggerAccess(ctx context.Context, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) error {
+	return p.publishControl(ctx, controlUnsubscribeTriggerFmt+triggerID.String()+":"+string(ownerType)+":"+ownerID.String())
 }
 
 func (p *Publisher) publishControl(ctx context.Context, channel string) error {

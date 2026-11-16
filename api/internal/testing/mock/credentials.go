@@ -105,6 +105,13 @@ type TenantStreamClose struct {
 	TenantID  uuid.UUID
 }
 
+// TriggerRevocation records a trigger access revocation after an owner change.
+type TriggerRevocation struct {
+	TriggerID uuid.UUID
+	OwnerType domain.OwnerType
+	OwnerID   uuid.UUID
+}
+
 // MockStreamRegistry implements port.StreamRegistry and
 // port.StreamSubscriptions for testing. It records which accounts had their
 // streams closed and which trigger subscriptions were pushed.
@@ -114,6 +121,7 @@ type MockStreamRegistry struct {
 	closedTenants    []TenantStreamClose
 	subscribed       []TriggerSubscription
 	unsubscribed     []TriggerSubscription
+	revoked          []TriggerRevocation
 }
 
 func NewMockStreamRegistry() *MockStreamRegistry {
@@ -137,6 +145,14 @@ func (m *MockStreamRegistry) CloseTenantStreams(accountID, tenantID uuid.UUID) i
 	return 1
 }
 
+// RevokeTriggerAccess records the revocation and reports one updated stream.
+func (m *MockStreamRegistry) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.revoked = append(m.revoked, TriggerRevocation{TriggerID: triggerID, OwnerType: ownerType, OwnerID: ownerID})
+	return 1
+}
+
 // SubscribeAccountToTrigger records the subscription push and reports one
 // updated stream.
 func (m *MockStreamRegistry) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
@@ -153,6 +169,13 @@ func (m *MockStreamRegistry) UnsubscribeAccountFromTrigger(accountID, triggerID 
 	defer m.mu.Unlock()
 	m.unsubscribed = append(m.unsubscribed, TriggerSubscription{AccountID: accountID, TriggerID: triggerID})
 	return 1
+}
+
+// Revocations returns the trigger access revocations, in order.
+func (m *MockStreamRegistry) Revocations() []TriggerRevocation {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]TriggerRevocation(nil), m.revoked...)
 }
 
 // ClosedAccountIDs returns the accounts whose streams were closed, in order.

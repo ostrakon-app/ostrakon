@@ -157,6 +157,20 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 		slog.Debug("SSE subscriber unsubscribed account streams",
 			"account_id", accountID, "trigger_id", triggerID, "streams_updated", updated)
 
+	case strings.HasPrefix(msg.Channel, controlUnsubscribeTriggerFmt):
+		triggerID, ownerType, ownerID, err := parseRevokeControl(msg.Channel)
+		if err != nil {
+			slog.Error("failed to parse trigger revocation control channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		updated := s.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
+		slog.Debug("SSE subscriber revoked trigger access",
+			"trigger_id", triggerID, "streams_updated", updated)
+
 	default:
 		slog.Warn("received message on unknown channel", "channel", msg.Channel)
 	}
@@ -181,6 +195,32 @@ func parseControlPair(channel, prefix string) (uuid.UUID, uuid.UUID, error) {
 	}
 
 	return accountID, triggerID, nil
+}
+
+// parseRevokeControl extracts the trigger and its new owner from a
+// {prefix}{trigger}:{owner-type}:{owner-id} unsubscribe-trigger control channel.
+func parseRevokeControl(channel string) (uuid.UUID, domain.OwnerType, uuid.UUID, error) {
+	parts := strings.Split(strings.TrimPrefix(channel, controlUnsubscribeTriggerFmt), ":")
+	if len(parts) != 3 {
+		return uuid.Nil, "", uuid.Nil, fmt.Errorf("malformed unsubscribe-trigger control channel %q", channel)
+	}
+
+	triggerID, err := uuid.Parse(parts[0])
+	if err != nil {
+		return uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid trigger ID in control channel %q: %w", channel, err)
+	}
+
+	ownerType := domain.OwnerType(parts[1])
+	if ownerType != domain.OwnerTypeAccount && ownerType != domain.OwnerTypeTenant {
+		return uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid owner type in control channel %q", channel)
+	}
+
+	ownerID, err := uuid.Parse(parts[2])
+	if err != nil {
+		return uuid.Nil, "", uuid.Nil, fmt.Errorf("invalid owner ID in control channel %q: %w", channel, err)
+	}
+
+	return triggerID, ownerType, ownerID, nil
 }
 
 // parseSubscribeControl extracts the account, trigger, and owner from a

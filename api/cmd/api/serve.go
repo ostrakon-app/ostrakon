@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
 	"github.com/hoka/becounted/internal/adapter/api"
@@ -21,6 +22,7 @@ import (
 	redisAdapter "github.com/hoka/becounted/internal/adapter/storage/redis"
 	"github.com/hoka/becounted/internal/adapter/worker"
 	"github.com/hoka/becounted/internal/config"
+	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/telemetry"
 )
@@ -245,6 +247,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 		// Stream control is applied locally and broadcast to the other
 		// instances: a deleted account's streams must not stay open anywhere,
 		// and a trigger change must reach every instance's clients.
+		// Unscoped streams keep a transferred trigger only while the account can
+		// still read its stats, as they resolve it at connect.
+		sseManager.WithTriggerAccessChecker(func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error) {
+			return authorizationService.CanAccessTrigger(ctx, &service.AuthSubject{Type: "account", AccountID: accountID}, triggerID, domain.ActionStats)
+		})
 		streamControl = sse.NewClusterStreams(sseManager, ssePublisher)
 		authService.WithStreamRegistry(streamControl)
 		tenantService.WithStreamRegistry(streamControl)

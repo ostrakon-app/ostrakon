@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -31,9 +32,28 @@ type Manager struct {
 	// concurrent cleanup.
 	triggersMu sync.Mutex
 
+	// accessChecker reports whether an account can still read a trigger's
+	// stats. Optional: see RevokeTriggerAccess.
+	accessChecker TriggerAccessChecker
+
 	config       config.SSEConfig
 	totalCount   atomic.Int32
 	shuttingDown atomic.Bool
+}
+
+// TriggerAccessChecker reports whether the account can read a trigger's stats,
+// as the unscoped stream resolves it at connect.
+type TriggerAccessChecker func(ctx context.Context, accountID, triggerID uuid.UUID) (bool, error)
+
+// accessCheckTimeout bounds one access check so a slow database cannot stall the
+// control message handling.
+const accessCheckTimeout = 2 * time.Second
+
+// WithTriggerAccessChecker sets the access checker used by RevokeTriggerAccess
+// for unscoped streams.
+func (m *Manager) WithTriggerAccessChecker(checker TriggerAccessChecker) *Manager {
+	m.accessChecker = checker
+	return m
 }
 
 // NewManager creates a new SSE manager
@@ -284,6 +304,95 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 	})
 
 	return updated
+}
+
+// RevokeTriggerAccess removes a trigger that changed owner from the streams
+// whose account no longer has access to it, without closing them, and returns
+// how many streams were updated. Closing would disconnect members who keep
+// every other trigger.
+//
+// Scoped streams keep the trigger only when constrained to the new owner's
+// workspace. Unscoped streams keep it when the account can still read the
+// trigger's stats, which covers the new owner, members of the new tenant and
+// accounts holding a direct grant. Without an access checker, an unscoped stream
+// keeps it only for the new owner account. A failed check drops the
+// subscription: leaking events is worse than a missed one that reappears on
+// reconnect. Anonymous (public stream) clients are not touched.
+//
+// The trigger is never pushed to the new owner's other streams: a personal-scoped
+// stream of the new owner picks it up on its next connect.
+func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
+	var holders []*Client
+	if subscribers, ok := m.triggers.Load(triggerID); ok {
+		subscribers.(*sync.Map).Range(func(clientID, _ interface{}) bool {
+			if clientVal, ok := m.clients.Load(clientID); ok {
+				holders = append(holders, clientVal.(*Client))
+			}
+			return true
+		})
+	}
+
+	// Access is resolved outside the lock (it may hit the database) and once per
+	// account.
+	allowed := make(map[uuid.UUID]bool)
+	var revoked []*Client
+	for _, client := range holders {
+		if client.AccountID() == nil {
+			continue
+		}
+		accountID := *client.AccountID()
+
+		if clientOwnerType, clientOwnerID, scoped := client.OwnerScope(); scoped {
+			if clientOwnerType != ownerType || clientOwnerID != ownerID {
+				revoked = append(revoked, client)
+			}
+			continue
+		}
+
+		ok, seen := allowed[accountID]
+		if !seen {
+			ok = m.canAccessTrigger(accountID, triggerID, ownerType, ownerID)
+			allowed[accountID] = ok
+		}
+		if !ok {
+			revoked = append(revoked, client)
+		}
+	}
+
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	updated := 0
+	for _, client := range revoked {
+		// A client that disconnected meanwhile was already unsubscribed.
+		if _, ok := m.clients.Load(client.ID()); !ok {
+			continue
+		}
+		client.removeTrigger(triggerID)
+		m.unsubscribeFromTriggerLocked(client.ID(), triggerID)
+		updated++
+	}
+
+	return updated
+}
+
+// canAccessTrigger decides whether an unscoped stream's account keeps a trigger
+// after an owner change.
+func (m *Manager) canAccessTrigger(accountID, triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) bool {
+	if m.accessChecker == nil {
+		return ownerType == domain.OwnerTypeAccount && ownerID == accountID
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), accessCheckTimeout)
+	defer cancel()
+
+	ok, err := m.accessChecker(ctx, accountID, triggerID)
+	if err != nil {
+		slog.Warn("failed to check trigger access, revoking subscription",
+			"account_id", accountID, "trigger_id", triggerID, "error", err)
+		return false
+	}
+	return ok
 }
 
 // subscribeToTriggerLocked adds a client to a trigger's subscriber list. The

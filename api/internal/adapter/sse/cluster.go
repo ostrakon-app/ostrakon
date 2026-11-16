@@ -81,6 +81,19 @@ func (c *ClusterStreams) UnsubscribeAccountFromTrigger(accountID, triggerID uuid
 	return updated
 }
 
+// RevokeTriggerAccess removes the trigger from the streams that no longer have
+// access to it under its new owner on this instance and asks the other
+// instances to do the same.
+func (c *ClusterStreams) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.OwnerType, ownerID uuid.UUID) int {
+	updated := c.manager.RevokeTriggerAccess(triggerID, ownerType, ownerID)
+
+	c.broadcast(func(ctx context.Context) error {
+		return c.publisher.PublishRevokeTriggerAccess(ctx, triggerID, ownerType, ownerID)
+	})
+
+	return updated
+}
+
 // broadcast publishes a control message with a short timeout. Failures are
 // logged: the local instance already applied the change, and a Redis outage
 // leaves the other instances stale until their clients reconnect.

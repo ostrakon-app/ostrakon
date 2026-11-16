@@ -198,3 +198,100 @@ func TestTenantServiceTransferTriggerToAccount(t *testing.T) {
 		assert.Equal(t, domain.OwnerTypeTenant, got.OwnerType)
 	})
 }
+
+// TestTenantServiceTransferRevokesTriggerStreams covers BEC-176: after a
+// committed transfer, the open streams that lose access are told about the new
+// owner, and a rejected transfer tells nobody.
+func TestTenantServiceTransferRevokesTriggerStreams(t *testing.T) {
+	ctx := context.Background()
+
+	setup := func(t *testing.T, role domain.TenantRole) (*TenantService, *domain.Account, *domain.Account, *domain.Tenant, *mock.MockStreamRegistry, *mock.MockTriggerRepository) {
+		t.Helper()
+		accountRepo := mock.NewMockAccountRepository()
+		tenantRepo := mock.NewMockTenantRepository()
+		memberRepo := mock.NewMockTenantMemberRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+
+		account := factory.ValidAccount()
+		target := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(ctx, account))
+		require.NoError(t, accountRepo.Create(ctx, target))
+
+		tenant := factory.ValidTenant(account.ID)
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenant.ID, account.ID, role)))
+
+		streams := mock.NewMockStreamRegistry()
+		svc := newTransferService(accountRepo, tenantRepo, memberRepo, triggerRepo).WithStreamRegistry(streams)
+		return svc, account, target, tenant, streams, triggerRepo
+	}
+
+	t.Run("tenant to account", func(t *testing.T) {
+		svc, account, target, tenant, streams, triggerRepo := setup(t, domain.TenantRoleAdmin)
+		trigger := factory.TenantTrigger(tenant.ID, account.ID)
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+
+		require.NoError(t, svc.TransferTriggerToAccount(ctx, account.ID, trigger.ID, target.ID))
+
+		assert.Equal(t, []mock.TriggerRevocation{
+			{TriggerID: trigger.ID, OwnerType: domain.OwnerTypeAccount, OwnerID: target.ID},
+		}, streams.Revocations())
+	})
+
+	t.Run("account to tenant", func(t *testing.T) {
+		svc, account, _, tenant, streams, triggerRepo := setup(t, domain.TenantRoleAdmin)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+
+		require.NoError(t, svc.TransferTriggerToTenant(ctx, account.ID, trigger.ID, tenant.ID))
+
+		assert.Equal(t, []mock.TriggerRevocation{
+			{TriggerID: trigger.ID, OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID},
+		}, streams.Revocations())
+	})
+
+	t.Run("rejected transfer revokes nothing", func(t *testing.T) {
+		svc, account, target, tenant, streams, triggerRepo := setup(t, domain.TenantRoleMember)
+		trigger := factory.TenantTrigger(tenant.ID, account.ID)
+		require.NoError(t, triggerRepo.Create(ctx, trigger))
+
+		require.Error(t, svc.TransferTriggerToAccount(ctx, account.ID, trigger.ID, target.ID))
+
+		assert.Empty(t, streams.Revocations())
+	})
+}
+
+// TestTenantServiceDeleteTransferRevokesTriggerStreams covers the organization
+// deletion path: every transferred trigger is revoked toward the owner.
+func TestTenantServiceDeleteTransferRevokesTriggerStreams(t *testing.T) {
+	ctx := context.Background()
+	accountRepo := mock.NewMockAccountRepository()
+	tenantRepo := mock.NewMockTenantRepository()
+	memberRepo := mock.NewMockTenantMemberRepository()
+	triggerRepo := mock.NewMockTriggerRepository()
+
+	owner := factory.ValidAccount()
+	require.NoError(t, accountRepo.Create(ctx, owner))
+	tenant := factory.ValidTenant(owner.ID)
+	require.NoError(t, tenantRepo.Create(ctx, tenant))
+	require.NoError(t, memberRepo.Create(ctx, factory.OwnerMember(tenant.ID, owner.ID)))
+
+	first := factory.TenantTrigger(tenant.ID, owner.ID)
+	second := factory.TenantTrigger(tenant.ID, owner.ID)
+	require.NoError(t, triggerRepo.Create(ctx, first))
+	require.NoError(t, triggerRepo.Create(ctx, second))
+
+	streams := mock.NewMockStreamRegistry()
+	svc := newTransferService(accountRepo, tenantRepo, memberRepo, triggerRepo).WithStreamRegistry(streams)
+
+	require.NoError(t, svc.Delete(ctx, owner.ID, tenant.ID, true))
+
+	revocations := streams.Revocations()
+	require.Len(t, revocations, 2)
+	for _, r := range revocations {
+		assert.Equal(t, domain.OwnerTypeAccount, r.OwnerType)
+		assert.Equal(t, owner.ID, r.OwnerID)
+	}
+	assert.ElementsMatch(t, []uuid.UUID{first.ID, second.ID},
+		[]uuid.UUID{revocations[0].TriggerID, revocations[1].TriggerID})
+}

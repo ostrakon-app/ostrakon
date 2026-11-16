@@ -77,10 +77,23 @@ func (s *TenantService) WithTriggerRepo(repo port.TriggerRepository) *TenantServ
 }
 
 // WithStreamRegistry enables closing a member's tenant-scoped SSE streams when
-// their membership ends (removed or left).
+// their membership ends (removed or left), and dropping a transferred trigger
+// from the streams that lose access to it.
 func (s *TenantService) WithStreamRegistry(streams port.StreamRegistry) *TenantService {
 	s.streams = streams
 	return s
+}
+
+// revokeTriggerStreams drops a transferred trigger from the open streams whose
+// account no longer has access under the new owner. The transfer is committed,
+// so this is best-effort: streams are not closed, a member keeps every other
+// trigger.
+func (s *TenantService) revokeTriggerStreams(trigger *domain.Trigger) {
+	if s.streams == nil {
+		return
+	}
+
+	s.streams.RevokeTriggerAccess(trigger.ID, trigger.OwnerType, trigger.OwnerID)
 }
 
 // validateSlug validates the slug format
@@ -302,6 +315,8 @@ func (s *TenantService) transferAllTriggersToOwner(ctx context.Context, tenantID
 		if err := s.triggerRepo.Update(ctx, trigger); err != nil {
 			return fmt.Errorf("failed to transfer trigger %s: %w", trigger.ID, err)
 		}
+
+		s.revokeTriggerStreams(trigger)
 	}
 
 	return nil
@@ -681,6 +696,8 @@ func (s *TenantService) TransferTriggerToTenant(ctx context.Context, accountID u
 		return fmt.Errorf("failed to transfer trigger: %w", err)
 	}
 
+	s.revokeTriggerStreams(trigger)
+
 	return nil
 }
 
@@ -735,6 +752,8 @@ func (s *TenantService) TransferTriggerToAccount(ctx context.Context, accountID 
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
 		return fmt.Errorf("failed to transfer trigger: %w", err)
 	}
+
+	s.revokeTriggerStreams(trigger)
 
 	return nil
 }
