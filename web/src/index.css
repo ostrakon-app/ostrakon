@@ -90,6 +90,9 @@
      and the page scrolls in a container below it (AppShell); a shell with a
      fixed header overrides this to --header-height (MarketingShell). */
   --header-overlap: 0px;
+  /* Space below the content that the sticky sidebar cannot use (the
+     MarketingShell footer). AppShell has no footer, so the default is 0. */
+  --footer-height: 0px;
 }
 
 /* ============================================================

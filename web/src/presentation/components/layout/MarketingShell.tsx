@@ -42,8 +42,11 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
       className="min-h-screen bg-background flex flex-col"
       style={
         {
-          '--header-height': '4rem',
+          // Shares --spacing with the h-16 header class; h-16 == calc(var(--spacing) * 16).
+          '--header-height': 'calc(var(--spacing) * 16)',
           '--header-overlap': 'var(--header-height)',
+          // Measured on the MarketingShell footer (border-t + py-8 + one text line).
+          '--footer-height': '5.25rem',
         } as React.CSSProperties
       }
     >

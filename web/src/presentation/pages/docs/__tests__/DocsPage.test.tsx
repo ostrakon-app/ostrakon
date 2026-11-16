@@ -21,7 +21,7 @@ describe('DocsPage', () => {
 
     expect(aside.className).toContain('md:sticky');
     expect(aside.className).toContain('md:top-[var(--header-overlap)]');
-    expect(aside.className).toContain('md:max-h-[calc(100vh-var(--header-height))]');
+    expect(aside.className).toContain('md:max-h-[calc(100vh-var(--header-height)-var(--footer-height))]');
   });
 
   it('keeps the mobile sidebar toggle available on small screens', () => {
