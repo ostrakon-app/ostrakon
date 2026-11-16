@@ -106,7 +106,7 @@ export const TriggerDetailsPage: React.FC = () => {
   const handleFire = (count: number) => {
     if (!id || !trigger) return;
     Array.from({ length: count }).forEach(() =>
-      triggerEvent(id, undefined, trigger.eventMode)
+      triggerEvent(id, undefined, trigger.eventMode, trigger.maxBatchSize)
     );
     setIsFlashing(true);
     if (flashTimer.current) window.clearTimeout(flashTimer.current);

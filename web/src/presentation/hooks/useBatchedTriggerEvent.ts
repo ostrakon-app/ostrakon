@@ -4,25 +4,45 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { TriggerWithStats, EventMode } from '../../domain/entities/Trigger';
 import { eventApi } from '../../infrastructure/api/eventApi';
-import { TRIGGERS_QUERY_KEY } from './useTriggers';
+import { MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
 import { GROUPS_QUERY_KEY } from './useGroups';
+import { TRIGGERS_QUERY_KEY } from './useTriggers';
 
 interface QueuedEvent {
   triggerId: string;
   metadata?: Record<string, unknown>;
   eventMode?: EventMode;
+  maxBatchSize?: number | null;
 }
 
 interface BatchedTriggerEventResult {
-  trigger: (triggerId: string, metadata?: Record<string, unknown>, eventMode?: EventMode) => void;
+  trigger: (
+    triggerId: string,
+    metadata?: Record<string, unknown>,
+    eventMode?: EventMode,
+    maxBatchSize?: number | null
+  ) => void;
   pendingCount: number;
   isSending: boolean;
+}
+
+/** Split a list into chunks of at most `size` items. */
+function splitIntoChunks<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
 }
 
 /**
  * Hook that batches rapid "Fire Event" clicks into a single API request.
  * Queues events and sends them as a batch after a debounce delay.
  * Each click instantly updates the UI via optimistic updates.
+ *
+ * The batch is split into several `POST /triggers/:id/events/batch` calls when
+ * the queue exceeds the trigger's `max_batch_size`, so every queued event is
+ * actually sent instead of being truncated server-side.
  *
  * @param delay - Debounce delay in milliseconds (default: 300ms)
  */
@@ -50,93 +70,90 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
       // Check if batching is allowed based on eventMode
       const eventMode = events[0]?.eventMode;
       const canBatch = eventMode !== 'click';
+      // The trigger limit is constant per trigger, but the queue may mix a bare
+      // single Fire (no limit) with ×N fires; the smallest limit always wins so
+      // no chunk ever exceeds what the server will accept.
+      const maxBatchSize = Math.max(
+        1,
+        Math.min(...events.map((e) => e.maxBatchSize ?? MAX_BATCH_SIZE_MAX))
+      );
 
-      try {
-        setIsSending(true);
-
-        if (canBatch && batchSize > 1) {
-          // Send as batch
-          const response = await eventApi.createBatch(
-            triggerId,
-            events.map((e) => ({ metadata: e.metadata }))
-          );
-
-          if (response.accepted < response.total) {
-            // Partial failure - rollback unaccepted events
-            const rollbackCount = response.total - response.accepted;
-            queryClient.setQueriesData<TriggerWithStats[]>(
-              { queryKey: TRIGGERS_QUERY_KEY },
-              (oldData) =>
-                oldData?.map((t) =>
-                  t.id === triggerId
-                    ? { ...t, count: Math.max(0, t.count - rollbackCount), totalEvents: Math.max(0, t.totalEvents - rollbackCount) }
-                    : t
-                )
-            );
-            queryClient.setQueriesData<TriggerWithStats>(
-              { queryKey: ['trigger', triggerId] },
-              (old) =>
-                old ? { ...old, count: Math.max(0, old.count - rollbackCount), totalEvents: Math.max(0, old.totalEvents - rollbackCount) } : old
-            );
-            toast.warning(t('batch.partialSuccess', { accepted: response.accepted, total: response.total }));
-          }
-        } else {
-          // Send events individually (for 'click' mode or single event)
-          const results = await Promise.allSettled(
-            events.map((e) => eventApi.create(triggerId, e.metadata))
-          );
-
-          const failedCount = results.filter((r) => r.status === 'rejected').length;
-          if (failedCount > 0) {
-            // Rollback failed events
-            queryClient.setQueriesData<TriggerWithStats[]>(
-              { queryKey: TRIGGERS_QUERY_KEY },
-              (oldData) =>
-                oldData?.map((t) =>
-                  t.id === triggerId
-                    ? { ...t, count: Math.max(0, t.count - failedCount), totalEvents: Math.max(0, t.totalEvents - failedCount) }
-                    : t
-                )
-            );
-            queryClient.setQueriesData<TriggerWithStats>(
-              { queryKey: ['trigger', triggerId] },
-              (old) =>
-                old ? { ...old, count: Math.max(0, old.count - failedCount), totalEvents: Math.max(0, old.totalEvents - failedCount) } : old
-            );
-            toast.warning(t('batch.partialSuccess', { accepted: batchSize - failedCount, total: batchSize }));
-          }
-        }
-        // Success: optimistic update already applied, SSE will ignore our events
-        // Invalidate group caches so group detail pages refetch with updated counts
-        queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-        queryClient.invalidateQueries({ queryKey: ['group'] });
-      } catch (_error) {
-        // Full rollback on error - decrement count by batch size
+      const rollback = (count: number) => {
         queryClient.setQueriesData<TriggerWithStats[]>(
           { queryKey: TRIGGERS_QUERY_KEY },
           (oldData) =>
             oldData?.map((t) =>
               t.id === triggerId
-                ? { ...t, count: Math.max(0, t.count - batchSize), totalEvents: Math.max(0, t.totalEvents - batchSize) }
+                ? { ...t, count: Math.max(0, t.count - count), totalEvents: Math.max(0, t.totalEvents - count) }
                 : t
             )
         );
         queryClient.setQueriesData<TriggerWithStats>(
           { queryKey: ['trigger', triggerId] },
           (old) =>
-            old ? { ...old, count: Math.max(0, old.count - batchSize), totalEvents: Math.max(0, old.totalEvents - batchSize) } : old
+            old ? { ...old, count: Math.max(0, old.count - count), totalEvents: Math.max(0, old.totalEvents - count) } : old
         );
+      };
 
+      try {
+        setIsSending(true);
+
+        let accepted = 0;
+
+        if (canBatch) {
+          // Send as one or more batches, never exceeding max_batch_size.
+          const results = await Promise.allSettled(
+            splitIntoChunks(events, maxBatchSize).map((chunk) =>
+              eventApi.createBatch(
+                triggerId,
+                chunk.map((e) => ({ metadata: e.metadata }))
+              )
+            )
+          );
+          accepted = results.reduce(
+            (sum, result) => sum + (result.status === 'fulfilled' ? result.value.accepted : 0),
+            0
+          );
+        } else {
+          // Send events individually (for 'click' mode)
+          const results = await Promise.allSettled(
+            events.map((e) => eventApi.create(triggerId, e.metadata))
+          );
+          accepted = results.filter((r) => r.status === 'fulfilled').length;
+        }
+
+        const failedCount = batchSize - accepted;
+
+        if (accepted === 0) {
+          rollback(batchSize);
+          toast.error(t('batch.sendFailed'));
+        } else if (failedCount > 0) {
+          // Partial failure - rollback unaccepted events
+          rollback(failedCount);
+          toast.warning(t('batch.partialSuccess', { accepted, total: batchSize }));
+        }
+        // Full success: optimistic update already applied, SSE will ignore our events
+        // Invalidate group caches so group detail pages refetch with updated counts
+        queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ['group'] });
+      } catch (_error) {
+        // Full rollback on error - decrement count by batch size
+        rollback(batchSize);
         toast.error(t('batch.sendFailed'));
       } finally {
         setIsSending(false);
       }
     },
-    [queryClient]
+    [queryClient, t]
   );
 
   const trigger = useCallback(
-    (triggerId: string, metadata?: Record<string, unknown>, eventMode?: EventMode) => {
+    (
+      triggerId: string,
+      metadata?: Record<string, unknown>,
+      eventMode?: EventMode,
+      maxBatchSize?: number | null
+    ) => {
       // INSTANT optimistic update - increment counter immediately
       queryClient.setQueriesData<TriggerWithStats[]>(
         { queryKey: TRIGGERS_QUERY_KEY },
@@ -152,7 +169,7 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
 
       // Add event to queue
       const queue = queueRef.current.get(triggerId) || [];
-      queue.push({ triggerId, metadata, eventMode });
+      queue.push({ triggerId, metadata, eventMode, maxBatchSize });
       queueRef.current.set(triggerId, queue);
 
       // Update pending count

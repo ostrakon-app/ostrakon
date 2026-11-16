@@ -161,4 +161,25 @@ describe('TriggerDetailsPage header', () => {
 
     expect(screen.queryByTestId('live-bubble')).not.toBeInTheDocument();
   });
+
+  it('forwards the trigger max batch size to the batch hook', () => {
+    const originalMode = mocks.trigger.eventMode;
+    const originalMaxBatchSize = mocks.trigger.maxBatchSize;
+    mocks.trigger.eventMode = 'both';
+    mocks.trigger.maxBatchSize = 5;
+
+    try {
+      mocks.fire.mockClear();
+      render(<TriggerDetailsPage />);
+
+      // ×5 is the first "fireTimes" button.
+      fireEvent.click(screen.getAllByRole('button', { name: 'header.fireTimes' })[0]);
+
+      expect(mocks.fire).toHaveBeenCalledTimes(5);
+      expect(mocks.fire).toHaveBeenCalledWith('trigger-1', undefined, 'both', 5);
+    } finally {
+      mocks.trigger.eventMode = originalMode;
+      mocks.trigger.maxBatchSize = originalMaxBatchSize;
+    }
+  });
 });
