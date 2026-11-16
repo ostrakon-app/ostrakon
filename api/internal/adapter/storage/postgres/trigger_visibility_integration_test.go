@@ -35,8 +35,17 @@ func TestTriggerVisibilityMigration(t *testing.T) {
 	backfill, err := migrations.FS.ReadFile("031_backfill_trigger_visibility.up.sql")
 	require.NoError(t, err)
 
-	// Back to the legacy enum (032 down), where 'tenant' exists again.
-	require.NoError(t, db.DB.MigrateDown())
+	// Back to the legacy enum (032 down), where 'tenant' exists again. Later
+	// migrations sit on top of 032, so step down until version 31.
+	for {
+		version, dirty, err := db.DB.MigrateStatus()
+		require.NoError(t, err)
+		require.False(t, dirty)
+		if version <= 31 {
+			break
+		}
+		require.NoError(t, db.DB.MigrateDown())
+	}
 
 	legacy := func(owned domain.OwnerType, visibility string, tags []string) uuid.UUID {
 		var tr *domain.Trigger
