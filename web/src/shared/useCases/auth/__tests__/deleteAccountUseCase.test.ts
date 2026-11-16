@@ -31,6 +31,14 @@ describe('deleteAccountUseCase', () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 
+  it('trims the OSP like the login does', async () => {
+    const repo = makeAuthRepo({ deleteAccount: vi.fn().mockResolvedValue(undefined) });
+
+    await deleteAccountUseCase(repo)('  my-osp\n');
+
+    expect(repo.deleteAccount).toHaveBeenCalledWith('my-osp');
+  });
+
   it('keeps the session on a wrong OSP (403)', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(httpError(403)) });
 

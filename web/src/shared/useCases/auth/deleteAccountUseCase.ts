@@ -15,7 +15,8 @@ interface DeleteAccountResult {
 export const deleteAccountUseCase = (authRepository: AuthRepository) => {
   return async (osp: string): Promise<DeleteAccountResult> => {
     try {
-      await authRepository.deleteAccount(osp);
+      // Same trim as loginUseCase: a pasted OSP may carry surrounding whitespace.
+      await authRepository.deleteAccount(osp.trim());
     } catch (error) {
       const { status } = error as HttpError;
       if (status === 403) return { success: false, error: 'invalid_osp' };

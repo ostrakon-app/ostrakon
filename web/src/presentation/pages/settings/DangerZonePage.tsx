@@ -23,7 +23,7 @@ export const DangerZonePage: React.FC = () => {
 
   const handleConfirm = async () => {
     setError(null);
-    const result = await deleteAccount.mutateAsync(osp.trim());
+    const result = await deleteAccount.mutateAsync(osp);
     if (result.success) {
       navigate('/auth/login?deleted=1');
       return;

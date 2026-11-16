@@ -65,6 +65,16 @@ describe('DangerZonePage', () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 
+  it('sends the OSP trimmed when it was pasted with surrounding whitespace', async () => {
+    deleteAccount.mockResolvedValue({ success: true });
+    renderPage();
+    fireEvent.change(openDialog(), { target: { value: ' my-osp\n' } });
+    confirm();
+
+    await screen.findByText('login page /auth/login?deleted=1');
+    expect(deleteAccount).toHaveBeenCalledWith('my-osp');
+  });
+
   it('shows an error in the field and keeps the session on a wrong OSP', async () => {
     deleteAccount.mockRejectedValue(httpError(403));
     renderPage();
