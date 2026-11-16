@@ -310,11 +310,17 @@ func (r *EventRepository) DeleteExpired(ctx context.Context) (int64, error) {
 	var totalDeleted int64
 
 	for {
+		// Rows are matched on (trigger_id, time), never on ctid: on a hypertable a
+		// ctid is only unique within one chunk, so a ctid delete also removes live
+		// rows of other chunks sharing the same ctid. The expires_at guard keeps a
+		// live row that shares its (trigger_id, time) with an expired one.
 		query := `
 			WITH batch AS (
-				SELECT ctid FROM events WHERE expires_at < NOW() LIMIT $1
+				SELECT trigger_id, time FROM events WHERE expires_at < NOW() LIMIT $1
 			)
-			DELETE FROM events WHERE ctid IN (SELECT ctid FROM batch)
+			DELETE FROM events e
+			USING batch b
+			WHERE e.trigger_id = b.trigger_id AND e.time = b.time AND e.expires_at < NOW()
 		`
 
 		result, err := r.db.Pool.Exec(ctx, query, batchSize)
