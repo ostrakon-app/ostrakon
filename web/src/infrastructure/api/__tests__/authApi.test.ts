@@ -59,16 +59,6 @@ describe('authApi', () => {
     });
   });
 
-  describe('refresh', () => {
-    it('calls POST /auth/refresh without body (cookie-based) with skipAuth', async () => {
-      mockPost.mockResolvedValue(apiLoginResponse);
-      const result = await authApi.refresh();
-
-      expect(mockPost).toHaveBeenCalledWith('/auth/refresh', undefined, true);
-      expect(result.accessToken).toBe('at');
-    });
-  });
-
   describe('logout', () => {
     it('calls POST /auth/logout without body (cookie-based)', async () => {
       mockPost.mockResolvedValue({ success: true, message: 'ok' });

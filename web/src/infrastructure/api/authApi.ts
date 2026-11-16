@@ -76,11 +76,6 @@ export const authApi = {
     return mapLoginResponse(response);
   },
 
-  refresh: async (): Promise<LoginResponse> => {
-    const response = await httpClient.post<APILoginResponse>('/auth/refresh', undefined, true);
-    return mapLoginResponse(response);
-  },
-
   logout: async (): Promise<SuccessResponse> => {
     return httpClient.post<SuccessResponse>('/auth/logout');
   },

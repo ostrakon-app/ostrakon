@@ -92,6 +92,50 @@ describe('HttpClient 401 handling', () => {
     expect(refreshCalls(fetchMock)).toHaveLength(1);
   });
 
+  it('retries a stale 401 without a second refresh when the token already changed', async () => {
+    let resolveSlow!: (response: Response) => void;
+    const slowResponse = new Promise<Response>((resolve) => {
+      resolveSlow = resolve;
+    });
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (isRefresh(url)) return ok({ access_token: 'new-token', expires_in: 900 });
+      if (authHeader(init) === 'Bearer new-token') return ok({ ok: true });
+      if (String(url).endsWith('/slow')) return slowResponse;
+      return unauthorized();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const slow = httpClient.get('/slow');
+    const fast = httpClient.get('/fast');
+
+    // The fast 401 settles first and rotates the store onto a new token.
+    await fast;
+    expect(useAuthStore.getState().accessToken).toBe('new-token');
+
+    // The slow 401 lands afterwards carrying the stale token: retry, no rotation.
+    resolveSlow(unauthorized());
+    await slow;
+
+    expect(refreshCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('dispatches a single auth:logout for concurrent failed refreshes', async () => {
+    const fetchMock = vi.fn(async () => unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    await Promise.allSettled([
+      httpClient.get('/a'),
+      httpClient.get('/b'),
+      httpClient.get('/c'),
+    ]);
+
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    window.removeEventListener('auth:logout', onLogout);
+  });
+
   it('rejects pending requests and logs out when the refresh fails', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (isRefresh(url)) return unauthorized();

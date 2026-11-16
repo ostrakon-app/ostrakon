@@ -5,7 +5,6 @@ import { rotateOspUseCase } from '../rotateOspUseCase';
 const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository => ({
   register: vi.fn(),
   login: vi.fn(),
-  refresh: vi.fn(),
   logout: vi.fn(),
   rotate: vi.fn(),
   getMe: vi.fn(),

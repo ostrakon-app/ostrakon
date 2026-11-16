@@ -21,7 +21,6 @@ vi.mock('@/infrastructure/repositories', () => ({
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
-    refresh: vi.fn(),
     rotate: vi.fn(),
     getMe: vi.fn(),
   },

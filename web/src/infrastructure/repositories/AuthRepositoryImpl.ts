@@ -16,10 +16,6 @@ export class AuthRepositoryImpl implements AuthRepository {
     return authApi.login(osp);
   }
 
-  async refresh(): Promise<LoginResponse> {
-    return authApi.refresh();
-  }
-
   async logout(): Promise<void> {
     await authApi.logout();
   }

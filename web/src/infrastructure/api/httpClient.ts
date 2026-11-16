@@ -35,6 +35,11 @@ function sanitizeError(responseText: string): string {
   return 'An unexpected error occurred';
 }
 
+// One auth:logout notification per session-expiry episode: several concurrent
+// 401s fail together and must not stack toasts/navigations. The flag resets as
+// soon as a live token is seen again (login or a successful refresh).
+let logoutNotified = false;
+
 class HttpClient {
   private baseUrl: string;
 
@@ -60,6 +65,12 @@ class HttpClient {
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     const { method = 'GET', body, headers = {}, skipAuth = false } = options;
 
+    // The token this request is authenticated with. A 401 coming back after
+    // another request already refreshed the store is stale: retry with the
+    // current token instead of rotating a second time.
+    const tokenUsed = useAuthStore.getState().accessToken;
+    if (tokenUsed) logoutNotified = false;
+
     let response = await fetch(`${this.baseUrl}${endpoint}`, {
       method,
       headers: { ...this.getHeaders(skipAuth), ...headers },
@@ -71,9 +82,16 @@ class HttpClient {
     // store owns the single in-flight refresh, so concurrent 401s and a
     // PrivateRoute/PublicShell refresh all coalesce into one POST /auth/refresh.
     if (response.status === 401 && !skipAuth) {
-      const refreshed = await useAuthStore.getState().attemptRefresh();
+      const currentToken = useAuthStore.getState().accessToken;
+      // Token changed under us: another request already refreshed (retry) or
+      // logged out (session gone, fail without a second rotation).
+      const refreshed =
+        currentToken !== tokenUsed
+          ? currentToken !== null
+          : await useAuthStore.getState().attemptRefresh();
 
       if (refreshed) {
+        logoutNotified = false;
         // Retry the original request with new token
         response = await fetch(`${this.baseUrl}${endpoint}`, {
           method,
@@ -82,8 +100,11 @@ class HttpClient {
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
       } else {
-        // Emit logout event for the app to handle
-        window.dispatchEvent(new CustomEvent('auth:logout'));
+        // Emit logout event for the app to handle, once per expiry episode.
+        if (!logoutNotified) {
+          logoutNotified = true;
+          window.dispatchEvent(new CustomEvent('auth:logout'));
+        }
         throw new Error('Session expired');
       }
     }
