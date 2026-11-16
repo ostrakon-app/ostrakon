@@ -59,7 +59,7 @@ func TestTriggerRepository_AccountScoping(t *testing.T) {
 
 	triggerA := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountA.ID, accountA.ID, accountA.ID, "a-trigger", domain.VisibilityPrivate)
 	triggerB := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountB.ID, accountB.ID, accountB.ID, "b-trigger", domain.VisibilityPrivate)
-	tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, accountB.ID, "tenant-trigger", domain.VisibilityTenant)
+	tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, accountB.ID, "tenant-trigger", domain.VisibilityPrivate)
 
 	t.Run("list returns only the account's own triggers", func(t *testing.T) {
 		got, err := triggerRepo.GetByAccountID(ctx, accountA.ID)
@@ -117,8 +117,8 @@ func TestTriggerRepository_OwnerScoping(t *testing.T) {
 
 	triggerA := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountA.ID, accountA.ID, accountA.ID, "a-account", domain.VisibilityPrivate)
 	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, accountB.ID, accountB.ID, accountB.ID, "b-account", domain.VisibilityPrivate)
-	tenantTriggerA := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, accountA.ID, "a-tenant", domain.VisibilityTenant)
-	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantB.ID, uuid.Nil, accountB.ID, "b-tenant", domain.VisibilityTenant)
+	tenantTriggerA := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, accountA.ID, "a-tenant", domain.VisibilityPrivate)
+	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantB.ID, uuid.Nil, accountB.ID, "b-tenant", domain.VisibilityPrivate)
 
 	t.Run("account owner returns only that account's triggers", func(t *testing.T) {
 		got, err := triggerRepo.GetByOwner(ctx, string(domain.OwnerTypeAccount), accountA.ID)

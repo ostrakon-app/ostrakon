@@ -236,12 +236,13 @@ func (r *TenantRepository) DeleteWithTriggers(ctx context.Context, id uuid.UUID,
 	}
 
 	if transferTriggers {
-		// Same effect as the per-trigger transfer: personal account, private,
-		// out of any group.
+		// Same effect as the per-trigger transfer: personal account, private
+		// without public events (the table check ties them to public
+		// visibility), out of any group.
 		result.TransferredTriggerIDs, err = queryUUIDs(ctx, tx, `
 			UPDATE triggers
 			SET owner_type = 'account', owner_id = $2, account_id = $2,
-			    visibility = 'private', group_id = NULL
+			    visibility = 'private', allow_public_events = FALSE, group_id = NULL
 			WHERE owner_type = 'tenant' AND owner_id = $1
 			RETURNING id`, id, result.OwnerID)
 		if err != nil {

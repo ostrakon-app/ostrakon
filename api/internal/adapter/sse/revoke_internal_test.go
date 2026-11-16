@@ -288,3 +288,82 @@ func TestClusterStreams_RevokeTriggerAccessAcrossInstances(t *testing.T) {
 		"a stream scoped to another tenant keeps its own triggers")
 	assert.Equal(t, 1, mgrB.ClientCountForTrigger(otherTrigger))
 }
+
+// TestManager_RevokeTriggerAccess_ClosesAnonymousStreams covers BEC-188: a
+// trigger that stops being public loses its anonymous public streams, which the
+// access revocation used to leave attached.
+func TestManager_RevokeTriggerAccess_ClosesAnonymousStreams(t *testing.T) {
+	ownerID := uuid.New()
+	triggerID := uuid.New()
+	otherTrigger := uuid.New()
+
+	mgr := newControlTestManager().WithTriggerAccessChecker(
+		func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return true, nil })
+
+	anonymous := NewClient(nil, []uuid.UUID{triggerID}, 4)
+	otherAnonymous := NewClient(nil, []uuid.UUID{otherTrigger}, 4)
+	owner := NewClient(&ownerID, []uuid.UUID{triggerID}, 4)
+	for _, c := range []*Client{anonymous, otherAnonymous, owner} {
+		require.NoError(t, mgr.RegisterClient(c))
+	}
+
+	assert.Equal(t, 1, mgr.RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, ownerID))
+
+	select {
+	case <-anonymous.Done():
+	default:
+		t.Fatal("the anonymous stream of the trigger must be closed")
+	}
+	assert.Equal(t, 1, mgr.ClientCountForTrigger(triggerID), "only the owner stays on the trigger")
+	assert.Equal(t, 2, mgr.ClientCount())
+	select {
+	case <-otherAnonymous.Done():
+		t.Fatal("an anonymous stream of another trigger must stay open")
+	default:
+	}
+	select {
+	case <-owner.Done():
+		t.Fatal("the owner's stream must stay open")
+	default:
+	}
+}
+
+// TestClusterStreams_RevokeClosesAnonymousStreamsAcrossInstances is the
+// BEC-170-style cross-instance check for BEC-188: instance A switches a trigger
+// back to private, the anonymous public stream held by instance B must close.
+func TestClusterStreams_RevokeClosesAnonymousStreamsAcrossInstances(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+
+	cfg := config.SSEConfig{MaxClients: 100, MaxClientsPerUser: 100, ClientBufferSize: 4}
+	publisher := NewPublisher(rdb, cfg)
+	t.Cleanup(publisher.Shutdown)
+
+	ownerID := uuid.New()
+	triggerID := uuid.New()
+
+	mgrA := NewManager(cfg)
+	mgrB := NewManager(cfg).WithTriggerAccessChecker(
+		func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return true, nil })
+	sub := NewSubscriber(rdb, mgrB)
+	require.NoError(t, sub.Start())
+	t.Cleanup(func() { _ = sub.Stop() })
+
+	anonymous := NewClient(nil, []uuid.UUID{triggerID}, 4)
+	owner := NewClient(&ownerID, []uuid.UUID{triggerID}, 4)
+	require.NoError(t, mgrB.RegisterClient(anonymous))
+	require.NoError(t, mgrB.RegisterClient(owner))
+
+	NewClusterStreams(mgrA, publisher).RevokeTriggerAccess(triggerID, domain.OwnerTypeAccount, ownerID)
+
+	select {
+	case <-anonymous.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("instance B must close the anonymous public stream")
+	}
+
+	mgrB.Distribute(triggerID, []byte("event"))
+	assert.True(t, received(owner), "the owner keeps receiving the trigger")
+	assert.Equal(t, 1, mgrB.ClientCount())
+}

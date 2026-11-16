@@ -82,7 +82,7 @@ type TriggerResponse struct {
 	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
 	OwnerType         string               `json:"owner_type" enums:"account,tenant,system" example:"account"`
 	OwnerID           uuid.UUID            `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	Visibility        string               `json:"visibility" enums:"private,tenant,public" example:"private"`
+	Visibility        string               `json:"visibility" enums:"private,public" example:"private"`
 	Name              string               `json:"name" example:"user-signups"`
 	Slug              *string              `json:"slug,omitempty" example:"user-signups"`
 	Tags              []string             `json:"tags" example:"production,critical"`

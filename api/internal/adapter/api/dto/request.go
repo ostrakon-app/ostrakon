@@ -35,6 +35,7 @@ type CreateTriggerRequest struct {
 	Tags              []string            `json:"tags,omitempty" example:"production,critical"`
 	Color             *string             `json:"color,omitempty" example:"#FF5733"`
 	Description       *string             `json:"description,omitempty" example:"Tracks user signups"`
+	Visibility        *string             `json:"visibility,omitempty" example:"private" enums:"private,public"`
 	AllowPublicEvents *bool               `json:"allow_public_events,omitempty" example:"false"`
 	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
 	EventMode         *string             `json:"event_mode,omitempty" example:"both" enums:"click,batch,both"`
@@ -50,6 +51,7 @@ type UpdateTriggerRequest struct {
 	Tags              *[]string           `json:"tags,omitempty" example:"production,critical"`
 	Color             **string            `json:"color,omitempty" example:"#FF5733"`
 	Description       **string            `json:"description,omitempty" example:"Updated description"`
+	Visibility        *string             `json:"visibility,omitempty" example:"public" enums:"private,public"`
 	AllowPublicEvents *bool               `json:"allow_public_events,omitempty" example:"true"`
 	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
 	EventMode         *string             `json:"event_mode,omitempty" example:"click" enums:"click,batch,both"`

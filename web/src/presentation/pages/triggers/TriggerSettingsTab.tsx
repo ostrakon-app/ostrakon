@@ -4,9 +4,7 @@ import {
   Check,
   Copy,
   Eye,
-  Globe,
   Link2,
-  Lock,
   Settings,
   Sliders,
   Trash2,
@@ -22,6 +20,7 @@ import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { TriggerAccess } from '@/domain/entities/TriggerAccess';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { TriggerOwnerBadge } from '@/presentation/components/features/TriggerOwnerBadge';
+import { TriggerVisibilitySelector } from '@/presentation/components/features/TriggerVisibilitySelector';
 import { Badge } from '@/presentation/components/ui/Badge';
 import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
@@ -577,7 +576,6 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5">
                     {tags
-                      .filter((tag) => tag !== 'public')
                       .map((tag) => (
                         <span
                           key={tag}
@@ -732,38 +730,36 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
 
                 <div className="h-px bg-border" />
 
-                <div className="flex items-center gap-3">
-                  {isPublic ? (
-                    <Globe className="size-4 text-text-secondary" />
-                  ) : (
-                    <Lock className="size-4 text-text-secondary" />
-                  )}
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-text-primary">
-                      {t('settings.visibility.makePublic')}
-                    </p>
-                    <p className="text-xs text-text-secondary">
-                      {t('settings.visibility.makePublicDesc')}
-                    </p>
-                  </div>
-                  <Toggle checked={isPublic} onChange={setIsPublic} />
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-sm font-medium text-text-primary">
+                    {t('settings.visibility.level')}
+                  </p>
+                  <TriggerVisibilitySelector
+                    value={isPublic ? 'public' : 'private'}
+                    onChange={(value) => setIsPublic(value === 'public')}
+                    keyPrefix="settings.visibility"
+                  />
                 </div>
               </div>
             </SettingsSection>
 
-            {isPublic && (
-              <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-text-primary">
-                    {t('settings.visibility.allowPublicEvents')}
-                  </p>
-                  <p className="text-xs text-text-secondary">
-                    {t('settings.visibility.allowPublicEventsDesc')}
-                  </p>
-                </div>
-                <Toggle checked={allowPublicEvents} onChange={setAllowPublicEvents} />
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
+              <div className="flex-1">
+                <p className="text-sm font-medium text-text-primary">
+                  {t('settings.visibility.allowPublicEvents')}
+                </p>
+                <p className="text-xs text-text-secondary">
+                  {isPublic
+                    ? t('settings.visibility.allowPublicEventsDesc')
+                    : t('settings.visibility.allowPublicEventsPrivateHint')}
+                </p>
               </div>
-            )}
+              <Toggle
+                checked={allowPublicEvents}
+                onChange={setAllowPublicEvents}
+                disabled={!isPublic}
+              />
+            </div>
 
             {allowPublicEvents && (
               <div className="flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-4">

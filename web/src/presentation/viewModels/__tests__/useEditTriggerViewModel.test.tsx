@@ -1,14 +1,15 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
 import { useEditTriggerViewModel } from '../useEditTriggerViewModel';
 
 const mocks = vi.hoisted(() => ({
   useTrigger: vi.fn(),
+  mutateAsync: vi.fn(),
 }));
 
 vi.mock('@/presentation/hooks/useTriggers', () => ({
   useTrigger: mocks.useTrigger,
-  useUpdateTrigger: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateTrigger: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -67,6 +68,48 @@ describe('useEditTriggerViewModel', () => {
     rerender({ triggerId: 'trigger-2' });
 
     expect(result.current.name).toBe('Backups');
+  });
+
+  it('reads visibility from the field, not the public tag', () => {
+    mocks.useTrigger.mockReturnValue({
+      data: { ...buildTrigger('trigger-1', 'Deploys'), tags: ['public'], visibility: 'private' },
+      isLoading: false,
+    });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1'));
+    expect(result.current.isPublic).toBe(false);
+    expect(result.current.tags).toEqual(['public']);
+
+    mocks.useTrigger.mockReturnValue({
+      data: { ...buildTrigger('trigger-2', 'Backups'), tags: [], visibility: 'public' },
+      isLoading: false,
+    });
+    const second = renderHook(() => useEditTriggerViewModel('trigger-2'));
+    expect(second.result.current.isPublic).toBe(true);
+    expect(second.result.current.tags).toEqual([]);
+  });
+
+  it('sends visibility and resets public events when switched to private', async () => {
+    mocks.mutateAsync.mockResolvedValue({});
+    mocks.useTrigger.mockReturnValue({
+      data: { ...buildTrigger('trigger-1', 'Deploys'), visibility: 'public', allowPublicEvents: true },
+      isLoading: false,
+    });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+    expect(result.current.isPublic).toBe(true);
+    expect(result.current.allowPublicEvents).toBe(true);
+
+    act(() => {
+      result.current.setIsPublic(false);
+    });
+    expect(result.current.allowPublicEvents).toBe(false);
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({
+      id: 'trigger-1',
+      data: expect.objectContaining({ visibility: 'private', allow_public_events: false, tags: [] }),
+    });
   });
 
   it('keeps the form unsubmittable while the previous trigger is still displayed', () => {

@@ -6,7 +6,7 @@ export type EventMode = 'click' | 'batch' | 'both';
 // here so hand-built fixtures predating them keep type-checking; the mapper
 // always populates them.
 export type TriggerOwnerType = 'account' | 'tenant' | 'system';
-export type TriggerVisibility = 'private' | 'tenant' | 'public';
+export type TriggerVisibility = 'private' | 'public';
 
 export interface PublicQuotaResponse {
   hourly_limit?: number;
@@ -51,6 +51,7 @@ export interface CreateTriggerRequest {
   color: string;
   description?: string;
   tags?: string[];
+  visibility?: TriggerVisibility;
   allow_public_events?: boolean;
   public_quota?: PublicQuotaRequest;
   event_mode?: EventMode;
@@ -70,6 +71,7 @@ export interface UpdateTriggerRequest {
   color?: string;
   description?: string;
   tags?: string[];
+  visibility?: TriggerVisibility;
   allow_public_events?: boolean;
   public_quota?: PublicQuotaRequest;
   event_mode?: EventMode;

@@ -32,11 +32,11 @@ func TestNewTriggerResponse_ExposesOwnershipAndVisibility(t *testing.T) {
 			wantVisibility: "private",
 		},
 		{
-			name:           "tenant-owned tenant-visible trigger",
+			name:           "tenant-owned private trigger",
 			trigger:        factory.TenantTrigger(tenantID, accountID),
 			wantOwnerType:  "tenant",
 			wantOwnerID:    tenantID,
-			wantVisibility: "tenant",
+			wantVisibility: "private",
 		},
 		{
 			name:           "account-owned public trigger",

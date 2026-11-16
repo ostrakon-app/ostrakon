@@ -186,7 +186,7 @@ func (h *TriggerHandler) List(c *fiber.Ctx) error {
 
 // Create handles POST /api/v1/triggers
 // @Summary      Créer un trigger
-// @Description  Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>") rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>. Nécessite trigger:manage:* pour les clés API.
+// @Description  Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>") rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>. La visibilité (private par défaut, ou public) est un champ explicite, le tag public n'a aucun sens particulier ; allow_public_events exige un trigger public. Nécessite trigger:manage:* pour les clés API.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
@@ -264,7 +264,7 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 		allowPublicEvents = *req.AllowPublicEvents
 	}
 
-	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, ownerFilter, req.Name, req.Slug, tags, req.Color, req.Description, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, req.GroupID)
+	trigger, err := h.triggerService.Create(c.Context(), auth.AccountID, ownerFilter, req.Name, req.Slug, tags, req.Color, req.Description, req.Visibility, allowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, req.GroupID)
 	if err != nil {
 		if errors.Is(err, service.ErrTenantForbidden) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
@@ -300,6 +300,18 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "event_mode must be one of: click, batch, both",
+			})
+		}
+		if errors.Is(err, service.ErrPublicEventsRequiresPublic) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "cannot enable public events on a private trigger",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidVisibility) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "visibility must be one of: private, public",
 			})
 		}
 		if errors.Is(err, service.ErrMaxBatchSizeInvalid) {
@@ -398,7 +410,7 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/triggers/:id
 // @Summary      Modifier un trigger
-// @Description  Met à jour le nom d'un trigger. Nécessite le scope trigger:manage:*
+// @Description  Met à jour un trigger. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
@@ -440,10 +452,10 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 	}
 
 	// At least one field must be provided for update
-	if req.Name == nil && req.Slug == nil && req.Tags == nil && req.Color == nil && req.Description == nil && req.AllowPublicEvents == nil && req.PublicQuota == nil && req.EventMode == nil && req.MaxBatchSize == nil && req.GroupID == nil {
+	if req.Name == nil && req.Slug == nil && req.Tags == nil && req.Color == nil && req.Description == nil && req.Visibility == nil && req.AllowPublicEvents == nil && req.PublicQuota == nil && req.EventMode == nil && req.MaxBatchSize == nil && req.GroupID == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "at least one field (name, slug, tags, color, description, allow_public_events, public_quota, event_mode, max_batch_size or group_id) is required",
+			Message: "at least one field (name, slug, tags, color, description, visibility, allow_public_events, public_quota, event_mode, max_batch_size or group_id) is required",
 		})
 	}
 
@@ -487,7 +499,7 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	trigger, err := h.triggerService.Update(c.Context(), auth.AccountID, id, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
+	trigger, err := h.triggerService.Update(c.Context(), auth.AccountID, id, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.Visibility, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) || errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -523,6 +535,12 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "event_mode must be one of: click, batch, both",
+			})
+		}
+		if errors.Is(err, service.ErrInvalidVisibility) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "visibility must be one of: private, public",
 			})
 		}
 		if errors.Is(err, service.ErrMaxBatchSizeInvalid) {

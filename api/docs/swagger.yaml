@@ -318,6 +318,12 @@ definitions:
         items:
           type: string
         type: array
+      visibility:
+        enum:
+        - private
+        - public
+        example: private
+        type: string
     type: object
   dto.DeleteAccountRequest:
     properties:
@@ -1039,7 +1045,6 @@ definitions:
       visibility:
         enum:
         - private
-        - tenant
         - public
         example: private
         type: string
@@ -1123,6 +1128,12 @@ definitions:
         items:
           type: string
         type: array
+      visibility:
+        enum:
+        - private
+        - public
+        example: public
+        type: string
     type: object
   dto.UsageMetric:
     properties:
@@ -3592,6 +3603,8 @@ paths:
       - application/json
       description: Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>")
         rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>.
+        La visibilité (private par défaut, ou public) est un champ explicite, le tag
+        public n'a aucun sens particulier ; allow_public_events exige un trigger public.
         Nécessite trigger:manage:* pour les clés API.
       parameters:
       - description: Détails du trigger
@@ -3718,7 +3731,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Met à jour le nom d'un trigger. Nécessite le scope trigger:manage:*
+      description: Met à jour un trigger. Passer en private coupe les flux SSE publics
+        et remet allow_public_events à false. Nécessite le scope trigger:manage:*
       parameters:
       - description: ID du trigger (UUID)
         in: path

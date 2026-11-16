@@ -37,6 +37,47 @@ describe('useCreateTriggerViewModel', () => {
     expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ owner: 'personal' }));
   });
 
+  it('submits the explicit visibility, private by default, without touching tags', async () => {
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+
+    act(() => {
+      result.current.setName('Deploys');
+    });
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ visibility: 'private', tags: undefined }),
+    );
+
+    act(() => {
+      result.current.setIsPublic(true);
+      result.current.setAllowPublicEvents(true);
+    });
+    expect(result.current.tags).toEqual([]);
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ visibility: 'public', allow_public_events: true, tags: undefined }),
+    );
+  });
+
+  it('resets allow_public_events when going back to private', () => {
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+
+    act(() => {
+      result.current.setIsPublic(true);
+      result.current.setAllowPublicEvents(true);
+    });
+    expect(result.current.allowPublicEvents).toBe(true);
+
+    act(() => {
+      result.current.setIsPublic(false);
+    });
+    expect(result.current.allowPublicEvents).toBe(false);
+  });
+
   it('submits the tenant workspace owner', async () => {
     useWorkspaceStore.getState().setActiveWorkspace('org-1');
     const { result } = renderHook(() => useCreateTriggerViewModel());

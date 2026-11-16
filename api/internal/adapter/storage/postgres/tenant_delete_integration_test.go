@@ -64,7 +64,7 @@ func TestTenantDeletion(t *testing.T) {
 		require.NoError(t, groupRepo.Create(ctx, f.group))
 
 		for i := 0; i < 2; i++ {
-			tr := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, f.tenant.ID, uuid.Nil, f.owner.ID, name+"-t", domain.VisibilityTenant)
+			tr := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, f.tenant.ID, uuid.Nil, f.owner.ID, name+"-t", domain.VisibilityPrivate)
 			if i == 0 {
 				tr.GroupID = &f.group.ID
 				require.NoError(t, triggerRepo.Update(ctx, tr))

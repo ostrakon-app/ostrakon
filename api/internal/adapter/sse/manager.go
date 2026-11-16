@@ -322,7 +322,12 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 // accounts holding a direct grant. Without an access checker, an unscoped stream
 // keeps it only for the new owner account. A failed check drops the
 // subscription: leaking events is worse than a missed one that reappears on
-// reconnect. Anonymous (public stream) clients are not touched.
+// reconnect.
+//
+// Anonymous (public stream) clients are closed: a public stream follows a single
+// public trigger, and every caller revokes a trigger that is no longer public
+// (transferred, or switched back to private), so the stream has nothing left to
+// receive and must not keep the old audience attached.
 //
 // The trigger is never pushed to the new owner's other streams: a personal-scoped
 // stream of the new owner picks it up on its next connect.
@@ -345,6 +350,18 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 			}
 			return true
 		})
+	}
+
+	updated := 0
+	for _, client := range holders {
+		if client.AccountID() != nil {
+			continue
+		}
+		client.Close()
+		// The stream loop also unregisters on exit; UnregisterClient is
+		// idempotent, so doing it here makes the removal immediate.
+		m.UnregisterClient(client.ID())
+		updated++
 	}
 
 	// Access is resolved outside the lock (it may hit the database), once per
@@ -386,7 +403,6 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 	m.triggersMu.Lock()
 	defer m.triggersMu.Unlock()
 
-	updated := 0
 	for _, client := range revoked {
 		// A client that disconnected meanwhile was already unsubscribed.
 		if _, ok := m.clients.Load(client.ID()); !ok {

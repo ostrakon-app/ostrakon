@@ -35,7 +35,6 @@ export interface APITriggerResponse {
 }
 
 const OWNER_TYPES: readonly TriggerOwnerType[] = ['account', 'tenant', 'system'];
-const VISIBILITIES: readonly TriggerVisibility[] = ['private', 'tenant', 'public'];
 
 // The API always sends these, but a stale cache or a proxy can hand back an
 // empty value; normalize so the UI never renders an unknown variant or a raw
@@ -43,16 +42,10 @@ const VISIBILITIES: readonly TriggerVisibility[] = ['private', 'tenant', 'public
 const normalizeOwnerType = (value: string | undefined): TriggerOwnerType =>
   OWNER_TYPES.includes(value as TriggerOwnerType) ? (value as TriggerOwnerType) : 'account';
 
-// Mirrors the server: the public tag wins, then tenant ownership, then private.
-const normalizeVisibility = (
-  value: string | undefined,
-  ownerType: TriggerOwnerType,
-  tags: string[] | undefined,
-): TriggerVisibility => {
-  if (VISIBILITIES.includes(value as TriggerVisibility)) return value as TriggerVisibility;
-  if (tags?.includes('public')) return 'public';
-  return ownerType === 'tenant' ? 'tenant' : 'private';
-};
+// The explicit `visibility` field is the only source of truth; anything but
+// "public" (missing, empty, unknown) reads as private.
+const normalizeVisibility = (value: string | undefined): TriggerVisibility =>
+  value === 'public' ? 'public' : 'private';
 
 // Mapper
 export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => {
@@ -67,7 +60,7 @@ export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => {
     accountId: api.account_id,
     ownerType,
     ownerId: api.owner_id || api.account_id,
-    visibility: normalizeVisibility(api.visibility, ownerType, api.tags),
+    visibility: normalizeVisibility(api.visibility),
     createdAt: api.created_at,
     allowPublicEvents: api.allow_public_events ?? false,
     eventMode: api.event_mode ?? 'both',
@@ -84,6 +77,7 @@ interface APICreateTriggerRequest {
   color: string;
   description?: string;
   tags?: string[];
+  visibility?: TriggerVisibility;
   allow_public_events?: boolean;
   public_quota?: {
     hourly_limit?: number;
@@ -101,6 +95,7 @@ interface APIUpdateTriggerRequest {
   color?: string;
   description?: string;
   tags?: string[];
+  visibility?: TriggerVisibility;
   allow_public_events?: boolean;
   public_quota?: {
     hourly_limit?: number;
@@ -132,6 +127,7 @@ export const triggerApi = {
       color: data.color,
       description: data.description,
       tags: data.tags,
+      visibility: data.visibility,
       allow_public_events: data.allow_public_events,
       public_quota: data.public_quota,
       event_mode: data.event_mode,
@@ -149,6 +145,7 @@ export const triggerApi = {
       color: data.color,
       description: data.description,
       tags: data.tags,
+      visibility: data.visibility,
       allow_public_events: data.allow_public_events,
       public_quota: data.public_quota,
       event_mode: data.event_mode,

@@ -28,7 +28,7 @@ export function useEditTriggerViewModel(
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
 
-  // Public trigger fields
+  // Visibility (private | public) and the public-only fields
   const [isPublic, setIsPublic] = useState(false);
   const [allowPublicEvents, setAllowPublicEvents] = useState(false);
   const [hourlyLimit, setHourlyLimit] = useState<number | undefined>();
@@ -50,7 +50,7 @@ export function useEditTriggerViewModel(
     setColor(source.color ?? AVAILABLE_COLORS[1].hex);
     setDescription(source.description || '');
     setTags(source.tags || []);
-    setIsPublic(source.tags?.includes('public') || false);
+    setIsPublic(source.visibility === 'public');
     setAllowPublicEvents(source.allowPublicEvents || false);
     setHourlyLimit(source.publicQuota?.hourly_limit);
     setDailyLimit(source.publicQuota?.daily_limit);
@@ -69,16 +69,11 @@ export function useEditTriggerViewModel(
 
   const isInitialized = initializedTriggerId === triggerId;
 
-  // Sync isPublic with "public" tag and reset related fields
+  // Going private resets the public-only fields
   useEffect(() => {
     if (!isInitialized) return;
 
-    if (isPublic) {
-      if (!tags.includes('public')) {
-        setTags((prev) => [...prev, 'public']);
-      }
-    } else {
-      setTags((prev) => prev.filter((t) => t !== 'public'));
+    if (!isPublic) {
       setAllowPublicEvents(false);
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
@@ -129,9 +124,10 @@ export function useEditTriggerViewModel(
           slug: trimmedSlug ? trimmedSlug : '',
           color,
           description: description.trim() || undefined,
-          // Always send tags and allow_public_events so removing the "public"
-          // tag or disabling public events is not silently ignored.
           tags,
+          // Always send visibility and allow_public_events so going private or
+          // disabling public events is not silently ignored.
+          visibility: isPublic ? 'public' : 'private',
           allow_public_events: allowPublicEvents,
           // An empty quota object resets both limits to "no limit"; omitting it
           // would leave the previous limits in place.

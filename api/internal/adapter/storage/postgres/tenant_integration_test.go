@@ -42,9 +42,9 @@ func TestTenantRepository_TriggerCountAndColor(t *testing.T) {
 	require.NoError(t, tenantRepo.Create(ctx, tenantB))
 	require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenantB.ID, owner.ID, domain.TenantRoleOwner, nil)))
 
-	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, owner.ID, "tenant-a1", domain.VisibilityTenant)
-	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, owner.ID, "tenant-a2", domain.VisibilityTenant)
-	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantB.ID, uuid.Nil, owner.ID, "tenant-b1", domain.VisibilityTenant)
+	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, owner.ID, "tenant-a1", domain.VisibilityPrivate)
+	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantA.ID, uuid.Nil, owner.ID, "tenant-a2", domain.VisibilityPrivate)
+	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenantB.ID, uuid.Nil, owner.ID, "tenant-b1", domain.VisibilityPrivate)
 
 	// Account-owned: excluded by owner_id alone.
 	newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, owner.ID, owner.ID, owner.ID, "account-owned", domain.VisibilityPrivate)

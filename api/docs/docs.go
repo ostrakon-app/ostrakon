@@ -3750,7 +3750,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Crée un nouveau trigger. L'owner optionnel (\"personal\" ou \"tenant:\u003cid\u003e\") rattache le trigger à un tenant, ce qui exige la scope tenant:write:\u003cid\u003e. Nécessite trigger:manage:* pour les clés API.",
+                "description": "Crée un nouveau trigger. L'owner optionnel (\"personal\" ou \"tenant:\u003cid\u003e\") rattache le trigger à un tenant, ce qui exige la scope tenant:write:\u003cid\u003e. La visibilité (private par défaut, ou public) est un champ explicite, le tag public n'a aucun sens particulier ; allow_public_events exige un trigger public. Nécessite trigger:manage:* pour les clés API.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3949,7 +3949,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Met à jour le nom d'un trigger. Nécessite le scope trigger:manage:*",
+                "description": "Met à jour un trigger. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -5574,6 +5574,14 @@ const docTemplate = `{
                         "production",
                         "critical"
                     ]
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "private"
                 }
             }
         },
@@ -6587,7 +6595,6 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "private",
-                        "tenant",
                         "public"
                     ],
                     "example": "private"
@@ -6702,6 +6709,14 @@ const docTemplate = `{
                         "production",
                         "critical"
                     ]
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "public"
                 }
             }
         },

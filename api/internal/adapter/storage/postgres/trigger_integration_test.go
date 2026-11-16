@@ -84,7 +84,7 @@ func TestTriggerSchema_AccountIDOwnershipCheck(t *testing.T) {
 	// rejects the write.
 	_, err := db.Pool.Exec(ctx, `
 		INSERT INTO triggers (id, account_id, owner_type, owner_id, created_by, name, tags, visibility, event_mode, created_at, updated_at)
-		VALUES ($1, $2, 'tenant', $3, $2, $4, '{}', 'tenant', 'both', NOW(), NOW())`,
+		VALUES ($1, $2, 'tenant', $3, $2, $4, '{}', 'private', 'both', NOW(), NOW())`,
 		uuid.New(), creator.ID, tenant.ID, "bad-"+uuid.NewString()[:8])
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "chk_triggers_account_id_ownership")
@@ -93,7 +93,7 @@ func TestTriggerSchema_AccountIDOwnershipCheck(t *testing.T) {
 	// deleting the creator leaves it untouched. An account-owned trigger still
 	// goes with its account: the invariant narrows the cascade, it does not
 	// remove it.
-	tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, creator.ID, "kept", domain.VisibilityTenant)
+	tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, creator.ID, "kept", domain.VisibilityPrivate)
 	accountTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, creator.ID, creator.ID, creator.ID, "owned", domain.VisibilityPrivate)
 	_, err = db.Pool.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, creator.ID)
 	require.NoError(t, err)

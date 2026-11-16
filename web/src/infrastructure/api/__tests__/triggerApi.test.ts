@@ -105,13 +105,13 @@ describe('triggerApi', () => {
         ...apiTrigger,
         owner_type: 'tenant',
         owner_id: 'tenant-42',
-        visibility: 'tenant',
+        visibility: 'private',
       });
       const result = await triggerApi.get('trig-1');
 
       expect(result.ownerType).toBe('tenant');
       expect(result.ownerId).toBe('tenant-42');
-      expect(result.visibility).toBe('tenant');
+      expect(result.visibility).toBe('private');
     });
 
     it('normalizes an unknown owner_type and empty owner_id', async () => {
@@ -125,20 +125,20 @@ describe('triggerApi', () => {
 
       expect(result.ownerType).toBe('account');
       expect(result.ownerId).toBe('acc-1');
-      // The "public" tag wins when visibility is missing, matching the server.
-      expect(result.visibility).toBe('public');
+      // The public tag has no meaning: a missing visibility reads as private.
+      expect(result.visibility).toBe('private');
     });
 
-    it('defaults tenant-owned visibility to tenant without the public tag', async () => {
+    it('reads a legacy tenant visibility as private', async () => {
       mockGet.mockResolvedValue({
         ...apiTrigger,
         owner_type: 'tenant',
         tags: [],
-        visibility: undefined,
+        visibility: 'tenant',
       });
       const result = await triggerApi.get('trig-1');
 
-      expect(result.visibility).toBe('tenant');
+      expect(result.visibility).toBe('private');
     });
   });
 
@@ -178,6 +178,31 @@ describe('triggerApi', () => {
         '/triggers',
         expect.objectContaining({ owner: 'tenant:acme' }),
       );
+    });
+  });
+
+  describe('visibility', () => {
+    it('forwards visibility on create and update', async () => {
+      mockPost.mockResolvedValue(apiTrigger);
+      mockPatch.mockResolvedValue(apiTrigger);
+
+      await triggerApi.create({ name: 'New', color: '#00FF00', visibility: 'public' });
+      await triggerApi.update('trig-1', { visibility: 'private', allow_public_events: false });
+
+      expect(mockPost).toHaveBeenCalledWith(
+        '/triggers',
+        expect.objectContaining({ visibility: 'public' }),
+      );
+      expect(mockPatch).toHaveBeenCalledWith(
+        '/triggers/trig-1',
+        expect.objectContaining({ visibility: 'private', allow_public_events: false }),
+      );
+    });
+
+    it('ignores the public tag when reading visibility', async () => {
+      mockGet.mockResolvedValue({ ...apiTrigger, tags: ['public'], visibility: 'private' });
+
+      expect((await triggerApi.get('trig-1')).visibility).toBe('private');
     });
   });
 

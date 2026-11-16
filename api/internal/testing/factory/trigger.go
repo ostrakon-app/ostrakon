@@ -121,7 +121,7 @@ func (b *TriggerBuilder) AsTenantOwned(tenantID uuid.UUID, createdBy uuid.UUID) 
 	b.trigger.OwnerID = tenantID
 	b.trigger.AccountID = uuid.Nil
 	b.trigger.CreatedBy = createdBy
-	b.trigger.Visibility = domain.VisibilityTenant
+	b.trigger.Visibility = domain.VisibilityPrivate
 	return b
 }
 

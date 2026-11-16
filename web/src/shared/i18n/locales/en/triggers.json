@@ -255,8 +255,9 @@
       "triggerId": "Trigger ID",
       "visibility": "Visibility",
       "maxBatch": "Max batch size",
-      "public": "public",
-      "private": "private",
+      "public": "Public",
+      "private": "Private",
+      "privateOrg": "Private · {{name}}",
       "notApplicable": "n/a · click only",
       "none": "not set"
     },
@@ -341,10 +342,17 @@
     "loadingGroups": "Loading groups…",
     "visibility": {
       "title": "Visibility",
-      "makePublic": "Make this trigger public",
-      "makePublicDesc": "Anyone can view this trigger in Explore",
+      "levels": {
+        "private": "Private",
+        "public": "Public"
+      },
+      "levelsDesc": {
+        "private": "Only you (or the organization's members) and people you share it with",
+        "public": "Anyone can view this trigger in Explore"
+      },
       "allowPublicEvents": "Allow public events",
-      "allowPublicEventsDesc": "Anyone can submit events to this trigger"
+      "allowPublicEventsDesc": "Anyone can submit events to this trigger",
+      "allowPublicEventsPrivateHint": "Only available on public triggers"
     },
     "rateLimits": {
       "title": "Rate Limits (optional)",
@@ -483,16 +491,18 @@
         "systemAria": "Owned by the system"
       },
       "level": "Visibility level",
-      "levelNote": "Derived from ownership and the public tag.",
+      "levelNote": "Set explicitly: private or public.",
       "levels": {
         "private": "Private",
-        "tenant": "Organization",
         "public": "Public"
       },
-      "makePublic": "Make this trigger public",
-      "makePublicDesc": "Anyone can view this trigger in Explore",
+      "levelsDesc": {
+        "private": "Only the owner (or the organization's members by role) and people you share it with",
+        "public": "Anyone can view this trigger in Explore"
+      },
       "allowPublicEvents": "Allow public events",
       "allowPublicEventsDesc": "Anyone can submit events to this trigger",
+      "allowPublicEventsPrivateHint": "Only available on public triggers",
       "changeOwnership": "Change in Ownership"
     },
     "quota": {

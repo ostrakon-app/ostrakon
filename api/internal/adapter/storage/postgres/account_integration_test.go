@@ -96,7 +96,7 @@ func TestAccountRepository_DeleteAccount(t *testing.T) {
 		soloTenant := domain.NewTenant(accountA.ID, "Solo", "solo-"+suffix, nil)
 		require.NoError(t, tenantRepo.Create(ctx, soloTenant))
 		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(soloTenant.ID, accountA.ID, domain.TenantRoleOwner, nil)))
-		tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, soloTenant.ID, uuid.Nil, accountA.ID, "tenant-trigger", domain.VisibilityTenant)
+		tenantTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, soloTenant.ID, uuid.Nil, accountA.ID, "tenant-trigger", domain.VisibilityPrivate)
 		require.NoError(t, eventRepo.BulkInsert(ctx, []*domain.Event{
 			domain.NewEvent(tenantTrigger.ID, json.RawMessage(`{}`), domain.PlanFree, &accountA.ID, domain.AuthTypeJWT),
 		}))

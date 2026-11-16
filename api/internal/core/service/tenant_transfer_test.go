@@ -47,7 +47,8 @@ func TestTenantServiceTransferTriggerToTenant(t *testing.T) {
 		member := factory.ValidTenantMember(tenant.ID, account.ID, role)
 		require.NoError(t, memberRepo.Create(ctx, member))
 
-		trigger := factory.ValidTrigger(account.ID)
+		// A public trigger with public events: the transfer must reset both.
+		trigger := factory.NewTriggerBuilder().WithAccountID(account.ID).AsPublic().WithAllowPublicEvents(true).Build()
 		groupID := uuid.New()
 		trigger.GroupID = &groupID
 		require.NoError(t, triggerRepo.Create(ctx, trigger))
@@ -79,7 +80,8 @@ func TestTenantServiceTransferTriggerToTenant(t *testing.T) {
 		assert.Equal(t, domain.OwnerTypeTenant, got.OwnerType)
 		assert.Equal(t, tenant.ID, got.OwnerID)
 		assert.Equal(t, uuid.Nil, got.AccountID)
-		assert.Equal(t, domain.VisibilityTenant, got.Visibility)
+		assert.Equal(t, domain.VisibilityPrivate, got.Visibility)
+		assert.False(t, got.AllowPublicEvents)
 		assert.Nil(t, got.GroupID)
 	})
 
@@ -94,7 +96,8 @@ func TestTenantServiceTransferTriggerToTenant(t *testing.T) {
 		assert.Equal(t, domain.OwnerTypeTenant, got.OwnerType)
 		assert.Equal(t, tenant.ID, got.OwnerID)
 		assert.Equal(t, uuid.Nil, got.AccountID)
-		assert.Equal(t, domain.VisibilityTenant, got.Visibility)
+		assert.Equal(t, domain.VisibilityPrivate, got.Visibility)
+		assert.False(t, got.AllowPublicEvents)
 		assert.Nil(t, got.GroupID)
 	})
 }
@@ -121,7 +124,10 @@ func TestTenantServiceTransferTriggerToAccount(t *testing.T) {
 		member := factory.ValidTenantMember(tenant.ID, account.ID, role)
 		require.NoError(t, memberRepo.Create(ctx, member))
 
+		// A public tenant trigger with public events: the transfer must reset both.
 		trigger := factory.TenantTrigger(tenant.ID, account.ID)
+		trigger.Visibility = domain.VisibilityPublic
+		trigger.AllowPublicEvents = true
 		groupID := uuid.New()
 		trigger.GroupID = &groupID
 		require.NoError(t, triggerRepo.Create(ctx, trigger))
@@ -158,6 +164,7 @@ func TestTenantServiceTransferTriggerToAccount(t *testing.T) {
 		assert.Equal(t, target.ID, got.OwnerID)
 		assert.Equal(t, target.ID, got.AccountID)
 		assert.Equal(t, domain.VisibilityPrivate, got.Visibility)
+		assert.False(t, got.AllowPublicEvents)
 		assert.Nil(t, got.GroupID)
 	})
 
@@ -173,6 +180,7 @@ func TestTenantServiceTransferTriggerToAccount(t *testing.T) {
 		assert.Equal(t, target.ID, got.OwnerID)
 		assert.Equal(t, target.ID, got.AccountID)
 		assert.Equal(t, domain.VisibilityPrivate, got.Visibility)
+		assert.False(t, got.AllowPublicEvents)
 		assert.Nil(t, got.GroupID)
 	})
 

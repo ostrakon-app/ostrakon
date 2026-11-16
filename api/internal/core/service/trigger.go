@@ -21,6 +21,7 @@ var (
 	ErrPublicEventsNotAllowed     = errors.New("public events not allowed for this trigger")
 	ErrPublicEventsRequiresPublic = errors.New("cannot enable public events on private trigger")
 	ErrInvalidEventMode           = errors.New("invalid event mode")
+	ErrInvalidVisibility          = errors.New("invalid visibility")
 	ErrMaxBatchSizeInvalid        = errors.New("max_batch_size must be positive and <= 100")
 	ErrSlugExists                 = errors.New("slug already exists")
 )
@@ -49,6 +50,7 @@ type TriggerService struct {
 	groupRepo         port.GroupRepository
 	tenantMemberRepo  port.TenantMemberRepository
 	tenantRepo        port.TenantRepository
+	streams           port.StreamRegistry
 }
 
 // NewTriggerService creates a new trigger service
@@ -123,10 +125,17 @@ func (s *TriggerService) WithTenantRepo(repo port.TenantRepository) *TriggerServ
 	return s
 }
 
+// WithStreamRegistry sets the stream registry used to cut the anonymous public
+// streams of a trigger that goes from public back to private.
+func (s *TriggerService) WithStreamRegistry(streams port.StreamRegistry) *TriggerService {
+	s.streams = streams
+	return s
+}
+
 // Create creates a new trigger. A nil owner (or an account owner) keeps the
 // legacy personal behavior; a tenant owner creates a tenant-owned trigger after
 // verifying the caller is a member of that tenant.
-func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name string, slug *string, tags []string, color *string, description *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
+func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner *OwnerFilter, name string, slug *string, tags []string, color *string, description *string, visibility *string, allowPublicEvents bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize *int, groupID *uuid.UUID) (*domain.Trigger, error) {
 	ownerType := domain.OwnerTypeAccount
 	ownerID := accountID
 
@@ -207,6 +216,20 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		}
 	}
 
+	// Validate visibility if provided; a new trigger is private by default
+	vis := domain.VisibilityPrivate
+	if visibility != nil {
+		if !domain.ValidateTriggerVisibility(*visibility) {
+			return nil, ErrInvalidVisibility
+		}
+		vis = domain.TriggerVisibility(*visibility)
+	}
+
+	// Public events only make sense on a public trigger
+	if allowPublicEvents && vis != domain.VisibilityPublic {
+		return nil, ErrPublicEventsRequiresPublic
+	}
+
 	// Create trigger
 	var trigger *domain.Trigger
 	if ownerType == domain.OwnerTypeTenant {
@@ -214,6 +237,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 	} else {
 		trigger = domain.NewTrigger(accountID, name, tags, color, description)
 	}
+	trigger.Visibility = vis
 	trigger.EventMode = mode
 	trigger.MaxBatchSize = maxBatchSize
 
@@ -233,18 +257,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		trigger.Slug = slug
 	}
 
-	// If "public" tag is present, set visibility to public
-	for _, tag := range tags {
-		if tag == "public" {
-			trigger.Visibility = domain.VisibilityPublic
-			break
-		}
-	}
-
-	// Set allowPublicEvents if trigger is public
-	if allowPublicEvents && trigger.IsPublic() {
-		trigger.AllowPublicEvents = true
-	}
+	trigger.AllowPublicEvents = allowPublicEvents
 
 	// Assign to a group if requested, validating existence and ownership
 	if groupID != nil {
@@ -450,7 +463,7 @@ func (s *TriggerService) getForAction(ctx context.Context, id uuid.UUID, account
 }
 
 // Update updates a trigger's name, slug, tags, color, description and public settings
-func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, name *string, slug **string, tags *[]string, color **string, description **string, allowPublicEvents *bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize **int, groupID **uuid.UUID) (*domain.Trigger, error) {
+func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, name *string, slug **string, tags *[]string, color **string, description **string, visibility *string, allowPublicEvents *bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize **int, groupID **uuid.UUID) (*domain.Trigger, error) {
 	// Get and verify manage access
 	trigger, err := s.getForAction(ctx, triggerID, accountID, domain.ActionManage)
 	if err != nil {
@@ -496,11 +509,17 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 	// Update tags if provided
 	if tags != nil {
 		trigger.Tags = *tags
-		// Sync visibility with "public" tag presence
-		if trigger.IsPublic() {
-			trigger.Visibility = domain.VisibilityPublic
-		} else {
-			trigger.Visibility = domain.VisibilityPrivate
+	}
+
+	// Update visibility if provided. Going private resets allow_public_events in
+	// the same write: the table check forbids public events on a private trigger.
+	wasPublic := trigger.IsPublic()
+	if visibility != nil {
+		if !domain.ValidateTriggerVisibility(*visibility) {
+			return nil, ErrInvalidVisibility
+		}
+		trigger.Visibility = domain.TriggerVisibility(*visibility)
+		if !trigger.IsPublic() {
 			trigger.AllowPublicEvents = false
 		}
 	}
@@ -560,6 +579,12 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
 		return nil, fmt.Errorf("failed to update trigger: %w", err)
+	}
+
+	// The anonymous public streams of a trigger that is no longer public must go
+	// on every instance. The update is committed, so this is best-effort.
+	if wasPublic && !trigger.IsPublic() && s.streams != nil {
+		s.streams.RevokeTriggerAccess(trigger.ID, trigger.OwnerType, trigger.OwnerID)
 	}
 
 	// Update quota if provided and quota repo is available

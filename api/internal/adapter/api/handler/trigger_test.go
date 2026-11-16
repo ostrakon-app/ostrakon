@@ -707,6 +707,124 @@ func TestTriggerHandler_Update(t *testing.T) {
 	})
 }
 
+// TestTriggerHandler_Visibility covers BEC-188: visibility is an explicit
+// private|public field, validated, and public events require a public trigger.
+func TestTriggerHandler_Visibility(t *testing.T) {
+	setup := func(t *testing.T) (*testutil.TestApp, *domain.Account, *mock.MockTriggerRepository) {
+		t.Helper()
+		accountRepo := mock.NewMockAccountRepository()
+		triggerRepo := mock.NewMockTriggerRepository()
+		triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, mock.NewMockEventRepository())
+
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/triggers", triggerHandler.Create)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+		return testApp, account, triggerRepo
+	}
+	str := func(s string) *string { return &s }
+	yes := true
+
+	t.Run("create public with public events", func(t *testing.T) {
+		testApp, _, _ := setup(t)
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "pub", Visibility: str("public"), AllowPublicEvents: &yes,
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "public", result.Visibility)
+		assert.True(t, result.AllowPublicEvents)
+	})
+
+	t.Run("create ignores the public tag", func(t *testing.T) {
+		testApp, _, _ := setup(t)
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "tagged", Tags: []string{"public"},
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusCreated, resp)
+
+		var result dto.TriggerResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "private", result.Visibility)
+	})
+
+	t.Run("create rejects an unknown visibility", func(t *testing.T) {
+		testApp, _, _ := setup(t)
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "bad", Visibility: str("tenant"),
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+
+	t.Run("create rejects public events on a private trigger", func(t *testing.T) {
+		testApp, _, _ := setup(t)
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/triggers", dto.CreateTriggerRequest{
+			Name: "bad", AllowPublicEvents: &yes,
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+
+	t.Run("update rejects an unknown visibility", func(t *testing.T) {
+		testApp, account, triggerRepo := setup(t)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), dto.UpdateTriggerRequest{
+			Visibility: str("internal"),
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+
+	t.Run("update alone is a valid change and round trips", func(t *testing.T) {
+		testApp, account, triggerRepo := setup(t)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		for _, step := range []struct {
+			visibility string
+			allow      *bool
+			wantAllow  bool
+		}{
+			{"public", &yes, true},
+			{"private", nil, false},
+			{"public", nil, false},
+		} {
+			resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), dto.UpdateTriggerRequest{
+				Visibility: str(step.visibility), AllowPublicEvents: step.allow,
+			}))
+			testutil.AssertStatus(t, http.StatusOK, resp)
+
+			var result dto.TriggerResponse
+			testutil.ParseJSONResponse(t, resp, &result)
+			resp.Body.Close()
+			assert.Equal(t, step.visibility, result.Visibility)
+			assert.Equal(t, step.wantAllow, result.AllowPublicEvents)
+		}
+	})
+
+	t.Run("update rejects public events on a private trigger", func(t *testing.T) {
+		testApp, account, triggerRepo := setup(t)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), dto.UpdateTriggerRequest{
+			AllowPublicEvents: &yes,
+		}))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+}
+
 // TestTriggerHandler_UpdatesSSEStreamsOnTriggerChange covers BEC-118: a stream
 // resolves its subscriptions once, at connect, so a trigger created or deleted
 // while the account is connected must be pushed to the open streams.

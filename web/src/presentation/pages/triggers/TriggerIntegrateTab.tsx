@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { Button } from '@/presentation/components/ui/Button';
 import { Select } from '@/presentation/components/ui/Select';
+import { useTenants } from '@/presentation/hooks/useTenants';
 
 type IntegrationLanguage = 'curl' | 'javascript' | 'python';
 type IntegrationCase = 'script' | 'ci' | 'web' | 'agent' | 'iot';
@@ -48,7 +49,18 @@ export const TriggerIntegrateTab: React.FC<TriggerIntegrateTabProps> = ({ trigge
   const eventUrl = `${getApiBaseUrl()}/triggers/${trigger.id}/events`;
   const batchUrl = `${eventUrl}/batch`;
   const maxBatch = trigger.maxBatchSize ?? 100;
-  const isPublic = trigger.tags.includes('public');
+  const { data: tenants = [] } = useTenants();
+  const isPublic = trigger.visibility === 'public';
+  // An organization trigger shows its owner next to the level: "Private · <org>".
+  const orgName =
+    trigger.ownerType === 'tenant'
+      ? (tenants.find((tenant) => tenant.id === trigger.ownerId)?.name ?? trigger.ownerId)
+      : undefined;
+  const visibilityLabel = isPublic
+    ? t('integrate.identifiers.public')
+    : orgName
+      ? t('integrate.identifiers.privateOrg', { name: orgName })
+      : t('integrate.identifiers.private');
 
   const snippets: Record<IntegrationLanguage, string> = useMemo(
     () => ({
@@ -114,7 +126,7 @@ requests.post(
     { key: 'triggerId', value: trigger.id },
     {
       key: 'visibility',
-      value: isPublic ? t('integrate.identifiers.public') : t('integrate.identifiers.private'),
+      value: visibilityLabel,
     },
     {
       key: 'maxBatch',

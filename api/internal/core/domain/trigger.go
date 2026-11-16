@@ -10,8 +10,7 @@ import (
 type TriggerVisibility string
 
 const (
-	VisibilityPrivate TriggerVisibility = "private" // Only owner can access
-	VisibilityTenant  TriggerVisibility = "tenant"  // Tenant members can access
+	VisibilityPrivate TriggerVisibility = "private" // Owner (account, or tenant members by role) and access grants
 	VisibilityPublic  TriggerVisibility = "public"  // Everyone can access (read)
 )
 
@@ -73,19 +72,9 @@ func (t *Trigger) IsPublic() bool {
 	return t.Visibility == VisibilityPublic
 }
 
-// IsTenantVisible returns true if the trigger is visible to tenant members
-func (t *Trigger) IsTenantVisible() bool {
-	return t.Visibility == VisibilityTenant || t.Visibility == VisibilityPublic
-}
-
 // IsPrivate returns true if the trigger is private (only owner can access)
 func (t *Trigger) IsPrivate() bool {
 	return t.Visibility == VisibilityPrivate
-}
-
-// CanBeReadPublicly returns true if the trigger can be read by anonymous users
-func (t *Trigger) CanBeReadPublicly() bool {
-	return t.IsPublic()
 }
 
 // CanAcceptPublicEvents returns true if anonymous users can create events on this trigger
@@ -101,11 +90,6 @@ func (t *Trigger) IsOwnedByAccount() bool {
 // IsOwnedByTenant returns true if the trigger is owned by a tenant
 func (t *Trigger) IsOwnedByTenant() bool {
 	return t.OwnerType == OwnerTypeTenant
-}
-
-// IsGlobal returns true if the trigger is a system-owned global trigger
-func (t *Trigger) IsGlobal() bool {
-	return t.OwnerType == OwnerTypeSystem
 }
 
 // IsDirectOwner checks if an account is the direct owner of the trigger
@@ -180,7 +164,7 @@ func NewTenantTrigger(tenantID uuid.UUID, createdBy uuid.UUID, name string, tags
 		Tags:        tags,
 		Color:       color,
 		Description: description,
-		Visibility:  VisibilityTenant, // Default to tenant visibility for tenant-owned triggers
+		Visibility:  VisibilityPrivate,
 		EventMode:   EventModeBoth,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -190,7 +174,7 @@ func NewTenantTrigger(tenantID uuid.UUID, createdBy uuid.UUID, name string, tags
 // ValidateTriggerVisibility checks if a visibility value is valid
 func ValidateTriggerVisibility(visibility string) bool {
 	switch TriggerVisibility(visibility) {
-	case VisibilityPrivate, VisibilityTenant, VisibilityPublic:
+	case VisibilityPrivate, VisibilityPublic:
 		return true
 	default:
 		return false

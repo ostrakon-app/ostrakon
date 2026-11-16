@@ -24,7 +24,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
 
-  // New public trigger fields
+  // Visibility (private | public) and the public-only fields
   const [isPublic, setIsPublic] = useState(false);
   const [allowPublicEvents, setAllowPublicEvents] = useState(false);
   const [hourlyLimit, setHourlyLimit] = useState<number | undefined>();
@@ -37,16 +37,9 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   // Group
   const [groupId, setGroupId] = useState<string | undefined>();
 
-  // Sync isPublic with "public" tag and reset related fields
+  // Going private resets the public-only fields
   useEffect(() => {
-    if (isPublic) {
-      // Add "public" tag if not present
-      if (!tags.includes('public')) {
-        setTags((prev) => [...prev, 'public']);
-      }
-    } else {
-      // Remove "public" tag and reset related fields
-      setTags((prev) => prev.filter((t) => t !== 'public'));
+    if (!isPublic) {
       setAllowPublicEvents(false);
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
@@ -91,6 +84,7 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
         color,
         description: description.trim() || undefined,
         tags: tags.length > 0 ? tags : undefined,
+        visibility: isPublic ? 'public' : 'private',
         allow_public_events: allowPublicEvents || undefined,
         public_quota:
           allowPublicEvents && (hourlyLimit || dailyLimit)

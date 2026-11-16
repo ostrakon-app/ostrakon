@@ -255,8 +255,9 @@
       "triggerId": "Identifiant du trigger",
       "visibility": "Visibilité",
       "maxBatch": "Taille max du batch",
-      "public": "public",
-      "private": "privé",
+      "public": "Public",
+      "private": "Privé",
+      "privateOrg": "Privé · {{name}}",
       "notApplicable": "n/a · click uniquement",
       "none": "non défini"
     },
@@ -341,10 +342,17 @@
     "loadingGroups": "Chargement des groupes…",
     "visibility": {
       "title": "Visibilité",
-      "makePublic": "Rendre ce trigger public",
-      "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
+      "levels": {
+        "private": "Privé",
+        "public": "Public"
+      },
+      "levelsDesc": {
+        "private": "Vous seul (ou les membres de l'organisation) et les personnes avec qui vous le partagez",
+        "public": "Tout le monde peut voir ce trigger dans Explorer"
+      },
       "allowPublicEvents": "Autoriser les événements publics",
-      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger"
+      "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger",
+      "allowPublicEventsPrivateHint": "Disponible uniquement sur les triggers publics"
     },
     "rateLimits": {
       "title": "Limites de débit (optionnel)",
@@ -483,16 +491,18 @@
         "systemAria": "Propriété du système"
       },
       "level": "Niveau de visibilité",
-      "levelNote": "Défini par la propriété et le tag public.",
+      "levelNote": "Défini explicitement : privé ou public.",
       "levels": {
         "private": "Privé",
-        "tenant": "Organisation",
         "public": "Public"
       },
-      "makePublic": "Rendre ce trigger public",
-      "makePublicDesc": "Tout le monde peut voir ce trigger dans Explorer",
+      "levelsDesc": {
+        "private": "Seulement le propriétaire (ou les membres de l'organisation selon leur rôle) et les personnes avec qui vous le partagez",
+        "public": "Tout le monde peut voir ce trigger dans Explorer"
+      },
       "allowPublicEvents": "Autoriser les événements publics",
       "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger",
+      "allowPublicEventsPrivateHint": "Disponible uniquement sur les triggers publics",
       "changeOwnership": "Changer de propriétaire"
     },
     "quota": {

@@ -3,6 +3,14 @@ import React from 'react';
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
 import { TriggerIntegrateTab } from '../TriggerIntegrateTab';
 
+const mocks = vi.hoisted(() => ({
+  tenants: [] as { id: string; name: string }[],
+}));
+
+vi.mock('@/presentation/hooks/useTenants', () => ({
+  useTenants: () => ({ data: mocks.tenants, isLoading: false }),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
@@ -39,6 +47,33 @@ const promptText = (container: HTMLElement): string => {
 };
 
 describe('TriggerIntegrateTab', () => {
+  beforeEach(() => {
+    mocks.tenants = [];
+  });
+
+  it('reads the visibility field in the identifiers, not the public tag', () => {
+    const { rerender } = render(
+      <TriggerIntegrateTab trigger={{ ...trigger, tags: ['public'], visibility: 'private' }} />,
+    );
+    expect(screen.getByText('integrate.identifiers.private')).toBeInTheDocument();
+
+    rerender(<TriggerIntegrateTab trigger={{ ...trigger, tags: [], visibility: 'public' }} />);
+    expect(screen.getByText('integrate.identifiers.public')).toBeInTheDocument();
+  });
+
+  it('shows the owner organization next to a private level', () => {
+    mocks.tenants = [{ id: 'org-1', name: 'Acme' }];
+    render(
+      <TriggerIntegrateTab
+        trigger={{ ...trigger, tags: [], visibility: 'private', ownerType: 'tenant', ownerId: 'org-1' }}
+      />,
+    );
+
+    expect(
+      screen.getByText('integrate.identifiers.privateOrg|{"name":"Acme"}'),
+    ).toBeInTheDocument();
+  });
+
   it('switches use cases through the chip row', () => {
     const { container } = render(<TriggerIntegrateTab trigger={trigger} />);
 

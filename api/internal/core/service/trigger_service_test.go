@@ -39,7 +39,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "my-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -71,7 +71,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "one-too-many",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -94,7 +94,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "unique-name",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -112,7 +112,7 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "trigger",
 			nil, nil, nil, nil,
-			false, nil, &invalidMode, nil, nil,
+			nil, false, nil, &invalidMode, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -127,14 +127,14 @@ func TestTriggerService_Create(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), uuid.New(), nil, "trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
 		assert.ErrorIs(t, err, ErrAccountNotFound)
 	})
 
-	t.Run("sets public visibility when public tag present", func(t *testing.T) {
+	t.Run("public tag is an ordinary tag", func(t *testing.T) {
 		triggerRepo := mock.NewMockTriggerRepository()
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupTriggerService(triggerRepo, accountRepo)
@@ -142,13 +142,69 @@ func TestTriggerService_Create(t *testing.T) {
 		account := seedAccount(accountRepo, domain.PlanFree)
 
 		trigger, err := svc.Create(
-			context.Background(), account.ID, nil, "public-trigger",
+			context.Background(), account.ID, nil, "tagged-trigger",
 			nil, []string{"public"}, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
+		)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPrivate, trigger.Visibility)
+		assert.Equal(t, []string{"public"}, trigger.Tags)
+	})
+
+	t.Run("creates a public trigger from the visibility field", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		vis := "public"
+		trigger, err := svc.Create(
+			context.Background(), account.ID, nil, "public-trigger",
+			nil, nil, nil, nil,
+			&vis, true, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
 		assert.Equal(t, domain.VisibilityPublic, trigger.Visibility)
+		assert.True(t, trigger.AllowPublicEvents)
+	})
+
+	t.Run("rejects an unknown visibility", func(t *testing.T) {
+		for _, vis := range []string{"tenant", "internal", ""} {
+			triggerRepo := mock.NewMockTriggerRepository()
+			accountRepo := mock.NewMockAccountRepository()
+			svc := setupTriggerService(triggerRepo, accountRepo)
+
+			account := seedAccount(accountRepo, domain.PlanFree)
+
+			trigger, err := svc.Create(
+				context.Background(), account.ID, nil, "bad-visibility",
+				nil, nil, nil, nil,
+				&vis, false, nil, nil, nil, nil,
+			)
+
+			assert.Nil(t, trigger, vis)
+			assert.ErrorIs(t, err, ErrInvalidVisibility, vis)
+		}
+	})
+
+	t.Run("rejects public events on a private trigger", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+
+		trigger, err := svc.Create(
+			context.Background(), account.ID, nil, "private-with-events",
+			nil, nil, nil, nil,
+			nil, true, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, trigger)
+		assert.ErrorIs(t, err, ErrPublicEventsRequiresPublic)
 	})
 
 	t.Run("accepts valid event modes", func(t *testing.T) {
@@ -163,7 +219,7 @@ func TestTriggerService_Create(t *testing.T) {
 			trigger, err := svc.Create(
 				context.Background(), account.ID, nil, fmt.Sprintf("trigger-%s", mode),
 				nil, nil, nil, nil,
-				false, nil, &m, nil, nil,
+				nil, false, nil, &m, nil, nil,
 			)
 
 			require.NoError(t, err)
@@ -186,7 +242,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, &group.ID,
+			nil, false, nil, nil, nil, &group.ID,
 		)
 
 		require.NoError(t, err)
@@ -207,7 +263,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, &foreignGroup.ID,
+			nil, false, nil, nil, nil, &foreignGroup.ID,
 		)
 
 		assert.Nil(t, trigger)
@@ -226,7 +282,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, &groupID,
+			nil, false, nil, nil, nil, &groupID,
 		)
 
 		assert.Nil(t, trigger)
@@ -244,7 +300,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "ungrouped-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -262,7 +318,7 @@ func TestTriggerService_Create_WithGroup(t *testing.T) {
 		trigger, err := svc.Create(
 			context.Background(), account.ID, nil, "grouped-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, &groupID,
+			nil, false, nil, nil, nil, &groupID,
 		)
 
 		assert.Nil(t, trigger)
@@ -288,14 +344,14 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "tenant-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
 		assert.Equal(t, domain.OwnerTypeTenant, trigger.OwnerType)
 		assert.Equal(t, tenantID, trigger.OwnerID)
 		assert.Equal(t, uuid.Nil, trigger.AccountID)
-		assert.Equal(t, domain.VisibilityTenant, trigger.Visibility)
+		assert.Equal(t, domain.VisibilityPrivate, trigger.Visibility)
 		assert.Equal(t, account.ID, trigger.CreatedBy)
 	})
 
@@ -310,7 +366,7 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()}, "tenant-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -327,7 +383,7 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: uuid.New()}, "tenant-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -353,7 +409,7 @@ func TestTriggerService_Create_Tenant(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenantID}, "taken",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -381,7 +437,7 @@ func TestTriggerService_Create_TenantQuota(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID}, "tenant-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -413,7 +469,7 @@ func TestTriggerService_Create_TenantQuota(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, &OwnerFilter{OwnerType: domain.OwnerTypeTenant, OwnerID: tenant.ID}, "one-too-many",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, trigger)
@@ -446,7 +502,7 @@ func TestTriggerService_Create_TenantQuota(t *testing.T) {
 		trigger, err := svc.Create(
 			ctx, account.ID, nil, "personal-trigger",
 			nil, nil, nil, nil,
-			false, nil, nil, nil, nil,
+			nil, false, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -627,7 +683,7 @@ func TestTriggerService_Update(t *testing.T) {
 		updated, err := svc.Update(
 			context.Background(), account.ID, trigger.ID,
 			&newName, nil, nil, nil, nil,
-			nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -653,7 +709,7 @@ func TestTriggerService_Update(t *testing.T) {
 		updated, err := svc.Update(
 			context.Background(), account.ID, t2.ID,
 			&conflictName, nil, nil, nil, nil,
-			nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, updated)
@@ -675,7 +731,7 @@ func TestTriggerService_Update(t *testing.T) {
 		updated, err := svc.Update(
 			context.Background(), other.ID, trigger.ID,
 			&newName, nil, nil, nil, nil,
-			nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, updated)
@@ -696,7 +752,7 @@ func TestTriggerService_Update(t *testing.T) {
 		updated, err := svc.Update(
 			context.Background(), account.ID, trigger.ID,
 			nil, nil, &newTags, nil, nil,
-			nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 
 		require.NoError(t, err)
@@ -721,11 +777,133 @@ func TestTriggerService_Update(t *testing.T) {
 		updated, err := svc.Update(
 			context.Background(), account.ID, trigger.ID,
 			nil, nil, nil, nil, nil,
-			&allowPublic, nil, nil, nil, nil,
+			nil, &allowPublic, nil, nil, nil, nil,
 		)
 
 		assert.Nil(t, updated)
 		assert.ErrorIs(t, err, ErrPublicEventsRequiresPublic)
+	})
+
+	t.Run("visibility round trip resets public events and cuts public streams", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		streams := mock.NewMockStreamRegistry()
+		svc := setupTriggerService(triggerRepo, accountRepo).WithStreamRegistry(streams)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.NewTriggerBuilder().WithAccountID(account.ID).WithName("round-trip").Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		public, private, allow := "public", "private", true
+
+		// private -> public, with public events in the same request
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&public, &allow, nil, nil, nil, nil,
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPublic, updated.Visibility)
+		assert.True(t, updated.AllowPublicEvents)
+		assert.Empty(t, streams.Revocations(), "going public touches no stream")
+
+		// public -> private: public events reset in the same write
+		updated, err = svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&private, nil, nil, nil, nil, nil,
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPrivate, updated.Visibility)
+		assert.False(t, updated.AllowPublicEvents)
+		stored, err := triggerRepo.GetByID(context.Background(), trigger.ID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPrivate, stored.Visibility)
+		assert.False(t, stored.AllowPublicEvents)
+		assert.Equal(t, []mock.TriggerRevocation{{TriggerID: trigger.ID, OwnerType: domain.OwnerTypeAccount, OwnerID: account.ID}}, streams.Revocations())
+
+		// and back to public: public events stay off until asked for
+		updated, err = svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&public, nil, nil, nil, nil, nil,
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPublic, updated.Visibility)
+		assert.False(t, updated.AllowPublicEvents)
+		assert.Len(t, streams.Revocations(), 1)
+	})
+
+	t.Run("private with public events in the same request is refused", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.NewTriggerBuilder().WithAccountID(account.ID).WithName("conflict").AsPublic().Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		private, allow := "private", true
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&private, &allow, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, ErrPublicEventsRequiresPublic)
+	})
+
+	t.Run("rejects an unknown visibility", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.ValidTrigger(account.ID)
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		tenant := "tenant"
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil,
+			&tenant, nil, nil, nil, nil, nil,
+		)
+
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, ErrInvalidVisibility)
+	})
+
+	t.Run("changing tags never changes visibility", func(t *testing.T) {
+		triggerRepo := mock.NewMockTriggerRepository()
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupTriggerService(triggerRepo, accountRepo)
+
+		account := seedAccount(accountRepo, domain.PlanFree)
+		trigger := factory.NewTriggerBuilder().WithAccountID(account.ID).WithName("kept-public").AsPublic().WithAllowPublicEvents(true).Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		tags := []string{"production"}
+		updated, err := svc.Update(
+			context.Background(), account.ID, trigger.ID,
+			nil, nil, &tags, nil, nil,
+			nil, nil, nil, nil, nil, nil,
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPublic, updated.Visibility)
+		assert.True(t, updated.AllowPublicEvents)
+
+		// A private trigger is not made public by a "public" tag either.
+		private := factory.NewTriggerBuilder().WithAccountID(account.ID).WithName("kept-private").Build()
+		require.NoError(t, triggerRepo.Create(context.Background(), private))
+		publicTag := []string{"public"}
+		updated, err = svc.Update(
+			context.Background(), account.ID, private.ID,
+			nil, nil, &publicTag, nil, nil,
+			nil, nil, nil, nil, nil, nil,
+		)
+		require.NoError(t, err)
+		assert.Equal(t, domain.VisibilityPrivate, updated.Visibility)
 	})
 }
 
@@ -798,7 +976,7 @@ func TestTriggerService_UpdateDelete_FallbackRequiresManageGrant(t *testing.T) {
 	t.Run("read grant is refused", func(t *testing.T) {
 		svc, trigger, grantee := newSvc(t, []string{domain.PermissionRead})
 		name := "renamed"
-		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		assert.ErrorIs(t, err, ErrTriggerForbidden)
 		assert.ErrorIs(t, svc.Delete(context.Background(), grantee, trigger.ID), ErrTriggerForbidden)
 	})
@@ -806,7 +984,7 @@ func TestTriggerService_UpdateDelete_FallbackRequiresManageGrant(t *testing.T) {
 	t.Run("manage grant is accepted", func(t *testing.T) {
 		svc, trigger, grantee := newSvc(t, []string{domain.PermissionManage})
 		name := "renamed"
-		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.Update(context.Background(), grantee, trigger.ID, &name, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		assert.NoError(t, err)
 		assert.NoError(t, svc.Delete(context.Background(), grantee, trigger.ID))
 	})

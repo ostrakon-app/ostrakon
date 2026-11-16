@@ -695,8 +695,9 @@ func (s *TenantService) TransferTriggerToTenant(ctx context.Context, accountID u
 	trigger.OwnerType = domain.OwnerTypeTenant
 	trigger.OwnerID = tenantID
 	trigger.AccountID = uuid.Nil // No direct account ownership
-	trigger.Visibility = domain.VisibilityTenant
-	trigger.GroupID = nil // Clear account group assignment on transfer
+	trigger.Visibility = domain.VisibilityPrivate
+	trigger.AllowPublicEvents = false // the table check requires a public trigger
+	trigger.GroupID = nil             // Clear account group assignment on transfer
 	trigger.UpdatedAt = time.Now()
 
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
@@ -753,7 +754,8 @@ func (s *TenantService) TransferTriggerToAccount(ctx context.Context, accountID 
 	trigger.OwnerID = targetAccountID
 	trigger.AccountID = targetAccountID // Update legacy field
 	trigger.Visibility = domain.VisibilityPrivate
-	trigger.GroupID = nil // Clear group assignment on transfer
+	trigger.AllowPublicEvents = false // the table check requires a public trigger
+	trigger.GroupID = nil             // Clear group assignment on transfer
 	trigger.UpdatedAt = time.Now()
 
 	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
