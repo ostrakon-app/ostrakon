@@ -11,4 +11,5 @@ export interface AuthRepository {
   logout(): Promise<void>;
   rotate(): Promise<RotateResponse>;
   getMe(): Promise<AccountResponse>;
+  deleteAccount(osp: string): Promise<void>;
 }

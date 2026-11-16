@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   onConfirm: () => void;
   isLoading?: boolean;
+  confirmDisabled?: boolean;
+  children?: React.ReactNode;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -24,6 +26,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelLabel,
   onConfirm,
   isLoading = false,
+  confirmDisabled = false,
+  children,
 }) => {
   const { t } = useTranslation('common');
 
@@ -35,11 +39,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
         <p className="text-sm leading-relaxed text-text-secondary">{consequence}</p>
       </div>
+      {children}
       <div className="mt-6 flex items-center justify-end gap-3">
         <Button variant="ghost" onClick={() => onOpenChange(false)}>
           {cancelLabel ?? t('actions.cancel')}
         </Button>
-        <Button variant="destructive" onClick={onConfirm} isLoading={isLoading}>
+        <Button variant="destructive" onClick={onConfirm} isLoading={isLoading} disabled={confirmDisabled}>
           {confirmLabel ?? t('actions.delete')}
         </Button>
       </div>

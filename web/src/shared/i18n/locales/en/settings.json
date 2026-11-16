@@ -308,7 +308,15 @@
       "eventsDeleted": "All events are permanently removed",
       "sharedAccessLost": "Shared access to other triggers is lost",
       "deleteButton": "Delete my account",
-      "comingSoon": "Account deletion is not available yet."
+      "dialogTitle": "Delete your account",
+      "dialogConsequence": "This is irreversible. Your access is cut immediately and your data is purged in the background. Enter your OSP to confirm.",
+      "ospLabel": "Your OSP",
+      "confirm": "Delete permanently",
+      "inProgress": "Deletion in progress. Your data is being purged.",
+      "invalidOsp": "Invalid OSP.",
+      "sharedTenant": "You own an organization shared with other members. Transfer or delete your organizations first.",
+      "sharedTenantLink": "Go to organizations",
+      "failed": "Could not delete the account. Try again."
     }
   },
   "dateFormat": {

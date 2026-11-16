@@ -27,6 +27,10 @@ export class AuthRepositoryImpl implements AuthRepository {
   async getMe(): Promise<AccountResponse> {
     return authApi.getMe();
   }
+
+  async deleteAccount(osp: string): Promise<void> {
+    await authApi.deleteAccount(osp);
+  }
 }
 
 export const authRepository = new AuthRepositoryImpl();

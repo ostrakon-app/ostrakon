@@ -10,6 +10,7 @@ import {
   registerUseCase,
   logoutUseCase,
   rotateOspUseCase,
+  deleteAccountUseCase,
   getMeUseCase,
 } from '../../shared/useCases/auth';
 import { useAuthStore } from '../stores/authStore';
@@ -71,6 +72,14 @@ export function useRotateOsp() {
     onSuccess: () => {
       track(events.ospRotate);
     },
+  });
+}
+
+export function useDeleteAccount() {
+  const deleteAccount = deleteAccountUseCase(authRepository);
+
+  return useMutation({
+    mutationFn: (osp: string) => deleteAccount(osp),
   });
 }
 

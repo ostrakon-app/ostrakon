@@ -308,7 +308,15 @@
       "eventsDeleted": "Tous les événements sont définitivement supprimés",
       "sharedAccessLost": "L'accès partagé aux autres triggers est perdu",
       "deleteButton": "Supprimer mon compte",
-      "comingSoon": "La suppression de compte n'est pas encore disponible."
+      "dialogTitle": "Supprimer votre compte",
+      "dialogConsequence": "Irréversible. Votre accès est coupé immédiatement et vos données sont effacées en arrière-plan. Saisissez votre OSP pour confirmer.",
+      "ospLabel": "Votre OSP",
+      "confirm": "Supprimer définitivement",
+      "inProgress": "Suppression en cours. Vos données sont en cours d'effacement.",
+      "invalidOsp": "OSP invalide.",
+      "sharedTenant": "Vous possédez une organisation partagée avec d'autres membres. Transférez ou supprimez d'abord vos organisations.",
+      "sharedTenantLink": "Aller aux organisations",
+      "failed": "Impossible de supprimer le compte. Réessayez."
     }
   },
   "dateFormat": {
