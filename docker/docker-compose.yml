@@ -3,7 +3,9 @@
 
 services:
   postgres:
-    image: timescale/timescaledb:latest-pg16
+    # Keep in sync with TimescaleDBImage in api/internal/testing/testhelpers/db.go.
+    # Prod runs the same image, managed by infra (INFRA-25): upgrades go through both.
+    image: timescale/timescaledb:2.24.0-pg16@sha256:5db0a2eb9cde672e5ea90336f72d220c016cc5046c61d88d284e7f0aa47ef7db
     container_name: becounted-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-becounted}

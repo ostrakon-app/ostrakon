@@ -30,12 +30,13 @@ import (
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 )
 
-// TimescaleDBImage is the container image used by StartTestDB, pinned to the
-// multi-arch index digest of timescale/timescaledb:latest-pg16 so every run
-// uses the same bits regardless of host architecture. The migrations enable
-// the timescaledb extension and create hypertables, so a plain postgres image
-// is not enough.
-const TimescaleDBImage = "timescale/timescaledb@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7"
+// TimescaleDBImage is the container image used by StartTestDB. It is the exact
+// image prod runs (multi-arch index digest, so every host architecture gets
+// the same bits). Prod is managed by infra (INFRA-25); keep docker/docker-compose.yml
+// in sync with this constant, and upgrade TimescaleDB through infra first.
+// The migrations enable the timescaledb extension and create hypertables and
+// continuous aggregates, so a plain postgres image is not enough.
+const TimescaleDBImage = "timescale/timescaledb:2.24.0-pg16@sha256:5db0a2eb9cde672e5ea90336f72d220c016cc5046c61d88d284e7f0aa47ef7db"
 
 // TestDB is a disposable database with every migration applied.
 type TestDB struct {

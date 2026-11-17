@@ -75,3 +75,14 @@ on compressed chunks (supported by TimescaleDB, not tested here).
 BreakdownBench -v` (timescale pg16 container, 1000 triggers, 30 days, random times, view filled
 before timing). See the ticket for the table. The gain is the number of events per trigger-hour: with
 fewer than about one, the view is as large as the raw table and nothing is gained.
+
+## TimescaleDB version
+
+Dev and integration tests run the exact image prod runs, `timescale/timescaledb:2.24.0-pg16`
+pinned by digest. It is set in two places, to keep in sync:
+
+- `docker/docker-compose.yml` (dev stack, applied on the next `make dev`)
+- `TimescaleDBImage` in `api/internal/testing/testhelpers/db.go` (testcontainers)
+
+Prod is managed by infra (INFRA-25). A TimescaleDB upgrade goes through infra first, then these
+two lines, then a full `go test -tags integration ./...`.
