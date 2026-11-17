@@ -5,8 +5,11 @@ name: Release & Deploy
 #   bump version -> verify component images -> promote :<sha> to :vX.Y.Z + :prod
 #   -> git-cliff CHANGELOG -> commit + tag -> GitHub release -> Komodo webhook.
 #
-# Run this ONLY once the api/web component CIs are green for the parent commit
-# (we promote the exact images tagged with the parent commit SHA).
+# No manual check of the component CIs: ci.yml pushes :<sha> for the api only
+# after the unit (race) and integration tests pass, and for the web only after
+# lint/typecheck/tests pass. The existence check below is therefore proof that
+# the tests passed on that exact SHA. If an image is missing, CI is still
+# running or a test failed: re-run the failed job, the image follows.
 # Rollback to a previous version: use deploy.yml.
 
 on:

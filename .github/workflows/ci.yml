@@ -15,10 +15,12 @@ env:
 
 jobs:
   # ------------------------------------------------------------------
-  # Build & push API image
+  # Build & push API image, only once unit and integration tests pass,
+  # so the :<sha> image existing proves the tests passed on that SHA.
   # ------------------------------------------------------------------
   api:
     name: API
+    needs: [api-unit, api-integration]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
