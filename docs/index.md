@@ -33,6 +33,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)
 - [Dashboard](./features/dashboard.md)
+- [Pane breakdown](./features/pane-breakdown.md) — exact pane figures from `GET /events/breakdown` (BEC-229)
 - [bctl CLI](./features/bctl.md)
 - [Tracking Plan](./features/tracking-plan.md) — Umami analytics events
 

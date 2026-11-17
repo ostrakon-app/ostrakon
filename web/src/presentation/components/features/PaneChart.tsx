@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TriggerEvent } from '@/domain/entities/Event';
 import { PANE_RANGE_TO_FROM, type PaneConfig, type PaneScopeType } from '@/domain/entities/Pane';
 import { GeoStatsMap } from '@/presentation/components/features/GeoStatsMap';
 import {
@@ -17,21 +16,21 @@ import {
   type StackedSeries,
 } from '@/presentation/components/ui/charts';
 import { CHART_SERIES_COLORS } from '@/presentation/components/ui/charts/chartTheme';
+import { usePaneBreakdown } from '@/presentation/hooks/usePanes';
 import {
-  aggregateEvents,
+  bucketsFromBreakdown,
   buildPunchcardRows,
-  dimensionValue,
+  gridFromBreakdown,
+  pairKey,
   type ExploreBucket,
   type ExploreLabels,
 } from '@/presentation/pages/triggers/exploreData';
 
 interface PaneChartProps {
-  events: TriggerEvent[];
   config: PaneConfig;
   color?: string;
   height?: number;
-  isLoading?: boolean;
-  /** Trigger or group the pane belongs to; the map viz queries its geo endpoint. */
+  /** Trigger or group the pane reads: its exact figures come from the breakdown endpoint, the map from the geo one. */
   scope?: { type: PaneScopeType; id: string };
 }
 
@@ -48,40 +47,20 @@ const limitAxis = (dimension: string, buckets: ExploreBucket[]): ExploreBucket[]
     ? buckets
     : buckets.slice(0, MAX_HEATMAP_AXIS);
 
-/** Count events once per (row, column) pair so heatmaps and stacks stay O(events). */
-const bucketPairCounts = (
-  events: TriggerEvent[],
-  rowDimension: string,
-  columnDimension: string,
-  labels: ExploreLabels,
-): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const event of events) {
-    const row = dimensionValue(event, rowDimension, labels);
-    const column = dimensionValue(event, columnDimension, labels);
-    if (row === null || column === null) continue;
-    const key = `${row}\u0000${column}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return counts;
-};
-
-const pairKey = (row: string, column: string) => `${row}\u0000${column}`;
-
 /**
- * Renders one Explore pane from raw events and its saved config. Shared by the
- * trigger Explore tab and the dashboard's pinned panes so both use the same
- * aggregation and F3 chart primitives.
+ * Renders one Explore pane from its saved config. Shared by the Explore tab and
+ * the dashboard's pinned panes: both read the same exact aggregation
+ * (`GET /events/breakdown`, computed over the whole range) and draw it with the
+ * same F3 chart primitives.
  */
 export const PaneChart: React.FC<PaneChartProps> = ({
-  events,
   config,
   color = 'var(--color-primary)',
   height = 260,
-  isLoading = false,
   scope,
 }) => {
   const { t, i18n } = useTranslation('triggers');
+  const { breakdown, isLoading } = usePaneBreakdown(scope, config);
 
   const regionNames = useMemo(() => {
     try {
@@ -120,13 +99,20 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       ? JSON.stringify(config.filters)
       : undefined;
 
-  const buckets = useMemo(
-    () => aggregateEvents(events, config.dimension, labels),
-    [events, config.dimension, labels],
-  );
-  const total = buckets.reduce((sum, bucket) => sum + bucket.value, 0);
+  const isCrossViz = !!config.cross && (config.viz === 'heatmap' || config.viz === 'stack');
+  const hasCross = isCrossViz || config.viz === 'punchcard';
 
-  const punchRows = useMemo(() => buildPunchcardRows(events, labels), [events, labels]);
+  const buckets = useMemo(
+    () => (hasCross ? [] : bucketsFromBreakdown(breakdown?.buckets ?? [], config.dimension, labels)),
+    [breakdown, hasCross, config.dimension, labels],
+  );
+  // Exact: the events the server counted, including the values beyond its limit.
+  const total = breakdown?.total ?? 0;
+
+  const punchRows = useMemo(
+    () => (config.viz === 'punchcard' ? buildPunchcardRows(breakdown?.pairs ?? [], labels) : []),
+    [config.viz, breakdown, labels],
+  );
   const punchAxisLabels = useMemo(
     () => [0, 6, 12, 18, 23].map((hour) => labels.hour(hour)),
     [labels],
@@ -138,9 +124,8 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       value: bucket.value,
       color: CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length],
     }));
-    const rest = buckets
-      .slice(MAX_DONUT_SLICES)
-      .reduce((sum, bucket) => sum + bucket.value, 0);
+    const shown = top.reduce((sum, slice) => sum + slice.value, 0);
+    const rest = total - shown;
     if (rest > 0) {
       top.push({
         label: t('explore.other'),
@@ -149,7 +134,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       });
     }
     return top;
-  }, [buckets, t]);
+  }, [buckets, total, t]);
 
   const tableRows = buckets.slice(0, MAX_TABLE_ROWS).map((bucket) => ({
     label: bucket.label,
@@ -157,33 +142,39 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     share: `${Math.round((bucket.value / Math.max(1, total)) * 100)}%`,
   }));
 
+  const grid = useMemo(
+    () =>
+      isCrossViz && config.cross
+        ? gridFromBreakdown(breakdown?.pairs ?? [], config.dimension, config.cross, labels)
+        : null,
+    [isCrossViz, breakdown, config.dimension, config.cross, labels],
+  );
+
   const heatmap = useMemo(() => {
-    if (!config.cross) return null;
-    const columns = limitAxis(config.dimension, aggregateEvents(events, config.dimension, labels));
-    const rows = limitAxis(config.cross, aggregateEvents(events, config.cross, labels));
-    const counts = bucketPairCounts(events, config.cross, config.dimension, labels);
+    if (!grid || !config.cross) return null;
+    const columns = limitAxis(config.dimension, grid.dimension);
+    const rows = limitAxis(config.cross, grid.cross);
     const heatmapRows: HeatmapRow[] = rows.map((row) => ({
       label: row.label,
       cells: columns.map((column) => ({
-        value: counts.get(pairKey(row.label, column.label)) ?? 0,
+        value: grid.counts.get(pairKey(column.label, row.label)) ?? 0,
       })),
     }));
     return { columns: columns.map((column) => column.label), rows: heatmapRows };
-  }, [events, config.cross, config.dimension, labels]);
+  }, [grid, config.cross, config.dimension]);
 
   const stacked = useMemo(() => {
-    if (!config.cross) return null;
-    const allSeries = aggregateEvents(events, config.cross, labels);
-    const topSeries = allSeries.slice(0, MAX_STACK_SERIES);
-    const restSeries = allSeries.slice(MAX_STACK_SERIES);
-    const counts = bucketPairCounts(events, config.dimension, config.cross, labels);
+    if (!grid) return null;
+    const topSeries = grid.cross.slice(0, MAX_STACK_SERIES);
+    const restSeries = grid.cross.slice(MAX_STACK_SERIES);
+    const hasOther = restSeries.length > 0 || grid.otherByDimension.size > 0;
 
     const series: StackedSeries[] = topSeries.map((bucket, index) => ({
       key: `s${index}`,
       label: bucket.label,
       color: CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length],
     }));
-    if (restSeries.length > 0) {
+    if (hasOther) {
       series.push({
         key: 'other',
         label: t('explore.other'),
@@ -191,25 +182,27 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       });
     }
 
-    const data: StackedDatum[] = buckets.map((bucket) => {
+    const data: StackedDatum[] = grid.dimension.map((bucket) => {
       const row: StackedDatum = { label: bucket.label };
       topSeries.forEach((seriesBucket, index) => {
-        row[`s${index}`] = counts.get(pairKey(bucket.label, seriesBucket.label)) ?? 0;
+        row[`s${index}`] = grid.counts.get(pairKey(bucket.label, seriesBucket.label)) ?? 0;
       });
-      if (restSeries.length > 0) {
-        row.other = restSeries.reduce(
-          (sum, seriesBucket) =>
-            sum + (counts.get(pairKey(bucket.label, seriesBucket.label)) ?? 0),
-          0,
-        );
+      if (hasOther) {
+        row.other =
+          (grid.otherByDimension.get(bucket.label) ?? 0) +
+          restSeries.reduce(
+            (sum, seriesBucket) =>
+              sum + (grid.counts.get(pairKey(bucket.label, seriesBucket.label)) ?? 0),
+            0,
+          );
       }
       return row;
     });
 
     return { series, data };
-  }, [events, config.cross, config.dimension, buckets, labels, t]);
+  }, [grid, t]);
 
-  // The map is fed by the geo endpoint, not by the raw events.
+  // The map is fed by the geo endpoint, not by the breakdown.
   if (config.viz === 'map') {
     return (
       <GeoStatsMap
@@ -224,11 +217,8 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     return <p className="py-10 text-center text-sm text-text-muted">{t('explore.loading')}</p>;
   }
 
-  if (events.length === 0) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('explore.noValues')}</p>;
-  }
-
-  if (config.viz !== 'punchcard' && buckets.length === 0) {
+  const isEmpty = hasCross ? (breakdown?.pairs.length ?? 0) === 0 : buckets.length === 0;
+  if (!breakdown || isEmpty) {
     return <p className="py-10 text-center text-sm text-text-muted">{t('explore.noValues')}</p>;
   }
 

@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
   fire: vi.fn(),
   usePanes: vi.fn(),
   usePinnedPanes: vi.fn(),
-  usePaneEvents: vi.fn(),
   createPane: vi.fn(),
   confirm: vi.fn(),
 }));
@@ -49,7 +48,6 @@ vi.mock('@/presentation/hooks/useTenants', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
   usePinnedPanes: mocks.usePinnedPanes,
-  usePaneEvents: mocks.usePaneEvents,
   useCreatePane: () => ({ mutate: mocks.createPane, isPending: false }),
   useUpdatePane: () => ({ mutate: vi.fn(), isPending: false }),
   useDeletePane: () => ({ mutate: vi.fn(), isPending: false }),
@@ -180,7 +178,6 @@ describe('GroupDetailsPage', () => {
     });
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     mocks.usePinnedPanes.mockReturnValue({ data: [], isLoading: false, isError: false });
-    mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: false });
     mocks.confirm.mockResolvedValue(true);
   });
 

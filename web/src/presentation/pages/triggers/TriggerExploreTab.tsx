@@ -18,7 +18,6 @@ import { useConfirm } from '@/presentation/hooks/useConfirm';
 import {
   useCreatePane,
   useDeletePane,
-  usePaneEvents,
   usePanes,
   usePinPane,
   useUpdatePane,
@@ -138,7 +137,6 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
   onRemove,
 }) => {
   const { t } = useTranslation('triggers');
-  const { events, isLoading } = usePaneEvents(pane);
 
   const dimensionLabel = (key: string) => {
     const labelKey = dimensionLabelKey(key);
@@ -198,11 +196,9 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
         </div>
       </div>
       <PaneChart
-        events={events}
         config={pane.config}
         color={color}
         scope={{ type: pane.scopeType, id: pane.scopeId }}
-        isLoading={isLoading}
         height={200}
       />
     </article>
@@ -496,7 +492,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         <div>
           <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
           <p className="text-xs text-text-muted">
-            {t('explore.subtitle', { count: events.length })}
+            {t('explore.subtitle')}
           </p>
         </div>
 
@@ -613,11 +609,9 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               />
             ) : (
               <PaneChart
-                events={events}
                 config={chartConfig}
                 color={color}
                 scope={scopeId ? { type: scopeType, id: scopeId } : undefined}
-                isLoading={isLoading}
                 height={240}
               />
             )}

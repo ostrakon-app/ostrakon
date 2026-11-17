@@ -1,0 +1,158 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hoka/becounted/internal/core/port"
+)
+
+// breakdownBuiltinLimit never cuts a builtin axis (24 hours, 7 weekdays).
+const breakdownBuiltinLimit = 1000
+
+// GetScopedBreakdown counts the events of the scope per value of one axis, or per
+// pair of axes, in one statement over `trigger_id = ANY(...)`. Values are grouped
+// across every trigger before the limit is cut, so counts are exact. Only scalar
+// metadata values count (a value that is an object, an array, null or "" has no
+// bucket), and an event lacking a value is left out of that axis.
+func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.ScopedBreakdownQuery) (*port.ScopedBreakdownResult, error) {
+	from, to, err := port.ParseTimeRange(query.From, query.To)
+	if err != nil {
+		return nil, fmt.Errorf("invalid time range: %w", err)
+	}
+	if to.Sub(from) > maxFacetLookback {
+		from = to.Add(-maxFacetLookback)
+	}
+	res := &port.ScopedBreakdownResult{Buckets: []port.BreakdownBucket{}, Pairs: []port.BreakdownPair{}}
+	if len(query.TriggerIDs) == 0 {
+		return res, nil
+	}
+
+	args := []interface{}{query.TriggerIDs, from, to}
+	arg := func(v interface{}) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	filterClause := ""
+	if len(query.Filter) > 0 {
+		filterJSON, err := encodeFilter(query.Filter)
+		if err != nil {
+			return nil, fmt.Errorf("invalid filter: %w", err)
+		}
+		filterClause = " AND metadata @> " + arg(filterJSON)
+	}
+	// The zone is bound only when an axis reads the time: an unused parameter
+	// fails type inference.
+	tz := ""
+	zone := func() string {
+		if tz == "" {
+			tz = arg(query.Timezone)
+		}
+		return tz
+	}
+
+	// axisExpr is the SQL value of one axis as text, NULL when the event has none.
+	axisExpr := func(axis string) string {
+		switch axis {
+		case port.BreakdownHour:
+			return "EXTRACT(HOUR FROM time AT TIME ZONE " + zone() + "::text)::int::text"
+		case port.BreakdownWeekday:
+			return "EXTRACT(ISODOW FROM time AT TIME ZONE " + zone() + "::text)::int::text"
+		}
+		key := arg(axis) + "::text"
+		return "CASE WHEN jsonb_typeof(metadata->" + key + ") IN ('string', 'number', 'boolean') AND metadata->>" + key + " <> '' THEN metadata->>" + key + " END"
+	}
+	// axisOrder ranks the values of an axis: natural order for the builtin ones,
+	// most frequent first otherwise; count is the SQL count expression.
+	axisOrder := func(axis, value, count string) string {
+		if axis == port.BreakdownHour || axis == port.BreakdownWeekday {
+			return value + "::int"
+		}
+		return count + " DESC, " + value
+	}
+	axisLimit := func(axis string) string {
+		if axis == port.BreakdownHour || axis == port.BreakdownWeekday {
+			return fmt.Sprintf("%d", breakdownBuiltinLimit)
+		}
+		return fmt.Sprintf("%d", query.Limit)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, facetTimeout)
+	defer cancel()
+
+	if query.Cross == "" {
+		dim := axisExpr(query.Dimension)
+		q := `
+			SELECT d, count(*)::bigint AS n, (sum(count(*)) OVER ())::bigint AS total
+			FROM (
+				SELECT ` + dim + ` AS d
+				FROM events
+				WHERE trigger_id = ANY($1)
+				  AND time >= $2
+				  AND time <= $3` + filterClause + `
+			) b
+			WHERE d IS NOT NULL
+			GROUP BY d
+			ORDER BY ` + axisOrder(query.Dimension, "d", "count(*)") + `
+			LIMIT ` + axisLimit(query.Dimension)
+		rows, err := r.db.Pool.Query(ctx, q, args...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query scoped breakdown: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var b port.BreakdownBucket
+			if err := rows.Scan(&b.Key, &b.Count, &res.Total); err != nil {
+				return nil, fmt.Errorf("failed to scan scoped breakdown: %w", err)
+			}
+			res.Buckets = append(res.Buckets, b)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("error iterating scoped breakdown: %w", err)
+		}
+		return res, nil
+	}
+
+	// Pairs: group once, keep the top values of each axis, and gather the cross
+	// values beyond the top into a NULL cross_key so that the sums stay exact.
+	dim, cross := axisExpr(query.Dimension), axisExpr(query.Cross)
+	q := `
+		WITH pairs AS (
+			SELECT ` + dim + ` AS d, ` + cross + ` AS c, count(*) AS n
+			FROM events
+			WHERE trigger_id = ANY($1)
+			  AND time >= $2
+			  AND time <= $3` + filterClause + `
+			GROUP BY 1, 2
+		), full_pairs AS (
+			SELECT d, c, n FROM pairs WHERE d IS NOT NULL AND c IS NOT NULL
+		), top_d AS (
+			SELECT d FROM full_pairs GROUP BY d
+			ORDER BY ` + axisOrder(query.Dimension, "d", "sum(n)") + `
+			LIMIT ` + axisLimit(query.Dimension) + `
+		), top_c AS (
+			SELECT c FROM full_pairs GROUP BY c
+			ORDER BY ` + axisOrder(query.Cross, "c", "sum(n)") + `
+			LIMIT ` + axisLimit(query.Cross) + `
+		)
+		SELECT d, CASE WHEN c IN (SELECT c FROM top_c) THEN c END AS cross_key, sum(n)::bigint AS n
+		FROM full_pairs
+		WHERE d IN (SELECT d FROM top_d)
+		GROUP BY 1, 2`
+	rows, err := r.db.Pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query scoped breakdown pairs: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p port.BreakdownPair
+		if err := rows.Scan(&p.Key, &p.CrossKey, &p.Count); err != nil {
+			return nil, fmt.Errorf("failed to scan scoped breakdown pair: %w", err)
+		}
+		res.Pairs = append(res.Pairs, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating scoped breakdown pairs: %w", err)
+	}
+	return res, nil
+}

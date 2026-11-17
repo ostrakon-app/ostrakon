@@ -63,7 +63,7 @@ export { useTriggerEvents, TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
 export {
   usePanes,
   usePinnedPanes,
-  usePaneEvents,
+  usePaneBreakdown,
   useCreatePane,
   useUpdatePane,
   useDeletePane,

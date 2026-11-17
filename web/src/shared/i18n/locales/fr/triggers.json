@@ -163,7 +163,7 @@
   },
   "explore": {
     "title": "Explorer",
-    "subtitle": "Basé sur les {{count}} événements les plus récents chargés · regroupez-les par n'importe quelle clé de métadonnées.",
+    "subtitle": "Chiffres exacts sur toute la période choisie · regroupez-les par n'importe quelle clé de métadonnées.",
     "show": "Afficher",
     "crossWith": "Croiser avec",
     "crossNone": "Aucun",

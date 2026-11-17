@@ -50,6 +50,7 @@ func newScopedMetaEnv(t *testing.T, repo port.ScopedMetadataRepository) *scopedM
 	h := handler.NewScopedMetadataHandler(svc)
 	app.RegisterProtectedRoute(http.MethodGet, "/events/schema", h.GetScopedSchema)
 	app.RegisterProtectedRoute(http.MethodGet, "/events/facets", h.GetScopedFacets)
+	app.RegisterProtectedRoute(http.MethodGet, "/events/breakdown", h.GetScopedBreakdown)
 
 	me := uuid.New()
 	app.SetJWTAuth(me)
@@ -472,6 +473,10 @@ func (b *blockingMetadata) GetScopedMetadataSchema(ctx context.Context, q port.S
 
 func (b *blockingMetadata) GetScopedMetadataFacets(ctx context.Context, q port.ScopedFacetQuery) (*port.FacetResult, error) {
 	return &port.FacetResult{}, b.wait(ctx)
+}
+
+func (b *blockingMetadata) GetScopedBreakdown(ctx context.Context, q port.ScopedBreakdownQuery) (*port.ScopedBreakdownResult, error) {
+	return &port.ScopedBreakdownResult{}, b.wait(ctx)
 }
 
 func TestScopedMetadataHandler_ConcurrencyCapPerAccount(t *testing.T) {

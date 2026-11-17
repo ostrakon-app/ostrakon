@@ -1,5 +1,7 @@
 import { GeoParams, GeoStats } from '../../domain/entities/Geo';
 import {
+  BreakdownParams,
+  ScopedBreakdown,
   TriggerEventsResponse,
   TriggerEventsParams,
   MetadataSchemaResponse,
@@ -54,6 +56,10 @@ export class EventRepositoryImpl implements EventRepository {
     params: MetadataFacetsParams,
   ): Promise<ScopedMetadataFacets> {
     return eventApi.getScopedMetadataFacets(scope, params);
+  }
+
+  async getScopedBreakdown(scope: EventsScope, params: BreakdownParams): Promise<ScopedBreakdown> {
+    return eventApi.getScopedBreakdown(scope, params);
   }
 
   async getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse> {

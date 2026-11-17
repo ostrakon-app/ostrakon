@@ -10,16 +10,19 @@ import (
 // MockScopedMetadataRepository is an in-memory port.ScopedMetadataRepository.
 type MockScopedMetadataRepository struct {
 	mu sync.Mutex
-	// Schema and Facets are returned as is.
-	Schema port.ScopedSchemaResult
-	Facets port.FacetResult
+	// Schema, Facets and Breakdown are returned as is.
+	Schema    port.ScopedSchemaResult
+	Facets    port.FacetResult
+	Breakdown port.ScopedBreakdownResult
 	// Err, when set, is returned by both methods.
 	Err error
 	// SchemaCalls and FacetCalls count the queries; the Last* fields are the latest.
-	SchemaCalls     int
-	FacetCalls      int
-	LastSchemaQuery port.ScopedSchemaQuery
-	LastFacetQuery  port.ScopedFacetQuery
+	SchemaCalls        int
+	FacetCalls         int
+	BreakdownCalls     int
+	LastSchemaQuery    port.ScopedSchemaQuery
+	LastFacetQuery     port.ScopedFacetQuery
+	LastBreakdownQuery port.ScopedBreakdownQuery
 }
 
 func NewMockScopedMetadataRepository() *MockScopedMetadataRepository {
@@ -47,5 +50,17 @@ func (m *MockScopedMetadataRepository) GetScopedMetadataFacets(ctx context.Conte
 		return nil, m.Err
 	}
 	res := m.Facets
+	return &res, nil
+}
+
+func (m *MockScopedMetadataRepository) GetScopedBreakdown(ctx context.Context, query port.ScopedBreakdownQuery) (*port.ScopedBreakdownResult, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.BreakdownCalls++
+	m.LastBreakdownQuery = query
+	if m.Err != nil {
+		return nil, m.Err
+	}
+	res := m.Breakdown
 	return &res, nil
 }

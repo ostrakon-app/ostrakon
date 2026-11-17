@@ -159,6 +159,29 @@ definitions:
         example: 100
         type: integer
     type: object
+  dto.BreakdownBucketResponse:
+    properties:
+      count:
+        example: 1234
+        type: integer
+      key:
+        example: /home
+        type: string
+    type: object
+  dto.BreakdownPairResponse:
+    properties:
+      count:
+        example: 42
+        type: integer
+      cross_key:
+        description: CrossKey is null for the cross values beyond the limit, gathered
+          together.
+        example: /home
+        type: string
+      key:
+        example: "1"
+        type: string
+    type: object
   dto.BucketResponse:
     properties:
       count:
@@ -806,6 +829,52 @@ definitions:
       osp:
         example: 9x8y7z6w5v4u3t2s
         type: string
+    type: object
+  dto.ScopedBreakdownResponse:
+    properties:
+      buckets:
+        description: Buckets is empty with cross.
+        items:
+          $ref: '#/definitions/dto.BreakdownBucketResponse'
+        type: array
+      cross:
+        example: weekday
+        type: string
+      dimension:
+        example: hour
+        type: string
+      from:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      pairs:
+        description: Pairs is empty without cross.
+        items:
+          $ref: '#/definitions/dto.BreakdownPairResponse'
+        type: array
+      skipped_trigger_ids:
+        description: |-
+          SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the
+          caller may not read (the two cases are not told apart). Empty for the other scopes.
+        example:
+        - 550e8400-e29b-41d4-a716-446655440000
+        items:
+          type: string
+        type: array
+      to:
+        example: "2026-01-16T10:30:00Z"
+        type: string
+      total:
+        description: |-
+          Total is the number of events carrying the dimension, over the whole scope and
+          window; Total minus the sum of Buckets is what the limit cut. Zero with cross.
+        example: 15234
+        type: integer
+      truncated:
+        description: |-
+          Truncated is true when the scope holds more readable triggers than the cap
+          (10000 for scope=all, 500 otherwise): only the oldest ones are read.
+        example: false
+        type: boolean
     type: object
   dto.ScopedEventsListResponse:
     properties:
@@ -1852,6 +1921,117 @@ paths:
       - BearerAuth: []
       - ApiKeyAuth: []
       summary: Lister les événements d'un ensemble de triggers
+      tags:
+      - Events
+  /events/breakdown:
+    get:
+      consumes:
+      - application/json
+      description: 'Compte les événements de TOUT le périmètre et de toute la fenêtre
+        par valeur d''un axe (dimension), ou par couple de valeurs de deux axes (cross):
+        c''est ce qu''affichent les panneaux (donut, barres, tableau, heatmap, punchcard,
+        empilé). dimension et cross valent hour (0-23), weekday (1 lundi à 7 dimanche),
+        @country (pays de l''émetteur, clé serveur _geo_country) ou une clé de métadonnée;
+        hour et weekday sont lus dans le fuseau tz (nom IANA, défaut UTC, sinon 400).
+        Sans cross, buckets liste les limit premières valeurs (défaut 20, max 50;
+        ordre naturel pour hour et weekday, sinon par compte décroissant puis valeur)
+        et total compte tous les événements porteurs de la dimension: total moins
+        la somme des buckets est ce que limit a coupé. Avec cross, pairs liste les
+        couples des limit premières valeurs de dimension; un cross_key null regroupe
+        les valeurs de cross au-delà de limit; les événements sans l''une des deux
+        valeurs ne sont pas comptés. Seules les valeurs scalaires (chaîne non vide,
+        nombre, booléen) forment un bucket. Les comptes sont exacts: les valeurs sont
+        regroupées sur tout le périmètre avant de couper, en une seule requête SQL.
+        Fenêtre bornée aux 30 derniers jours (from défaut now-1h), mêmes règles de
+        périmètre que GET /events: exactement un paramètre owner, scope=all, group_id
+        ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie
+        skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats
+        par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà
+        de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre
+        n''est lu que grâce à sa visibilité publique (autre propriétaire), une dimension,
+        un cross ou un filter sur une clé _ (dont @country) est refusé (400).'
+      parameters:
+      - description: 'Périmètre: personal ou tenant:{id}'
+        in: query
+        name: owner
+        type: string
+      - description: 'Périmètre: all'
+        in: query
+        name: scope
+        type: string
+      - description: 'Périmètre: ID du groupe (UUID)'
+        in: query
+        name: group_id
+        type: string
+      - description: 'Périmètre: IDs de triggers séparés par des virgules (50 max)'
+        in: query
+        name: trigger_ids
+        type: string
+      - description: 'Axe: hour, weekday, @country ou clé de métadonnée (128 caractères
+          max)'
+        in: query
+        name: dimension
+        required: true
+        type: string
+      - description: Second axe (mêmes valeurs que dimension)
+        in: query
+        name: cross
+        type: string
+      - description: 'Fuseau IANA pour hour et weekday (défaut: UTC)'
+        in: query
+        name: tz
+        type: string
+      - description: 'Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h'
+        in: query
+        name: from
+        type: string
+      - description: 'Fin (défaut: now). Supporte temps relatif'
+        in: query
+        name: to
+        type: string
+      - description: Filtre JSON sur les métadonnées
+        in: query
+        name: filter
+        type: string
+      - description: 'Nombre max de valeurs par axe métadonnée (défaut: 20, max: 50)'
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Répartition
+          schema:
+            $ref: '#/definitions/dto.ScopedBreakdownResponse'
+        "400":
+          description: Requête invalide
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Non autorisé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Owner ou groupe introuvable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Trop d'appels simultanés
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Erreur interne
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Délai dépassé
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      - ApiKeyAuth: []
+      summary: Répartition exacte des événements d'un ensemble de triggers
       tags:
       - Events
   /events/facets:

@@ -6,7 +6,6 @@ import { PinnedPanes } from '../PinnedPanes';
 const mocks = vi.hoisted(() => ({
   usePinnedPanes: vi.fn(),
   usePanes: vi.fn(),
-  usePaneEvents: vi.fn(),
   navigate: vi.fn(),
   pinMutate: vi.fn(),
 }));
@@ -22,12 +21,13 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
   usePanes: mocks.usePanes,
-  usePaneEvents: mocks.usePaneEvents,
   usePinPane: () => ({ mutate: mocks.pinMutate }),
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
-  PaneChart: () => <div data-testid="pane-chart" />,
+  PaneChart: ({ scope }: { scope?: { type: string; id: string } }) => (
+    <div data-testid="pane-chart" data-scope={scope ? `${scope.type}:${scope.id}` : ''} />
+  ),
 }));
 
 vi.mock('@/presentation/components/ui', () => ({
@@ -64,7 +64,6 @@ const groupPane: Pane = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: false });
 });
 
 describe('PinnedPanes', () => {
@@ -138,13 +137,13 @@ describe('PinnedPanes', () => {
     expect(screen.queryByRole('button', { name: /pinned.open/ })).not.toBeInTheDocument();
   });
 
-  it('flags a sampled group pane', () => {
+  it('never flags a group pane as sampled: its chart reads the exact aggregation of the group', () => {
     mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
-    mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false, isSampled: true });
 
     render(<PinnedPanes />);
 
-    expect(screen.getByText('pinned.sampled')).toBeInTheDocument();
+    expect(screen.queryByText('pinned.sampled')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-scope', 'group:group-1');
   });
 
   it('shows the scope badge by default', () => {

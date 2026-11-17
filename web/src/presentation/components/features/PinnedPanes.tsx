@@ -6,7 +6,7 @@ import type { Pane, PaneScopeType } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
-import { usePaneEvents, usePanes, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
+import { usePanes, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
 import { dimensionLabelKey } from '@/presentation/pages/triggers/exploreData';
 
 const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
@@ -15,7 +15,6 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
 }) => {
   const { t } = useTranslation(['dashboard', 'triggers']);
   const navigate = useNavigate();
-  const { events, isLoading, isSampled } = usePaneEvents(pane);
 
   const pinPane = usePinPane();
 
@@ -46,7 +45,6 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {isSampled && <Badge variant="warning">{t('pinned.sampled')}</Badge>}
           {showScopeBadge && (
             <Badge variant="neutral">
               {pane.scopeType === 'trigger' ? t('pinned.scopeTrigger') : t('pinned.scopeGroup')}
@@ -82,10 +80,8 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
         </div>
       </div>
       <PaneChart
-        events={events}
         config={pane.config}
         scope={{ type: pane.scopeType, id: pane.scopeId }}
-        isLoading={isLoading}
         height={isMap ? 300 : 200}
       />
     </section>

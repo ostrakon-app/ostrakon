@@ -94,3 +94,43 @@ export interface ScopedMetadataFacets {
   skippedTriggerIds: string[];
   truncated: boolean;
 }
+
+/** One value of the dimension of a breakdown, and how many events carry it. */
+export interface BreakdownBucket {
+  key: string;
+  count: number;
+}
+
+/** One (dimension, cross) pair; a `null` `crossKey` gathers the cross values beyond the limit. */
+export interface BreakdownPair {
+  key: string;
+  crossKey: string | null;
+  count: number;
+}
+
+/**
+ * `GET /events/breakdown`: exact event counts per value of one axis (or per pair
+ * of axes) over a scope. `hour` keys are 0-23, `weekday` keys 1 (Monday) to 7.
+ */
+export interface ScopedBreakdown {
+  dimension: string;
+  cross: string | null;
+  /** Events carrying the dimension; `total` minus the buckets' sum is what the limit cut. */
+  total: number;
+  buckets: BreakdownBucket[];
+  pairs: BreakdownPair[];
+  skippedTriggerIds: string[];
+  truncated: boolean;
+}
+
+export interface BreakdownParams {
+  /** `hour`, `weekday`, `@country` or a metadata key. */
+  dimension: string;
+  cross?: string;
+  /** IANA zone `hour` and `weekday` are read in (server default UTC). */
+  tz?: string;
+  from?: string;
+  to?: string;
+  filter?: string;
+  limit?: number;
+}

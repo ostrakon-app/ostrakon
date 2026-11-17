@@ -7,7 +7,6 @@ import { TriggerOverviewTab } from '../TriggerOverviewTab';
 
 const mocks = vi.hoisted(() => ({
   usePanes: vi.fn(),
-  usePaneEvents: vi.fn(),
 }));
 
 vi.mock('react-i18next', async (importOriginal) => {
@@ -28,7 +27,6 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
   usePinnedPanes: () => ({ data: undefined, isLoading: false, isError: false }),
-  usePaneEvents: mocks.usePaneEvents,
   usePinPane: () => ({ mutate: vi.fn() }),
 }));
 
@@ -154,7 +152,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   mocks.usePanes.mockReturnValue({ data: [triggerPane], isLoading: false, isError: false });
-  mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false });
 });
 
 describe('TriggerOverviewTab', () => {

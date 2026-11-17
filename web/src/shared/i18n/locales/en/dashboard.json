@@ -75,7 +75,6 @@
     "error": "Could not load pinned panes.",
     "scopeTrigger": "Trigger",
     "scopeGroup": "Group",
-    "sampled": "Sampled",
     "open": "Open",
     "edit": "Edit in Explore",
     "remove": "Remove from Overview"

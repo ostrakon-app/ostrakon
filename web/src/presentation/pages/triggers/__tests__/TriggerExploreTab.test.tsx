@@ -5,7 +5,6 @@ import { TriggerExploreTab } from '../TriggerExploreTab';
 
 const mocks = vi.hoisted(() => ({
   usePanes: vi.fn(),
-  usePaneEvents: vi.fn(),
   useCreatePane: vi.fn(),
   useUpdatePane: vi.fn(),
   useDeletePane: vi.fn(),
@@ -30,7 +29,6 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
-  usePaneEvents: mocks.usePaneEvents,
   useCreatePane: mocks.useCreatePane,
   useUpdatePane: mocks.useUpdatePane,
   useDeletePane: mocks.useDeletePane,
@@ -133,7 +131,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.searchParams = new URLSearchParams();
   mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
-  mocks.usePaneEvents.mockReturnValue({ events: [], isLoading: false });
   mocks.useCreatePane.mockReturnValue({ mutate: mocks.createMutate, isPending: false });
   mocks.useUpdatePane.mockReturnValue({ mutate: mocks.updateMutate, isPending: false });
   mocks.useDeletePane.mockReturnValue({ mutate: mocks.deleteMutate, isPending: false });

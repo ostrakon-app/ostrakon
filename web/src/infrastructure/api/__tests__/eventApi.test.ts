@@ -238,6 +238,63 @@ describe('eventApi', () => {
     });
   });
 
+  describe('getScopedBreakdown', () => {
+    it('calls GET /events/breakdown with the scope and params and maps the response', async () => {
+      mockGet.mockResolvedValue({
+        dimension: 'weekday',
+        cross: 'hour',
+        total: 0,
+        buckets: [],
+        pairs: [
+          { key: '1', cross_key: '9', count: 4 },
+          { key: '1', cross_key: null, count: 2 },
+        ],
+        skipped_trigger_ids: ['t3'],
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedBreakdown(
+        { groupId: 'g1' },
+        { dimension: 'weekday', cross: 'hour', tz: 'Europe/Paris', from: 'now-168h', limit: 12 },
+      );
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/events/breakdown?group_id=g1&dimension=weekday&cross=hour&tz=Europe%2FParis&from=now-168h&limit=12',
+      );
+      expect(result).toEqual({
+        dimension: 'weekday',
+        cross: 'hour',
+        total: 0,
+        buckets: [],
+        pairs: [
+          { key: '1', crossKey: '9', count: 4 },
+          { key: '1', crossKey: null, count: 2 },
+        ],
+        skippedTriggerIds: ['t3'],
+        truncated: false,
+      });
+    });
+
+    it('maps null lists and a missing cross', async () => {
+      mockGet.mockResolvedValue({
+        dimension: 'page',
+        total: 3,
+        buckets: [{ key: '/home', count: 3 }],
+        pairs: null,
+        skipped_trigger_ids: null,
+        truncated: true,
+      });
+
+      const result = await eventApi.getScopedBreakdown({ triggerIds: ['t1'] }, { dimension: 'page' });
+
+      expect(mockGet).toHaveBeenCalledWith('/events/breakdown?trigger_ids=t1&dimension=page');
+      expect(result.cross).toBeNull();
+      expect(result.pairs).toEqual([]);
+      expect(result.skippedTriggerIds).toEqual([]);
+      expect(result.truncated).toBe(true);
+    });
+  });
+
   describe('getEvents', () => {
     it('calls GET /triggers/:id/events with params', async () => {
       mockGet.mockResolvedValue({

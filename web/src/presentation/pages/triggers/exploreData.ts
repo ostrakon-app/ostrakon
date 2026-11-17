@@ -1,4 +1,4 @@
-import { TriggerEvent } from '@/domain/entities/Event';
+import type { BreakdownBucket, BreakdownPair } from '@/domain/entities/Event';
 import type { PunchRow } from '@/presentation/components/ui/charts';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -28,7 +28,6 @@ export interface ExploreBucket {
 
 /** Server-derived dimension: the sender country, located from the IP (BEC-211). */
 export const COUNTRY_DIMENSION = '@country';
-const COUNTRY_METADATA_KEY = '_geo_country';
 
 export type ExploreVisualization =
   | 'map'
@@ -66,64 +65,112 @@ export const dimensionLabelKey = (dimension: string): string | null => {
   return null;
 };
 
-/** Resolve the grouping key of one event for a builtin or metadata dimension. */
-export const dimensionValue = (
-  event: TriggerEvent,
+const isBuiltin = (dimension: string): boolean => dimension === 'hour' || dimension === 'weekday';
+
+/** Display label of one server key: hours are 0-23, weekdays 1 (Monday) to 7. */
+export const breakdownLabel = (
   dimension: string,
+  key: string,
   labels: ExploreLabels = DEFAULT_LABELS,
-): string | null => {
-  if (dimension === 'hour') {
-    return labels.hour(new Date(event.time).getHours());
-  }
-  if (dimension === 'weekday') {
-    return labels.weekdays[(new Date(event.time).getDay() + 6) % 7];
-  }
-  const value = event.metadata[dimension === COUNTRY_DIMENSION ? COUNTRY_METADATA_KEY : dimension];
-  if (value === undefined || value === null || value === '') return null;
-  if (dimension === COUNTRY_DIMENSION && labels.country) return labels.country(String(value));
-  return String(value);
+): string => {
+  if (dimension === 'hour') return labels.hour(Number(key));
+  if (dimension === 'weekday') return labels.weekdays[Number(key) - 1] ?? key;
+  if (dimension === COUNTRY_DIMENSION && labels.country) return labels.country(key);
+  return key;
 };
 
-/** Count events per dimension value. Builtin time dimensions stay in natural
+const bySize = (left: ExploreBucket, right: ExploreBucket): number =>
+  right.value - left.value || left.label.localeCompare(right.label);
+
+/** Server buckets as chart buckets. Builtin time dimensions stay in natural
  * order; metadata dimensions are sorted by count, ties broken alphabetically. */
-export const aggregateEvents = (
-  events: TriggerEvent[],
+export const bucketsFromBreakdown = (
+  buckets: BreakdownBucket[],
   dimension: string,
   labels: ExploreLabels = DEFAULT_LABELS,
 ): ExploreBucket[] => {
-  const counts = new Map<string, number>();
-  for (const event of events) {
-    const value = dimensionValue(event, dimension, labels);
-    if (value === null) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+  const mapped = buckets.map((bucket) => ({
+    key: Number(bucket.key),
+    label: breakdownLabel(dimension, bucket.key, labels),
+    value: bucket.count,
+  }));
+  if (isBuiltin(dimension)) {
+    return mapped.sort((left, right) => left.key - right.key).map(({ label, value }) => ({ label, value }));
   }
-
-  const buckets = [...counts.entries()].map(([label, value]) => ({ label, value }));
-
-  if (dimension === 'hour') {
-    return buckets.sort((left, right) => left.label.localeCompare(right.label));
-  }
-  if (dimension === 'weekday') {
-    return buckets.sort(
-      (left, right) =>
-        labels.weekdays.indexOf(left.label) - labels.weekdays.indexOf(right.label),
-    );
-  }
-  return buckets.sort(
-    (left, right) => right.value - left.value || left.label.localeCompare(right.label),
-  );
+  return mapped.map(({ label, value }) => ({ label, value })).sort(bySize);
 };
 
-/** Weekday x hour grid used by the punch card, Monday first, local time. */
+/** Count of events for one pair of display labels. */
+export const pairKey = (row: string, column: string): string => `${row}\u0000${column}`;
+
+export interface BreakdownGrid {
+  /** Values of the dimension, with the events they carry over every cross value. */
+  dimension: ExploreBucket[];
+  /** Values of the cross axis the server kept, with their events (the rest are in `otherByDimension`). */
+  cross: ExploreBucket[];
+  /** Per dimension label, the events whose cross value was beyond the server limit. */
+  otherByDimension: Map<string, number>;
+  /** Events per `pairKey(dimensionLabel, crossLabel)`. */
+  counts: Map<string, number>;
+}
+
+/** Fold the pairs of a cross breakdown into the two axes the heatmap and the stack draw. */
+export const gridFromBreakdown = (
+  pairs: BreakdownPair[],
+  dimension: string,
+  cross: string,
+  labels: ExploreLabels = DEFAULT_LABELS,
+): BreakdownGrid => {
+  const counts = new Map<string, number>();
+  const dimensionTotals = new Map<string, number>();
+  const crossTotals = new Map<string, number>();
+  const otherByDimension = new Map<string, number>();
+  const dimensionKeys = new Map<string, number>();
+  const crossKeys = new Map<string, number>();
+
+  for (const pair of pairs) {
+    const row = breakdownLabel(dimension, pair.key, labels);
+    dimensionTotals.set(row, (dimensionTotals.get(row) ?? 0) + pair.count);
+    dimensionKeys.set(row, Number(pair.key));
+    if (pair.crossKey === null) {
+      otherByDimension.set(row, (otherByDimension.get(row) ?? 0) + pair.count);
+      continue;
+    }
+    const column = breakdownLabel(cross, pair.crossKey, labels);
+    crossKeys.set(column, Number(pair.crossKey));
+    crossTotals.set(column, (crossTotals.get(column) ?? 0) + pair.count);
+    counts.set(pairKey(row, column), pair.count);
+  }
+
+  const axis = (
+    totals: Map<string, number>,
+    keys: Map<string, number>,
+    builtin: boolean,
+  ): ExploreBucket[] => {
+    const buckets = [...totals.entries()].map(([label, value]) => ({ label, value }));
+    return builtin
+      ? buckets.sort((left, right) => (keys.get(left.label) ?? 0) - (keys.get(right.label) ?? 0))
+      : buckets.sort(bySize);
+  };
+
+  return {
+    dimension: axis(dimensionTotals, dimensionKeys, isBuiltin(dimension)),
+    cross: axis(crossTotals, crossKeys, isBuiltin(cross)),
+    otherByDimension,
+    counts,
+  };
+};
+
+/** Weekday x hour grid used by the punch card, Monday first, from a `weekday` x `hour` breakdown. */
 export const buildPunchcardRows = (
-  events: TriggerEvent[],
+  pairs: BreakdownPair[],
   labels: ExploreLabels = DEFAULT_LABELS,
 ): PunchRow[] => {
   const grid = labels.weekdays.map(() => new Array<number>(24).fill(0));
-  for (const event of events) {
-    const date = new Date(event.time);
-    const day = (date.getDay() + 6) % 7;
-    grid[day][date.getHours()] += 1;
+  for (const pair of pairs) {
+    const day = Number(pair.key) - 1;
+    const hour = Number(pair.crossKey);
+    if (grid[day] && hour >= 0 && hour < 24) grid[day][hour] += pair.count;
   }
 
   return labels.weekdays.map((day, index) => ({

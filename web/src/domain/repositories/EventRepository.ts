@@ -1,5 +1,7 @@
 import { GeoParams, GeoStats } from '../entities/Geo';
 import {
+  BreakdownParams,
+  ScopedBreakdown,
   TriggerEventsResponse,
   TriggerEventsParams,
   MetadataSchemaResponse,
@@ -25,7 +27,7 @@ export type StatsScope =
   | { groupId: string }
   | { triggerIds: string[] };
 
-/** The triggers read by the scoped events, schema and facets endpoints. */
+/** The triggers read by the scoped events, schema, facets and breakdown endpoints. */
 export type EventsScope = StatsScope;
 
 export interface ExportEventsParams {
@@ -48,6 +50,7 @@ export interface EventRepository {
   getScopedEvents(scope: EventsScope, params?: TriggerEventsParams): Promise<ScopedEventsResponse>;
   getScopedMetadataSchema(scope: EventsScope): Promise<ScopedMetadataSchema>;
   getScopedMetadataFacets(scope: EventsScope, params: MetadataFacetsParams): Promise<ScopedMetadataFacets>;
+  getScopedBreakdown(scope: EventsScope, params: BreakdownParams): Promise<ScopedBreakdown>;
   getMetadataSchema(triggerId: string): Promise<MetadataSchemaResponse>;
   exportEventsCsv(triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport>;
   getGeo(triggerId: string, params?: GeoParams): Promise<GeoStats>;

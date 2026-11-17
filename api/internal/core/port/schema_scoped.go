@@ -50,4 +50,57 @@ type ScopedMetadataRepository interface {
 	// are exact sums over the whole scope, grouped by value before the top N is
 	// taken, never a merge of per-trigger top values.
 	GetScopedMetadataFacets(ctx context.Context, query ScopedFacetQuery) (*FacetResult, error)
+	// GetScopedBreakdown counts the events of the triggers per value of one axis (or
+	// per pair of axes) within the range and filter, in one query over the whole
+	// scope. Counts are exact: values are grouped before the limit is applied.
+	GetScopedBreakdown(ctx context.Context, query ScopedBreakdownQuery) (*ScopedBreakdownResult, error)
+}
+
+// Builtin breakdown axes derived from the event time rather than from metadata.
+const (
+	BreakdownHour    = "hour"    // hour of the day, 0-23
+	BreakdownWeekday = "weekday" // ISO day of the week, 1 (Monday) to 7 (Sunday)
+)
+
+// ScopedBreakdownQuery is the count of events per value of one axis (Dimension),
+// or per pair of values when Cross is set, over several triggers.
+type ScopedBreakdownQuery struct {
+	TriggerIDs []uuid.UUID
+	// Dimension and Cross are BreakdownHour, BreakdownWeekday or a metadata key.
+	Dimension string
+	Cross     string
+	// From and To are absolute and already bounded by the service.
+	From   string
+	To     string
+	Filter map[string]interface{}
+	// Timezone is a valid IANA name; hour and weekday are read in it.
+	Timezone string
+	// Limit bounds the values kept per metadata axis (hour and weekday keep their
+	// natural axis); already bounded by the service.
+	Limit int
+}
+
+// BreakdownBucket is the count of events for one value of the dimension.
+type BreakdownBucket struct {
+	Key   string
+	Count int64
+}
+
+// BreakdownPair is the count of events for one (dimension, cross) pair. A nil
+// CrossKey gathers the cross values beyond the Limit.
+type BreakdownPair struct {
+	Key      string
+	CrossKey *string
+	Count    int64
+}
+
+// ScopedBreakdownResult is the breakdown of a scope. Without Cross, Buckets holds
+// the top values (natural order for hour and weekday, by count then value
+// otherwise) and Total counts every event that carries the dimension, so
+// Total - sum(Buckets) is what the limit cut. With Cross, Pairs holds the pairs of
+// the top dimension values (events lacking either value are not counted).
+type ScopedBreakdownResult struct {
+	Buckets []BreakdownBucket
+	Total   int64
+	Pairs   []BreakdownPair
 }

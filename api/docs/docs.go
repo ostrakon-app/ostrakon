@@ -729,6 +729,142 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/breakdown": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Compte les événements de TOUT le périmètre et de toute la fenêtre par valeur d'un axe (dimension), ou par couple de valeurs de deux axes (cross): c'est ce qu'affichent les panneaux (donut, barres, tableau, heatmap, punchcard, empilé). dimension et cross valent hour (0-23), weekday (1 lundi à 7 dimanche), @country (pays de l'émetteur, clé serveur _geo_country) ou une clé de métadonnée; hour et weekday sont lus dans le fuseau tz (nom IANA, défaut UTC, sinon 400). Sans cross, buckets liste les limit premières valeurs (défaut 20, max 50; ordre naturel pour hour et weekday, sinon par compte décroissant puis valeur) et total compte tous les événements porteurs de la dimension: total moins la somme des buckets est ce que limit a coupé. Avec cross, pairs liste les couples des limit premières valeurs de dimension; un cross_key null regroupe les valeurs de cross au-delà de limit; les événements sans l'une des deux valeurs ne sont pas comptés. Seules les valeurs scalaires (chaîne non vide, nombre, booléen) forment un bucket. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de couper, en une seule requête SQL. Fenêtre bornée aux 30 derniers jours (from défaut now-1h), mêmes règles de périmètre que GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), une dimension, un cross ou un filter sur une clé _ (dont @country) est refusé (400).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Répartition exacte des événements d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Axe: hour, weekday, @country ou clé de métadonnée (128 caractères max)",
+                        "name": "dimension",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Second axe (mêmes valeurs que dimension)",
+                        "name": "cross",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fuseau IANA pour hour et weekday (défaut: UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max de valeurs par axe métadonnée (défaut: 20, max: 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Répartition",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedBreakdownResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/events/facets": {
             "get": {
                 "security": [
@@ -6036,6 +6172,37 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.BreakdownBucketResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 1234
+                },
+                "key": {
+                    "type": "string",
+                    "example": "/home"
+                }
+            }
+        },
+        "dto.BreakdownPairResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "cross_key": {
+                    "description": "CrossKey is null for the cross values beyond the limit, gathered together.",
+                    "type": "string",
+                    "example": "/home"
+                },
+                "key": {
+                    "type": "string",
+                    "example": "1"
+                }
+            }
+        },
         "dto.BucketResponse": {
             "type": "object",
             "properties": {
@@ -6949,6 +7116,61 @@ const docTemplate = `{
                 "osp": {
                     "type": "string",
                     "example": "9x8y7z6w5v4u3t2s"
+                }
+            }
+        },
+        "dto.ScopedBreakdownResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "description": "Buckets is empty with cross.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BreakdownBucketResponse"
+                    }
+                },
+                "cross": {
+                    "type": "string",
+                    "example": "weekday"
+                },
+                "dimension": {
+                    "type": "string",
+                    "example": "hour"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "pairs": {
+                    "description": "Pairs is empty without cross.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BreakdownPairResponse"
+                    }
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "total": {
+                    "description": "Total is the number of events carrying the dimension, over the whole scope and\nwindow; Total minus the sum of Buckets is what the limit cut. Zero with cross.",
+                    "type": "integer",
+                    "example": 15234
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },

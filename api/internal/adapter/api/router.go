@@ -285,9 +285,10 @@ func (r *Router) setupRoutes() {
 	// Stats of a scope of triggers, by trigger: same scope rules as GET /events.
 	v1.Get("/stats", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedStatsHandler.GetScopedStats)
 
-	// Metadata schema and facets of a scope of triggers: same scope rules as GET /events.
+	// Metadata schema, facets and breakdown of a scope of triggers: same scope rules as GET /events.
 	v1.Get("/events/schema", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedMetaHandler.GetScopedSchema)
 	v1.Get("/events/facets", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedMetaHandler.GetScopedFacets)
+	v1.Get("/events/breakdown", r.authMiddleware.Required(), r.rateLimiter.StatsMiddleware(), r.scopedMetaHandler.GetScopedBreakdown)
 
 	// SSE routes (JWT or API Key auth with scopes)
 	if r.sseHandler != nil {

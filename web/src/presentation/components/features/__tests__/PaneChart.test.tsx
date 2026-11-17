@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import type { TriggerEvent } from '@/domain/entities/Event';
+import type { BreakdownBucket, BreakdownPair, ScopedBreakdown } from '@/domain/entities/Event';
 import type { PaneConfig } from '@/domain/entities/Pane';
 import { PaneChart } from '../PaneChart';
 
@@ -23,8 +23,13 @@ vi.mock('@/presentation/components/ui/charts', () => ({
   ChartTable: ({ rows }: { rows: unknown[] }) => (
     <div data-testid="table" data-count={rows.length} />
   ),
-  DonutChart: ({ data }: { data: unknown[] }) => (
-    <div data-testid="donut" data-count={data.length} />
+  DonutChart: ({ data, centerValue }: { data: Array<{ label: string; value: number }>; centerValue: string }) => (
+    <div
+      data-testid="donut"
+      data-count={data.length}
+      data-center={centerValue}
+      data-values={JSON.stringify(data.map((slice) => [slice.label, slice.value]))}
+    />
   ),
   Heatmap: ({ columns, rows }: { columns: string[]; rows: unknown[] }) => (
     <div data-testid="heatmap" data-columns={columns.length} data-rows={rows.length} />
@@ -33,14 +38,27 @@ vi.mock('@/presentation/components/ui/charts', () => ({
   Punchcard: ({ rows }: { rows: unknown[] }) => (
     <div data-testid="punchcard" data-count={rows.length} />
   ),
-  StackedBars: ({ series, data }: { series: unknown[]; data: unknown[] }) => (
-    <div data-testid="stack" data-series={series.length} data-count={data.length} />
+  StackedBars: ({
+    series,
+    data,
+  }: {
+    series: unknown[];
+    data: Array<Record<string, unknown>>;
+  }) => (
+    <div
+      data-testid="stack"
+      data-series={series.length}
+      data-count={data.length}
+      data-other={JSON.stringify(data.map((row) => row.other))}
+    />
   ),
 }));
 
 const geoMocks = vi.hoisted(() => ({ useGeoStats: vi.fn() }));
+const paneMocks = vi.hoisted(() => ({ usePaneBreakdown: vi.fn() }));
 
 vi.mock('@/presentation/hooks/useGeoStats', () => ({ useGeoStats: geoMocks.useGeoStats }));
+vi.mock('@/presentation/hooks/usePanes', () => ({ usePaneBreakdown: paneMocks.usePaneBreakdown }));
 
 vi.mock('@/presentation/components/features/GeoMap', () => ({
   GeoMap: () => <div data-testid="geo-map" />,
@@ -50,12 +68,6 @@ vi.mock('@/presentation/components/ui/charts/chartTheme', () => ({
   CHART_SERIES_COLORS: ['var(--color-primary)', 'var(--color-info)'],
 }));
 
-const makeEvent = (metadata: Record<string, unknown>, hour = 10): TriggerEvent => ({
-  time: new Date(2026, 0, 1, hour).toISOString(),
-  triggerId: 'trigger-1',
-  metadata,
-});
-
 const config = (overrides: Partial<PaneConfig>): PaneConfig => ({
   viz: 'bars',
   dimension: 'env',
@@ -64,35 +76,88 @@ const config = (overrides: Partial<PaneConfig>): PaneConfig => ({
   ...overrides,
 });
 
-const events: TriggerEvent[] = [
-  makeEvent({ env: 'prod', region: 'eu' }),
-  makeEvent({ env: 'prod', region: 'us' }),
-  makeEvent({ env: 'dev', region: 'eu' }),
-];
+const breakdown = (
+  buckets: BreakdownBucket[],
+  overrides: Partial<ScopedBreakdown> = {},
+): ScopedBreakdown => ({
+  dimension: 'env',
+  cross: null,
+  total: buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+  buckets,
+  pairs: [],
+  skippedTriggerIds: [],
+  truncated: false,
+  ...overrides,
+});
+
+const crossBreakdown = (pairs: BreakdownPair[]): ScopedBreakdown => ({
+  dimension: 'env',
+  cross: 'region',
+  total: 0,
+  buckets: [],
+  pairs,
+  skippedTriggerIds: [],
+  truncated: false,
+});
+
+const serve = (data: ScopedBreakdown | undefined, isLoading = false) =>
+  paneMocks.usePaneBreakdown.mockReturnValue({ breakdown: data, isLoading });
+
+const envs = breakdown([
+  { key: 'prod', count: 2 },
+  { key: 'dev', count: 1 },
+]);
+
+const scope = { type: 'group' as const, id: 'g1' };
 
 describe('PaneChart', () => {
+  beforeEach(() => {
+    paneMocks.usePaneBreakdown.mockReset();
+    serve(envs);
+  });
+
+  it('reads its figures from the breakdown of its scope and config', () => {
+    const paneConfig = config({ viz: 'bars' });
+    render(<PaneChart config={paneConfig} scope={scope} />);
+    expect(paneMocks.usePaneBreakdown).toHaveBeenCalledWith(scope, paneConfig);
+  });
+
   it('shows the loading message', () => {
-    render(<PaneChart events={[]} config={config({})} isLoading />);
+    serve(undefined, true);
+    render(<PaneChart config={config({})} scope={scope} />);
     expect(screen.getByText('explore.loading')).toBeInTheDocument();
   });
 
-  it('shows the empty message when there are no events', () => {
-    render(<PaneChart events={[]} config={config({})} />);
+  it('shows the empty message when there is nothing to count', () => {
+    serve(breakdown([]));
+    render(<PaneChart config={config({})} scope={scope} />);
     expect(screen.getByText('explore.noValues')).toBeInTheDocument();
   });
 
   it('renders bars for the bars viz', () => {
-    render(<PaneChart events={events} config={config({ viz: 'bars' })} />);
+    render(<PaneChart config={config({ viz: 'bars' })} scope={scope} />);
     expect(screen.getByTestId('bars')).toHaveAttribute('data-count', '2');
   });
 
+  it('labels the builtin hours and weekdays the server numbers', () => {
+    serve(
+      breakdown([
+        { key: '18', count: 2 },
+        { key: '9', count: 1 },
+      ]),
+    );
+    render(<PaneChart config={config({ viz: 'bars', dimension: 'hour' })} scope={scope} />);
+    expect(screen.getByTestId('bars')).toHaveAttribute('data-labels', JSON.stringify(['09h', '18h']));
+  });
+
   it('shows country names, not ISO codes, for the @country dimension', () => {
-    const located = [
-      makeEvent({ _geo_country: 'FR' }),
-      makeEvent({ _geo_country: 'FR' }),
-      makeEvent({ _geo_country: 'DE' }),
-    ];
-    render(<PaneChart events={located} config={config({ viz: 'bars', dimension: '@country' })} />);
+    serve(
+      breakdown([
+        { key: 'FR', count: 2 },
+        { key: 'DE', count: 1 },
+      ]),
+    );
+    render(<PaneChart config={config({ viz: 'bars', dimension: '@country' })} scope={scope} />);
     expect(screen.getByTestId('bars')).toHaveAttribute(
       'data-labels',
       JSON.stringify(['France', 'Germany']),
@@ -100,35 +165,57 @@ describe('PaneChart', () => {
   });
 
   it('renders cols as bars', () => {
-    render(<PaneChart events={events} config={config({ viz: 'cols' })} />);
+    render(<PaneChart config={config({ viz: 'cols' })} scope={scope} />);
     expect(screen.getByTestId('bars')).toBeInTheDocument();
   });
 
-  it('renders a donut', () => {
-    render(<PaneChart events={events} config={config({ viz: 'donut' })} />);
-    expect(screen.getByTestId('donut')).toBeInTheDocument();
+  it('renders a donut whose "other" slice and center are exact, not those of the shown values', () => {
+    // 6 values shown, 40 more events beyond the server limit.
+    const values = Array.from({ length: 6 }, (_, index) => ({ key: `v${index}`, count: 10 - index }));
+    const shown = values.reduce((sum, bucket) => sum + bucket.count, 0);
+    serve(breakdown(values, { total: shown + 40 }));
+
+    render(<PaneChart config={config({ viz: 'donut' })} scope={scope} />);
+
+    const donut = screen.getByTestId('donut');
+    expect(donut).toHaveAttribute('data-count', '6'); // 5 slices + other
+    expect(donut).toHaveAttribute('data-center', (shown + 40).toLocaleString());
+    const slices = JSON.parse(donut.getAttribute('data-values') ?? '[]') as Array<[string, number]>;
+    expect(slices[5]).toEqual(['explore.other', 5 + 40]);
   });
 
   it('renders a table', () => {
-    render(<PaneChart events={events} config={config({ viz: 'table' })} />);
+    render(<PaneChart config={config({ viz: 'table' })} scope={scope} />);
     expect(screen.getByTestId('table')).toHaveAttribute('data-count', '2');
   });
 
   it('renders a line chart', () => {
-    render(<PaneChart events={events} config={config({ viz: 'line' })} />);
+    render(<PaneChart config={config({ viz: 'line' })} scope={scope} />);
     expect(screen.getByTestId('line')).toBeInTheDocument();
   });
 
   it('renders a punch card with seven weekday rows', () => {
-    render(<PaneChart events={events} config={config({ viz: 'punchcard' })} />);
+    serve({
+      ...crossBreakdown([{ key: '1', crossKey: '9', count: 3 }]),
+      dimension: 'weekday',
+      cross: 'hour',
+    });
+    render(<PaneChart config={config({ viz: 'punchcard' })} scope={scope} />);
     expect(screen.getByTestId('punchcard')).toHaveAttribute('data-count', '7');
   });
 
   it('renders a heatmap when a cross dimension is set', () => {
+    serve(
+      crossBreakdown([
+        { key: 'prod', crossKey: 'eu', count: 1 },
+        { key: 'prod', crossKey: 'us', count: 1 },
+        { key: 'dev', crossKey: 'eu', count: 1 },
+      ]),
+    );
     render(
       <PaneChart
-        events={events}
         config={config({ viz: 'heatmap', dimension: 'env', cross: 'region' })}
+        scope={scope}
       />,
     );
     expect(screen.getByTestId('heatmap')).toHaveAttribute('data-columns', '2');
@@ -136,35 +223,56 @@ describe('PaneChart', () => {
   });
 
   it('falls back to bars for a heatmap without a cross dimension', () => {
-    render(<PaneChart events={events} config={config({ viz: 'heatmap' })} />);
+    render(<PaneChart config={config({ viz: 'heatmap' })} scope={scope} />);
     expect(screen.getByTestId('bars')).toBeInTheDocument();
   });
 
   it('keeps all 24 hours on a builtin heatmap axis', () => {
-    const hourly = Array.from({ length: 24 }, (_, hour) =>
-      makeEvent({ env: 'prod', region: 'eu' }, hour),
-    );
+    serve({
+      ...crossBreakdown(
+        Array.from({ length: 24 }, (_, hour) => ({ key: String(hour), crossKey: 'eu', count: 1 })),
+      ),
+      dimension: 'hour',
+    });
     render(
       <PaneChart
-        events={hourly}
         config={config({ viz: 'heatmap', dimension: 'hour', cross: 'region' })}
+        scope={scope}
       />,
     );
     expect(screen.getByTestId('heatmap')).toHaveAttribute('data-columns', '24');
   });
 
   it('adds an "other" series to a stack instead of dropping the tail', () => {
-    const many = Array.from({ length: 7 }, (_, index) =>
-      makeEvent({ env: 'prod', region: `r${index}` }),
+    serve(
+      crossBreakdown(Array.from({ length: 7 }, (_, index) => ({ key: 'prod', crossKey: `r${index}`, count: 1 }))),
     );
     render(
       <PaneChart
-        events={many}
         config={config({ viz: 'stack', dimension: 'env', cross: 'region' })}
+        scope={scope}
       />,
     );
     // 5 top series + the aggregated "other" series.
     expect(screen.getByTestId('stack')).toHaveAttribute('data-series', '6');
+    expect(screen.getByTestId('stack')).toHaveAttribute('data-other', JSON.stringify([2]));
+  });
+
+  it('counts the cross values the server gathered (null key) in the stack "other"', () => {
+    serve(
+      crossBreakdown([
+        { key: 'prod', crossKey: 'eu', count: 4 },
+        { key: 'prod', crossKey: null, count: 3 },
+      ]),
+    );
+    render(
+      <PaneChart
+        config={config({ viz: 'stack', dimension: 'env', cross: 'region' })}
+        scope={scope}
+      />,
+    );
+    expect(screen.getByTestId('stack')).toHaveAttribute('data-series', '2');
+    expect(screen.getByTestId('stack')).toHaveAttribute('data-other', JSON.stringify([3]));
   });
 
   describe('map', () => {
@@ -180,7 +288,6 @@ describe('PaneChart', () => {
     it('queries the trigger geo scope with the pane range and filters', () => {
       render(
         <PaneChart
-          events={[]}
           config={config({ viz: 'map', range: '7d', filters: { env: 'prod' } })}
           scope={{ type: 'trigger', id: 't1' }}
         />,
@@ -193,13 +300,7 @@ describe('PaneChart', () => {
     });
 
     it('queries the group geo scope for a group pane', () => {
-      render(
-        <PaneChart
-          events={events}
-          config={config({ viz: 'map' })}
-          scope={{ type: 'group', id: 'g1' }}
-        />,
-      );
+      render(<PaneChart config={config({ viz: 'map' })} scope={{ type: 'group', id: 'g1' }} />);
       expect(geoMocks.useGeoStats).toHaveBeenCalledWith('group', 'g1', {
         from: 'now-24h',
         filter: undefined,

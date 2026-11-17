@@ -1,25 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
-import { TriggerEvent } from '../../domain/entities/Event';
+import { BreakdownParams, ScopedBreakdown } from '../../domain/entities/Event';
 import {
   CreatePaneRequest,
-  Pane,
-  PaneRange,
+  PaneConfig,
   PaneScopeType,
   PANE_RANGE_TO_FROM,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
 import { eventRepository, paneRepository } from '../../infrastructure/repositories';
+import { getScopedBreakdownUseCase } from '../../shared/useCases/events';
 
 export const PANES_QUERY_KEY = ['panes'];
 export const PINNED_PANES_QUERY_KEY = [...PANES_QUERY_KEY, 'pinned'];
-
-// Pinned panes are small aggregates; cap the raw events fetched per scope so a
-// busy trigger cannot flood the dashboard.
-const PANE_EVENT_LIMIT = 500;
-
-// `GET /events` caps a page at 200: a group pane reads one page of the group.
-const GROUP_PANE_EVENT_LIMIT = 200;
 
 export function usePanes(scopeType: PaneScopeType, scopeId: string | undefined) {
   return useQuery({
@@ -86,61 +78,59 @@ export function usePinPane() {
   });
 }
 
-interface PaneEvents {
-  events: TriggerEvent[];
-  isLoading: boolean;
-  /** True when a group pane only holds part of the group's events (one page, or a truncated scope). */
-  isSampled: boolean;
-}
 
-const EMPTY_EVENTS: TriggerEvent[] = [];
+// Values the server keeps per axis: what the richest viz draws (12 bars or stack
+// columns, 15 table rows) so the charts never cut on their own. The rest of the
+// events stay in the breakdown's total.
+const BREAKDOWN_LIMIT = 15;
+const BREAKDOWN_CROSS_LIMIT = 12;
 
 /**
- * Load the raw events a pane aggregates. Trigger panes hit the events endpoint
- * directly; group panes read one `GET /events?group_id=` page, whatever the
- * number of triggers.
+ * The aggregation a pane draws, as the breakdown endpoint takes it. The punch
+ * card is always weekday x hour, whatever the dimension; only the heatmap and the
+ * stack read the cross axis.
  */
-export function usePaneEvents(pane: Pane): PaneEvents {
-  const range: PaneRange = pane.config.range;
-  const from = PANE_RANGE_TO_FROM[range];
+export function paneBreakdownParams(config: PaneConfig, tz?: string): BreakdownParams {
   const filter =
-    pane.config.filters && Object.keys(pane.config.filters).length > 0
-      ? JSON.stringify(pane.config.filters)
+    config.filters && Object.keys(config.filters).length > 0
+      ? JSON.stringify(config.filters)
       : undefined;
+  const base = { from: PANE_RANGE_TO_FROM[config.range], filter, tz };
+  if (config.viz === 'punchcard') {
+    return { ...base, dimension: 'weekday', cross: 'hour' };
+  }
+  if (config.cross && (config.viz === 'heatmap' || config.viz === 'stack')) {
+    return { ...base, dimension: config.dimension, cross: config.cross, limit: BREAKDOWN_CROSS_LIMIT };
+  }
+  return { ...base, dimension: config.dimension, limit: BREAKDOWN_LIMIT };
+}
 
-  const triggerQuery = useQuery({
-    queryKey: ['pane-events', 'trigger', pane.scopeId, range, filter],
-    queryFn: () =>
-      eventRepository.getEvents(pane.scopeId, {
-        from,
-        filter,
-        sort: 'desc',
-        limit: PANE_EVENT_LIMIT,
-      }),
-    enabled: pane.scopeType === 'trigger',
-  });
+const browserTimeZone = (): string | undefined => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
 
-  const groupQuery = useQuery({
-    queryKey: ['pane-events', 'group', pane.scopeId, range, filter],
+/**
+ * Exact figures of a pane over its whole range, computed by the API
+ * (`GET /events/breakdown`): a trigger pane reads its trigger, a group pane the
+ * group. The map reads the geo endpoint instead, so it loads nothing here.
+ */
+export function usePaneBreakdown(
+  scope: { type: PaneScopeType; id: string } | undefined,
+  config: PaneConfig,
+): { breakdown: ScopedBreakdown | undefined; isLoading: boolean } {
+  const params = paneBreakdownParams(config, browserTimeZone());
+  const query = useQuery({
+    queryKey: ['pane-breakdown', scope?.type, scope?.id, params],
     queryFn: () =>
-      eventRepository.getScopedEvents(
-        { groupId: pane.scopeId },
-        { from, filter, sort: 'desc', limit: GROUP_PANE_EVENT_LIMIT },
+      getScopedBreakdownUseCase(eventRepository)(
+        scope?.type === 'group' ? { groupId: scope.id } : { triggerIds: [scope?.id as string] },
+        params,
       ),
-    enabled: pane.scopeType === 'group',
+    enabled: !!scope && config.viz !== 'map',
   });
-
-  const events = useMemo<TriggerEvent[]>(() => {
-    if (pane.scopeType === 'trigger') return triggerQuery.data?.events ?? EMPTY_EVENTS;
-    return groupQuery.data?.events ?? EMPTY_EVENTS;
-  }, [pane.scopeType, triggerQuery.data, groupQuery.data]);
-
-  const isLoading = pane.scopeType === 'trigger' ? triggerQuery.isLoading : groupQuery.isLoading;
-
-  return {
-    events,
-    isLoading,
-    isSampled:
-      pane.scopeType === 'group' && !!groupQuery.data && (groupQuery.data.hasMore || groupQuery.data.truncated),
-  };
+  return { breakdown: query.data, isLoading: query.isLoading };
 }

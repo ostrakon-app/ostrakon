@@ -163,7 +163,7 @@
   },
   "explore": {
     "title": "Explore",
-    "subtitle": "Based on the {{count}} most recent events loaded · group them by any metadata key.",
+    "subtitle": "Exact figures over the whole selected period · group them by any metadata key.",
     "show": "Show",
     "crossWith": "Cross with",
     "crossNone": "None",

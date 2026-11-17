@@ -1,4 +1,6 @@
 import {
+  BreakdownParams,
+  ScopedBreakdown,
   TriggerEventsResponse,
   TriggerEventsParams,
   TriggerEvent,
@@ -163,7 +165,28 @@ const mapScopedFacetsResponse = (api: APIScopedFacetsResponse): ScopedMetadataFa
   truncated: api.truncated ?? false,
 });
 
-// Exactly one scope selector, shared by the scoped events, schema, facets and stats endpoints.
+// API response of GET /events/breakdown
+interface APIScopedBreakdownResponse {
+  dimension: string;
+  cross?: string;
+  total: number;
+  buckets: Array<{ key: string; count: number }> | null;
+  pairs: Array<{ key: string; cross_key: string | null; count: number }> | null;
+  skipped_trigger_ids: string[] | null;
+  truncated: boolean;
+}
+
+const mapScopedBreakdownResponse = (api: APIScopedBreakdownResponse): ScopedBreakdown => ({
+  dimension: api.dimension,
+  cross: api.cross ?? null,
+  total: api.total,
+  buckets: (api.buckets ?? []).map((b) => ({ key: b.key, count: b.count })),
+  pairs: (api.pairs ?? []).map((p) => ({ key: p.key, crossKey: p.cross_key, count: p.count })),
+  skippedTriggerIds: api.skipped_trigger_ids ?? [],
+  truncated: api.truncated ?? false,
+});
+
+// Exactly one scope selector, shared by the scoped events, schema, facets, breakdown and stats endpoints.
 const scopeQueryParams = (scope: EventsScope): URLSearchParams => {
   const queryParams = new URLSearchParams();
   if ('owner' in scope) queryParams.append('owner', scope.owner);
@@ -306,6 +329,20 @@ export const eventApi = {
 
     const response = await httpClient.get<APIScopedFacetsResponse>(`/events/facets?${queryParams.toString()}`);
     return mapScopedFacetsResponse(response);
+  },
+
+  getScopedBreakdown: async (scope: EventsScope, params: BreakdownParams): Promise<ScopedBreakdown> => {
+    const queryParams = scopeQueryParams(scope);
+    queryParams.append('dimension', params.dimension);
+    if (params.cross) queryParams.append('cross', params.cross);
+    if (params.tz) queryParams.append('tz', params.tz);
+    if (params.from) queryParams.append('from', params.from);
+    if (params.to) queryParams.append('to', params.to);
+    if (params.filter) queryParams.append('filter', params.filter);
+    if (params.limit !== undefined) queryParams.append('limit', params.limit.toString());
+
+    const response = await httpClient.get<APIScopedBreakdownResponse>(`/events/breakdown?${queryParams.toString()}`);
+    return mapScopedBreakdownResponse(response);
   },
 
   exportEventsCsv: async (triggerId: string, params?: ExportEventsParams): Promise<EventsCsvExport> => {

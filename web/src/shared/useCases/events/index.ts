@@ -7,3 +7,4 @@ export { getMetadataFacetsUseCase } from './getMetadataFacetsUseCase';
 export { getScopedEventsUseCase } from './getScopedEventsUseCase';
 export { getScopedMetadataSchemaUseCase } from './getScopedMetadataSchemaUseCase';
 export { getScopedMetadataFacetsUseCase } from './getScopedMetadataFacetsUseCase';
+export { getScopedBreakdownUseCase } from './getScopedBreakdownUseCase';
