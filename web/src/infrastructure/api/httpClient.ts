@@ -1,4 +1,4 @@
-import { useAuthStore } from '../../presentation/stores/authStore';
+import { getSessionGeneration, useAuthStore } from '../../presentation/stores/authStore';
 import { API_CONFIG } from '../../shared/constants/config';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -82,6 +82,14 @@ class HttpClient {
     // another request already refreshed the store is stale: retry with the
     // current token instead of rotating a second time.
     const tokenUsed = useAuthStore.getState().accessToken;
+    // Identity this request belongs to: if the session ends or changes while it
+    // is in flight, its outcome is dropped instead of reaching the new identity.
+    const generation = getSessionGeneration();
+    const assertSameSession = () => {
+      if (!skipAuth && generation !== getSessionGeneration()) {
+        throw new Error('Session changed');
+      }
+    };
     if (tokenUsed) logoutNotified = false;
 
     let response = await fetch(`${this.baseUrl}${endpoint}`, {
@@ -90,6 +98,8 @@ class HttpClient {
       credentials: 'include',
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
+
+    assertSameSession();
 
     // Handle 401 with token refresh (only for authenticated requests). The
     // store owns the single in-flight refresh, so concurrent 401s and a
@@ -104,6 +114,8 @@ class HttpClient {
           : await useAuthStore.getState().attemptRefresh();
 
       if (refreshed) {
+        // Changed identity during the refresh: do not replay A's request as B.
+        assertSameSession();
         logoutNotified = false;
         // Retry the original request with new token
         response = await fetch(`${this.baseUrl}${endpoint}`, {
@@ -113,6 +125,12 @@ class HttpClient {
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
       } else {
+        // The generation also moves when this very refresh failed and ended the
+        // session (token null): that still has to notify. A live token under a
+        // new generation is another identity: never log it out for A's failure.
+        if (generation !== getSessionGeneration() && useAuthStore.getState().accessToken) {
+          throw new Error('Session changed');
+        }
         // Emit logout event for the app to handle, once per expiry episode.
         if (!logoutNotified) {
           logoutNotified = true;

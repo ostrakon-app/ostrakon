@@ -1,5 +1,6 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
 import type { HttpError } from '@/infrastructure/api/httpClient';
+import { queryClient } from '@/presentation/providers/queryClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { deleteAccountUseCase } from '../deleteAccountUseCase';
 
@@ -18,6 +19,7 @@ const httpError = (status: number): HttpError => Object.assign(new Error('boom')
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.setState({ accessToken: 'jwt', tokenExpiry: Date.now() + 60_000 });
+  queryClient.setQueryData(['me'], { id: 'a' });
 });
 
 describe('deleteAccountUseCase', () => {
@@ -29,6 +31,7 @@ describe('deleteAccountUseCase', () => {
     expect(repo.deleteAccount).toHaveBeenCalledWith('my-osp');
     expect(result).toEqual({ success: true });
     expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(queryClient.getQueryData(['me'])).toBeUndefined();
   });
 
   it('trims the OSP like the login does', async () => {
@@ -46,6 +49,7 @@ describe('deleteAccountUseCase', () => {
 
     expect(result).toEqual({ success: false, error: 'invalid_osp' });
     expect(useAuthStore.getState().accessToken).toBe('jwt');
+    expect(queryClient.getQueryData(['me'])).toEqual({ id: 'a' });
   });
 
   it('reports a shared organization (409) without logging out', async () => {

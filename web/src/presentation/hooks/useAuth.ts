@@ -13,11 +13,11 @@ import {
   deleteAccountUseCase,
   getMeUseCase,
 } from '../../shared/useCases/auth';
-import { useAuthStore } from '../stores/authStore';
+import { endSession, getSessionGeneration, useAuthStore } from '../stores/authStore';
 
 export function useLogin() {
   const navigate = useNavigate();
-  const setTokens = useAuthStore((state) => state.setTokens);
+  const startSession = useAuthStore((state) => state.startSession);
   const setAccount = useAuthStore((state) => state.setAccount);
   const login = loginUseCase(authRepository);
 
@@ -25,13 +25,14 @@ export function useLogin() {
     mutationFn: (osp: string) => login(osp),
     onSuccess: async (result) => {
       if (result.success && result.accessToken && result.expiresIn) {
-        setTokens(result.accessToken, result.expiresIn);
+        startSession(result.accessToken, result.expiresIn);
+        const generation = getSessionGeneration();
 
         // Fetch account info
         try {
           const getMe = getMeUseCase(authRepository);
           const account = await getMe();
-          setAccount(account);
+          if (generation === getSessionGeneration()) setAccount(account);
         } catch {
           // Non-critical
         }
@@ -90,8 +91,10 @@ export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: async () => {
+      const generation = getSessionGeneration();
       const account = await getMe();
-      setAccount(account);
+      // A response from a previous identity must not overwrite the current profile.
+      if (generation === getSessionGeneration()) setAccount(account);
       return account;
     },
     retry: false,
@@ -101,18 +104,17 @@ export function useMe() {
 
 // Auth listener for automatic logout on 401
 export function useAuthListener() {
-  const logoutStore = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
   const { t } = useTranslation('common');
 
   useEffect(() => {
     const handleLogout = () => {
       toast.error(t('session.expired'));
-      logoutStore();
+      endSession();
       navigate('/auth/login');
     };
 
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
-  }, [logoutStore, navigate]);
+  }, [navigate]);
 }

@@ -1,10 +1,7 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
+import { queryClient } from '@/presentation/providers/queryClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { logoutUseCase } from '../logoutUseCase';
-
-vi.mock('@/presentation/stores/authStore', () => ({
-  useAuthStore: { getState: vi.fn() },
-}));
 
 const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository => ({
   register: vi.fn(),
@@ -16,40 +13,33 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   ...overrides,
 });
 
-const mockStoreState = (state: { logout: ReturnType<typeof vi.fn> }) => {
-  (useAuthStore.getState as ReturnType<typeof vi.fn>).mockReturnValue(state);
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
+  queryClient.clear();
+  useAuthStore.setState({ accessToken: 'jwt', tokenExpiry: Date.now() + 600_000 });
+  queryClient.setQueryData(['me'], { id: 'a' });
+  queryClient.setQueryData(['triggers', 'list'], [{ id: 't1' }]);
 });
 
 describe('logoutUseCase', () => {
-  it('calls server logout and local logout', async () => {
-    const localLogout = vi.fn();
-    const repo = makeAuthRepo({
-      logout: vi.fn().mockResolvedValue(undefined),
-    });
-    mockStoreState({ logout: localLogout });
+  it('calls server logout, ends the local session and purges the cache', async () => {
+    const repo = makeAuthRepo({ logout: vi.fn().mockResolvedValue(undefined) });
 
-    const logout = logoutUseCase(repo);
-    await logout();
+    await logoutUseCase(repo)();
 
     expect(repo.logout).toHaveBeenCalledWith();
-    expect(localLogout).toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(queryClient.getQueryData(['me'])).toBeUndefined();
+    expect(queryClient.getQueryData(['triggers', 'list'])).toBeUndefined();
   });
 
   it('continues with local logout when server logout fails', async () => {
-    const localLogout = vi.fn();
-    const repo = makeAuthRepo({
-      logout: vi.fn().mockRejectedValue(new Error('Server error')),
-    });
-    mockStoreState({ logout: localLogout });
+    const repo = makeAuthRepo({ logout: vi.fn().mockRejectedValue(new Error('Server error')) });
 
-    const logout = logoutUseCase(repo);
-    await logout();
+    await logoutUseCase(repo)();
 
     expect(repo.logout).toHaveBeenCalledWith();
-    expect(localLogout).toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(queryClient.getQueryData(['me'])).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
 import type { HttpError } from '@/infrastructure/api/httpClient';
-import { useAuthStore } from '@/presentation/stores/authStore';
+import { endSession } from '@/presentation/stores/authStore';
 
 export type DeleteAccountError = 'invalid_osp' | 'shared_tenant' | 'failed';
 
@@ -10,8 +10,8 @@ interface DeleteAccountResult {
 }
 
 // The API answers 202 once access is cut (the data purge continues in the
-// background) and has already dropped the session, so only the local auth state
-// is cleared. 403 = wrong OSP, 409 = the account owns a shared organization.
+// background) and has already dropped the session, so only the local session
+// is ended. 403 = wrong OSP, 409 = the account owns a shared organization.
 export const deleteAccountUseCase = (authRepository: AuthRepository) => {
   return async (osp: string): Promise<DeleteAccountResult> => {
     try {
@@ -24,7 +24,7 @@ export const deleteAccountUseCase = (authRepository: AuthRepository) => {
       return { success: false, error: 'failed' };
     }
 
-    useAuthStore.getState().logout();
+    endSession();
     return { success: true };
   };
 };

@@ -1,9 +1,10 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { useLogin, useRegister, useRotateOsp, useMe } from '../useAuth';
+import { useLogin, useRegister, useRotateOsp, useMe, useAuthListener } from '../useAuth';
 import { authRepository } from '@/infrastructure/repositories';
-import { useAuthStore } from '../../stores/authStore';
+import { useAuthStore, endSession } from '../../stores/authStore';
+import { queryClient } from '../../providers/queryClient';
 import { Account } from '@/domain/entities/Account';
 
 // Mock react-router-dom
@@ -175,5 +176,92 @@ describe('useMe', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(useAuthStore.getState().account).toBeNull();
+  });
+});
+
+describe('identity boundary', () => {
+  // The app-wide singleton, as QueryProvider provides it.
+  const appWrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  const accountA: Account = { ...mockAccount, id: 'user-a' };
+  const accountB: Account = { ...mockAccount, id: 'user-b' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    useAuthStore.setState({ accessToken: null, tokenExpiry: null, account: null });
+  });
+
+  it('useMe returns B, never A, after A logs out and B logs in without a reload', async () => {
+    useAuthStore.getState().startSession('tok-a', 900);
+    vi.mocked(authRepository.getMe).mockResolvedValue(accountA);
+    const first = renderHook(() => useMe(), { wrapper: appWrapper });
+    await waitFor(() => expect(first.result.current.data).toEqual(accountA));
+    first.unmount();
+
+    endSession();
+    useAuthStore.getState().startSession('tok-b', 900);
+    let resolveB!: (a: Account) => void;
+    vi.mocked(authRepository.getMe).mockReturnValue(new Promise((r) => (resolveB = r)));
+
+    const second = renderHook(() => useMe(), { wrapper: appWrapper });
+    // Slow network: nothing of A may show up while B's profile is loading.
+    expect(second.result.current.data).toBeUndefined();
+    expect(useAuthStore.getState().account).toBeNull();
+
+    resolveB(accountB);
+    await waitFor(() => expect(second.result.current.data).toEqual(accountB));
+    expect(useAuthStore.getState().account).toEqual(accountB);
+  });
+
+  it('a late profile response of A neither writes B account nor B cache', async () => {
+    useAuthStore.getState().startSession('tok-a', 900);
+    let resolveA!: (a: Account) => void;
+    vi.mocked(authRepository.getMe).mockReturnValueOnce(new Promise((r) => (resolveA = r)));
+    const first = renderHook(() => useMe(), { wrapper: appWrapper });
+
+    endSession();
+    useAuthStore.getState().startSession('tok-b', 900);
+    useAuthStore.getState().setAccount(accountB);
+    queryClient.setQueryData(['me'], accountB);
+
+    resolveA(accountA);
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(useAuthStore.getState().account).toEqual(accountB);
+    expect(queryClient.getQueryData(['me'])).toEqual(accountB);
+    first.unmount();
+  });
+
+  it('a late getMe in the login flow does not write the account after a logout', async () => {
+    vi.mocked(authRepository.login).mockResolvedValue({
+      accessToken: 'tok-a',
+      refreshToken: 'r',
+      expiresIn: 900,
+    });
+    let resolveMe!: (a: Account) => void;
+    vi.mocked(authRepository.getMe).mockReturnValue(new Promise((r) => (resolveMe = r)));
+    const { result } = renderHook(() => useLogin(), { wrapper: appWrapper });
+
+    result.current.mutate('osp');
+    await waitFor(() => expect(useAuthStore.getState().accessToken).toBe('tok-a'));
+    endSession();
+    resolveMe(accountA);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(useAuthStore.getState().account).toBeNull();
+  });
+
+  it('auth:logout (401) applies the same policy as logout: store and cache purged', () => {
+    useAuthStore.getState().startSession('tok-a', 900);
+    queryClient.setQueryData(['me'], accountA);
+    renderHook(() => useAuthListener(), { wrapper: appWrapper });
+
+    window.dispatchEvent(new CustomEvent('auth:logout'));
+
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(queryClient.getQueryData(['me'])).toBeUndefined();
+    expect(mockNavigate).toHaveBeenCalledWith('/auth/login');
   });
 });

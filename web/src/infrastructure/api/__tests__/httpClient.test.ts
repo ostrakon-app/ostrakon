@@ -1,4 +1,4 @@
-import { useAuthStore } from '@/presentation/stores/authStore';
+import { endSession, useAuthStore } from '@/presentation/stores/authStore';
 import { httpClient } from '../httpClient';
 
 function ok(body: unknown, status = 200): Response {
@@ -182,5 +182,46 @@ describe('HttpClient 202 Accepted', () => {
 
     expect(result).toEqual({ success: true, message: 'account deletion accepted' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('HttpClient identity boundary', () => {
+  it('a late A refresh failure does not log B out nor notify auth:logout', async () => {
+    let resolveRefresh!: (r: Response) => void;
+    const fetchMock = vi.fn((url: string) =>
+      isRefresh(url)
+        ? new Promise<Response>((r) => (resolveRefresh = r))
+        : Promise.resolve(unauthorized()),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    const pending = httpClient.get('/triggers').catch((e: Error) => e);
+    await vi.waitFor(() => expect(refreshCalls(fetchMock)).toHaveLength(1));
+
+    endSession();
+    useAuthStore.getState().startSession('tok-b', 900);
+    resolveRefresh(unauthorized());
+
+    expect(((await pending) as Error).message).toBe('Session changed');
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBe('tok-b');
+    window.removeEventListener('auth:logout', onLogout);
+  });
+
+  it('does not hand a response from the previous identity to the caller', async () => {
+    let resolveSlow!: (r: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((r) => (resolveSlow = r))),
+    );
+
+    const pending = httpClient.get('/triggers').catch((e: Error) => e);
+    endSession();
+    useAuthStore.getState().startSession('tok-b', 900);
+    resolveSlow(ok({ secret: 'of-a' }));
+
+    expect(((await pending) as Error).message).toBe('Session changed');
   });
 });

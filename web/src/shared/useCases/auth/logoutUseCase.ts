@@ -1,5 +1,5 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
-import { useAuthStore } from '@/presentation/stores/authStore';
+import { endSession } from '@/presentation/stores/authStore';
 
 export const logoutUseCase = (authRepository: AuthRepository) => {
   return async (): Promise<void> => {
@@ -9,6 +9,6 @@ export const logoutUseCase = (authRepository: AuthRepository) => {
       // Continue with local logout even if server fails
     }
 
-    useAuthStore.getState().logout();
+    endSession();
   };
 };
