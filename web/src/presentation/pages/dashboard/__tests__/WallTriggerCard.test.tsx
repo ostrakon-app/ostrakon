@@ -73,7 +73,7 @@ describe('WallTriggerCard', () => {
     const onOpen = vi.fn();
     render(<WallTriggerCard triggerRow={triggerRow} onFire={onFire} onOpen={onOpen} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fire event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fire an event for nas-cron' }));
 
     expect(onFire).toHaveBeenCalledWith(trigger);
     expect(onOpen).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('WallTriggerCard', () => {
     const onOpen = vi.fn();
     render(<WallTriggerCard triggerRow={triggerRow} onFire={vi.fn()} onOpen={onOpen} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /nas-cron/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'nas-cron' }));
 
     expect(onOpen).toHaveBeenCalledWith('t1');
   });

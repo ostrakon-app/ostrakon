@@ -87,7 +87,7 @@
     "allTime": "All-time",
     "last": "Last",
     "fire": "Fire",
-    "fireTitle": "Fire event",
+    "fireTitle": "Fire an event for {{name}}",
     "toggleGroup": "Toggle {{name}}",
     "justNow": "now",
     "minutesAgo": "{{value}}m",
@@ -97,7 +97,7 @@
   },
   "wall": {
     "totalLast": "{{total}} total · {{last}}",
-    "fireTitle": "Fire event"
+    "fireTitle": "Fire an event for {{name}}"
   },
   "empty": {
     "title": "No triggers yet",

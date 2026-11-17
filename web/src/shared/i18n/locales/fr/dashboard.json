@@ -87,7 +87,7 @@
     "allTime": "Total",
     "last": "Dernier",
     "fire": "Fire",
-    "fireTitle": "Déclencher un événement",
+    "fireTitle": "Déclencher un événement pour {{name}}",
     "toggleGroup": "Afficher ou masquer {{name}}",
     "justNow": "à l'instant",
     "minutesAgo": "{{value}} min",
@@ -97,7 +97,7 @@
   },
   "wall": {
     "totalLast": "{{total}} au total · {{last}}",
-    "fireTitle": "Déclencher un événement"
+    "fireTitle": "Déclencher un événement pour {{name}}"
   },
   "empty": {
     "title": "Aucun trigger",

@@ -310,6 +310,20 @@ describe('DashboardPage', () => {
     expect(screen.getByText('42 total · —')).toBeInTheDocument();
   });
 
+  it('names the trigger in the table fire tooltip', () => {
+    renderPage();
+
+    expect(screen.getByTitle('Fire an event for nas-cron')).toBeInTheDocument();
+  });
+
+  it('names the trigger in the wall fire tooltip and label', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('radio', { name: 'Wall' }));
+
+    const fire = screen.getByRole('button', { name: 'Fire an event for nas-cron' });
+    expect(fire).toHaveAttribute('title', 'Fire an event for nas-cron');
+  });
+
   it('exposes the view switch as a labelled radiogroup', () => {
     renderPage();
 
