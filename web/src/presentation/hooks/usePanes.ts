@@ -14,7 +14,7 @@ import { eventRepository, paneRepository } from '../../infrastructure/repositori
 import { getScopedBreakdownUseCase } from '../../shared/useCases/events';
 
 export const PANES_QUERY_KEY = ['panes'];
-export const PINNED_PANES_QUERY_KEY = [...PANES_QUERY_KEY, 'pinned'];
+export const ACCOUNT_PANES_QUERY_KEY = [...PANES_QUERY_KEY, 'account'];
 
 export function usePanes(scopeType: PaneScopeType, scopeId: string | undefined) {
   return useQuery({
@@ -27,10 +27,10 @@ export function usePanes(scopeType: PaneScopeType, scopeId: string | undefined) 
   });
 }
 
-export function usePinnedPanes(options: { enabled?: boolean } = {}) {
+export function useAccountPanes(options: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: PINNED_PANES_QUERY_KEY,
-    queryFn: () => paneRepository.listPinned(),
+    queryKey: ACCOUNT_PANES_QUERY_KEY,
+    queryFn: () => paneRepository.listByAccount(),
     enabled: options.enabled ?? true,
   });
 }
@@ -152,18 +152,6 @@ export function useSetPaneWidth() {
       context?.rollback();
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: PANES_QUERY_KEY });
-    },
-  });
-}
-
-export function usePinPane() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, pinned }: { id: string; pinned?: boolean }) =>
-      paneRepository.pin(id, pinned),
-    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PANES_QUERY_KEY });
     },
   });

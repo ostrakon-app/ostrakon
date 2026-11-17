@@ -47,7 +47,7 @@ func TestOrphanAudit(t *testing.T) {
 	deadTenant := uuid.New()
 	orphanTrigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, deadTenant, uuid.Nil, owner.ID, "orphan-t", domain.VisibilityPrivate)
 	addEvents(orphanTrigger, 3)
-	orphanPane := newIntegrationPane(t, paneRepo, owner.ID, orphanTrigger.ID, "orphan-pane", false)
+	orphanPane := newIntegrationPane(t, paneRepo, owner.ID, orphanTrigger.ID, "orphan-pane")
 
 	orphanGroup := domain.NewTenantGroup(deadTenant, "orphan-g", "#3B82F6", "folder")
 	require.NoError(t, groupRepo.Create(ctx, orphanGroup))

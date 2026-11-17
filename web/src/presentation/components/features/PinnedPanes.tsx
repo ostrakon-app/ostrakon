@@ -21,7 +21,7 @@ import { useConfirm } from '@/presentation/hooks/useConfirm';
 import {
   useDeletePane,
   usePanes,
-  usePinnedPanes,
+  useAccountPanes,
   useReorderPanes,
   useSetPaneWidth,
 } from '@/presentation/hooks/usePanes';
@@ -240,19 +240,18 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
   // A scoped view reads the scope's own pane list: that is the request that
   // applies the default panes the first time an account opens the Overview.
   const isScoped = !!filter?.scopeType && !!filter.scopeId;
-  const pinnedQuery = usePinnedPanes({ enabled: !isScoped });
+  const accountQuery = useAccountPanes({ enabled: !isScoped });
   const scopeQuery = usePanes(
     filter?.scopeType ?? 'trigger',
     isScoped ? filter?.scopeId : undefined,
   );
-  const { data: panes, isLoading, isError } = isScoped ? scopeQuery : pinnedQuery;
+  const { data: panes, isLoading, isError } = isScoped ? scopeQuery : accountQuery;
 
   const reorder = useReorderPanes();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const visiblePanes = (panes ?? []).filter(
     (pane) =>
-      pane.pinned &&
       (!filter?.scopeType || pane.scopeType === filter.scopeType) &&
       (!filter?.scopeId || pane.scopeId === filter.scopeId),
   );

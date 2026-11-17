@@ -74,11 +74,11 @@ func TestTenantDeletion(t *testing.T) {
 				domain.NewEvent(tr.ID, json.RawMessage(`{}`), domain.PlanFree, &f.owner.ID, domain.AuthTypeJWT),
 				domain.NewEvent(tr.ID, json.RawMessage(`{}`), domain.PlanFree, &f.owner.ID, domain.AuthTypeJWT),
 			}))
-			newIntegrationPane(t, paneRepo, f.owner.ID, tr.ID, name+"-pane", false)
+			newIntegrationPane(t, paneRepo, f.owner.ID, tr.ID, name+"-pane")
 		}
 		groupPane := domain.NewPane(f.owner.ID, domain.PaneScopeGroup, f.group.ID, name+"-gpane", domain.PaneConfig{
 			Viz: domain.PaneVizBars, Dimension: "metadata.hour", Range: domain.PaneRange24h, Interval: domain.PaneInterval1h,
-		}, false)
+		})
 		require.NoError(t, paneRepo.Create(ctx, groupPane))
 
 		f.bystander = newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, f.owner.ID, f.owner.ID, f.owner.ID, name+"-mine", domain.VisibilityPrivate)

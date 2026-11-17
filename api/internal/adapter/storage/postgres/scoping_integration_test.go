@@ -25,14 +25,14 @@ func newIntegrationGroup(t *testing.T, repo *postgres.GroupRepository, accountID
 }
 
 // newIntegrationPane creates a trigger-scoped pane owned by accountID.
-func newIntegrationPane(t *testing.T, repo *postgres.PaneRepository, accountID, scopeID uuid.UUID, name string, pinned bool) *domain.Pane {
+func newIntegrationPane(t *testing.T, repo *postgres.PaneRepository, accountID, scopeID uuid.UUID, name string) *domain.Pane {
 	t.Helper()
 	pane := domain.NewPane(accountID, domain.PaneScopeTrigger, scopeID, name, domain.PaneConfig{
 		Viz:       domain.PaneVizBars,
 		Dimension: "metadata.hour",
 		Range:     domain.PaneRange24h,
 		Interval:  domain.PaneInterval1h,
-	}, pinned)
+	})
 	require.NoError(t, repo.Create(context.Background(), pane))
 	return pane
 }
@@ -217,8 +217,8 @@ func TestPaneRepository_AccountScoping(t *testing.T) {
 	accountB := newIntegrationAccount(t, accountRepo, "pane-scoping-b")
 
 	scopeID := uuid.New()
-	paneA := newIntegrationPane(t, paneRepo, accountA.ID, scopeID, "a-pane", false)
-	newIntegrationPane(t, paneRepo, accountB.ID, scopeID, "b-pane", false)
+	paneA := newIntegrationPane(t, paneRepo, accountA.ID, scopeID, "a-pane")
+	newIntegrationPane(t, paneRepo, accountB.ID, scopeID, "b-pane")
 
 	t.Run("list by scope returns only the account's own panes", func(t *testing.T) {
 		got, err := paneRepo.ListByScope(ctx, accountA.ID, string(domain.PaneScopeTrigger), scopeID)
@@ -227,20 +227,18 @@ func TestPaneRepository_AccountScoping(t *testing.T) {
 		assert.Equal(t, paneA.ID, got[0].ID)
 	})
 
-	t.Run("pinned list is scoped to the account", func(t *testing.T) {
-		_, err := paneRepo.SetPinned(ctx, paneA.ID, accountA.ID, ptr(true))
-		require.NoError(t, err)
-		pinnedB := newIntegrationPane(t, paneRepo, accountB.ID, uuid.New(), "b-pinned", true)
+	t.Run("account list is scoped to the account", func(t *testing.T) {
+		paneB := newIntegrationPane(t, paneRepo, accountB.ID, uuid.New(), "b-other-scope")
 
-		got, err := paneRepo.ListPinnedByAccount(ctx, accountA.ID)
+		got, err := paneRepo.ListByAccount(ctx, accountA.ID)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, paneA.ID, got[0].ID)
 
-		gotB, err := paneRepo.ListPinnedByAccount(ctx, accountB.ID)
+		gotB, err := paneRepo.ListByAccount(ctx, accountB.ID)
 		require.NoError(t, err)
-		require.Len(t, gotB, 1)
-		assert.Equal(t, pinnedB.ID, gotB[0].ID)
+		require.Len(t, gotB, 2)
+		assert.Equal(t, paneB.ID, gotB[0].ID, "most recently updated first")
 	})
 
 	t.Run("update cannot touch another account's pane", func(t *testing.T) {
@@ -255,20 +253,8 @@ func TestPaneRepository_AccountScoping(t *testing.T) {
 		assert.Equal(t, "a-pane", still.Name)
 	})
 
-	t.Run("set pinned cannot touch another account's pane", func(t *testing.T) {
-		got, err := paneRepo.SetPinned(ctx, paneA.ID, accountB.ID, ptr(true))
-		require.NoError(t, err)
-		assert.Nil(t, got)
-	})
-
 	t.Run("delete cannot remove another account's pane", func(t *testing.T) {
 		require.NoError(t, paneRepo.Delete(ctx, paneA.ID, accountB.ID))
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM panes WHERE id = $1`, paneA.ID))
 	})
-}
-
-// ptr returns a pointer to a bool, mirroring service.Ptr without importing the
-// service package into a repository test.
-func ptr(v bool) *bool {
-	return &v
 }

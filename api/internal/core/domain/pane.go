@@ -200,7 +200,6 @@ type Pane struct {
 	ScopeID   uuid.UUID     `json:"scope_id"`
 	Name      string        `json:"name"`
 	Config    PaneConfig    `json:"config"`
-	Pinned    bool          `json:"pinned"`
 	// Position orders the panes of a scope, ascending (ties fall back on CreatedAt).
 	Position  int       `json:"position"`
 	Width     PaneWidth `json:"width"`
@@ -209,7 +208,7 @@ type Pane struct {
 }
 
 // NewPane creates a new pane owned by an account.
-func NewPane(accountID uuid.UUID, scopeType PaneScopeType, scopeID uuid.UUID, name string, config PaneConfig, pinned bool) *Pane {
+func NewPane(accountID uuid.UUID, scopeType PaneScopeType, scopeID uuid.UUID, name string, config PaneConfig) *Pane {
 	now := time.Now()
 	return &Pane{
 		ID:        uuid.New(),
@@ -218,7 +217,6 @@ func NewPane(accountID uuid.UUID, scopeType PaneScopeType, scopeID uuid.UUID, na
 		ScopeID:   scopeID,
 		Name:      name,
 		Config:    config,
-		Pinned:    pinned,
 		Width:     DefaultPaneWidth(config.Viz),
 		CreatedAt: now,
 		UpdatedAt: now,

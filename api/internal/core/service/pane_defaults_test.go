@@ -54,7 +54,6 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"map:@country", "punchcard:hour"}, paneShape(panes))
 		for _, pane := range panes {
-			assert.True(t, pane.Pinned)
 			assert.Equal(t, account.ID, pane.AccountID)
 			assert.Equal(t, domain.PaneRangeFollowPage, pane.Config.Range, "default panes follow the page")
 		}
@@ -123,9 +122,9 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		applied, err := paneRepo.HasDefaultsApplied(ctx, intruder.ID, "trigger", trigger.ID)
 		require.NoError(t, err)
 		assert.False(t, applied)
-		pinned, err := paneRepo.ListPinnedByAccount(ctx, intruder.ID)
+		owned, err := paneRepo.ListByAccount(ctx, intruder.ID)
 		require.NoError(t, err)
-		assert.Empty(t, pinned)
+		assert.Empty(t, owned)
 	})
 
 	t.Run("a group gets its own defaults from the fields of its triggers", func(t *testing.T) {
@@ -215,7 +214,7 @@ func TestPaneService_DefaultPanesFailures(t *testing.T) {
 		account := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
 		existing, err := svc.Create(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID, "Mine",
-			domain.PaneConfig{Viz: domain.PaneVizBars, Dimension: "plan", Range: domain.PaneRange24h, Interval: domain.PaneInterval1h}, false)
+			domain.PaneConfig{Viz: domain.PaneVizBars, Dimension: "plan", Range: domain.PaneRange24h, Interval: domain.PaneInterval1h})
 		require.NoError(t, err)
 
 		eventRepo.MetadataSchemaErr = errSchema

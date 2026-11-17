@@ -4,7 +4,7 @@ import type { Pane } from '@/domain/entities/Pane';
 import { PinnedPanes } from '../PinnedPanes';
 
 const mocks = vi.hoisted(() => ({
-  usePinnedPanes: vi.fn(),
+  useAccountPanes: vi.fn(),
   usePanes: vi.fn(),
   navigate: vi.fn(),
   deleteMutate: vi.fn(),
@@ -47,7 +47,7 @@ vi.mock('react-router-dom', () => ({
 }));
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
-  usePinnedPanes: mocks.usePinnedPanes,
+  useAccountPanes: mocks.useAccountPanes,
   usePanes: mocks.usePanes,
   useDeletePane: () => ({ mutate: mocks.deleteMutate }),
   useReorderPanes: () => ({ mutate: mocks.reorderMutate }),
@@ -85,7 +85,6 @@ const triggerPane: Pane = {
   scopeId: 'trigger-1',
   name: 'Hourly activity',
   config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
-  pinned: true,
   position: 0,
   width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
@@ -113,7 +112,7 @@ beforeEach(() => {
 
 describe('PinnedPanes', () => {
   it('renders skeletons while loading', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: true, data: undefined });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: true, data: undefined });
 
     render(<PinnedPanes />);
 
@@ -121,7 +120,7 @@ describe('PinnedPanes', () => {
   });
 
   it('renders the error message', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, isError: true });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, isError: true });
 
     render(<PinnedPanes />);
 
@@ -129,7 +128,7 @@ describe('PinnedPanes', () => {
   });
 
   it('renders the empty state when nothing is pinned', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [] });
 
     render(<PinnedPanes />);
 
@@ -137,7 +136,7 @@ describe('PinnedPanes', () => {
   });
 
   it('renders a pinned trigger pane with an open link', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes />);
 
@@ -155,7 +154,7 @@ describe('PinnedPanes', () => {
       width: 'full',
       config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
     };
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [mapPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [mapPane] });
 
     render(<PinnedPanes />);
 
@@ -170,7 +169,7 @@ describe('PinnedPanes', () => {
       ...otherTriggerPane,
       config: { viz: 'bars', dimension: 'hour', interval: '1h' },
     };
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane, follower] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane, follower] });
 
     render(<PinnedPanes pageWindow={{ from: 'now-168h' }} pageRangeLabel="7d" />);
 
@@ -182,7 +181,7 @@ describe('PinnedPanes', () => {
 
   it('deletes a pane from the Overview after confirmation, without unpinning it', async () => {
     mocks.confirm.mockResolvedValue(true);
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes />);
     fireEvent.click(screen.getByRole('button', { name: 'pinned.remove' }));
@@ -195,7 +194,7 @@ describe('PinnedPanes', () => {
 
   it('keeps the pane when the delete confirmation is cancelled', async () => {
     mocks.confirm.mockResolvedValue(false);
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes />);
     fireEvent.click(screen.getByRole('button', { name: 'pinned.remove' }));
@@ -205,7 +204,7 @@ describe('PinnedPanes', () => {
   });
 
   it('does not show a dead-end open link for a group pane', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
 
     render(<PinnedPanes />);
 
@@ -214,7 +213,7 @@ describe('PinnedPanes', () => {
   });
 
   it('never flags a group pane as sampled: its chart reads the exact aggregation of the group', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [groupPane] });
 
     render(<PinnedPanes />);
 
@@ -223,7 +222,7 @@ describe('PinnedPanes', () => {
   });
 
   it('shows the scope badge by default', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes />);
 
@@ -231,33 +230,33 @@ describe('PinnedPanes', () => {
   });
 
   it('hides the scope badge when asked', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes showScopeBadge={false} />);
 
     expect(screen.queryByText('pinned.scopeTrigger')).not.toBeInTheDocument();
   });
 
-  it('reads the scope pane list, pinned panes only, when a scope is given', () => {
-    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+  it('reads the scope pane list when a scope is given', () => {
+    mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [] });
     mocks.usePanes.mockReturnValue({
       isLoading: false,
-      data: [triggerPane, { ...triggerPane, id: 'pane-9', name: 'Unpinned', pinned: false }],
+      data: [triggerPane, { ...triggerPane, id: 'pane-9', name: 'Other', scopeId: 'trigger-2' }],
     });
 
     render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
 
     expect(mocks.usePanes).toHaveBeenCalledWith('trigger', 'trigger-1');
-    expect(mocks.usePinnedPanes).toHaveBeenCalledWith({ enabled: false });
+    expect(mocks.useAccountPanes).toHaveBeenCalledWith({ enabled: false });
     expect(screen.getByText('Hourly activity')).toBeInTheDocument();
-    expect(screen.queryByText('Unpinned')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other')).not.toBeInTheDocument();
   });
 
   describe('layout', () => {
     const second: Pane = { ...triggerPane, id: 'pane-2b', name: 'Second', position: 1 };
     const third: Pane = { ...triggerPane, id: 'pane-3b', name: 'Third', position: 2 };
     const renderScoped = () => {
-      mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+      mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [] });
       mocks.usePanes.mockReturnValue({ isLoading: false, data: [triggerPane, second, third] });
       render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
     };
@@ -309,7 +308,7 @@ describe('PinnedPanes', () => {
     });
 
     it('has no drag handle on the account-wide list', () => {
-      mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane, groupPane] });
+      mocks.useAccountPanes.mockReturnValue({ isLoading: false, data: [triggerPane, groupPane] });
 
       render(<PinnedPanes />);
 
@@ -317,7 +316,7 @@ describe('PinnedPanes', () => {
     });
 
     it('toggles a pane between half and full width', () => {
-      mocks.usePinnedPanes.mockReturnValue({
+      mocks.useAccountPanes.mockReturnValue({
         isLoading: false,
         data: [triggerPane, { ...second, width: 'full' }],
       });
@@ -344,14 +343,14 @@ describe('PinnedPanes', () => {
   });
 
   it('keeps the account-wide pinned list without a scope', () => {
-    mocks.usePinnedPanes.mockReturnValue({
+    mocks.useAccountPanes.mockReturnValue({
       isLoading: false,
       data: [triggerPane, otherTriggerPane, groupPane],
     });
 
     render(<PinnedPanes />);
 
-    expect(mocks.usePinnedPanes).toHaveBeenCalledWith({ enabled: true });
+    expect(mocks.useAccountPanes).toHaveBeenCalledWith({ enabled: true });
     expect(screen.getByText('Other trigger activity')).toBeInTheDocument();
     expect(screen.getByText('Group activity')).toBeInTheDocument();
   });

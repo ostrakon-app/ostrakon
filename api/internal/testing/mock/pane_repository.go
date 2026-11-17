@@ -23,16 +23,15 @@ type MockPaneRepository struct {
 	defaultsApplied map[string]bool
 
 	// Error injection
-	CreateErr              error
-	ListByScopeErr         error
-	GetErr                 error
-	UpdateErr              error
-	DeleteErr              error
-	SetPinnedErr           error
-	ListPinnedByAccountErr error
-	HasDefaultsAppliedErr  error
-	ApplyDefaultsErr       error
-	ReorderErr             error
+	CreateErr             error
+	ListByScopeErr        error
+	GetErr                error
+	UpdateErr             error
+	DeleteErr             error
+	ListByAccountErr      error
+	HasDefaultsAppliedErr error
+	ApplyDefaultsErr      error
+	ReorderErr            error
 }
 
 func NewMockPaneRepository() *MockPaneRepository {
@@ -74,9 +73,6 @@ func (m *MockPaneRepository) ListByScope(ctx context.Context, accountID uuid.UUI
 		}
 	}
 	sort.Slice(result, func(i, j int) bool {
-		if result[i].Pinned != result[j].Pinned {
-			return result[i].Pinned
-		}
 		if result[i].Position != result[j].Position {
 			return result[i].Position < result[j].Position
 		}
@@ -116,9 +112,6 @@ func (m *MockPaneRepository) Update(ctx context.Context, id uuid.UUID, accountID
 	if update.Config != nil {
 		updated.Config = clonePaneConfig(*update.Config)
 	}
-	if update.Pinned != nil {
-		updated.Pinned = *update.Pinned
-	}
 	if update.Width != nil {
 		updated.Width = *update.Width
 	}
@@ -138,37 +131,15 @@ func (m *MockPaneRepository) Delete(ctx context.Context, id uuid.UUID, accountID
 	return nil
 }
 
-func (m *MockPaneRepository) SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error) {
-	if m.SetPinnedErr != nil {
-		return nil, m.SetPinnedErr
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	stored, ok := m.panes[id]
-	if !ok || stored.AccountID != accountID {
-		return nil, nil
-	}
-
-	updated := clonePane(stored)
-	if pinned != nil {
-		updated.Pinned = *pinned
-	} else {
-		updated.Pinned = !updated.Pinned
-	}
-	m.panes[id] = updated
-	return clonePane(updated), nil
-}
-
-func (m *MockPaneRepository) ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
-	if m.ListPinnedByAccountErr != nil {
-		return nil, m.ListPinnedByAccountErr
+func (m *MockPaneRepository) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
+	if m.ListByAccountErr != nil {
+		return nil, m.ListByAccountErr
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	result := make([]*domain.Pane, 0)
 	for _, pane := range m.panes {
-		if pane.AccountID == accountID && pane.Pinned {
+		if pane.AccountID == accountID {
 			result = append(result, clonePane(pane))
 		}
 	}
@@ -205,8 +176,7 @@ func (m *MockPaneRepository) Reset() {
 	m.GetErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil
-	m.SetPinnedErr = nil
-	m.ListPinnedByAccountErr = nil
+	m.ListByAccountErr = nil
 	m.ReorderErr = nil
 }
 

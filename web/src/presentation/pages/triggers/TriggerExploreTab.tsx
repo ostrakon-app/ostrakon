@@ -302,7 +302,6 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         scopeId,
         name: paneTitle,
         config: chartConfig,
-        pinned: true,
       },
       {
         onSuccess: () => {

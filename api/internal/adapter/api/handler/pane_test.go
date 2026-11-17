@@ -252,7 +252,7 @@ func TestPaneHandler_ListByTrigger(t *testing.T) {
 		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
 		account := factory.ValidAccount()
 		trigger := seedPaneTrigger(t, triggerRepo, account.ID)
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, trigger.ID, "Mine", testPaneConfig(), false)
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, trigger.ID, "Mine", testPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 		testApp := testutil.NewTestApp()
@@ -310,7 +310,7 @@ func TestPaneHandler_ListByGroup(t *testing.T) {
 	account := factory.ValidAccount()
 	group := domain.NewGroup(account.ID, "Group", "#a855f7", "bot")
 	require.NoError(t, groupRepo.Create(context.Background(), group))
-	pane := domain.NewPane(account.ID, domain.PaneScopeGroup, group.ID, "Mine", testPaneConfig(), false)
+	pane := domain.NewPane(account.ID, domain.PaneScopeGroup, group.ID, "Mine", testPaneConfig())
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 	testApp := testutil.NewTestApp()
@@ -329,19 +329,19 @@ func TestPaneHandler_ListByGroup(t *testing.T) {
 	assert.Equal(t, pane.ID, result[0].ID)
 }
 
-func TestPaneHandler_ListPinned(t *testing.T) {
+func TestPaneHandler_ListByAccount(t *testing.T) {
 	paneHandler, paneRepo, _, _ := setupPaneHandler()
 	account := factory.ValidAccount()
-	pinned := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Pinned", testPaneConfig(), true)
-	unpinned := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Unpinned", testPaneConfig(), false)
-	require.NoError(t, paneRepo.Create(context.Background(), pinned))
-	require.NoError(t, paneRepo.Create(context.Background(), unpinned))
+	mine := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig())
+	theirs := domain.NewPane(factory.ValidAccount().ID, domain.PaneScopeTrigger, uuid.New(), "Theirs", testPaneConfig())
+	require.NoError(t, paneRepo.Create(context.Background(), mine))
+	require.NoError(t, paneRepo.Create(context.Background(), theirs))
 
 	testApp := testutil.NewTestApp()
 	testApp.SetJWTAuth(account.ID)
-	testApp.RegisterProtectedRoute(http.MethodGet, "/panes/pinned", paneHandler.ListPinned)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/panes", paneHandler.ListByAccount)
 
-	req := testutil.NewGetRequest("/panes/pinned")
+	req := testutil.NewGetRequest("/panes")
 	resp := testApp.PerformRequestNoError(req)
 	defer resp.Body.Close()
 
@@ -350,14 +350,14 @@ func TestPaneHandler_ListPinned(t *testing.T) {
 	var result []*dto.PaneResponse
 	testutil.ParseJSONResponse(t, resp, &result)
 	require.Len(t, result, 1)
-	assert.Equal(t, pinned.ID, result[0].ID)
+	assert.Equal(t, mine.ID, result[0].ID)
 }
 
 func TestPaneHandler_Update(t *testing.T) {
 	t.Run("updates a pane", func(t *testing.T) {
 		paneHandler, paneRepo, _, _ := setupPaneHandler()
 		account := factory.ValidAccount()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Old", testPaneConfig(), false)
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Old", testPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 		testApp := testutil.NewTestApp()
@@ -395,7 +395,7 @@ func TestPaneHandler_Update(t *testing.T) {
 	t.Run("returns 400 when no field is provided", func(t *testing.T) {
 		paneHandler, paneRepo, _, _ := setupPaneHandler()
 		account := factory.ValidAccount()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Old", testPaneConfig(), false)
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Old", testPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 		testApp := testutil.NewTestApp()
@@ -413,7 +413,7 @@ func TestPaneHandler_Update(t *testing.T) {
 func TestPaneHandler_Delete(t *testing.T) {
 	paneHandler, paneRepo, _, _ := setupPaneHandler()
 	account := factory.ValidAccount()
-	pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig(), false)
+	pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig())
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 	testApp := testutil.NewTestApp()
@@ -429,54 +429,6 @@ func TestPaneHandler_Delete(t *testing.T) {
 	stored, err := paneRepo.Get(context.Background(), pane.ID)
 	require.NoError(t, err)
 	assert.Nil(t, stored)
-}
-
-func TestPaneHandler_Pin(t *testing.T) {
-	t.Run("toggles when no body is provided", func(t *testing.T) {
-		paneHandler, paneRepo, _, _ := setupPaneHandler()
-		account := factory.ValidAccount()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig(), false)
-		require.NoError(t, paneRepo.Create(context.Background(), pane))
-
-		testApp := testutil.NewTestApp()
-		testApp.SetJWTAuth(account.ID)
-		testApp.RegisterProtectedRoute(http.MethodPost, "/panes/:id/pin", paneHandler.Pin)
-
-		req := testutil.NewRequest(http.MethodPost, "/panes/"+pane.ID.String()+"/pin", nil)
-		resp := testApp.PerformRequestNoError(req)
-		defer resp.Body.Close()
-
-		testutil.AssertStatus(t, http.StatusOK, resp)
-
-		var result dto.PaneResponse
-		testutil.ParseJSONResponse(t, resp, &result)
-		assert.True(t, result.Pinned)
-	})
-
-	t.Run("sets an explicit false state", func(t *testing.T) {
-		paneHandler, paneRepo, _, _ := setupPaneHandler()
-		account := factory.ValidAccount()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig(), true)
-		require.NoError(t, paneRepo.Create(context.Background(), pane))
-
-		testApp := testutil.NewTestApp()
-		testApp.SetJWTAuth(account.ID)
-		testApp.RegisterProtectedRoute(http.MethodPost, "/panes/:id/pin", paneHandler.Pin)
-
-		req := testutil.NewPostRequest(t, "/panes/"+pane.ID.String()+"/pin", dto.PinPaneRequest{Pinned: boolPtr(false)})
-		resp := testApp.PerformRequestNoError(req)
-		defer resp.Body.Close()
-
-		testutil.AssertStatus(t, http.StatusOK, resp)
-
-		var result dto.PaneResponse
-		testutil.ParseJSONResponse(t, resp, &result)
-		assert.False(t, result.Pinned)
-	})
-}
-
-func boolPtr(v bool) *bool {
-	return &v
 }
 
 // paneRouterFixture wires the real router (auth middleware + rate limiter +
@@ -504,7 +456,7 @@ func newPaneRouterFixture(t *testing.T) *paneRouterFixture {
 	require.NoError(t, accountRepo.Create(context.Background(), account))
 	trigger := factory.ValidTrigger(account.ID)
 	require.NoError(t, triggerRepo.Create(context.Background(), trigger))
-	pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, trigger.ID, "Existing", testPaneConfig(), false)
+	pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, trigger.ID, "Existing", testPaneConfig())
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 	rawKey := "sk_test_pane_jwt_only"
@@ -646,11 +598,11 @@ func TestPaneRoute_Mutations(t *testing.T) {
 		assert.Equal(t, "Renamed", result.Name)
 	})
 
-	t.Run("lists pinned panes with JWT", func(t *testing.T) {
+	t.Run("lists the account panes with JWT", func(t *testing.T) {
 		f := newPaneRouterFixture(t)
 		defer f.router.Stop()
 
-		req := testutil.NewGetRequest("/api/v1/panes/pinned")
+		req := testutil.NewGetRequest("/api/v1/panes")
 		req.Header.Set("Authorization", "Bearer "+f.jwtToken)
 
 		resp, err := f.router.App().Test(req, -1)
@@ -673,7 +625,7 @@ func TestPaneHandler_Reorder(t *testing.T) {
 		t.Helper()
 		ids := make([]uuid.UUID, n)
 		for i := range ids {
-			pane := domain.NewPane(accountID, scopeType, scopeID, "pane", testPaneConfig(), true)
+			pane := domain.NewPane(accountID, scopeType, scopeID, "pane", testPaneConfig())
 			require.NoError(t, repo.Create(context.Background(), pane))
 			ids[i] = pane.ID
 		}
@@ -776,7 +728,7 @@ func TestPaneHandler_UpdateWidth(t *testing.T) {
 	setup := func() (*handler.PaneHandler, *domain.Pane, *domain.Account, *testutil.TestApp) {
 		paneHandler, paneRepo, _, _ := setupPaneHandler()
 		account := factory.ValidAccount()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig(), true)
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)

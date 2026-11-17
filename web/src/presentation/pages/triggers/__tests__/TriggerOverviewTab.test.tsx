@@ -26,7 +26,7 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
-  usePinnedPanes: () => ({ data: undefined, isLoading: false, isError: false }),
+  useAccountPanes: () => ({ data: undefined, isLoading: false, isError: false }),
   useDeletePane: () => ({ mutate: vi.fn() }),
   useReorderPanes: () => ({ mutate: vi.fn() }),
   useSetPaneWidth: () => ({ mutate: vi.fn() }),
@@ -118,7 +118,6 @@ const triggerPane: Pane = {
   scopeId: 'trigger-1',
   name: 'Trigger pane',
   config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
-  pinned: true,
   position: 0,
   width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
@@ -258,7 +257,7 @@ describe('TriggerOverviewTab', () => {
     expect(screen.queryByText('geo.title')).not.toBeInTheDocument();
   });
 
-  it('renders only the pinned panes of this trigger', () => {
+  it('renders only the panes of this trigger', () => {
     mocks.usePanes.mockReturnValue({
       data: [triggerPane, otherPane],
       isLoading: false,

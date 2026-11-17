@@ -489,7 +489,6 @@ type GroupRepository interface {
 type PaneUpdate struct {
 	Name   *string
 	Config *domain.PaneConfig
-	Pinned *bool
 	Width  *domain.PaneWidth
 }
 
@@ -503,9 +502,8 @@ type PaneRepository interface {
 	Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update PaneUpdate) (*domain.Pane, error)
 	// Delete removes a pane owned by accountID.
 	Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error
-	// SetPinned sets the pinned state, or toggles it atomically when pinned is nil.
-	SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error)
-	ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error)
+	// ListByAccount returns every pane of the account, most recently updated first.
+	ListByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error)
 	// Reorder gives the panes of a scope the positions 0..n-1 in the order of ids,
 	// in one transaction. It returns false and changes nothing when an id is not a
 	// pane of accountID in that scope.

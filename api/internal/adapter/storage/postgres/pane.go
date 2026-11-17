@@ -14,7 +14,7 @@ import (
 	"github.com/hoka/becounted/internal/core/port"
 )
 
-const paneColumns = `id, account_id, scope_type, scope_id, name, config, pinned, position, width, created_at, updated_at`
+const paneColumns = `id, account_id, scope_type, scope_id, name, config, position, width, created_at, updated_at`
 
 // PaneRepository implements port.PaneRepository.
 type PaneRepository struct {
@@ -33,7 +33,7 @@ func scanPane(row interface{ Scan(...any) error }) (*domain.Pane, error) {
 	)
 	err := row.Scan(
 		&pane.ID, &pane.AccountID, &pane.ScopeType, &pane.ScopeID,
-		&pane.Name, &raw, &pane.Pinned, &pane.Position, &pane.Width, &pane.CreatedAt, &pane.UpdatedAt,
+		&pane.Name, &raw, &pane.Position, &pane.Width, &pane.CreatedAt, &pane.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -53,10 +53,10 @@ func (r *PaneRepository) Create(ctx context.Context, pane *domain.Pane) error {
 	}
 
 	query := `
-		INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, width, position, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+		INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, width, position, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7,
 			(SELECT COALESCE(MAX(position) + 1, 0) FROM panes WHERE account_id = $2 AND scope_type = $3 AND scope_id = $4),
-			$9, $10)
+			$8, $9)
 	`
 	_, err = r.db.Pool.Exec(ctx, query,
 		pane.ID,
@@ -65,7 +65,6 @@ func (r *PaneRepository) Create(ctx context.Context, pane *domain.Pane) error {
 		pane.ScopeID,
 		pane.Name,
 		config,
-		pane.Pinned,
 		pane.Width,
 		pane.CreatedAt,
 		pane.UpdatedAt,
@@ -77,7 +76,7 @@ func (r *PaneRepository) Create(ctx context.Context, pane *domain.Pane) error {
 }
 
 func (r *PaneRepository) ListByScope(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) ([]*domain.Pane, error) {
-	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 AND scope_type = $2 AND scope_id = $3 ORDER BY pinned DESC, position ASC, created_at ASC`
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 AND scope_type = $2 AND scope_id = $3 ORDER BY position ASC, created_at ASC`
 
 	rows, err := r.db.Pool.Query(ctx, query, accountID, scopeType, scopeID)
 	if err != nil {
@@ -131,12 +130,6 @@ func (r *PaneRepository) Update(ctx context.Context, id uuid.UUID, accountID uui
 		args = append(args, config)
 		placeholder++
 	}
-	if update.Pinned != nil {
-		set = append(set, fmt.Sprintf("pinned = $%d", placeholder))
-		args = append(args, *update.Pinned)
-		placeholder++
-	}
-
 	if update.Width != nil {
 		set = append(set, fmt.Sprintf("width = $%d", placeholder))
 		args = append(args, *update.Width)
@@ -171,34 +164,12 @@ func (r *PaneRepository) Delete(ctx context.Context, id uuid.UUID, accountID uui
 	return nil
 }
 
-func (r *PaneRepository) SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error) {
-	var query string
-	var args []any
-	if pinned != nil {
-		query = `UPDATE panes SET pinned = $1 WHERE id = $2 AND account_id = $3 RETURNING ` + paneColumns
-		args = []any{*pinned, id, accountID}
-	} else {
-		// Atomic toggle: no read-modify-write, concurrent pins cannot clobber.
-		query = `UPDATE panes SET pinned = NOT pinned WHERE id = $1 AND account_id = $2 RETURNING ` + paneColumns
-		args = []any{id, accountID}
-	}
-
-	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, args...))
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("failed to set pane pinned state: %w", err)
-	}
-	return pane, nil
-}
-
-func (r *PaneRepository) ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
-	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 AND pinned = TRUE ORDER BY updated_at DESC`
+func (r *PaneRepository) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE account_id = $1 ORDER BY updated_at DESC`
 
 	rows, err := r.db.Pool.Query(ctx, query, accountID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query pinned panes: %w", err)
+		return nil, fmt.Errorf("failed to query account panes: %w", err)
 	}
 	defer rows.Close()
 
@@ -211,7 +182,7 @@ func (r *PaneRepository) ListPinnedByAccount(ctx context.Context, accountID uuid
 		panes = append(panes, pane)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("error iterating pinned panes: %w", err)
+		return nil, fmt.Errorf("error iterating account panes: %w", err)
 	}
 	return panes, nil
 }
@@ -283,10 +254,10 @@ func (r *PaneRepository) ApplyDefaults(ctx context.Context, accountID uuid.UUID,
 			return false, fmt.Errorf("failed to marshal pane config: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, width, position, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, width, position, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 			pane.ID, pane.AccountID, pane.ScopeType, pane.ScopeID, pane.Name, config,
-			pane.Pinned, pane.Width, pane.Position, pane.CreatedAt, pane.UpdatedAt,
+			pane.Width, pane.Position, pane.CreatedAt, pane.UpdatedAt,
 		); err != nil {
 			return false, fmt.Errorf("failed to create default pane: %w", err)
 		}

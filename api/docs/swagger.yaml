@@ -262,9 +262,6 @@ definitions:
       name:
         example: Hourly activity
         type: string
-      pinned:
-        example: false
-        type: boolean
       scope_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
         type: string
@@ -709,9 +706,6 @@ definitions:
       name:
         example: Hourly activity
         type: string
-      pinned:
-        example: false
-        type: boolean
       position:
         example: 0
         type: integer
@@ -729,12 +723,6 @@ definitions:
         - full
         example: half
         type: string
-    type: object
-  dto.PinPaneRequest:
-    properties:
-      pinned:
-        example: true
-        type: boolean
     type: object
   dto.PublicQuotaRequest:
     properties:
@@ -1355,9 +1343,6 @@ definitions:
       name:
         example: Hourly activity
         type: string
-      pinned:
-        example: true
-        type: boolean
       width:
         enum:
         - half
@@ -2608,8 +2593,8 @@ paths:
       - application/json
       description: 'Returns the authenticated account''s Explore panes attached to
         a group. The first call of an account on a group it can read also creates
-        its default pinned panes (country map, punch card, plus bars and heatmap when
-        the group has metadata fields), once: panes deleted later are not recreated.'
+        its default panes (country map, punch card, plus bars and heatmap when the
+        group has metadata fields), once: panes deleted later are not recreated.'
       parameters:
       - description: Group ID (UUID)
         in: path
@@ -2953,6 +2938,33 @@ paths:
       tags:
       - API Keys
   /panes:
+    get:
+      consumes:
+      - application/json
+      description: Returns all Explore panes of the authenticated account, most recently
+        updated first
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of panes
+          schema:
+            items:
+              $ref: '#/definitions/dto.PaneResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List panes
+      tags:
+      - Panes
     post:
       consumes:
       - application/json
@@ -3030,8 +3042,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates a pane's name, config, pinned state, or width (half or
-        full)
+      description: Updates a pane's name, config, or width (half or full)
       parameters:
       - description: Pane ID (UUID)
         in: path
@@ -3070,78 +3081,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Update a pane
-      tags:
-      - Panes
-  /panes/{id}/pin:
-    post:
-      consumes:
-      - application/json
-      description: Sets the pinned state of a pane. When pinned is omitted, the current
-        state is toggled.
-      parameters:
-      - description: Pane ID (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Pinned state (omit to toggle)
-        in: body
-        name: request
-        schema:
-          $ref: '#/definitions/dto.PinPaneRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Pane updated
-          schema:
-            $ref: '#/definitions/dto.PaneResponse'
-        "400":
-          description: Invalid request
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "404":
-          description: Pane not found
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Pin or unpin a pane
-      tags:
-      - Panes
-  /panes/pinned:
-    get:
-      consumes:
-      - application/json
-      description: Returns all pinned Explore panes for the authenticated account
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: List of pinned panes
-          schema:
-            items:
-              $ref: '#/definitions/dto.PaneResponse'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-        "500":
-          description: Internal error
-          schema:
-            $ref: '#/definitions/dto.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List pinned panes
       tags:
       - Panes
   /public/events/stream/{id}:
@@ -5362,8 +5301,8 @@ paths:
       - application/json
       description: 'Returns the authenticated account''s Explore panes attached to
         a trigger. The first call of an account on a trigger it can read also creates
-        its default pinned panes (country map, punch card, plus bars and heatmap when
-        the trigger has metadata fields), once: panes deleted later are not recreated.'
+        its default panes (country map, punch card, plus bars and heatmap when the
+        trigger has metadata fields), once: panes deleted later are not recreated.'
       parameters:
       - description: Trigger ID (UUID)
         in: path

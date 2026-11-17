@@ -99,7 +99,6 @@ const pane: Pane = {
     range: '7d',
     interval: '1d',
   },
-  pinned: true,
   position: 0,
   width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
@@ -239,7 +238,6 @@ describe('TriggerExploreTab map visualization', () => {
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
-        pinned: true,
         config: expect.objectContaining({ viz: 'map', dimension: '@country' }),
       }),
       expect.anything(),
@@ -312,7 +310,6 @@ describe('TriggerExploreTab panes', () => {
         scopeType: 'trigger',
         scopeId: 'trigger-1',
         name: 'New pane',
-        pinned: true,
         config: { viz: 'bars', dimension: 'hour', interval: '1d' },
       }),
       expect.anything(),
@@ -396,9 +393,10 @@ describe('TriggerExploreTab panes', () => {
     fireEvent.click(screen.getByText('explore.panes.pin'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'explore.autoTitle.by', pinned: true }),
+      expect.objectContaining({ name: 'explore.autoTitle.by' }),
       expect.anything(),
     );
+    expect(mocks.createMutate.mock.calls[0][0]).not.toHaveProperty('pinned');
   });
 
   it('offers a single Pin button in a free exploration, never a Save or a Delete', () => {

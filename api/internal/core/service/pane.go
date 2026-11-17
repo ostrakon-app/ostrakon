@@ -68,7 +68,6 @@ func (s *PaneService) Create(
 	scopeID uuid.UUID,
 	name string,
 	config domain.PaneConfig,
-	pinned bool,
 ) (*domain.Pane, error) {
 	if err := s.authorizeScope(ctx, accountID, scopeType, scopeID); err != nil {
 		return nil, err
@@ -80,7 +79,7 @@ func (s *PaneService) Create(
 		return nil, err
 	}
 
-	pane := domain.NewPane(accountID, scopeType, scopeID, name, config, pinned)
+	pane := domain.NewPane(accountID, scopeType, scopeID, name, config)
 	if err := s.paneRepo.Create(ctx, pane); err != nil {
 		return nil, fmt.Errorf("pane.Create: %w", err)
 	}
@@ -124,7 +123,7 @@ func (s *PaneService) Get(ctx context.Context, accountID uuid.UUID, paneID uuid.
 	return pane, nil
 }
 
-// Update partially updates a pane's name, config, pinned state, or width. Only the
+// Update partially updates a pane's name, config, or width. Only the
 // provided fields are written, so concurrent PATCHes do not clobber each other.
 func (s *PaneService) Update(
 	ctx context.Context,
@@ -132,7 +131,6 @@ func (s *PaneService) Update(
 	paneID uuid.UUID,
 	name *string,
 	config *domain.PaneConfig,
-	pinned *bool,
 	width *domain.PaneWidth,
 ) (*domain.Pane, error) {
 	if width != nil && !domain.ValidatePaneWidth(string(*width)) {
@@ -149,14 +147,13 @@ func (s *PaneService) Update(
 		}
 	}
 
-	if name == nil && config == nil && pinned == nil && width == nil {
+	if name == nil && config == nil && width == nil {
 		return s.Get(ctx, accountID, paneID)
 	}
 
 	pane, err := s.paneRepo.Update(ctx, paneID, accountID, port.PaneUpdate{
 		Name:   name,
 		Config: config,
-		Pinned: pinned,
 		Width:  width,
 	})
 	if err != nil {
@@ -211,19 +208,6 @@ func (s *PaneService) Reorder(
 	return panes, nil
 }
 
-// SetPinned pins or unpins a pane. A nil value toggles the current state
-// atomically in the repository.
-func (s *PaneService) SetPinned(ctx context.Context, accountID uuid.UUID, paneID uuid.UUID, pinned *bool) (*domain.Pane, error) {
-	pane, err := s.paneRepo.SetPinned(ctx, paneID, accountID, pinned)
-	if err != nil {
-		return nil, fmt.Errorf("pane.SetPinned: %w", err)
-	}
-	if pane == nil {
-		return nil, ErrPaneNotFound
-	}
-	return pane, nil
-}
-
 // Delete removes a pane owned by the account.
 func (s *PaneService) Delete(ctx context.Context, accountID uuid.UUID, paneID uuid.UUID) error {
 	if _, err := s.Get(ctx, accountID, paneID); err != nil {
@@ -235,11 +219,11 @@ func (s *PaneService) Delete(ctx context.Context, accountID uuid.UUID, paneID uu
 	return nil
 }
 
-// ListPinned returns all pinned panes for an account.
-func (s *PaneService) ListPinned(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
-	panes, err := s.paneRepo.ListPinnedByAccount(ctx, accountID)
+// ListByAccount returns all panes of an account, most recently updated first.
+func (s *PaneService) ListByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error) {
+	panes, err := s.paneRepo.ListByAccount(ctx, accountID)
 	if err != nil {
-		return nil, fmt.Errorf("pane.ListPinned: %w", err)
+		return nil, fmt.Errorf("pane.ListByAccount: %w", err)
 	}
 	if panes == nil {
 		return []*domain.Pane{}, nil

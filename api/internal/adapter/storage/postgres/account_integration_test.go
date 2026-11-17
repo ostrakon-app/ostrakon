@@ -109,7 +109,7 @@ func TestAccountRepository_RequestDeletionAndPurge(t *testing.T) {
 			Dimension: "metadata.hour",
 			Range:     domain.PaneRange24h,
 			Interval:  domain.PaneInterval1h,
-		}, false)
+		})
 		require.NoError(t, paneRepo.Create(ctx, pane))
 
 		// API key, refresh token, session and login event.

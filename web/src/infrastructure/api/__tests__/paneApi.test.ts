@@ -30,7 +30,6 @@ const apiPane = {
     range: '24h' as const,
     interval: '1h' as const,
   },
-  pinned: true,
   position: 2,
   width: 'full' as const,
   created_at: '2026-01-01T00:00:00Z',
@@ -51,7 +50,6 @@ const domainPane = {
     range: '24h',
     interval: '1h',
   },
-  pinned: true,
   position: 2,
   width: 'full',
   createdAt: '2026-01-01T00:00:00Z',
@@ -82,13 +80,14 @@ describe('paneApi', () => {
     expect(result[0].scopeId).toBe('group-1');
   });
 
-  it('lists pinned panes', async () => {
+  it('lists the account panes', async () => {
     mockGet.mockResolvedValue([apiPane]);
 
-    const result = await paneApi.listPinned();
+    const result = await paneApi.listByAccount();
 
-    expect(mockGet).toHaveBeenCalledWith('/panes/pinned');
-    expect(result[0].pinned).toBe(true);
+    expect(mockGet).toHaveBeenCalledWith('/panes');
+    expect(result[0].id).toBe('pane-1');
+    expect(result[0]).not.toHaveProperty('pinned');
   });
 
   it('creates a pane with a snake_case body', async () => {
@@ -99,7 +98,6 @@ describe('paneApi', () => {
       scopeId: 'trig-1',
       name: 'Hourly activity',
       config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
-      pinned: true,
     });
 
     expect(mockPost).toHaveBeenCalledWith('/panes', {
@@ -107,7 +105,6 @@ describe('paneApi', () => {
       scope_id: 'trig-1',
       name: 'Hourly activity',
       config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
-      pinned: true,
     });
   });
 
@@ -173,9 +170,9 @@ describe('paneApi', () => {
   it('updates only the provided fields', async () => {
     mockPatch.mockResolvedValue(apiPane);
 
-    await paneApi.update('pane-1', { pinned: false });
+    await paneApi.update('pane-1', { width: 'full' });
 
-    expect(mockPatch).toHaveBeenCalledWith('/panes/pane-1', { pinned: false });
+    expect(mockPatch).toHaveBeenCalledWith('/panes/pane-1', { width: 'full' });
   });
 
   it('maps the update config to snake_case', async () => {
@@ -221,22 +218,5 @@ describe('paneApi', () => {
     await paneApi.delete('pane-1');
 
     expect(mockDelete).toHaveBeenCalledWith('/panes/pane-1');
-  });
-
-  it('pins a pane with an explicit state', async () => {
-    mockPost.mockResolvedValue({ ...apiPane, pinned: false });
-
-    const result = await paneApi.pin('pane-1', false);
-
-    expect(mockPost).toHaveBeenCalledWith('/panes/pane-1/pin', { pinned: false });
-    expect(result.pinned).toBe(false);
-  });
-
-  it('toggles a pane when no state is given', async () => {
-    mockPost.mockResolvedValue(apiPane);
-
-    await paneApi.pin('pane-1');
-
-    expect(mockPost).toHaveBeenCalledWith('/panes/pane-1/pin', {});
   });
 });

@@ -7,8 +7,7 @@ import {
   useCreatePane,
   useDeletePane,
   usePanes,
-  usePinPane,
-  usePinnedPanes,
+  useAccountPanes,
   useReorderPanes,
   useSetPaneWidth,
 } from '../usePanes';
@@ -17,12 +16,11 @@ vi.mock('@/infrastructure/repositories', () => ({
   paneRepository: {
     listByTrigger: vi.fn(),
     listByGroup: vi.fn(),
-    listPinned: vi.fn(),
+    listByAccount: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
-    pin: vi.fn(),
-    reorder: vi.fn(),
+      reorder: vi.fn(),
   },
   eventRepository: {
     getEvents: vi.fn(),
@@ -45,7 +43,6 @@ const mockPane: Pane = {
   scopeId: 'trig-1',
   name: 'Hourly activity',
   config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
-  pinned: false,
   position: 0,
   width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
@@ -92,14 +89,13 @@ describe('usePanes', () => {
     expect(paneRepository.listByTrigger).not.toHaveBeenCalled();
   });
 
-  it('lists pinned panes', async () => {
-    vi.mocked(paneRepository.listPinned).mockResolvedValue([{ ...mockPane, pinned: true }]);
+  it('lists the account panes', async () => {
+    vi.mocked(paneRepository.listByAccount).mockResolvedValue([mockPane]);
 
-    const { result } = renderHook(() => usePinnedPanes(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useAccountPanes(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(paneRepository.listPinned).toHaveBeenCalledTimes(1);
-    expect(result.current.data?.[0].pinned).toBe(true);
+    expect(paneRepository.listByAccount).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -128,16 +124,6 @@ describe('pane mutations', () => {
     });
   });
 
-  it('pins a pane', async () => {
-    vi.mocked(paneRepository.pin).mockResolvedValue({ ...mockPane, pinned: true });
-    const { result } = renderHook(() => usePinPane(), { wrapper: createWrapper() });
-
-    result.current.mutate({ id: 'pane-1', pinned: true });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(paneRepository.pin).toHaveBeenCalledWith('pane-1', true);
-  });
-
   it('deletes a pane', async () => {
     vi.mocked(paneRepository.delete).mockResolvedValue(undefined);
     const { result } = renderHook(() => useDeletePane(), { wrapper: createWrapper() });
@@ -154,7 +140,6 @@ describe('pane layout mutations', () => {
     ...mockPane,
     id,
     position,
-    pinned: true,
   }));
 
   const setup = () => {

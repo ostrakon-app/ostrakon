@@ -63,7 +63,7 @@ func (s *PaneService) ensureDefaultPanes(ctx context.Context, accountID uuid.UUI
 
 // buildDefaultPanes returns the default panes in display order: the country
 // map, the punch card, then a bars pane on the first field and a heatmap on
-// the first two. All are pinned. created_at is spaced so the order is stable.
+// the first two. created_at is spaced so the order is stable.
 func buildDefaultPanes(accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID, fields []string) []*domain.Pane {
 	type spec struct {
 		name   string
@@ -84,7 +84,7 @@ func buildDefaultPanes(accountID uuid.UUID, scopeType domain.PaneScopeType, scop
 	panes := make([]*domain.Pane, 0, len(specs))
 	for i, sp := range specs {
 		sp.config.Interval = defaultPaneInterval
-		pane := domain.NewPane(accountID, scopeType, scopeID, truncatePaneName(sp.name), sp.config, true)
+		pane := domain.NewPane(accountID, scopeType, scopeID, truncatePaneName(sp.name), sp.config)
 		pane.Position = i
 		pane.CreatedAt = base.Add(time.Duration(i) * time.Millisecond)
 		pane.UpdatedAt = pane.CreatedAt

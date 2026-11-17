@@ -1655,7 +1655,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.",
+                "description": "Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2189,6 +2189,47 @@ const docTemplate = `{
             }
         },
         "/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns all Explore panes of the authenticated account, most recently updated first",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List panes",
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -2238,49 +2279,6 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "No access to this scope",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/panes/pinned": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Returns all pinned Explore panes for the authenticated account",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Panes"
-                ],
-                "summary": "List pinned panes",
-                "responses": {
-                    "200": {
-                        "description": "List of pinned panes",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.PaneResponse"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2354,7 +2352,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates a pane's name, config, pinned state, or width (half or full)",
+                "description": "Updates a pane's name, config, or width (half or full)",
                 "consumes": [
                     "application/json"
                 ],
@@ -2392,75 +2390,6 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Invalid request or config",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Pane not found",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/panes/{id}/pin": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Sets the pinned state of a pane. When pinned is omitted, the current state is toggled.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Panes"
-                ],
-                "summary": "Pin or unpin a pane",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Pane ID (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Pinned state (omit to toggle)",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/dto.PinPaneRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Pane updated",
-                        "schema": {
-                            "$ref": "#/definitions/dto.PaneResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5813,7 +5742,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.",
+                "description": "Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6485,10 +6414,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Hourly activity"
                 },
-                "pinned": {
-                    "type": "boolean",
-                    "example": false
-                },
                 "scope_id": {
                     "type": "string",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
@@ -7115,10 +7040,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Hourly activity"
                 },
-                "pinned": {
-                    "type": "boolean",
-                    "example": false
-                },
                 "position": {
                     "type": "integer",
                     "example": 0
@@ -7141,15 +7062,6 @@ const docTemplate = `{
                         "full"
                     ],
                     "example": "half"
-                }
-            }
-        },
-        "dto.PinPaneRequest": {
-            "type": "object",
-            "properties": {
-                "pinned": {
-                    "type": "boolean",
-                    "example": true
                 }
             }
         },
@@ -7969,10 +7881,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Hourly activity"
-                },
-                "pinned": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "width": {
                     "type": "string",

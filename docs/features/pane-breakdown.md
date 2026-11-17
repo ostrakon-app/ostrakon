@@ -1,6 +1,6 @@
 # Pane breakdown (BEC-229)
 
-Explore and pinned panes draw exact figures over the whole selected period. The
+Explore and Overview panes draw exact figures over the whole selected period. The
 API counts them; the web no longer aggregates a page of raw events (the old group
 pane read 200 events and flagged itself "Sampled").
 

@@ -11,8 +11,8 @@ export class PaneRepositoryImpl implements PaneRepository {
     return paneApi.listByGroup(groupId);
   }
 
-  async listPinned(): Promise<Pane[]> {
-    return paneApi.listPinned();
+  async listByAccount(): Promise<Pane[]> {
+    return paneApi.listByAccount();
   }
 
   async create(data: CreatePaneRequest): Promise<Pane> {
@@ -29,10 +29,6 @@ export class PaneRepositoryImpl implements PaneRepository {
 
   async reorder(scopeType: PaneScopeType, scopeId: string, paneIds: string[]): Promise<Pane[]> {
     return paneApi.reorder(scopeType, scopeId, paneIds);
-  }
-
-  async pin(id: string, pinned?: boolean): Promise<Pane> {
-    return paneApi.pin(id, pinned);
   }
 }
 

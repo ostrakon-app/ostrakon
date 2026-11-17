@@ -55,7 +55,7 @@ func TestMigration043_RepinUnpinnedPanes(t *testing.T) {
 	uEarly := insert(scope, "u-early", false, 0, 50)
 	alone := insert(otherScope, "alone", false, 0, 10)
 
-	require.NoError(t, db.DB.MigrateUp())
+	require.NoError(t, db.DB.MigrateTo(43))
 
 	type row struct {
 		pinned   bool

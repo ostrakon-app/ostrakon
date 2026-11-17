@@ -28,7 +28,6 @@ interface APIPaneResponse {
   scope_id: string;
   name: string;
   config: APIPaneConfig;
-  pinned: boolean;
   position: number;
   width: PaneWidth;
   created_at: string;
@@ -40,13 +39,11 @@ interface APICreatePaneRequest {
   scope_id: string;
   name: string;
   config: APIPaneConfig;
-  pinned?: boolean;
 }
 
 interface APIUpdatePaneRequest {
   name?: string;
   config?: APIPaneConfig;
-  pinned?: boolean;
   width?: PaneWidth;
 }
 
@@ -80,7 +77,6 @@ export const mapApiPaneToDomain = (api: APIPaneResponse): Pane => ({
   scopeId: api.scope_id,
   name: api.name,
   config: mapApiPaneConfigToDomain(api.config),
-  pinned: api.pinned,
   position: api.position,
   width: api.width,
   createdAt: api.created_at,
@@ -98,8 +94,8 @@ export const paneApi = {
     return response.map(mapApiPaneToDomain);
   },
 
-  listPinned: async (): Promise<Pane[]> => {
-    const response = await httpClient.get<APIPaneResponse[]>('/panes/pinned');
+  listByAccount: async (): Promise<Pane[]> => {
+    const response = await httpClient.get<APIPaneResponse[]>('/panes');
     return response.map(mapApiPaneToDomain);
   },
 
@@ -110,7 +106,6 @@ export const paneApi = {
       name: data.name,
       config: mapPaneConfigToApi(data.config),
     };
-    if (data.pinned !== undefined) body.pinned = data.pinned;
     const response = await httpClient.post<APIPaneResponse>('/panes', body);
     return mapApiPaneToDomain(response);
   },
@@ -119,7 +114,6 @@ export const paneApi = {
     const body: APIUpdatePaneRequest = {};
     if (data.name !== undefined) body.name = data.name;
     if (data.config !== undefined) body.config = mapPaneConfigToApi(data.config);
-    if (data.pinned !== undefined) body.pinned = data.pinned;
     if (data.width !== undefined) body.width = data.width;
     const response = await httpClient.patch<APIPaneResponse>(`/panes/${id}`, body);
     return mapApiPaneToDomain(response);
@@ -142,11 +136,5 @@ export const paneApi = {
       },
     );
     return response.map(mapApiPaneToDomain);
-  },
-
-  pin: async (id: string, pinned?: boolean): Promise<Pane> => {
-    const body = pinned === undefined ? {} : { pinned };
-    const response = await httpClient.post<APIPaneResponse>(`/panes/${id}/pin`, body);
-    return mapApiPaneToDomain(response);
   },
 };

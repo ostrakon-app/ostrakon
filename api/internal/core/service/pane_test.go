@@ -45,7 +45,7 @@ func TestPaneService_Create(t *testing.T) {
 		account := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
 
-		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", validPaneConfig(), false)
+		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", validPaneConfig())
 
 		require.NoError(t, err)
 		require.NotNil(t, pane)
@@ -60,7 +60,7 @@ func TestPaneService_Create(t *testing.T) {
 		group := domain.NewGroup(account.ID, "Group", "#a855f7", "bot")
 		require.NoError(t, groupRepo.Create(context.Background(), group))
 
-		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig())
 
 		require.NoError(t, err)
 		assert.Equal(t, group.ID, pane.ScopeID)
@@ -72,7 +72,7 @@ func TestPaneService_Create(t *testing.T) {
 		intruder := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 
-		_, err := svc.Create(context.Background(), intruder.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), intruder.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneForbidden)
@@ -82,7 +82,7 @@ func TestPaneService_Create(t *testing.T) {
 		svc, _, _, _ := setupPaneService()
 		account := factory.ValidAccount()
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, uuid.New(), "Hourly", validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, uuid.New(), "Hourly", validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneForbidden)
@@ -95,7 +95,7 @@ func TestPaneService_Create(t *testing.T) {
 		group := domain.NewGroup(owner.ID, "Group", "#a855f7", "bot")
 		require.NoError(t, groupRepo.Create(context.Background(), group))
 
-		_, err := svc.Create(context.Background(), intruder.ID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), intruder.ID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneForbidden)
@@ -105,7 +105,7 @@ func TestPaneService_Create(t *testing.T) {
 		svc, _, _, _ := setupPaneService()
 		account := factory.ValidAccount()
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeType("dashboard"), uuid.New(), "Hourly", validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeType("dashboard"), uuid.New(), "Hourly", validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidScopeType)
@@ -116,7 +116,7 @@ func TestPaneService_Create(t *testing.T) {
 		account := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "", validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "", validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidName)
@@ -129,7 +129,7 @@ func TestPaneService_Create(t *testing.T) {
 		config := validPaneConfig()
 		config.Viz = domain.PaneViz("scatter")
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -142,7 +142,7 @@ func TestPaneService_Create(t *testing.T) {
 		config := validPaneConfig()
 		config.Range = domain.PaneRangeFollowPage
 
-		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.NoError(t, err)
 		assert.Equal(t, domain.PaneRangeFollowPage, pane.Config.Range)
@@ -155,7 +155,7 @@ func TestPaneService_Create(t *testing.T) {
 		config := validPaneConfig()
 		config.Range = domain.PaneRange("2h")
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -168,7 +168,7 @@ func TestPaneService_Create(t *testing.T) {
 		config := validPaneConfig()
 		config.Interval = domain.PaneInterval("2m")
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -181,7 +181,7 @@ func TestPaneService_Create(t *testing.T) {
 		config := validPaneConfig()
 		config.Filters = map[string]any{"big": strings.Repeat("x", domain.PaneMaxConfigBytes)}
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -200,7 +200,7 @@ func TestPaneService_Create(t *testing.T) {
 			},
 		}
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -215,7 +215,7 @@ func TestPaneService_Create(t *testing.T) {
 			"a": []any{[]any{[]any{1}}},
 		}
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -226,7 +226,7 @@ func TestPaneService_Create(t *testing.T) {
 		account := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, strings.Repeat("a", domain.PaneMaxNameLen+1), validPaneConfig(), false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, strings.Repeat("a", domain.PaneMaxNameLen+1), validPaneConfig())
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidName)
@@ -243,7 +243,7 @@ func TestPaneService_Create(t *testing.T) {
 			},
 		}
 
-		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config)
 
 		require.NoError(t, err)
 	})
@@ -256,8 +256,8 @@ func TestPaneService_ListByScope(t *testing.T) {
 		other := factory.ValidAccount()
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 
-		ownPane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, trigger.ID, "Mine", validPaneConfig(), false)
-		otherPane := domain.NewPane(other.ID, domain.PaneScopeTrigger, trigger.ID, "Theirs", validPaneConfig(), false)
+		ownPane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, trigger.ID, "Mine", validPaneConfig())
+		otherPane := domain.NewPane(other.ID, domain.PaneScopeTrigger, trigger.ID, "Theirs", validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), ownPane))
 		require.NoError(t, paneRepo.Create(context.Background(), otherPane))
 
@@ -286,7 +286,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		svc, paneRepo, _, _ := setupPaneService()
 		owner := factory.ValidAccount()
 		intruder := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), false)
+		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 		_, err := svc.Get(context.Background(), intruder.ID, pane.ID)
@@ -299,11 +299,11 @@ func TestPaneService_Ownership(t *testing.T) {
 		svc, paneRepo, _, _ := setupPaneService()
 		owner := factory.ValidAccount()
 		intruder := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), false)
+		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		name := "Hijacked"
 
-		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil, nil)
+		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneNotFound)
@@ -313,7 +313,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		svc, paneRepo, _, _ := setupPaneService()
 		owner := factory.ValidAccount()
 		intruder := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), false)
+		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 		err := svc.Delete(context.Background(), intruder.ID, pane.ID)
@@ -325,61 +325,26 @@ func TestPaneService_Ownership(t *testing.T) {
 	t.Run("update validates the new config", func(t *testing.T) {
 		svc, paneRepo, _, _ := setupPaneService()
 		owner := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), false)
+		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		bad := validPaneConfig()
 		bad.Viz = domain.PaneViz("scatter")
 
-		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil, nil)
+		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
 	})
 }
 
-func TestPaneService_SetPinned(t *testing.T) {
-	t.Run("toggles when pinned is nil", func(t *testing.T) {
-		svc, paneRepo, _, _ := setupPaneService()
-		owner := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), false)
-		require.NoError(t, paneRepo.Create(context.Background(), pane))
-
-		updated, err := svc.SetPinned(context.Background(), owner.ID, pane.ID, nil)
-
-		require.NoError(t, err)
-		assert.True(t, updated.Pinned)
-
-		stored, err := svc.Get(context.Background(), owner.ID, pane.ID)
-		require.NoError(t, err)
-		assert.True(t, stored.Pinned, "toggle must be persisted")
-	})
-
-	t.Run("sets an explicit pinned state", func(t *testing.T) {
-		svc, paneRepo, _, _ := setupPaneService()
-		owner := factory.ValidAccount()
-		pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig(), true)
-		require.NoError(t, paneRepo.Create(context.Background(), pane))
-		unpinned := false
-
-		updated, err := svc.SetPinned(context.Background(), owner.ID, pane.ID, &unpinned)
-
-		require.NoError(t, err)
-		assert.False(t, updated.Pinned)
-
-		stored, err := svc.Get(context.Background(), owner.ID, pane.ID)
-		require.NoError(t, err)
-		assert.False(t, stored.Pinned, "explicit state must be persisted")
-	})
-}
-
 func TestPaneService_UpdatePersists(t *testing.T) {
 	svc, paneRepo, _, _ := setupPaneService()
 	owner := factory.ValidAccount()
-	pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Old", validPaneConfig(), false)
+	pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Old", validPaneConfig())
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 	name := "New"
 
-	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil, nil)
+	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil)
 	require.NoError(t, err)
 
 	stored, err := svc.Get(context.Background(), owner.ID, pane.ID)
@@ -390,7 +355,7 @@ func TestPaneService_UpdatePersists(t *testing.T) {
 func TestPaneService_GetReturnsIsolatedCopy(t *testing.T) {
 	svc, paneRepo, _, _ := setupPaneService()
 	owner := factory.ValidAccount()
-	pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Original", validPaneConfig(), false)
+	pane := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Original", validPaneConfig())
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 
 	fetched, err := svc.Get(context.Background(), owner.ID, pane.ID)
@@ -402,19 +367,19 @@ func TestPaneService_GetReturnsIsolatedCopy(t *testing.T) {
 	assert.Equal(t, "Original", again.Name, "mutating a returned pane must not change storage")
 }
 
-func TestPaneService_ListPinned(t *testing.T) {
+func TestPaneService_ListByAccount(t *testing.T) {
 	svc, paneRepo, _, _ := setupPaneService()
 	owner := factory.ValidAccount()
-	pinned := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Pinned", validPaneConfig(), true)
-	unpinned := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Unpinned", validPaneConfig(), false)
-	require.NoError(t, paneRepo.Create(context.Background(), pinned))
-	require.NoError(t, paneRepo.Create(context.Background(), unpinned))
+	mine := domain.NewPane(owner.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", validPaneConfig())
+	theirs := domain.NewPane(factory.ValidAccount().ID, domain.PaneScopeTrigger, uuid.New(), "Theirs", validPaneConfig())
+	require.NoError(t, paneRepo.Create(context.Background(), mine))
+	require.NoError(t, paneRepo.Create(context.Background(), theirs))
 
-	panes, err := svc.ListPinned(context.Background(), owner.ID)
+	panes, err := svc.ListByAccount(context.Background(), owner.ID)
 
 	require.NoError(t, err)
 	require.Len(t, panes, 1)
-	assert.Equal(t, pinned.ID, panes[0].ID)
+	assert.Equal(t, mine.ID, panes[0].ID)
 }
 
 func TestPaneService_TenantGroupScope(t *testing.T) {
@@ -432,11 +397,11 @@ func TestPaneService_TenantGroupScope(t *testing.T) {
 		accountID := uuid.New()
 		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, accountID, role)))
 
-		_, err := svc.Create(ctx, accountID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+		_, err := svc.Create(ctx, accountID, domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig())
 		assert.NoError(t, err, "%s may attach a pane to a tenant group", role)
 	}
 
-	_, err := svc.Create(ctx, uuid.New(), domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
+	_, err := svc.Create(ctx, uuid.New(), domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig())
 	assert.ErrorIs(t, err, ErrPaneForbidden, "a non-member is refused")
 }
 
@@ -444,7 +409,7 @@ func seedOrderedPanes(t *testing.T, paneRepo *mock.MockPaneRepository, accountID
 	t.Helper()
 	panes := make([]*domain.Pane, 0, len(names))
 	for _, name := range names {
-		pane := domain.NewPane(accountID, domain.PaneScopeTrigger, scopeID, name, validPaneConfig(), true)
+		pane := domain.NewPane(accountID, domain.PaneScopeTrigger, scopeID, name, validPaneConfig())
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		panes = append(panes, pane)
 	}
@@ -559,7 +524,7 @@ func TestPaneService_Reorder(t *testing.T) {
 		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[1].ID, panes[0].ID})
 		require.NoError(t, err)
 
-		created, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "c", validPaneConfig(), true)
+		created, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "c", validPaneConfig())
 		require.NoError(t, err)
 
 		listed, _ := svc.ListByScope(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID)
@@ -578,9 +543,9 @@ func TestPaneService_Width(t *testing.T) {
 		mapConfig := validPaneConfig()
 		mapConfig.Viz = domain.PaneVizMap
 
-		bars, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "bars", validPaneConfig(), true)
+		bars, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "bars", validPaneConfig())
 		require.NoError(t, err)
-		world, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "map", mapConfig, true)
+		world, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "map", mapConfig)
 		require.NoError(t, err)
 
 		assert.Equal(t, half, bars.Width)
@@ -593,7 +558,7 @@ func TestPaneService_Width(t *testing.T) {
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
 
-		updated, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, nil, &full)
+		updated, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &full)
 
 		require.NoError(t, err)
 		assert.Equal(t, full, updated.Width)
@@ -607,7 +572,7 @@ func TestPaneService_Width(t *testing.T) {
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
 
-		_, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, nil, &bad)
+		_, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &bad)
 
 		assert.ErrorIs(t, err, ErrPaneInvalidWidth)
 	})
@@ -618,7 +583,7 @@ func TestPaneService_Width(t *testing.T) {
 		intruder := factory.ValidAccount()
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, uuid.New(), "a")
 
-		_, err := svc.Update(ctx, intruder.ID, panes[0].ID, nil, nil, nil, &full)
+		_, err := svc.Update(ctx, intruder.ID, panes[0].ID, nil, nil, &full)
 
 		assert.ErrorIs(t, err, ErrPaneNotFound)
 	})

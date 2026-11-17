@@ -28,7 +28,7 @@ func TestPaneLayout(t *testing.T) {
 	config := domain.PaneConfig{Viz: domain.PaneVizBars, Dimension: "plan", Interval: domain.PaneInterval1h}
 	create := func(scope uuid.UUID, name string) *domain.Pane {
 		t.Helper()
-		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, scope, name, config, true)
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, scope, name, config)
 		require.NoError(t, repo.Create(ctx, pane))
 		return pane
 	}
@@ -125,8 +125,8 @@ func TestMigration042_MapPanesFullWidth(t *testing.T) {
 	insert := func(viz string) uuid.UUID {
 		id := uuid.New()
 		_, err := db.Pool.Exec(ctx, `
-			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, created_at, updated_at)
-			VALUES ($1, $2, 'trigger', $3, $4, jsonb_build_object('viz', $4::text), true, $5, $5)`,
+			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, created_at, updated_at)
+			VALUES ($1, $2, 'trigger', $3, $4, jsonb_build_object('viz', $4::text), $5, $5)`,
 			id, account.ID, uuid.New(), viz, old)
 		require.NoError(t, err)
 		return id

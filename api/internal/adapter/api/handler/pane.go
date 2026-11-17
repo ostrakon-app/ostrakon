@@ -25,7 +25,7 @@ func NewPaneHandler(paneService *service.PaneService) *PaneHandler {
 
 // ListByTrigger handles GET /api/v1/triggers/:id/panes
 // @Summary      List trigger panes
-// @Description  Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.
+// @Description  Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -60,7 +60,7 @@ func (h *PaneHandler) ListByTrigger(c *fiber.Ctx) error {
 
 // ListByGroup handles GET /api/v1/groups/:id/panes
 // @Summary      List group panes
-// @Description  Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default pinned panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.
+// @Description  Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -162,24 +162,24 @@ func (h *PaneHandler) reorder(c *fiber.Ctx, scopeType domain.PaneScopeType, inva
 	return c.JSON(newPaneResponses(panes))
 }
 
-// ListPinned handles GET /api/v1/panes/pinned
-// @Summary      List pinned panes
-// @Description  Returns all pinned Explore panes for the authenticated account
+// ListByAccount handles GET /api/v1/panes
+// @Summary      List panes
+// @Description  Returns all Explore panes of the authenticated account, most recently updated first
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {array}   dto.PaneResponse    "List of pinned panes"
+// @Success      200  {array}   dto.PaneResponse    "List of panes"
 // @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
 // @Failure      500  {object}  dto.ErrorResponse   "Internal error"
-// @Router       /panes/pinned [get]
-func (h *PaneHandler) ListPinned(c *fiber.Ctx) error {
+// @Router       /panes [get]
+func (h *PaneHandler) ListByAccount(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
 	}
 
-	panes, err := h.paneService.ListPinned(c.Context(), auth.AccountID)
+	panes, err := h.paneService.ListByAccount(c.Context(), auth.AccountID)
 	if err != nil {
 		return paneErrorResponse(c, err)
 	}
@@ -233,7 +233,6 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 		req.ScopeID,
 		req.Name,
 		req.Config,
-		req.Pinned,
 	)
 	if err != nil {
 		return paneErrorResponse(c, err)
@@ -243,7 +242,7 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/panes/:id
 // @Summary      Update a pane
-// @Description  Updates a pane's name, config, pinned state, or width (half or full)
+// @Description  Updates a pane's name, config, or width (half or full)
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -277,10 +276,10 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 			Message: "invalid request body",
 		})
 	}
-	if req.Name == nil && req.Config == nil && req.Pinned == nil && req.Width == nil {
+	if req.Name == nil && req.Config == nil && req.Width == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "at least one field (name, config, pinned, width) is required",
+			Message: "at least one field (name, config, width) is required",
 		})
 	}
 	var width *domain.PaneWidth
@@ -289,7 +288,7 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 		width = &w
 	}
 
-	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, req.Pinned, width)
+	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, width)
 	if err != nil {
 		return paneErrorResponse(c, err)
 	}
@@ -327,52 +326,6 @@ func (h *PaneHandler) Delete(c *fiber.Ctx) error {
 		return paneErrorResponse(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
-}
-
-// Pin handles POST /api/v1/panes/:id/pin
-// @Summary      Pin or unpin a pane
-// @Description  Sets the pinned state of a pane. When pinned is omitted, the current state is toggled.
-// @Tags         Panes
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        id       path      string              true   "Pane ID (UUID)"
-// @Param        request  body      dto.PinPaneRequest  false  "Pinned state (omit to toggle)"
-// @Success      200      {object}  dto.PaneResponse    "Pane updated"
-// @Failure      400      {object}  dto.ErrorResponse   "Invalid request"
-// @Failure      401      {object}  dto.ErrorResponse   "Unauthorized"
-// @Failure      404      {object}  dto.ErrorResponse   "Pane not found"
-// @Failure      500      {object}  dto.ErrorResponse   "Internal error"
-// @Router       /panes/{id}/pin [post]
-func (h *PaneHandler) Pin(c *fiber.Ctx) error {
-	auth := middleware.GetAuthContext(c)
-	if auth == nil {
-		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
-	}
-
-	id, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid pane ID",
-		})
-	}
-
-	var req dto.PinPaneRequest
-	if len(c.Body()) > 0 {
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error:   "invalid_request",
-				Message: "invalid request body",
-			})
-		}
-	}
-
-	pane, err := h.paneService.SetPinned(c.Context(), auth.AccountID, id, req.Pinned)
-	if err != nil {
-		return paneErrorResponse(c, err)
-	}
-	return c.JSON(dto.NewPaneResponse(pane))
 }
 
 func newPaneResponses(panes []*domain.Pane) []*dto.PaneResponse {

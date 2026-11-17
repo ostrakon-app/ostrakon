@@ -58,7 +58,6 @@ export interface Pane {
   scopeId: string;
   name: string;
   config: PaneConfig;
-  pinned: boolean;
   /** Display order inside its scope, ascending. */
   position: number;
   width: PaneWidth;
@@ -71,12 +70,10 @@ export interface CreatePaneRequest {
   scopeId: string;
   name: string;
   config: PaneConfig;
-  pinned?: boolean;
 }
 
 export interface UpdatePaneRequest {
   name?: string;
   config?: PaneConfig;
-  pinned?: boolean;
   width?: PaneWidth;
 }

@@ -64,14 +64,13 @@ export {
   usePanes,
   useReorderPanes,
   useSetPaneWidth,
-  usePinnedPanes,
+  useAccountPanes,
   usePaneBreakdown,
   useCreatePane,
   useUpdatePane,
   useDeletePane,
-  usePinPane,
   PANES_QUERY_KEY,
-  PINNED_PANES_QUERY_KEY,
+  ACCOUNT_PANES_QUERY_KEY,
 } from './usePanes';
 export {
   useSessions,

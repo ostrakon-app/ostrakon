@@ -48,7 +48,7 @@ vi.mock('@/presentation/hooks/useTenants', () => ({
 
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: () => ({ data: [], isLoading: false }),
-  usePinnedPanes: () => ({ data: [], isLoading: false, isError: false }),
+  useAccountPanes: () => ({ data: [], isLoading: false, isError: false }),
   useReorderPanes: () => ({ mutate: vi.fn() }),
   useSetPaneWidth: () => ({ mutate: vi.fn() }),
 }));

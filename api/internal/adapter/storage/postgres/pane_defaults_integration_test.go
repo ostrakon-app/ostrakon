@@ -86,7 +86,7 @@ func TestPaneDefaults(t *testing.T) {
 				defer wg.Done()
 				panes := []*domain.Pane{domain.NewPane(account.ID, domain.PaneScopeTrigger, scopeID, "p", domain.PaneConfig{
 					Viz: domain.PaneVizMap, Dimension: "@country", Range: domain.PaneRange24h, Interval: domain.PaneInterval1h,
-				}, true)}
+				})}
 				<-start
 				won[i], errs[i] = paneRepo.ApplyDefaults(ctx, account.ID, "trigger", scopeID, panes)
 			}(i)

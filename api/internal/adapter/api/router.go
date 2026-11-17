@@ -341,11 +341,10 @@ func (r *Router) setupRoutes() {
 		v1.Put("/groups/:id/panes/order", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ReorderByGroup)
 
 		panes := v1.Group("/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware())
-		panes.Get("/pinned", r.paneHandler.ListPinned)
+		panes.Get("/", r.paneHandler.ListByAccount)
 		panes.Post("/", r.paneHandler.Create)
 		panes.Patch("/:id", r.paneHandler.Update)
 		panes.Delete("/:id", r.paneHandler.Delete)
-		panes.Post("/:id/pin", r.paneHandler.Pin)
 	}
 
 	// Tenant routes (JWT or API Key auth with scopes)
