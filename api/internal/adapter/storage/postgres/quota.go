@@ -176,96 +176,70 @@ func (r *PublicEventQuotaRepository) IncrementAndCheck(ctx context.Context, trig
 	return allowed, nil
 }
 
-// IncrementByNAndCheck atomically increments counters by n and returns how many were allowed.
-// It resets counters if the time window has passed.
-// Returns the number of events that fit within quota limits (0 to n).
+// IncrementByNAndCheck books up to n events on the quota and returns how many
+// fit (0 to n; 0 when saturated, never an error). Windows that have expired are
+// reset first, the same way IncrementAndCheck does. A limit of 0 means unlimited.
+//
+// It runs in one transaction: the row is created if missing, then locked with
+// FOR UPDATE, so concurrent batches and single-event increments (whose upsert
+// takes the same row lock) serialise on that one row and the granted total never
+// passes the limits. The lock is released at commit, so it is the only lock held.
 func (r *PublicEventQuotaRepository) IncrementByNAndCheck(ctx context.Context, triggerID uuid.UUID, n int) (int, error) {
 	if n <= 0 {
 		return 0, nil
 	}
 
-	// Use a single atomic query that:
-	// 1. Acquires advisory lock to serialize concurrent quota checks for same trigger
-	// 2. Ensures a quota row exists (INSERT ... ON CONFLICT DO NOTHING)
-	// 3. Reads current state with window reset logic
-	// 4. Calculates how many events can be accepted based on remaining quota
-	// 5. Increments counters by the allowed amount
-	// 6. Returns the number of events allowed
-	query := `
-		WITH advisory_lock AS (
-				SELECT pg_advisory_xact_lock(
-					('x' || substring($1::text, 1, 16))::bit(64)::bigint
-				)
-			),
-			ensure_row AS (
-				INSERT INTO public_event_quotas (trigger_id, hourly_limit, daily_limit, current_hourly, current_daily, last_hourly_reset, last_daily_reset)
-				VALUES ($1::uuid, 0, 0, 0, 0, NOW(), NOW())
-				ON CONFLICT (trigger_id) DO NOTHING
-			),
-			current_state AS (
-			SELECT
-				hourly_limit,
-				daily_limit,
-				CASE
-					WHEN NOW() - last_hourly_reset >= INTERVAL '1 hour' THEN 0
-					ELSE current_hourly
-				END AS current_hourly,
-				CASE
-					WHEN NOW() - last_daily_reset >= INTERVAL '1 day' THEN 0
-					ELSE current_daily
-				END AS current_daily,
-				CASE
-					WHEN NOW() - last_hourly_reset >= INTERVAL '1 hour' THEN NOW()
-					ELSE last_hourly_reset
-				END AS last_hourly_reset,
-				CASE
-					WHEN NOW() - last_daily_reset >= INTERVAL '1 day' THEN NOW()
-					ELSE last_daily_reset
-				END AS last_daily_reset
-			FROM public_event_quotas
-			WHERE trigger_id = $1
-		),
-		allowed_calc AS (
-			SELECT
-				hourly_limit,
-				daily_limit,
-				current_hourly,
-				current_daily,
-				last_hourly_reset,
-				last_daily_reset,
-				CASE WHEN hourly_limit = 0 THEN $2 ELSE GREATEST(0, hourly_limit - current_hourly) END AS hourly_remaining,
-				CASE WHEN daily_limit = 0 THEN $2 ELSE GREATEST(0, daily_limit - current_daily) END AS daily_remaining
-			FROM current_state
-		),
-		final_allowed AS (
-			SELECT
-				hourly_limit,
-				daily_limit,
-				current_hourly,
-				current_daily,
-				last_hourly_reset,
-				last_daily_reset,
-				LEAST($2, hourly_remaining, daily_remaining) AS allowed
-			FROM allowed_calc
-		),
-		updated AS (
-			UPDATE public_event_quotas p
-			SET
-				current_hourly = f.current_hourly + f.allowed,
-				current_daily = f.current_daily + f.allowed,
-				last_hourly_reset = f.last_hourly_reset,
-				last_daily_reset = f.last_daily_reset
-			FROM final_allowed f
-			WHERE p.trigger_id = $1
-			RETURNING f.allowed
-		)
-		SELECT COALESCE((SELECT allowed FROM updated), 0) AS allowed
-	`
-
-	var allowed int
-	err := r.db.Pool.QueryRow(ctx, query, triggerID, n).Scan(&allowed)
+	tx, err := r.db.Pool.Begin(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("failed to check quota: %w", err)
+		return 0, fmt.Errorf("failed to begin quota transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO public_event_quotas (trigger_id, hourly_limit, daily_limit, current_hourly, current_daily, last_hourly_reset, last_daily_reset)
+		VALUES ($1, 0, 0, 0, 0, NOW(), NOW())
+		ON CONFLICT (trigger_id) DO NOTHING`, triggerID); err != nil {
+		return 0, fmt.Errorf("failed to ensure quota row: %w", err)
+	}
+
+	// Lock the row, then read it with the expired windows already reset.
+	var (
+		hourlyLimit, dailyLimit     int
+		currentHourly, currentDaily int
+	)
+	err = tx.QueryRow(ctx, `
+		SELECT
+			hourly_limit,
+			daily_limit,
+			CASE WHEN NOW() - last_hourly_reset >= INTERVAL '1 hour' THEN 0 ELSE current_hourly END,
+			CASE WHEN NOW() - last_daily_reset >= INTERVAL '1 day' THEN 0 ELSE current_daily END
+		FROM public_event_quotas
+		WHERE trigger_id = $1
+		FOR UPDATE`, triggerID).Scan(&hourlyLimit, &dailyLimit, &currentHourly, &currentDaily)
+	if err != nil {
+		return 0, fmt.Errorf("failed to lock quota: %w", err)
+	}
+
+	allowed := n
+	if hourlyLimit > 0 {
+		allowed = min(allowed, max(0, hourlyLimit-currentHourly))
+	}
+	if dailyLimit > 0 {
+		allowed = min(allowed, max(0, dailyLimit-currentDaily))
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE public_event_quotas SET
+			current_hourly = $2,
+			current_daily = $3,
+			last_hourly_reset = CASE WHEN NOW() - last_hourly_reset >= INTERVAL '1 hour' THEN NOW() ELSE last_hourly_reset END,
+			last_daily_reset = CASE WHEN NOW() - last_daily_reset >= INTERVAL '1 day' THEN NOW() ELSE last_daily_reset END
+		WHERE trigger_id = $1`, triggerID, currentHourly+allowed, currentDaily+allowed); err != nil {
+		return 0, fmt.Errorf("failed to update quota: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("failed to commit quota: %w", err)
 	}
 
 	return allowed, nil
