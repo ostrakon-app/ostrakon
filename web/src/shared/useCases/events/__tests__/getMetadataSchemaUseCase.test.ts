@@ -1,5 +1,5 @@
-import { EventRepository } from '@/domain/repositories/EventRepository';
 import { MetadataSchemaResponse } from '@/domain/entities/Event';
+import { EventRepository } from '@/domain/repositories/EventRepository';
 import { getMetadataSchemaUseCase } from '../getMetadataSchemaUseCase';
 
 const makeEventRepo = (overrides: Partial<EventRepository> = {}): EventRepository => ({

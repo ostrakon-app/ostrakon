@@ -1,6 +1,6 @@
 import { Trigger } from '@/domain/entities/Trigger';
-import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 import { EventRepository } from '@/domain/repositories/EventRepository';
+import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 import { getTriggerDetailsUseCase } from '../getTriggerDetailsUseCase';
 
 // Mock enrichTriggerWithStats so we test the use case, not the model

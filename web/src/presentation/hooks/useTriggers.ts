@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
 import { Trigger, TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
 import type { StatsParams } from '../../domain/repositories/EventRepository';
+import type { HttpError } from '../../infrastructure/api/httpClient';
 import { triggerApi } from '../../infrastructure/api/triggerApi';
 import { triggerRepository, eventRepository } from '../../infrastructure/repositories';
 import { events, track } from '../../lib/umami';
@@ -21,7 +22,6 @@ import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
-import type { HttpError } from '../../infrastructure/api/httpClient';
 import { fallbackToDefaultWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];

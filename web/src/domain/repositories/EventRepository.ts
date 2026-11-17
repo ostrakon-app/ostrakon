@@ -1,4 +1,3 @@
-import { GeoParams, GeoStats } from '../entities/Geo';
 import {
   BreakdownParams,
   ScopedBreakdown,
@@ -11,6 +10,7 @@ import {
   ScopedMetadataFacets,
   ScopedMetadataSchema,
 } from '../entities/Event';
+import { GeoParams, GeoStats } from '../entities/Geo';
 import { ScopedStats, StatsResponse } from '../entities/Stats';
 
 export interface StatsParams {

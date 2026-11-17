@@ -25,16 +25,22 @@ export function GlobalClickerDemo() {
 
   const [feed, setFeed] = useState<{ key: string; time: Date }[]>([]);
 
-  useEffect(() => {
+  // Prepend each new event to the feed (adjusted during render, keyed on the
+  // event identity, so no extra render pass is needed)
+  const [seenEvent, setSeenEvent] = useState<typeof lastEvent>(null);
+  const [feedSeq, setFeedSeq] = useState(0);
+  if (lastEvent !== seenEvent) {
+    setSeenEvent(lastEvent);
     if (lastEvent) {
+      setFeedSeq(feedSeq + 1);
       setFeed(prev =>
         [
-          { key: `${lastEvent.eventTime}-${Math.random()}`, time: new Date(lastEvent.eventTime) },
+          { key: `${lastEvent.eventTime}-${feedSeq}`, time: new Date(lastEvent.eventTime) },
           ...prev,
         ].slice(0, 5),
       );
     }
-  }, [lastEvent]);
+  }
 
   // Force re-render for relative time updates
   const [, setTick] = useState(0);

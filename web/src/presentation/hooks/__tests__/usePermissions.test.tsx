@@ -1,12 +1,12 @@
-import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import { useHasManagePermission, useUserPermissions } from '../usePermissions';
-import { useAuthStore } from '../../stores/authStore';
-import { eventRepository, triggerRepository } from '@/infrastructure/repositories';
-import { triggerAccessApi } from '@/infrastructure/api/triggerAccessApi';
 import { Trigger } from '@/domain/entities/Trigger';
 import { TriggerAccess } from '@/domain/entities/TriggerAccess';
+import { triggerAccessApi } from '@/infrastructure/api/triggerAccessApi';
+import { eventRepository, triggerRepository } from '@/infrastructure/repositories';
+import { useAuthStore } from '../../stores/authStore';
+import { useHasManagePermission, useUserPermissions } from '../usePermissions';
 
 // Mock repositories
 vi.mock('@/infrastructure/repositories', () => ({

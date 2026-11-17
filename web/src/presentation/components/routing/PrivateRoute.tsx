@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { useAuthStore } from '../../stores/authStore';
@@ -13,18 +13,19 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   const isRefreshing = useAuthStore((state) => state.isRefreshing);
   const attemptRefresh = useAuthStore((state) => state.attemptRefresh);
   const isAuthenticated = useIsAuthenticated();
-  const [refreshStatus, setRefreshStatus] = useState<'idle' | 'refreshing' | 'done'>('idle');
+  const [refreshDone, setRefreshDone] = useState(false);
+  const refreshStarted = useRef(false);
 
   useEffect(() => {
     if (!hasHydrated) return;
     if (isAuthenticated) return;
     // No account means user was never logged in — redirect immediately
-    if (!account) { setRefreshStatus('done'); return; }
-    if (refreshStatus !== 'idle') return;
+    if (!account) return;
+    if (refreshStarted.current) return;
 
-    setRefreshStatus('refreshing');
-    attemptRefresh().then(() => setRefreshStatus('done'));
-  }, [hasHydrated, isAuthenticated, account, refreshStatus, attemptRefresh]);
+    refreshStarted.current = true;
+    attemptRefresh().then(() => setRefreshDone(true));
+  }, [hasHydrated, isAuthenticated, account, attemptRefresh]);
 
   if (!hasHydrated) return null;
 
@@ -32,7 +33,7 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   if (isAuthenticated) return <>{children}</>;
 
   // Still refreshing (hydration auto-refresh or PrivateRoute refresh)
-  if (isRefreshing || (account && refreshStatus !== 'done')) return null;
+  if (isRefreshing || (account && !refreshDone)) return null;
 
   // No account or refresh failed — redirect
   return <Navigate to="/auth/login" replace />;

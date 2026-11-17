@@ -13,5 +13,3 @@ export const QueryProvider: React.FC<QueryProviderProps> = ({ children }) => {
     </QueryClientProvider>
   );
 };
-
-export { queryClient };

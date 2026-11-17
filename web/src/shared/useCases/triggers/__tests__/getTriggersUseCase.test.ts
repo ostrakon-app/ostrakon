@@ -1,6 +1,6 @@
 import { Trigger } from '@/domain/entities/Trigger';
-import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 import { EventRepository } from '@/domain/repositories/EventRepository';
+import { TriggerRepository } from '@/domain/repositories/TriggerRepository';
 import { getTriggersUseCase } from '../getTriggersUseCase';
 
 // Mock enrichTriggerWithStats to isolate use case logic

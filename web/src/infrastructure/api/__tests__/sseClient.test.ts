@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mapBatchEventToDomain, mapEventToDomain } from '../sseClient';
 import type { SSEBatchEventData, SSEEventData } from '@/domain/entities/SSEEvent';
+import { mapBatchEventToDomain, mapEventToDomain } from '../sseClient';
 
 // Payloads copied from what the Go SSE handler writes on the wire (snake_case).
 // They are deliberately literals instead of objects built from the domain

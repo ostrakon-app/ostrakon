@@ -1,5 +1,5 @@
-import { EventRepository } from '@/domain/repositories/EventRepository';
 import { TriggerEventsResponse, TriggerEventsParams } from '@/domain/entities/Event';
+import { EventRepository } from '@/domain/repositories/EventRepository';
 import { getTriggerEventsUseCase } from '../getTriggerEventsUseCase';
 
 const makeEventRepo = (overrides: Partial<EventRepository> = {}): EventRepository => ({

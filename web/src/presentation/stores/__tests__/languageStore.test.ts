@@ -1,3 +1,4 @@
+import i18n from '@/shared/i18n';
 import { useLanguageStore } from '../languageStore';
 
 vi.mock('@/shared/i18n', () => ({
@@ -5,8 +6,6 @@ vi.mock('@/shared/i18n', () => ({
     changeLanguage: vi.fn(),
   },
 }));
-
-import i18n from '@/shared/i18n';
 
 beforeEach(() => {
   useLanguageStore.setState({ language: 'en' });

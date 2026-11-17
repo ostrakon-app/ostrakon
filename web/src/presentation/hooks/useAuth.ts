@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { events, track } from '../../lib/umami';
 import { authRepository } from '../../infrastructure/repositories';
+import { events, track } from '../../lib/umami';
 import {
   loginUseCase,
   registerUseCase,
@@ -116,5 +116,5 @@ export function useAuthListener() {
 
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
-  }, [navigate]);
+  }, [navigate, t]);
 }

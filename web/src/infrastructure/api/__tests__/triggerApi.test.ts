@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useListTruncationStore } from '../../../presentation/stores/listTruncationStore';
+import { httpClient } from '../httpClient';
+import { triggerApi } from '../triggerApi';
 
 vi.mock('../httpClient', () => ({
   httpClient: {
@@ -9,10 +12,6 @@ vi.mock('../httpClient', () => ({
     delete: vi.fn(),
   },
 }));
-
-import { useListTruncationStore } from '../../../presentation/stores/listTruncationStore';
-import { httpClient } from '../httpClient';
-import { triggerApi } from '../triggerApi';
 
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
 const mockPost = httpClient.post as ReturnType<typeof vi.fn>;

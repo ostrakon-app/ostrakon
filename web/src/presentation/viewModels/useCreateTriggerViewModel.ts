@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
@@ -25,41 +25,44 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
   const [tagInput, setTagInput] = useState('');
 
   // Visibility (private | public) and the public-only fields
-  const [isPublic, setIsPublic] = useState(false);
-  const [allowPublicEvents, setAllowPublicEvents] = useState(false);
+  const [isPublic, setIsPublicState] = useState(false);
+  const [allowPublicEvents, setAllowPublicEventsState] = useState(false);
   const [hourlyLimit, setHourlyLimit] = useState<number | undefined>();
   const [dailyLimit, setDailyLimit] = useState<number | undefined>();
 
   // Event mode fields
-  const [eventMode, setEventMode] = useState<EventMode>('both');
+  const [eventMode, setEventModeState] = useState<EventMode>('both');
   const [maxBatchSize, setMaxBatchSize] = useState<string>('');
 
   // Group
   const [groupId, setGroupId] = useState<string | undefined>();
 
   // Going private resets the public-only fields
-  useEffect(() => {
-    if (!isPublic) {
-      setAllowPublicEvents(false);
+  const setIsPublic = (value: boolean) => {
+    setIsPublicState(value);
+    if (!value) {
+      setAllowPublicEventsState(false);
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
     }
-  }, [isPublic]);
+  };
 
-  // Reset quotas if allowPublicEvents becomes false
-  useEffect(() => {
-    if (!allowPublicEvents) {
+  // Disabling public events resets the quotas
+  const setAllowPublicEvents = (value: boolean) => {
+    setAllowPublicEventsState(value);
+    if (!value) {
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
     }
-  }, [allowPublicEvents]);
+  };
 
-  // Reset maxBatchSize if eventMode is 'click'
-  useEffect(() => {
-    if (eventMode === 'click') {
+  // The 'click' mode has no batch size
+  const setEventMode = (value: EventMode) => {
+    setEventModeState(value);
+    if (value === 'click') {
       setMaxBatchSize('');
     }
-  }, [eventMode]);
+  };
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim();
@@ -120,11 +123,11 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
     setColor(AVAILABLE_COLORS[1].hex);
     setTags([]);
     setTagInput('');
-    setIsPublic(false);
-    setAllowPublicEvents(false);
+    setIsPublicState(false);
+    setAllowPublicEventsState(false);
     setHourlyLimit(undefined);
     setDailyLimit(undefined);
-    setEventMode('both');
+    setEventModeState('both');
     setMaxBatchSize('');
     setGroupId(undefined);
     resetWorkspace();

@@ -41,6 +41,10 @@ function parseUA(ua: string): { browser: string; os: string } | null {
   return { browser, os };
 }
 
+function ageInSeconds(time: string): number {
+  return (Date.now() - new Date(time).getTime()) / 1000;
+}
+
 function groupByTime(events: TriggerEvent[]): { label: string; events: TriggerEvent[] }[] {
   const now = Date.now();
   const minute: TriggerEvent[] = [];
@@ -144,9 +148,8 @@ export const EventsLog: React.FC<EventsLogProps> = ({
 
   const clearFacets = useCallback(() => setFacetFilters({}), []);
 
-  const allFilters = { ...filters, ...facetFilters };
-
   const filteredEvents = useMemo(() => {
+    const allFilters = { ...filters, ...facetFilters };
     let result = events;
 
     for (const [k, v] of Object.entries(allFilters)) {
@@ -180,7 +183,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
     }
 
     return result;
-  }, [events, allFilters, search]);
+  }, [events, filters, facetFilters, search]);
 
   const handleExportCSV = useCallback(() => {
     const rows = [['time', 'ip', 'browser', 'os', 'metadata']];
@@ -225,7 +228,6 @@ export const EventsLog: React.FC<EventsLogProps> = ({
 
   const hasFacetFilters = Object.keys(facetFilters).length > 0;
   const groups = groupByTime(filteredEvents);
-  const now = Date.now();
 
   return (
     <div className="space-y-3">
@@ -349,7 +351,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
 
                       const hasCustomMetadata = Object.keys(customMetadata).length > 0;
                       const parsed = userAgent ? parseUA(userAgent) : null;
-                      const ageSeconds = (now - new Date(event.time).getTime()) / 1000;
+                      const ageSeconds = ageInSeconds(event.time);
                       const isNew = ageSeconds < 10;
 
                       // Format time as HH:MM:SS

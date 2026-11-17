@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { useConfirm } from '../useConfirm';
 import { useConfirmStore } from '../../stores/confirmStore';
+import { useConfirm } from '../useConfirm';
 
 describe('useConfirm', () => {
   beforeEach(() => {

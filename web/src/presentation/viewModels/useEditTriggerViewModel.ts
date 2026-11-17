@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -29,13 +29,13 @@ export function useEditTriggerViewModel(
   const [tagInput, setTagInput] = useState('');
 
   // Visibility (private | public) and the public-only fields
-  const [isPublic, setIsPublic] = useState(false);
-  const [allowPublicEvents, setAllowPublicEvents] = useState(false);
+  const [isPublic, setIsPublicState] = useState(false);
+  const [allowPublicEvents, setAllowPublicEventsState] = useState(false);
   const [hourlyLimit, setHourlyLimit] = useState<number | undefined>();
   const [dailyLimit, setDailyLimit] = useState<number | undefined>();
 
   // Event mode fields
-  const [eventMode, setEventMode] = useState<EventMode>('both');
+  const [eventMode, setEventModeState] = useState<EventMode>('both');
   const [maxBatchSize, setMaxBatchSize] = useState<string>('');
 
   // The trigger whose data the form currently holds. `/trigger/:id` keeps this
@@ -50,51 +50,57 @@ export function useEditTriggerViewModel(
     setColor(source.color ?? AVAILABLE_COLORS[1].hex);
     setDescription(source.description || '');
     setTags(source.tags || []);
-    setIsPublic(source.visibility === 'public');
-    setAllowPublicEvents(source.allowPublicEvents || false);
-    setHourlyLimit(source.publicQuota?.hourly_limit);
-    setDailyLimit(source.publicQuota?.daily_limit);
-    setEventMode(source.eventMode || 'both');
-    setMaxBatchSize(source.maxBatchSize !== null ? source.maxBatchSize.toString() : '');
+    // Same invariants as the setters below: public-only fields need a public
+    // trigger, quotas need public events, and 'click' mode has no batch size.
+    const publicEvents = source.visibility === 'public' && (source.allowPublicEvents || false);
+    const mode = source.eventMode || 'both';
+    setIsPublicState(source.visibility === 'public');
+    setAllowPublicEventsState(publicEvents);
+    setHourlyLimit(publicEvents ? source.publicQuota?.hourly_limit : undefined);
+    setDailyLimit(publicEvents ? source.publicQuota?.daily_limit : undefined);
+    setEventModeState(mode);
+    setMaxBatchSize(
+      mode !== 'click' && source.maxBatchSize !== null ? source.maxBatchSize.toString() : '',
+    );
   }, []);
 
   // Pre-populate the form when the requested trigger's data loads. The id check
   // keeps the placeholder data of the previous trigger out of the form.
-  useEffect(() => {
-    if (trigger && trigger.id === triggerId && initializedTriggerId !== triggerId) {
-      applyTrigger(trigger);
-      setInitializedTriggerId(triggerId);
-    }
-  }, [trigger, triggerId, initializedTriggerId, applyTrigger]);
+  // Adjusted during render rather than in an effect so the empty form is never
+  // painted over the loaded trigger.
+  if (trigger && trigger.id === triggerId && initializedTriggerId !== triggerId) {
+    applyTrigger(trigger);
+    setInitializedTriggerId(triggerId);
+  }
 
   const isInitialized = initializedTriggerId === triggerId;
 
   // Going private resets the public-only fields
-  useEffect(() => {
-    if (!isInitialized) return;
-
-    if (!isPublic) {
-      setAllowPublicEvents(false);
+  const setIsPublic = (value: boolean) => {
+    setIsPublicState(value);
+    if (!value) {
+      setAllowPublicEventsState(false);
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
     }
-  }, [isPublic, isInitialized]);
+  };
 
-  // Reset quotas if allowPublicEvents becomes false
-  useEffect(() => {
-    if (!allowPublicEvents) {
+  // Disabling public events resets the quotas
+  const setAllowPublicEvents = (value: boolean) => {
+    setAllowPublicEventsState(value);
+    if (!value) {
       setHourlyLimit(undefined);
       setDailyLimit(undefined);
     }
-  }, [allowPublicEvents]);
+  };
 
-  // Reset maxBatchSize if eventMode is 'click'
-  useEffect(() => {
-    if (!isInitialized) return;
-    if (eventMode === 'click') {
+  // The 'click' mode has no batch size
+  const setEventMode = (value: EventMode) => {
+    setEventModeState(value);
+    if (value === 'click') {
       setMaxBatchSize('');
     }
-  }, [eventMode, isInitialized]);
+  };
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim();

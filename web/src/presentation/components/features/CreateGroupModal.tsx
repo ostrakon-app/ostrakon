@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Group } from '@/domain/entities/Group';
@@ -46,15 +46,18 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     [t],
   );
 
-  // Reset form when modal opens
-  useEffect(() => {
+  // Reset form when modal opens (adjusted during render, not in an effect, so
+  // the stale values are never painted)
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setName('');
       setColor(DEFAULT_COLOR);
       setIcon(DEFAULT_ICON);
       resetWorkspace();
     }
-  }, [isOpen, resetWorkspace]);
+  }
 
   const canSubmit = name.trim().length > 0 && !createMutation.isPending;
 

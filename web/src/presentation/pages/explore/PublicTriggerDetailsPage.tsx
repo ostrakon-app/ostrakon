@@ -7,8 +7,8 @@ import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { formatBucketLabel } from '../../../domain/models/statsModel';
-import { CodeBlock } from '../../components/features/docs/CodeBlock';
 import { ChartControls } from '../../components/features/ChartControls';
+import { CodeBlock } from '../../components/features/docs/CodeBlock';
 import {
   Badge,
   Button,
@@ -19,8 +19,8 @@ import {
   Skeleton,
 } from '../../components/ui';
 import { AreaChart, Bars, LineChart } from '../../components/ui/charts';
-import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { useChartControls } from '../../hooks/useChartControls';
+import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import {
   useCreatePublicEvent,
   usePublicTrigger,

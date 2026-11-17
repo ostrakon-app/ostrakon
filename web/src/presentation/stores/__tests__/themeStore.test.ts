@@ -1,3 +1,4 @@
+import { applyTheme } from '@/shared/themes';
 import { useThemeStore } from '../themeStore';
 
 vi.mock('@/shared/themes', () => ({
@@ -10,8 +11,6 @@ vi.mock('@/shared/themes', () => ({
   applyTheme: vi.fn(),
   DEFAULT_THEME_ID: 'dark',
 }));
-
-import { applyTheme } from '@/shared/themes';
 
 beforeEach(() => {
   useThemeStore.setState({ themeId: 'dark' });

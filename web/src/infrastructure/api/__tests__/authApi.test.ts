@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { authApi } from '../authApi';
+import { httpClient } from '../httpClient';
 
 vi.mock('../httpClient', () => ({
   httpClient: {
@@ -9,9 +11,6 @@ vi.mock('../httpClient', () => ({
     delete: vi.fn(),
   },
 }));
-
-import { authApi } from '../authApi';
-import { httpClient } from '../httpClient';
 
 const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
