@@ -221,27 +221,18 @@
     "emptyTitle": "Rien à explorer pour l'instant",
     "emptyDescription": "Les événements apparaîtront ici dès que ce trigger en recevra.",
     "panes": {
-      "title": "Panes enregistrés",
-      "save": "Enregistrer un pane",
       "update": "Mettre à jour le pane",
       "pin": "Épingler",
-      "unpin": "Désépingler",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
-      "loading": "Chargement des panes…",
-      "empty": "Aucun pane enregistré. Configurez un graphique et enregistrez-le.",
-      "saveSuccess": "Pane enregistré",
-      "saveError": "Impossible d'enregistrer le pane",
       "updateSuccess": "Pane mis à jour",
       "updateError": "Impossible de mettre à jour le pane",
       "delete": "Supprimer",
-      "edit": "Modifier dans Explorer",
       "deleteTitle": "Supprimer le pane",
       "deleteMessage": "Supprimer « {{name}} » ? Cette action est irréversible.",
       "deleteSuccess": "Pane supprimé",
       "deleteError": "Impossible de supprimer le pane",
       "pinSuccess": "Pane épinglé",
-      "unpinSuccess": "Pane désépinglé",
-      "pinError": "Impossible de mettre à jour l'épinglage"
+      "pinError": "Impossible d'épingler le pane"
     },
     "map": {
       "subtitle": "Localisé depuis l'IP de l'expéditeur · plus foncé = plus d'événements"

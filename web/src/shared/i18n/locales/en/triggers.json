@@ -221,27 +221,18 @@
     "emptyTitle": "Nothing to explore yet",
     "emptyDescription": "Events will show up here once this trigger starts receiving them.",
     "panes": {
-      "title": "Saved panes",
-      "save": "Save pane",
       "update": "Update pane",
       "pin": "Pin",
-      "unpin": "Unpin",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
-      "loading": "Loading panes…",
-      "empty": "No saved panes yet. Configure a chart and save it.",
-      "saveSuccess": "Pane saved",
-      "saveError": "Could not save the pane",
       "updateSuccess": "Pane updated",
       "updateError": "Could not update the pane",
       "delete": "Delete",
-      "edit": "Edit in Explore",
       "deleteTitle": "Delete pane",
       "deleteMessage": "Delete \"{{name}}\"? This cannot be undone.",
       "deleteSuccess": "Pane deleted",
       "deleteError": "Could not delete the pane",
       "pinSuccess": "Pane pinned",
-      "unpinSuccess": "Pane unpinned",
-      "pinError": "Could not update the pin"
+      "pinError": "Could not pin the pane"
     },
     "map": {
       "subtitle": "Located from the sender IP · darker means more events"

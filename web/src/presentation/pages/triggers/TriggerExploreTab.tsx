@@ -1,4 +1,4 @@
-import { Pin, PinOff, Save } from 'lucide-react';
+import { Pin, Save, Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -15,11 +15,12 @@ import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Button, toast } from '@/presentation/components/ui';
+import { useConfirm } from '@/presentation/hooks/useConfirm';
 import { usePageRange } from '@/presentation/hooks/usePageRange';
 import {
   useCreatePane,
+  useDeletePane,
   usePanes,
-  usePinPane,
   useUpdatePane,
 } from '@/presentation/hooks/usePanes';
 import { TimeRange } from '@/shared/constants/config';
@@ -152,7 +153,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const { data: panes } = usePanes(scopeType, scopeId);
   const createPane = useCreatePane();
   const updatePane = useUpdatePane();
-  const pinPane = usePinPane();
+  const deletePane = useDeletePane();
+  const { confirm } = useConfirm();
   const pageRange = usePageRange();
   const pageWindow = pageRangeWindow(pageRange);
   const activePane = panes?.find((pane) => pane.id === activePaneId) ?? null;
@@ -239,51 +241,45 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
           range: rangeOverride ?? pageRangeLabel(pageRange),
         });
 
-  // Back to the Overview, nothing saved.
-  const handleCancel = () => {
+  // Back to the Overview: the tab and the edited pane leave the URL.
+  const goToOverview = () => {
     const next = new URLSearchParams(searchParams);
     next.delete('pane');
     next.delete('tab');
     setSearchParams(next);
   };
 
+  // Edit mode only: a free exploration is pinned, never saved on its own.
   const handleSave = () => {
-    if (!scopeId) return;
-    const name = paneTitle;
-
-    if (isEditing && activePane) {
-      updatePane.mutate(
-        { id: activePane.id, data: { name, config: chartConfig } },
-        {
-          onSuccess: (pane) => {
-            setAppliedConfig(pane.config);
-            setPaneName(pane.name);
-            toast.success(t('explore.panes.updateSuccess'));
-          },
-          onError: () => toast.error(t('explore.panes.updateError')),
-        },
-      );
-      return;
-    }
-
-    createPane.mutate(
+    if (!activePane) return;
+    updatePane.mutate(
+      { id: activePane.id, data: { name: paneTitle, config: chartConfig } },
       {
-        scopeType,
-        scopeId,
-        name,
-        config: chartConfig,
-        pinned: false,
-      },
-      {
-        onSuccess: (pane) => {
-          setActivePaneId(pane.id);
-          setAppliedConfig(pane.config);
-          setPaneName(pane.name);
-          toast.success(t('explore.panes.saveSuccess'));
+        onSuccess: () => {
+          toast.success(t('explore.panes.updateSuccess'));
+          goToOverview();
         },
-        onError: () => toast.error(t('explore.panes.saveError')),
+        onError: () => toast.error(t('explore.panes.updateError')),
       },
     );
+  };
+
+  const handleDelete = async () => {
+    if (!activePane) return;
+    const confirmed = await confirm({
+      title: t('explore.panes.deleteTitle'),
+      message: t('explore.panes.deleteMessage', { name: activePane.name }),
+      confirmText: t('explore.panes.delete'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    deletePane.mutate(activePane.id, {
+      onSuccess: () => {
+        toast.success(t('explore.panes.deleteSuccess'));
+        goToOverview();
+      },
+      onError: () => toast.error(t('explore.panes.deleteError')),
+    });
   };
 
   const applyPane = (pane: Pane) => {
@@ -296,26 +292,10 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setRangeOverride(pane.config.range ?? null);
   };
 
-  const togglePin = (pane: Pane) => {
-    pinPane.mutate(
-      { id: pane.id, pinned: !pane.pinned },
-      {
-        onSuccess: () =>
-          toast.success(
-            pane.pinned ? t('explore.panes.unpinSuccess') : t('explore.panes.pinSuccess'),
-          ),
-        onError: () => toast.error(t('explore.panes.pinError')),
-      },
-    );
-  };
-
-  const handlePinCurrent = () => {
-    if (activePane) {
-      togglePin(activePane);
-      return;
-    }
+  // A pane exists to be shown in the Overview: pinning creates it there, at the
+  // end of the list, in one call.
+  const handlePin = () => {
     if (!scopeId) return;
-    // Nothing saved yet: pinning creates the pane in one step.
     createPane.mutate(
       {
         scopeType,
@@ -325,11 +305,9 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         pinned: true,
       },
       {
-        onSuccess: (pane) => {
-          setActivePaneId(pane.id);
-          setAppliedConfig(pane.config);
-          setPaneName(pane.name);
+        onSuccess: () => {
           toast.success(t('explore.panes.pinSuccess'));
+          goToOverview();
         },
         onError: () => toast.error(t('explore.panes.pinError')),
       },
@@ -382,8 +360,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   };
 
   const vizOptions = visualizationsFor(activeDimension, activeCross);
-  const canSave = !!scopeId;
-  const canPin = !!scopeId && !pinPane.isPending;
+  const canPin = !!scopeId && !createPane.isPending;
 
   return (
     <div className="flex flex-col gap-4">
@@ -492,31 +469,41 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
             <p className="font-mono text-xs text-text-muted">{liveSummary}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {isEditMode && activePane && (
-              <Button variant="outline" size="sm" onClick={handleCancel}>
-                {t('common:actions.cancel')}
+            {isEditMode && activePane ? (
+              <>
+                <Button variant="outline" size="sm" onClick={goToOverview}>
+                  {t('common:actions.cancel')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<Trash2 className="size-3.5" />}
+                  onClick={() => void handleDelete()}
+                  disabled={deletePane.isPending}
+                >
+                  {t('explore.panes.delete')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<Save className="size-3.5" />}
+                  onClick={handleSave}
+                  disabled={updatePane.isPending}
+                >
+                  {t('explore.panes.update')}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<Pin className="size-3.5" />}
+                onClick={handlePin}
+                disabled={!canPin}
+              >
+                {t('explore.panes.pin')}
               </Button>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Save className="size-3.5" />}
-              onClick={handleSave}
-              disabled={!canSave}
-            >
-              {isEditing ? t('explore.panes.update') : t('explore.panes.save')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={
-                activePane?.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />
-              }
-              onClick={handlePinCurrent}
-              disabled={!canPin}
-            >
-              {activePane?.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-            </Button>
           </div>
         </div>
 

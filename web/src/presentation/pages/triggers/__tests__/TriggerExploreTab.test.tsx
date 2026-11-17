@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
 import { TriggerExploreTab } from '../TriggerExploreTab';
@@ -8,12 +8,10 @@ const mocks = vi.hoisted(() => ({
   useCreatePane: vi.fn(),
   useUpdatePane: vi.fn(),
   useDeletePane: vi.fn(),
-  usePinPane: vi.fn(),
   confirm: vi.fn(),
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
   deleteMutate: vi.fn(),
-  pinMutate: vi.fn(),
   searchParams: new URLSearchParams(),
   setSearchParams: vi.fn(),
 }));
@@ -32,7 +30,6 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   useCreatePane: mocks.useCreatePane,
   useUpdatePane: mocks.useUpdatePane,
   useDeletePane: mocks.useDeletePane,
-  usePinPane: mocks.usePinPane,
 }));
 
 vi.mock('@/presentation/hooks/useConfirm', () => ({
@@ -136,7 +133,6 @@ beforeEach(() => {
   mocks.useCreatePane.mockReturnValue({ mutate: mocks.createMutate, isPending: false });
   mocks.useUpdatePane.mockReturnValue({ mutate: mocks.updateMutate, isPending: false });
   mocks.useDeletePane.mockReturnValue({ mutate: mocks.deleteMutate, isPending: false });
-  mocks.usePinPane.mockReturnValue({ mutate: mocks.pinMutate, isPending: false });
   mocks.confirm.mockResolvedValue(true);
 });
 
@@ -221,11 +217,11 @@ describe('TriggerExploreTab map visualization', () => {
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
   });
 
-  it('serialises a map pane with the country dimension when saving', () => {
+  it('serialises a map pane with the country dimension when pinning', () => {
     renderTab({ timeRange: '7d' });
     fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
 
-    fireEvent.click(screen.getByText('explore.panes.save'));
+    fireEvent.click(screen.getByText('explore.panes.pin'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -302,20 +298,21 @@ describe('TriggerExploreTab panes', () => {
     expect(screen.getByLabelText('explore.name')).toHaveValue('Line pane');
   });
 
-  it('creates a pane that follows the page, with the builder name', () => {
+  it('pins a pane that follows the page, with the builder name', () => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     renderTab({ timeRange: '7d' });
 
     fireEvent.change(screen.getByLabelText('explore.name'), {
       target: { value: 'New pane' },
     });
-    fireEvent.click(screen.getByText('explore.panes.save'));
+    fireEvent.click(screen.getByText('explore.panes.pin'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
         scopeType: 'trigger',
         scopeId: 'trigger-1',
         name: 'New pane',
+        pinned: true,
         config: { viz: 'bars', dimension: 'hour', interval: '1d' },
       }),
       expect.anything(),
@@ -331,7 +328,7 @@ describe('TriggerExploreTab panes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'explore.rangeFollow' }));
     expect(screen.getByTestId('pane-chart')).not.toHaveAttribute('data-range');
     fireEvent.click(screen.getByRole('button', { name: '30d' }));
-    fireEvent.click(screen.getByText('explore.panes.save'));
+    fireEvent.click(screen.getByText('explore.panes.pin'));
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({ config: expect.objectContaining({ range: '30d' }) }),
@@ -353,7 +350,7 @@ describe('TriggerExploreTab panes', () => {
     expect(data.config.range).toBeUndefined();
   });
 
-  it('saves panes in the scope it is given instead of the route', () => {
+  it('pins panes in the scope it is given instead of the route', () => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     render(
       <TriggerExploreTab
@@ -365,7 +362,7 @@ describe('TriggerExploreTab panes', () => {
       />,
     );
 
-    fireEvent.click(screen.getByText('explore.panes.save'));
+    fireEvent.click(screen.getByText('explore.panes.pin'));
 
     expect(mocks.usePanes).toHaveBeenCalledWith('group', 'group-1');
     expect(mocks.createMutate).toHaveBeenCalledWith(
@@ -374,10 +371,10 @@ describe('TriggerExploreTab panes', () => {
     );
   });
 
-  it('still saves for a custom page range: the pane follows it', () => {
+  it('still pins for a custom page range: the pane follows it', () => {
     renderTab({ timeRange: 'custom' });
 
-    expect(screen.getByText('explore.panes.save').closest('button')).not.toBeDisabled();
+    expect(screen.getByText('explore.panes.pin').closest('button')).not.toBeDisabled();
   });
 
   it('updates the applied pane instead of creating a duplicate', () => {
@@ -392,17 +389,6 @@ describe('TriggerExploreTab panes', () => {
     expect(mocks.createMutate).not.toHaveBeenCalled();
   });
 
-  it('pins the active pane through the pin mutation', () => {
-    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
-    renderTab();
-    fireEvent.click(screen.getByText('explore.panes.unpin'));
-
-    expect(mocks.pinMutate).toHaveBeenCalledWith(
-      { id: 'pane-1', pinned: false },
-      expect.anything(),
-    );
-  });
-
   it('pins a new pane with the builder config', () => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     renderTab();
@@ -413,6 +399,26 @@ describe('TriggerExploreTab panes', () => {
       expect.objectContaining({ name: 'explore.autoTitle.by', pinned: true }),
       expect.anything(),
     );
+  });
+
+  it('offers a single Pin button in a free exploration, never a Save or a Delete', () => {
+    renderTab();
+
+    expect(screen.getByText('explore.panes.pin')).toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.save')).not.toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.update')).not.toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.delete')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the Overview once the pane is pinned', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore');
+    renderTab();
+    mocks.createMutate.mockImplementation((_data, options) => options.onSuccess());
+
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+
+    const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
+    expect(next.has('tab')).toBe(false);
   });
 
   it('crosses two dimensions and unlocks the heatmap', () => {
@@ -519,6 +525,49 @@ describe('TriggerExploreTab edit mode', () => {
       expect.anything(),
     );
     expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the Overview after a successful save', () => {
+    mocks.updateMutate.mockImplementation((_data, options) => options.onSuccess());
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
+
+    const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
+    expect(next.has('pane')).toBe(false);
+    expect(next.has('tab')).toBe(false);
+  });
+
+  it('offers Save and Delete in edit mode, and no Pin', () => {
+    renderTab();
+
+    expect(screen.getByText('explore.panes.update')).toBeInTheDocument();
+    expect(screen.getByText('explore.panes.delete')).toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.pin')).not.toBeInTheDocument();
+  });
+
+  it('deletes the pane after confirmation, then goes back to the Overview', async () => {
+    mocks.deleteMutate.mockImplementation((_id, options) => options.onSuccess());
+    renderTab();
+
+    fireEvent.click(screen.getByText('explore.panes.delete'));
+
+    await waitFor(() => expect(mocks.deleteMutate).toHaveBeenCalledWith('pane-1', expect.anything()));
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
+    expect(next.has('pane')).toBe(false);
+    expect(next.has('tab')).toBe(false);
+  });
+
+  it('does nothing when the delete confirmation is cancelled', async () => {
+    mocks.confirm.mockResolvedValue(false);
+    renderTab();
+
+    fireEvent.click(screen.getByText('explore.panes.delete'));
+
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
+    expect(mocks.deleteMutate).not.toHaveBeenCalled();
+    expect(mocks.setSearchParams).not.toHaveBeenCalled();
   });
 
   it('cancels back to the Overview without calling the API', () => {

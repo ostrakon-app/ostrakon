@@ -77,7 +77,7 @@
     "scopeGroup": "Group",
     "open": "Open",
     "edit": "Edit in Explore",
-    "remove": "Remove from Overview",
+    "remove": "Delete pane",
     "fixed": "{{range}} · fixed",
     "fixedHint": "This pane keeps its own range. Edit it in Explore to follow the page again.",
     "move": "Reorder: drag, or use the arrow keys",

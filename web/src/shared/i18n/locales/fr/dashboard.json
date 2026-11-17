@@ -77,7 +77,7 @@
     "scopeGroup": "Groupe",
     "open": "Ouvrir",
     "edit": "Modifier dans Explorer",
-    "remove": "Retirer de l'aperçu",
+    "remove": "Supprimer le pane",
     "fixed": "{{range}} · fixe",
     "fixedHint": "Ce pane garde sa propre période. Modifie-le dans Explorer pour qu'il suive à nouveau la page.",
     "move": "Réordonner : glisser, ou flèches du clavier",

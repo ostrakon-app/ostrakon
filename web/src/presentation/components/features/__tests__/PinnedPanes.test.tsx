@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
 import { PinnedPanes } from '../PinnedPanes';
@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   usePinnedPanes: vi.fn(),
   usePanes: vi.fn(),
   navigate: vi.fn(),
-  pinMutate: vi.fn(),
+  deleteMutate: vi.fn(),
+  confirm: vi.fn(),
   reorderMutate: vi.fn(),
   widthMutate: vi.fn(),
   dragEnd: undefined as undefined | ((event: unknown) => void),
@@ -31,7 +32,11 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
   };
 });
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/presentation/hooks/useConfirm', () => ({
+  useConfirm: () => ({ confirm: mocks.confirm }),
+}));
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -44,7 +49,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
   usePanes: mocks.usePanes,
-  usePinPane: () => ({ mutate: mocks.pinMutate }),
+  useDeletePane: () => ({ mutate: mocks.deleteMutate }),
   useReorderPanes: () => ({ mutate: mocks.reorderMutate }),
   useSetPaneWidth: () => ({ mutate: mocks.widthMutate }),
 }));
@@ -175,13 +180,28 @@ describe('PinnedPanes', () => {
     expect(charts[1]).toHaveAttribute('data-from', 'now-168h');
   });
 
-  it('removes a pane from the Overview by unpinning it', () => {
+  it('deletes a pane from the Overview after confirmation, without unpinning it', async () => {
+    mocks.confirm.mockResolvedValue(true);
     mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
 
     render(<PinnedPanes />);
     fireEvent.click(screen.getByRole('button', { name: 'pinned.remove' }));
 
-    expect(mocks.pinMutate).toHaveBeenCalledWith({ id: 'pane-1', pinned: false });
+    await waitFor(() =>
+      expect(mocks.deleteMutate).toHaveBeenCalledWith('pane-1', expect.anything()),
+    );
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the pane when the delete confirmation is cancelled', async () => {
+    mocks.confirm.mockResolvedValue(false);
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane] });
+
+    render(<PinnedPanes />);
+    fireEvent.click(screen.getByRole('button', { name: 'pinned.remove' }));
+
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
+    expect(mocks.deleteMutate).not.toHaveBeenCalled();
   });
 
   it('does not show a dead-end open link for a group pane', () => {

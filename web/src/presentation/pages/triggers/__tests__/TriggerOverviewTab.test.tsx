@@ -27,7 +27,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
   usePinnedPanes: () => ({ data: undefined, isLoading: false, isError: false }),
-  usePinPane: () => ({ mutate: vi.fn() }),
+  useDeletePane: () => ({ mutate: vi.fn() }),
   useReorderPanes: () => ({ mutate: vi.fn() }),
   useSetPaneWidth: () => ({ mutate: vi.fn() }),
 }));

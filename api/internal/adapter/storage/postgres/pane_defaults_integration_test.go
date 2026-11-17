@@ -121,6 +121,24 @@ func TestPaneDefaults(t *testing.T) {
 		assert.Empty(t, panes)
 	})
 
+	t.Run("a deleted default pane does not come back", func(t *testing.T) {
+		account := newIntegrationAccount(t, accountRepo, "defaults-delete-one")
+		trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, account.ID, account.ID, account.ID, "del-one", domain.VisibilityPrivate)
+
+		panes, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		require.Len(t, panes, 2)
+		require.NoError(t, svc.Delete(ctx, account.ID, panes[0].ID))
+
+		for i := 0; i < 2; i++ {
+			left, err := svc.ListByScope(ctx, account.ID, domain.PaneScopeTrigger, trigger.ID)
+			require.NoError(t, err)
+			require.Len(t, left, 1, "the deleted default is not recreated")
+			assert.Equal(t, panes[1].ID, left[0].ID)
+		}
+		assert.Equal(t, 1, traces(t, trigger.ID))
+	})
+
 	t.Run("an account that cannot read the trigger gets no panes and no trace", func(t *testing.T) {
 		owner := newIntegrationAccount(t, accountRepo, "defaults-owner")
 		stranger := newIntegrationAccount(t, accountRepo, "defaults-stranger")

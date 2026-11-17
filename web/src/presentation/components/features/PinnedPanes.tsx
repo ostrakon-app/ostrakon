@@ -17,10 +17,11 @@ import type { Pane, PaneScopeType, PaneWindow } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
+import { useConfirm } from '@/presentation/hooks/useConfirm';
 import {
+  useDeletePane,
   usePanes,
   usePinnedPanes,
-  usePinPane,
   useReorderPanes,
   useSetPaneWidth,
 } from '@/presentation/hooks/usePanes';
@@ -45,7 +46,8 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
   const { t } = useTranslation(['dashboard', 'triggers']);
   const navigate = useNavigate();
 
-  const pinPane = usePinPane();
+  const deletePane = useDeletePane();
+  const { confirm } = useConfirm();
   const setWidth = useSetPaneWidth();
   const {
     attributes,
@@ -91,7 +93,19 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
 
   // Open and the pencil both land on the pane in edit mode.
   const editPane = () => navigate(`/${pane.scopeType}/${pane.scopeId}?tab=explore&pane=${pane.id}`);
-  const unpin = () => pinPane.mutate({ id: pane.id, pinned: false });
+  const removePane = async () => {
+    const confirmed = await confirm({
+      title: t('triggers:explore.panes.deleteTitle'),
+      message: t('triggers:explore.panes.deleteMessage', { name: pane.name }),
+      confirmText: t('triggers:explore.panes.delete'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    deletePane.mutate(pane.id, {
+      onSuccess: () => toast.success(t('triggers:explore.panes.deleteSuccess')),
+      onError: () => toast.error(t('triggers:explore.panes.deleteError')),
+    });
+  };
 
   return (
     <section
@@ -174,7 +188,7 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
           </button>
           <button
             type="button"
-            onClick={unpin}
+            onClick={() => void removePane()}
             title={t('pinned.remove')}
             aria-label={t('pinned.remove')}
             className="text-text-secondary hover:bg-surface-hover hover:text-error focus-visible:ring-primary rounded p-1 transition-colors outline-none focus-visible:ring-2"

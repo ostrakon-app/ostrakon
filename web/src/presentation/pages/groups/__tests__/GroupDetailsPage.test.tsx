@@ -51,7 +51,6 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   useCreatePane: () => ({ mutate: mocks.createPane, isPending: false }),
   useUpdatePane: () => ({ mutate: vi.fn(), isPending: false }),
   useDeletePane: () => ({ mutate: vi.fn(), isPending: false }),
-  usePinPane: () => ({ mutate: vi.fn(), isPending: false }),
   useReorderPanes: () => ({ mutate: vi.fn() }),
   useSetPaneWidth: () => ({ mutate: vi.fn() }),
 }));
@@ -367,12 +366,12 @@ describe('GroupDetailsPage', () => {
     expect((await screen.findAllByText('2 events loaded')).length).toBeGreaterThan(0);
   });
 
-  it('saves an Explore pane scoped to the group', async () => {
+  it('pins an Explore pane scoped to the group', async () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Explore' }));
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save pane' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pin' }));
 
     expect(mocks.createPane).toHaveBeenCalledWith(
       expect.objectContaining({ scopeType: 'group', scopeId: 'group-1' }),
