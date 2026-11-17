@@ -130,7 +130,7 @@ func NewTrigger(accountID uuid.UUID, name string, tags []string, color *string, 
 	if tags == nil {
 		tags = []string{}
 	}
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond) // Postgres stores µs; keeps updated_at reusable as an update version
 	return &Trigger{
 		ID:          uuid.New(),
 		AccountID:   accountID, // Deprecated, kept for backwards compatibility
@@ -153,7 +153,7 @@ func NewTenantTrigger(tenantID uuid.UUID, createdBy uuid.UUID, name string, tags
 	if tags == nil {
 		tags = []string{}
 	}
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond) // Postgres stores µs; keeps updated_at reusable as an update version
 	return &Trigger{
 		ID:          uuid.New(),
 		AccountID:   uuid.Nil, // No direct account ownership

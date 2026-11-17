@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -79,4 +81,37 @@ func TestTriggerService_UpdateIfUnmodified(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "renamed", updated.Name)
 	})
+}
+
+// microsecondTriggerRepo stores a truncated copy on Create, like Postgres does.
+type microsecondTriggerRepo struct{ *mock.MockTriggerRepository }
+
+func (r microsecondTriggerRepo) Create(ctx context.Context, trigger *domain.Trigger) error {
+	stored := *trigger
+	stored.CreatedAt = stored.CreatedAt.Truncate(time.Microsecond)
+	stored.UpdatedAt = stored.UpdatedAt.Truncate(time.Microsecond)
+	return r.MockTriggerRepository.Create(ctx, &stored)
+}
+
+func TestTriggerService_CreatedUpdatedAtIsReusableAsVersion(t *testing.T) {
+	triggerRepo := mock.NewMockTriggerRepository()
+	accountRepo := mock.NewMockAccountRepository()
+	svc := NewTriggerService(microsecondTriggerRepo{triggerRepo}, accountRepo)
+	account := seedAccount(accountRepo, domain.PlanFree)
+
+	created, err := svc.Create(context.Background(), account.ID, nil, "round-trip",
+		nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	// What a client sees: updated_at serialized, then sent back verbatim as version.
+	raw, err := json.Marshal(created.UpdatedAt)
+	require.NoError(t, err)
+	var version time.Time
+	require.NoError(t, json.Unmarshal(raw, &version))
+
+	renamed := "renamed"
+	updated, err := svc.UpdateIfUnmodified(context.Background(), account.ID, created.ID, &version,
+		&renamed, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "renamed", updated.Name)
 }
