@@ -220,7 +220,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     onClick={() => handleResourceChange(r.id)}
                     aria-pressed={selected}
                     className={`flex min-w-24 flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-sm font-medium transition-colors ${
-                      selected ? 'bg-primary text-text-primary' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
+                      selected ? 'bg-primary text-primary-fg' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                     }`}
                   >
                     {RESOURCE_ICONS[r.id]}
@@ -248,7 +248,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                       type="button"
                       onClick={() => setTriggerTarget(mode)}
                       className={`rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
-                        triggerTarget === mode ? 'bg-primary text-text-primary' : 'text-text-secondary hover:text-text-primary'
+                        triggerTarget === mode ? 'bg-primary text-primary-fg' : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       {t(`settings:apiKeys.target.${mode === 'all' ? 'allTriggers' : 'specificTrigger'}`)}
@@ -318,7 +318,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                       >
                         <span
                           className={`mt-0.5 flex size-4 flex-none items-center justify-center rounded border ${
-                            selected ? 'border-primary bg-primary text-text-primary' : 'border-border'
+                            selected ? 'border-primary bg-primary text-primary-fg' : 'border-border'
                           }`}
                         >
                           {selected && <Check className="size-3" />}

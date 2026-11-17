@@ -90,7 +90,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           </button>
           <button
             onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-text-primary text-sm font-medium transition-colors"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-fg text-sm font-medium transition-colors"
           >
             {t('landing.marketing.getStarted')}
           </button>

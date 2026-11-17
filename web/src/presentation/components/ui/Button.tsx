@@ -27,7 +27,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const variants = {
-    primary: "bg-primary text-text-primary hover:bg-primary-hover",
+    primary: "bg-primary text-primary-fg hover:bg-primary-hover",
     secondary: "bg-surface-elevated text-text-primary hover:bg-surface-hover",
     danger: "bg-error/20 text-error hover:bg-error/30",
     destructive: "bg-error text-white hover:bg-error/90",
