@@ -3,6 +3,15 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.5.1] - 2026-11-17
+
+### Bug Fixes
+- Make OSP rotation atomic (8983084)
+- Scope trigger invitation deletion to the owned trigger (2530325)
+
+### Features
+- Skip SSE echo only in the tab that emitted the event (092943c)
+
 ## [0.5.0] - 2026-11-17
 
 ### Bug Fixes
