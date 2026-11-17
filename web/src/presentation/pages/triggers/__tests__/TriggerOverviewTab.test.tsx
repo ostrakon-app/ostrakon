@@ -46,7 +46,20 @@ vi.mock('@/presentation/components/features/GeoStatsMap', () => ({
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
-  PaneChart: () => <div data-testid="pane-chart" />,
+  PaneChart: ({
+    config,
+    pageWindow,
+  }: {
+    config: { range?: string };
+    pageWindow?: { from: string; to?: string };
+  }) => (
+    <div
+      data-testid="pane-chart"
+      data-range={config.range ?? ''}
+      data-from={pageWindow?.from ?? ''}
+      data-to={pageWindow?.to ?? ''}
+    />
+  ),
 }));
 
 vi.mock('@/presentation/components/features/StatsChart', () => ({
@@ -190,6 +203,49 @@ describe('TriggerOverviewTab', () => {
     expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-interval', '1h');
     expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-chart-type', 'bar');
     expect(screen.getByTestId('stats-chart')).toHaveAttribute('data-type', 'bar');
+  });
+
+  it('follows the global range: the picker drives the stats, the chart and the panes', () => {
+    const controls = makeControls({
+      timeRange: '7d',
+      interval: '1d',
+      queryParams: { from: 'now-168h', interval: '1d' },
+    });
+    mocks.usePanes.mockReturnValue({
+      data: [{ ...triggerPane, config: { viz: 'bars', dimension: 'hour', interval: '1h' } }],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab({ controls });
+
+    expect(screen.getByRole('radio', { name: '7d' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('chart-controls')).toHaveAttribute('data-range', '7d');
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-from', 'now-168h');
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-range', '');
+  });
+
+  it('passes a custom global range to the panes as an absolute window', () => {
+    const customRange = { from: new Date(2026, 0, 1), to: new Date(2026, 0, 10, 23, 59, 59, 999) };
+    mocks.usePanes.mockReturnValue({
+      data: [{ ...triggerPane, config: { viz: 'bars', dimension: 'hour', interval: '1h' } }],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab({ controls: makeControls({ timeRange: 'custom', customRange }) });
+
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-from', customRange.from.toISOString());
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-to', customRange.to.toISOString());
+  });
+
+  it('keeps the explicit range of a pane and flags it as fixed', () => {
+    renderTab({
+      controls: makeControls({ timeRange: '7d', queryParams: { from: 'now-168h', interval: '1d' } }),
+    });
+
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-range', '24h');
+    expect(screen.getByText('pinned.fixed')).toBeInTheDocument();
   });
 
   it('has no Locations card: the map comes from the default pane', () => {

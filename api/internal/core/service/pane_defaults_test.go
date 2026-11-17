@@ -56,6 +56,7 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		for _, pane := range panes {
 			assert.True(t, pane.Pinned)
 			assert.Equal(t, account.ID, pane.AccountID)
+			assert.Equal(t, domain.PaneRangeFollowPage, pane.Config.Range, "default panes follow the page")
 		}
 	})
 

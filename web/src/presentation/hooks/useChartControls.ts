@@ -10,6 +10,7 @@ import {
   TIME_RANGE_TO_INTERVAL,
 } from '../../shared/constants/config';
 import { CustomDateRange, formatDateForApi } from '../../shared/types/dateRange';
+import type { PageRangeState } from './usePageRange';
 
 const DEFAULT_RANGE = '24h' as const;
 const DEFAULT_INTERVAL: StatsInterval = '1h';
@@ -30,6 +31,8 @@ interface ChartControlsDefaults {
 
 export interface UseChartControlsOptions {
   defaults?: ChartControlsDefaults;
+  /** URL-backed page range: replaces the local range state; the interval is clamped to it. */
+  range?: PageRangeState;
 }
 
 /**
@@ -38,15 +41,15 @@ export interface UseChartControlsOptions {
  * re-adjusts the interval when it is no longer allowed for the new window.
  */
 export function useChartControls(options: UseChartControlsOptions = {}) {
-  const { defaults } = options;
+  const { defaults, range: pageRange } = options;
 
   // A custom range default only makes sense on the custom window, so fall back
   // to it when no explicit time range is given.
   const initialTimeRange: TimeRange =
     defaults?.timeRange ?? (defaults?.customRange ? 'custom' : DEFAULT_RANGE);
 
-  const [timeRange, setTimeRangeState] = useState<TimeRange>(initialTimeRange);
-  const [customRange, setCustomRangeState] = useState<CustomDateRange | null>(
+  const [localTimeRange, setTimeRangeState] = useState<TimeRange>(initialTimeRange);
+  const [localCustomRange, setCustomRangeState] = useState<CustomDateRange | null>(
     defaults?.customRange ?? null,
   );
   const [requestedInterval, setRequestedInterval] = useState<StatsInterval>(
@@ -54,11 +57,14 @@ export function useChartControls(options: UseChartControlsOptions = {}) {
   );
   const [chartType, setChartType] = useState<ChartType>(defaults?.chartType ?? DEFAULT_CHART_TYPE);
 
+  const timeRange = pageRange?.timeRange ?? localTimeRange;
+  const customRange = pageRange ? pageRange.customRange : localCustomRange;
+
   const minInterval = minIntervalForRange(timeRange, customRange);
   const intervalOptions = useMemo(() => allowedIntervals(minInterval), [minInterval]);
   const interval = resolveInterval(requestedInterval, minInterval);
 
-  const setTimeRange = useCallback(
+  const setLocalTimeRange = useCallback(
     (range: TimeRange) => {
       setTimeRangeState(range);
       setRequestedInterval((prev) => {
@@ -72,7 +78,7 @@ export function useChartControls(options: UseChartControlsOptions = {}) {
     [customRange],
   );
 
-  const setCustomRange = useCallback(
+  const setLocalCustomRange = useCallback(
     (range: CustomDateRange) => {
       setCustomRangeState(range);
       setRequestedInterval((prev) => {
@@ -83,6 +89,9 @@ export function useChartControls(options: UseChartControlsOptions = {}) {
     },
     [timeRange],
   );
+
+  const setTimeRange = pageRange?.setTimeRange ?? setLocalTimeRange;
+  const setCustomRange = pageRange?.setCustomRange ?? setLocalCustomRange;
 
   const setInterval = useCallback((next: StatsInterval) => {
     setRequestedInterval(next);

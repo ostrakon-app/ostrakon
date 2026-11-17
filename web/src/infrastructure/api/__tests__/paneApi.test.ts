@@ -125,6 +125,20 @@ describe('paneApi', () => {
     expect('filters' in config).toBe(false);
   });
 
+  it('omits the range of a pane that follows the page', async () => {
+    mockPost.mockResolvedValue({ ...apiPane, config: { ...apiPane.config, range: undefined } });
+
+    const pane = await paneApi.create({
+      scopeType: 'trigger',
+      scopeId: 'trig-1',
+      name: 'x',
+      config: { viz: 'bars', dimension: 'hour', interval: '1h' },
+    });
+
+    expect('range' in mockPost.mock.calls[0][1].config).toBe(false);
+    expect(pane.config.range).toBeUndefined();
+  });
+
   it('includes cross and filters when present', async () => {
     mockPost.mockResolvedValue(apiPane);
 

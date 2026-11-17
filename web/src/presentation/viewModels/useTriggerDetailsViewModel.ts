@@ -4,13 +4,14 @@ import { toast } from 'sonner';
 import { formatBucketLabel } from '../../domain/models/statsModel';
 import { useChartControls } from '../hooks/useChartControls';
 import { useConfirm } from '../hooks/useConfirm';
+import { usePageRange } from '../hooks/usePageRange';
 import { useTrigger, useDeleteTrigger } from '../hooks/useTriggers';
 
 export function useTriggerDetailsViewModel(triggerId: string | undefined) {
   const navigate = useNavigate();
   const { t } = useTranslation('triggers');
   const { confirm } = useConfirm();
-  const controls = useChartControls();
+  const controls = useChartControls({ range: usePageRange() });
 
   const { data: trigger, isLoading, error } = useTrigger(
     triggerId || '',

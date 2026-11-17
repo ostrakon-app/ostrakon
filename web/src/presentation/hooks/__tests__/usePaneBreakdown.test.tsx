@@ -114,3 +114,30 @@ describe('paneBreakdownParams', () => {
     expect(params.filter).toBeUndefined();
   });
 });
+
+describe('paneBreakdownParams range resolution', () => {
+  const legacyFollow = config({ range: undefined });
+
+  it('follows the page window when the pane has no range of its own', () => {
+    expect(paneBreakdownParams(legacyFollow, undefined, { from: 'now-720h' })).toMatchObject({
+      from: 'now-720h',
+    });
+    expect(paneBreakdownParams(legacyFollow, undefined, { from: 'a', to: 'b' })).toMatchObject({
+      from: 'a',
+      to: 'b',
+    });
+  });
+
+  it('keeps its own range over the page window', () => {
+    const params = paneBreakdownParams(config({ range: '7d' }), undefined, {
+      from: 'a',
+      to: 'b',
+    });
+    expect(params.from).toBe('now-168h');
+    expect(params.to).toBeUndefined();
+  });
+
+  it('falls back to 24h when there is no page window (dashboard)', () => {
+    expect(paneBreakdownParams(legacyFollow).from).toBe('now-24h');
+  });
+});

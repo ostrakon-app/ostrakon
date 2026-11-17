@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { TriggerWithStats } from '@/domain/entities/Trigger';
 import { buildSlots } from '@/domain/models/chartSlots';
+import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { ChartControls } from '@/presentation/components/features/ChartControls';
+import { PageRangePicker } from '@/presentation/components/features/PageRangePicker';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
 import { KpiCard } from '@/presentation/components/ui/KpiCard';
@@ -90,6 +92,8 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      <PageRangePicker range={controls} />
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label={t('overview.kpi.allTime')}
@@ -138,7 +142,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
               {t('overview.chart.params', { from: fromLabel, interval: controls.interval })}
             </p>
           </div>
-          <ChartControls controls={controls} />
+          <ChartControls controls={controls} hideRange />
         </div>
         <StatsChart
           data={chartData}
@@ -154,6 +158,8 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
       <PinnedPanes
         filter={{ scopeType: 'trigger', scopeId: trigger.id }}
         showScopeBadge={false}
+        pageWindow={pageRangeWindow(controls)}
+        pageRangeLabel={pageRangeLabel(controls)}
         header={
           <div className="flex flex-wrap items-baseline gap-2.5">
             <h2 className="text-sm font-semibold text-text-primary">

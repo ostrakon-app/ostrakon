@@ -135,6 +135,19 @@ func TestPaneService_Create(t *testing.T) {
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
 	})
 
+	t.Run("accepts an absent range: the pane follows the page", func(t *testing.T) {
+		svc, _, triggerRepo, _ := setupPaneService()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+		config := validPaneConfig()
+		config.Range = domain.PaneRangeFollowPage
+
+		pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Hourly", config, false)
+
+		require.NoError(t, err)
+		assert.Equal(t, domain.PaneRangeFollowPage, pane.Config.Range)
+	})
+
 	t.Run("rejects an unknown range", func(t *testing.T) {
 		svc, _, triggerRepo, _ := setupPaneService()
 		account := factory.ValidAccount()

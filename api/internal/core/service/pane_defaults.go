@@ -14,7 +14,6 @@ import (
 
 const (
 	// Default panes use the builder defaults.
-	defaultPaneRange    = domain.PaneRange24h
 	defaultPaneInterval = domain.PaneInterval1h
 
 	// defaultPaneFieldCount is the number of metadata fields the default panes use.
@@ -84,7 +83,6 @@ func buildDefaultPanes(accountID uuid.UUID, scopeType domain.PaneScopeType, scop
 	base := time.Now()
 	panes := make([]*domain.Pane, 0, len(specs))
 	for i, sp := range specs {
-		sp.config.Range = defaultPaneRange
 		sp.config.Interval = defaultPaneInterval
 		pane := domain.NewPane(accountID, scopeType, scopeID, truncatePaneName(sp.name), sp.config, true)
 		pane.CreatedAt = base.Add(time.Duration(i) * time.Millisecond)

@@ -1,6 +1,11 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PANE_RANGE_TO_FROM, type PaneConfig, type PaneScopeType } from '@/domain/entities/Pane';
+import {
+  resolvePaneWindow,
+  type PaneConfig,
+  type PaneScopeType,
+  type PaneWindow,
+} from '@/domain/entities/Pane';
 import { GeoStatsMap } from '@/presentation/components/features/GeoStatsMap';
 import { Badge } from '@/presentation/components/ui/Badge';
 import {
@@ -33,6 +38,8 @@ interface PaneChartProps {
   height?: number;
   /** Trigger or group the pane reads: its exact figures come from the breakdown endpoint, the map from the geo one. */
   scope?: { type: PaneScopeType; id: string };
+  /** Window of the page the pane sits on; used when the config has no range of its own. */
+  pageWindow?: PaneWindow;
 }
 
 // The API resolves at most this many triggers of a scope (MaxScopeTriggers).
@@ -61,9 +68,10 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   color = 'var(--color-primary)',
   height = 260,
   scope,
+  pageWindow,
 }) => {
   const { t, i18n } = useTranslation('triggers');
-  const { breakdown, isLoading } = usePaneBreakdown(scope, config);
+  const { breakdown, isLoading } = usePaneBreakdown(scope, config, pageWindow);
 
   const regionNames = useMemo(() => {
     try {
@@ -211,7 +219,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       <GeoStatsMap
         scopeType={scope?.type ?? 'trigger'}
         scopeId={scope?.id}
-        params={{ from: PANE_RANGE_TO_FROM[config.range], filter: mapFilter }}
+        params={{ ...resolvePaneWindow(config, pageWindow), filter: mapFilter }}
       />
     );
   }

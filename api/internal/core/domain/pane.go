@@ -47,11 +47,13 @@ const (
 type PaneRange string
 
 const (
-	PaneRange1h  PaneRange = "1h"
-	PaneRange6h  PaneRange = "6h"
-	PaneRange24h PaneRange = "24h"
-	PaneRange7d  PaneRange = "7d"
-	PaneRange30d PaneRange = "30d"
+	// PaneRangeFollowPage is the absent range: the pane reads the range of the page it sits on.
+	PaneRangeFollowPage PaneRange = ""
+	PaneRange1h         PaneRange = "1h"
+	PaneRange6h         PaneRange = "6h"
+	PaneRange24h        PaneRange = "24h"
+	PaneRange7d         PaneRange = "7d"
+	PaneRange30d        PaneRange = "30d"
 )
 
 // PaneInterval is the bucket size used by a pane.
@@ -93,8 +95,9 @@ type PaneConfig struct {
 	Dimension string         `json:"dimension" example:"metadata.hour"`
 	Cross     string         `json:"cross,omitempty" example:"metadata.weekday"`
 	Filters   map[string]any `json:"filters,omitempty" swaggertype:"object"`
-	Range     PaneRange      `json:"range" example:"24h"`
-	Interval  PaneInterval   `json:"interval" example:"1h"`
+	// Range is an explicit override of the page range; empty means the pane follows the page.
+	Range    PaneRange    `json:"range,omitempty" example:"24h"`
+	Interval PaneInterval `json:"interval" example:"1h"`
 }
 
 // Validate checks the config against the allowed enums and bounds.
@@ -117,7 +120,7 @@ func (c PaneConfig) Validate() error {
 	}
 
 	switch c.Range {
-	case PaneRange1h, PaneRange6h, PaneRange24h, PaneRange7d, PaneRange30d:
+	case PaneRangeFollowPage, PaneRange1h, PaneRange6h, PaneRange24h, PaneRange7d, PaneRange30d:
 	default:
 		return fmt.Errorf("%w: %q", ErrPaneInvalidRange, c.Range)
 	}

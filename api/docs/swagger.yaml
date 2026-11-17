@@ -17,6 +17,8 @@ definitions:
       range:
         allOf:
         - $ref: '#/definitions/domain.PaneRange'
+        description: Range is an explicit override of the page range; empty means
+          the pane follows the page.
         example: 24h
       viz:
         allOf:
@@ -41,6 +43,7 @@ definitions:
     - PaneInterval1d
   domain.PaneRange:
     enum:
+    - ""
     - 1h
     - 6h
     - 24h
@@ -48,6 +51,7 @@ definitions:
     - 30d
     type: string
     x-enum-varnames:
+    - PaneRangeFollowPage
     - PaneRange1h
     - PaneRange6h
     - PaneRange24h

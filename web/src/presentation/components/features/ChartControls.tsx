@@ -8,9 +8,15 @@ import { ChartTypeToggle, RangeSelector, Select } from '../ui';
 interface ChartControlsProps {
   controls: ChartControlsState;
   className?: string;
+  /** Hides the range selector when a page-level picker owns the range. */
+  hideRange?: boolean;
 }
 
-export const ChartControls: React.FC<ChartControlsProps> = ({ controls, className = '' }) => {
+export const ChartControls: React.FC<ChartControlsProps> = ({
+  controls,
+  className = '',
+  hideRange = false,
+}) => {
   const { t } = useTranslation('common');
 
   const handleTimeRangeChange = (range: TimeRange) => {
@@ -22,12 +28,14 @@ export const ChartControls: React.FC<ChartControlsProps> = ({ controls, classNam
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      <RangeSelector
-        value={controls.timeRange}
-        onChange={handleTimeRangeChange}
-        customRange={controls.customRange}
-        onCustomRangeChange={controls.setCustomRange}
-      />
+      {!hideRange && (
+        <RangeSelector
+          value={controls.timeRange}
+          onChange={handleTimeRangeChange}
+          customRange={controls.customRange}
+          onCustomRangeChange={controls.setCustomRange}
+        />
+      )}
       <Select
         value={controls.interval}
         onChange={(value) => controls.setInterval(value as StatsInterval)}

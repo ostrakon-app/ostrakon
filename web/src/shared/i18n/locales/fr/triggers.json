@@ -170,6 +170,9 @@
     "as": "En",
     "name": "Nom",
     "nameHint": "optionnel · affiché comme titre du pane",
+    "range": "Période",
+    "rangeFollow": "Suit la page",
+    "rangeFollowHint": "Le pane lit la période choisie en haut de la page",
     "dimensions": {
       "hour": "Heure de la journée",
       "weekday": "Jour de la semaine",
@@ -219,7 +222,6 @@
       "title": "Panes enregistrés",
       "save": "Enregistrer un pane",
       "update": "Mettre à jour le pane",
-      "customRange": "L'enregistrement est indisponible pour une plage personnalisée.",
       "pin": "Épingler",
       "unpin": "Désépingler",
       "summary": "{{dimension}} · {{viz}} · {{range}}",

@@ -2,16 +2,25 @@ import { Pencil, X } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { Pane, PaneScopeType } from '@/domain/entities/Pane';
+import type { Pane, PaneScopeType, PaneWindow } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
 import { usePanes, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
 import { dimensionLabelKey } from '@/presentation/pages/triggers/exploreData';
 
-const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
+interface PinnedPaneCardProps {
+  pane: Pane;
+  showScopeBadge: boolean;
+  pageWindow?: PaneWindow;
+  pageRangeLabel: string;
+}
+
+const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
   pane,
   showScopeBadge,
+  pageWindow,
+  pageRangeLabel,
 }) => {
   const { t } = useTranslation(['dashboard', 'triggers']);
   const navigate = useNavigate();
@@ -40,11 +49,16 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
               ? t('triggers:explore.map.subtitle')
               : t('pinned.subtitle', {
                   dimension: dimensionLabel,
-                  range: pane.config.range,
+                  range: pane.config.range ?? pageRangeLabel,
                 })}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {pane.config.range && (
+            <Badge variant="neutral" title={t('pinned.fixedHint')}>
+              {t('pinned.fixed', { range: pane.config.range })}
+            </Badge>
+          )}
           {showScopeBadge && (
             <Badge variant="neutral">
               {pane.scopeType === 'trigger' ? t('pinned.scopeTrigger') : t('pinned.scopeGroup')}
@@ -82,6 +96,7 @@ const PinnedPaneCard: React.FC<{ pane: Pane; showScopeBadge: boolean }> = ({
       <PaneChart
         config={pane.config}
         scope={{ type: pane.scopeType, id: pane.scopeId }}
+        pageWindow={pageWindow}
         height={isMap ? 300 : 200}
       />
     </section>
@@ -102,6 +117,10 @@ interface PinnedPanesProps {
   emptyState?: React.ReactNode;
   /** Shows the trigger/group badge; hide it on a page that already states the scope. */
   showScopeBadge?: boolean;
+  /** Window of the page: panes without their own range follow it. Defaults to 24h. */
+  pageWindow?: PaneWindow;
+  /** Label of that window (`7d`, a custom span), shown in the pane subtitles. */
+  pageRangeLabel?: string;
 }
 
 /** Pinned Explore panes, rendered on a trigger Overview (BEC-105, BEC-138). */
@@ -110,6 +129,8 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
   header,
   emptyState,
   showScopeBadge = true,
+  pageWindow,
+  pageRangeLabel = '24h',
 }) => {
   const { t } = useTranslation('dashboard');
   // A scoped view reads the scope's own pane list: that is the request that
@@ -158,7 +179,13 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {visiblePanes.map((pane) => (
-            <PinnedPaneCard key={pane.id} pane={pane} showScopeBadge={showScopeBadge} />
+            <PinnedPaneCard
+              key={pane.id}
+              pane={pane}
+              showScopeBadge={showScopeBadge}
+              pageWindow={pageWindow}
+              pageRangeLabel={pageRangeLabel}
+            />
           ))}
         </div>
       )}

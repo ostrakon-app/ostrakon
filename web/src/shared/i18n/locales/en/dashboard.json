@@ -77,7 +77,9 @@
     "scopeGroup": "Group",
     "open": "Open",
     "edit": "Edit in Explore",
-    "remove": "Remove from Overview"
+    "remove": "Remove from Overview",
+    "fixed": "{{range}} · fixed",
+    "fixedHint": "This pane keeps its own range. Edit it in Explore to follow the page again."
   },
   "table": {
     "trigger": "Trigger",

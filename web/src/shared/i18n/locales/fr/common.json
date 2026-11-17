@@ -34,7 +34,12 @@
     },
     "customFrom": "Du",
     "customTo": "Au",
-    "customApply": "Appliquer"
+    "customApply": "Appliquer",
+    "errors": {
+      "invalid": "Choisis un jour de début et de fin valides.",
+      "order": "Le jour de début ne peut pas suivre le jour de fin.",
+      "tooLong": "La période ne peut pas dépasser {{days}} jours."
+    }
   },
   "iconPicker": {
     "label": "Choisir une icône"

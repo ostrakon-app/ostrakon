@@ -26,12 +26,25 @@ export const PANE_RANGE_TO_FROM: Record<PaneRange, string> = {
   '30d': 'now-720h',
 };
 
+/** Window sent to the events API: a relative `from`, or an absolute from/to. */
+export interface PaneWindow {
+  from: string;
+  to?: string;
+}
+
+/** A pane with its own range keeps it; otherwise it reads the window of its page. */
+export const resolvePaneWindow = (config: PaneConfig, pageWindow?: PaneWindow): PaneWindow =>
+  config.range
+    ? { from: PANE_RANGE_TO_FROM[config.range] }
+    : (pageWindow ?? { from: PANE_RANGE_TO_FROM['24h'] });
+
 export interface PaneConfig {
   viz: PaneViz;
   dimension: string;
   cross?: string;
   filters?: Record<string, unknown>;
-  range: PaneRange;
+  /** Explicit override of the page range; absent means the pane follows the page. */
+  range?: PaneRange;
   interval: PaneInterval;
 }
 

@@ -10,11 +10,14 @@ import type {
   PaneRange,
   PaneScopeType,
   PaneViz,
+  PaneWindow,
 } from '@/domain/entities/Pane';
+import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Button, toast } from '@/presentation/components/ui';
 import { useConfirm } from '@/presentation/hooks/useConfirm';
+import { usePageRange } from '@/presentation/hooks/usePageRange';
 import {
   useCreatePane,
   useDeletePane,
@@ -55,20 +58,7 @@ const VIZ_TO_VISUALIZATION: Record<PaneViz, ExploreVisualization> = {
   map: 'map',
 };
 
-// The page's selectable range drives the events it loads. Map it to the pane
-// enum; ranges without an exact pane equivalent use the closest wider bucket.
-const PANE_RANGE_BY_TIME_RANGE: Record<Exclude<TimeRange, 'custom'>, PaneRange> = {
-  '1h': '1h',
-  '6h': '6h',
-  '12h': '24h',
-  '24h': '24h',
-  '7d': '7d',
-  '30d': '30d',
-  '90d': '30d',
-  '6m': '30d',
-  '1y': '30d',
-};
-
+// Interval stored with a new pane, from the range the page loads.
 const PANE_INTERVAL_BY_TIME_RANGE: Record<Exclude<TimeRange, 'custom'>, PaneInterval> = {
   '1h': '5m',
   '6h': '30m',
@@ -80,6 +70,8 @@ const PANE_INTERVAL_BY_TIME_RANGE: Record<Exclude<TimeRange, 'custom'>, PaneInte
   '6m': '1d',
   '1y': '1d',
 };
+
+const PANE_RANGES: PaneRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
 const CROSS_ONLY: ExploreVisualization[] = ['heatmap', 'stack'];
 
@@ -123,6 +115,8 @@ interface SavedPaneCardProps {
   pane: Pane;
   color: string;
   isActive: boolean;
+  pageWindow: PaneWindow;
+  pageRangeLabel: string;
   onEdit: () => void;
   onPin: () => void;
   onRemove: () => void;
@@ -132,6 +126,8 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
   pane,
   color,
   isActive,
+  pageWindow,
+  pageRangeLabel,
   onEdit,
   onPin,
   onRemove,
@@ -160,7 +156,7 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
               : t('explore.panes.summary', {
                   dimension: dimensionLabel(pane.config.dimension),
                   viz: vizLabel(pane.config.viz),
-                  range: pane.config.range,
+                  range: pane.config.range ?? pageRangeLabel,
                 })}
           </p>
         </div>
@@ -199,6 +195,7 @@ const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
         config={pane.config}
         color={color}
         scope={{ type: pane.scopeType, id: pane.scopeId }}
+        pageWindow={pageWindow}
         height={200}
       />
     </article>
@@ -236,6 +233,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   const [dimension, setDimension] = useState('hour');
   const [cross, setCross] = useState<string | null>(null);
+  // Explicit range of the pane being built; null = follow the page.
+  const [rangeOverride, setRangeOverride] = useState<PaneRange | null>(null);
   const [visualization, setVisualization] = useState<ExploreVisualization>('bars');
   const [paneName, setPaneName] = useState('');
   const [activePaneId, setActivePaneId] = useState<string | null>(null);
@@ -249,9 +248,10 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const deletePane = useDeletePane();
   const pinPane = usePinPane();
   const { confirm } = useConfirm();
+  const pageRange = usePageRange();
+  const pageWindow = pageRangeWindow(pageRange);
 
   const isCustomRange = timeRange === 'custom';
-  const paneRange: PaneRange = isCustomRange ? '24h' : PANE_RANGE_BY_TIME_RANGE[timeRange];
   const paneInterval: PaneInterval = isCustomRange ? '1h' : PANE_INTERVAL_BY_TIME_RANGE[timeRange];
 
   // Dimensions the applied pane uses stay selectable even when the metadata
@@ -274,7 +274,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     viz: builderViz,
     dimension: activeDimension,
     ...(activeCross ? { cross: activeCross } : {}),
-    range: paneRange,
+    ...(rangeOverride ? { range: rangeOverride } : {}),
     interval: paneInterval,
   };
   // A freshly applied pane keeps its full config (range, interval, cross,
@@ -320,7 +320,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       : t('explore.panes.summary', {
           dimension: dimensionLabel(activeDimension),
           viz: vizLabel(builderViz),
-          range: paneRange,
+          range: rangeOverride ?? pageRangeLabel(pageRange),
         });
 
   const focusBuilder = () => {
@@ -374,6 +374,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setCross(pane.config.cross ?? null);
     setPaneName(pane.name);
     setVisualization(VIZ_TO_VISUALIZATION[pane.config.viz]);
+    setRangeOverride(pane.config.range ?? null);
   };
 
   const editPane = (pane: Pane) => {
@@ -400,7 +401,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       togglePin(activePane);
       return;
     }
-    if (!scopeId || isCustomRange) return;
+    if (!scopeId) return;
     // Nothing saved yet: pinning creates the pane in one step.
     createPane.mutate(
       {
@@ -445,6 +446,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   };
 
   const resetApplied = () => {
+    setRangeOverride(null);
     setPaneName('');
     setActivePaneId(null);
     setAppliedConfig(null);
@@ -474,14 +476,21 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     resetApplied();
   };
 
+  // The range is the one setting an existing pane keeps editing in place: the
+  // applied config follows, so Update pane saves it (back to the page included).
+  const handleRangeChange = (value: PaneRange | null) => {
+    setRangeOverride(value);
+    if (appliedConfig) setAppliedConfig({ ...appliedConfig, range: value ?? undefined });
+  };
+
   const handleVisualizationChange = (value: ExploreVisualization) => {
     setVisualization(value);
     resetApplied();
   };
 
   const vizOptions = visualizationsFor(activeDimension, activeCross);
-  const canSave = !!scopeId && !isCustomRange;
-  const canPin = !!scopeId && !pinPane.isPending && (!!activePane || !isCustomRange);
+  const canSave = !!scopeId;
+  const canPin = !!scopeId && !pinPane.isPending;
 
   return (
     <div className="flex flex-col gap-4">
@@ -532,6 +541,25 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 onClick={() => handleVisualizationChange(value)}
               >
                 {t(`explore.visualizations.${value}`)}
+              </Chip>
+            ))}
+          </ChipRow>
+
+          <ChipRow label={t('explore.range')}>
+            <Chip
+              active={!rangeOverride}
+              onClick={() => handleRangeChange(null)}
+              title={t('explore.rangeFollowHint')}
+            >
+              {t('explore.rangeFollow')}
+            </Chip>
+            {PANE_RANGES.map((value) => (
+              <Chip
+                key={value}
+                active={rangeOverride === value}
+                onClick={() => handleRangeChange(value)}
+              >
+                {value}
               </Chip>
             ))}
           </ChipRow>
@@ -598,10 +626,6 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               </div>
             </div>
 
-            {isCustomRange && (
-              <p className="text-xs text-text-muted">{t('explore.panes.customRange')}</p>
-            )}
-
             {chartConfig.viz !== 'map' && !isLoading && events.length === 0 ? (
               <EmptyState
                 title={t('explore.emptyTitle')}
@@ -612,6 +636,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 config={chartConfig}
                 color={color}
                 scope={scopeId ? { type: scopeType, id: scopeId } : undefined}
+                pageWindow={pageWindow}
                 height={240}
               />
             )}
@@ -636,6 +661,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 pane={pane}
                 color={color}
                 isActive={activePaneId === pane.id}
+                pageWindow={pageWindow}
+                pageRangeLabel={pageRangeLabel(pageRange)}
                 onEdit={() => editPane(pane)}
                 onPin={() => togglePin(pane)}
                 onRemove={() => void removePane(pane)}

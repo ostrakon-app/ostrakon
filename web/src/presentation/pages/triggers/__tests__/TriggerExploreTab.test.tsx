@@ -142,7 +142,7 @@ const mapPane: Pane = {
   ...pane,
   id: 'pane-map',
   name: 'Map pane',
-  config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
+  config: { viz: 'map', dimension: '@country', interval: '1d' },
 };
 
 const asRow = () => screen.getByText('explore.as').parentElement as HTMLElement;
@@ -227,7 +227,7 @@ describe('TriggerExploreTab map visualization', () => {
 
     expect(mocks.createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
-        config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
+        config: { viz: 'map', dimension: '@country', interval: '1d' },
       }),
       expect.anything(),
     );
@@ -295,7 +295,7 @@ describe('TriggerExploreTab panes', () => {
     expect(screen.getByLabelText('explore.name')).toHaveValue('Line pane');
   });
 
-  it('creates a pane with the page range and the builder name', () => {
+  it('creates a pane that follows the page, with the builder name', () => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
     renderTab({ timeRange: '7d' });
 
@@ -309,10 +309,42 @@ describe('TriggerExploreTab panes', () => {
         scopeType: 'trigger',
         scopeId: 'trigger-1',
         name: 'New pane',
-        config: expect.objectContaining({ range: '7d', interval: '1d' }),
+        config: { viz: 'bars', dimension: 'hour', interval: '1d' },
       }),
       expect.anything(),
     );
+  });
+
+  it('saves an explicit range as an override and can go back to following the page', () => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(screen.getByTestId('pane-chart')).toHaveAttribute('data-range', '7d');
+    fireEvent.click(screen.getByRole('button', { name: 'explore.rangeFollow' }));
+    expect(screen.getByTestId('pane-chart')).not.toHaveAttribute('data-range');
+    fireEvent.click(screen.getByRole('button', { name: '30d' }));
+    fireEvent.click(screen.getByText('explore.panes.save'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ config: expect.objectContaining({ range: '30d' }) }),
+      expect.anything(),
+    );
+  });
+
+  it('edits the range of a saved pane in place, back to the page included', () => {
+    renderTab();
+
+    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
+    fireEvent.click(screen.getByRole('button', { name: 'explore.rangeFollow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
+
+    const [{ data }] = mocks.updateMutate.mock.calls[0];
+    expect(mocks.updateMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'pane-1' }),
+      expect.anything(),
+    );
+    expect(data.config.range).toBeUndefined();
   });
 
   it('saves panes in the scope it is given instead of the route', () => {
@@ -336,11 +368,10 @@ describe('TriggerExploreTab panes', () => {
     );
   });
 
-  it('disables saving for a custom range', () => {
+  it('still saves for a custom page range: the pane follows it', () => {
     renderTab({ timeRange: 'custom' });
 
-    expect(screen.getByText('explore.panes.save').closest('button')).toBeDisabled();
-    expect(screen.getByText('explore.panes.customRange')).toBeInTheDocument();
+    expect(screen.getByText('explore.panes.save').closest('button')).not.toBeDisabled();
   });
 
   it('updates the applied pane instead of creating a duplicate', () => {

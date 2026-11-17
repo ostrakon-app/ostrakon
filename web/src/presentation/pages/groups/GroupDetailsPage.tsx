@@ -6,12 +6,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { TriggerWithStats } from '@/domain/entities/Trigger';
 import { buildSlots } from '@/domain/models/chartSlots';
 import { buildSparkline } from '@/domain/models/dashboardModel';
+import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { formatBucketLabel } from '@/domain/models/statsModel';
 import { enrichTriggerWithStats } from '@/domain/models/triggerModel';
 import { eventRepository } from '@/infrastructure/repositories';
 import { ChartControls } from '@/presentation/components/features/ChartControls';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { groupIconNode } from '@/presentation/components/features/groupIcons';
+import { PageRangePicker } from '@/presentation/components/features/PageRangePicker';
 import { PinnedPanes } from '@/presentation/components/features/PinnedPanes';
 import { StatsChart } from '@/presentation/components/features/StatsChart';
 import { TriggerOwnerBadge } from '@/presentation/components/features/TriggerOwnerBadge';
@@ -29,6 +31,7 @@ import { useBatchedTriggerEvent } from '@/presentation/hooks/useBatchedTriggerEv
 import { useChartControls } from '@/presentation/hooks/useChartControls';
 import { useGroupLiveEvents } from '@/presentation/hooks/useGroupLiveEvents';
 import { useGroup, useGroupStats, useGroupTriggers } from '@/presentation/hooks/useGroups';
+import { usePageRange } from '@/presentation/hooks/usePageRange';
 import { INTERVAL_MS, TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
 import { formatDateForInput } from '@/shared/types/dateRange';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
@@ -46,7 +49,7 @@ export const GroupDetailsPage: React.FC = () => {
   const { format: formatDate } = useDateFormatter();
   const { trigger: fireTrigger } = useBatchedTriggerEvent(250);
 
-  const controls = useChartControls();
+  const controls = useChartControls({ range: usePageRange() });
   // Ticking clock so the moving edge of the window advances with the buckets.
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -239,6 +242,8 @@ export const GroupDetailsPage: React.FC = () => {
       label: t('groups.details.overview'),
       content: (
         <div className="flex flex-col gap-4">
+          <PageRangePicker range={controls} />
+
           <section className="border-border bg-surface rounded-lg border p-4">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -252,7 +257,7 @@ export const GroupDetailsPage: React.FC = () => {
                   })}
                 </p>
               </div>
-              <ChartControls controls={controls} />
+              <ChartControls controls={controls} hideRange />
             </div>
             <StatsChart
               data={chartData}
@@ -291,6 +296,8 @@ export const GroupDetailsPage: React.FC = () => {
           <PinnedPanes
             filter={{ scopeType: 'group', scopeId: group.id }}
             showScopeBadge={false}
+            pageWindow={pageRangeWindow(controls)}
+            pageRangeLabel={pageRangeLabel(controls)}
             header={
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <h2 className="text-text-primary text-sm font-semibold">

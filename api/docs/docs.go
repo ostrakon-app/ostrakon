@@ -5974,6 +5974,7 @@ const docTemplate = `{
                     "example": "1h"
                 },
                 "range": {
+                    "description": "Range is an explicit override of the page range; empty means the pane follows the page.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/domain.PaneRange"
@@ -6013,6 +6014,7 @@ const docTemplate = `{
         "domain.PaneRange": {
             "type": "string",
             "enum": [
+                "",
                 "1h",
                 "6h",
                 "24h",
@@ -6020,6 +6022,7 @@ const docTemplate = `{
                 "30d"
             ],
             "x-enum-varnames": [
+                "PaneRangeFollowPage",
                 "PaneRange1h",
                 "PaneRange6h",
                 "PaneRange24h",

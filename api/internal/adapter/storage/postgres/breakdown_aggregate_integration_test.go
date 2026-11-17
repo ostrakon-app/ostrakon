@@ -311,7 +311,16 @@ func TestMigration039_EventsHourly(t *testing.T) {
 	assert.Equal(t, 2, policies(), "one refresh policy and one retention policy")
 	assert.Zero(t, materialisedRows(t, db.Pool, `true`), "created WITH NO DATA")
 
-	require.NoError(t, db.DB.MigrateDown())
+	// Later migrations sit on top of 039: step down until version 38.
+	for {
+		version, dirty, err := db.DB.MigrateStatus()
+		require.NoError(t, err)
+		require.False(t, dirty)
+		if version <= 38 {
+			break
+		}
+		require.NoError(t, db.DB.MigrateDown())
+	}
 	require.False(t, exists())
 	assert.Zero(t, policies())
 	require.NoError(t, db.DB.MigrateUp())

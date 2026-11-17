@@ -34,7 +34,12 @@
     },
     "customFrom": "From",
     "customTo": "To",
-    "customApply": "Apply"
+    "customApply": "Apply",
+    "errors": {
+      "invalid": "Pick a valid start and end day.",
+      "order": "The start day must not be after the end day.",
+      "tooLong": "The range cannot exceed {{days}} days."
+    }
   },
   "iconPicker": {
     "label": "Pick an icon"

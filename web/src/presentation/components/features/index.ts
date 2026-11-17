@@ -7,6 +7,7 @@ export { LiveFeed } from './LiveFeed';
 export { EmptyState } from './EmptyState';
 export { StatsChart } from './StatsChart';
 export { ChartControls } from './ChartControls';
+export { PageRangePicker } from './PageRangePicker';
 export { EventsLog } from './EventsLog';
 export { IntegrationGuide } from './IntegrationGuide';
 export { PublicTriggerCard } from './PublicTriggerCard';

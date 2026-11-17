@@ -25,8 +25,21 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
-  PaneChart: ({ scope }: { scope?: { type: string; id: string } }) => (
-    <div data-testid="pane-chart" data-scope={scope ? `${scope.type}:${scope.id}` : ''} />
+  PaneChart: ({
+    scope,
+    config,
+    pageWindow,
+  }: {
+    scope?: { type: string; id: string };
+    config: { range?: string };
+    pageWindow?: { from: string };
+  }) => (
+    <div
+      data-testid="pane-chart"
+      data-scope={scope ? `${scope.type}:${scope.id}` : ''}
+      data-range={config.range ?? ''}
+      data-from={pageWindow?.from ?? ''}
+    />
   ),
 }));
 
@@ -117,6 +130,21 @@ describe('PinnedPanes', () => {
     expect(screen.getByText('Map pane').closest('section')).toHaveClass('col-span-full');
     fireEvent.click(screen.getByRole('button', { name: 'pinned.edit' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore&pane=pane-map');
+  });
+
+  it('flags an explicit range as fixed and shows none for a pane that follows the page', () => {
+    const follower: Pane = {
+      ...otherTriggerPane,
+      config: { viz: 'bars', dimension: 'hour', interval: '1h' },
+    };
+    mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane, follower] });
+
+    render(<PinnedPanes pageWindow={{ from: 'now-168h' }} pageRangeLabel="7d" />);
+
+    expect(screen.getAllByText('pinned.fixed')).toHaveLength(1);
+    const charts = screen.getAllByTestId('pane-chart');
+    expect(charts[0]).toHaveAttribute('data-range', '24h');
+    expect(charts[1]).toHaveAttribute('data-from', 'now-168h');
   });
 
   it('removes a pane from the Overview by unpinning it', () => {

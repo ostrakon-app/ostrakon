@@ -119,8 +119,16 @@ describe('PaneChart', () => {
   it('reads its figures from the breakdown of its scope and config', () => {
     const paneConfig = config({ viz: 'bars' });
     render(<PaneChart config={paneConfig} scope={scope} />);
-    expect(paneMocks.usePaneBreakdown).toHaveBeenCalledWith(scope, paneConfig);
+    expect(paneMocks.usePaneBreakdown).toHaveBeenCalledWith(scope, paneConfig, undefined);
   });
+
+  it('hands the page window to the breakdown', () => {
+    const pageWindow = { from: 'now-168h' };
+    const paneConfig = config({ viz: 'bars', range: undefined });
+    render(<PaneChart config={paneConfig} scope={scope} pageWindow={pageWindow} />);
+    expect(paneMocks.usePaneBreakdown).toHaveBeenCalledWith(scope, paneConfig, pageWindow);
+  });
+
 
   it('shows the loading message', () => {
     serve(undefined, true);
@@ -309,6 +317,32 @@ describe('PaneChart', () => {
       expect(geoMocks.useGeoStats).toHaveBeenCalledWith('trigger', 't1', {
         from: 'now-168h',
         filter: '{"env":"prod"}',
+      });
+    });
+
+    it('reads the map over the page window unless the pane has its own range', () => {
+      const pageWindow = { from: 'now-168h', to: '2026-01-02T00:00:00.000Z' };
+      const { rerender } = render(
+        <PaneChart
+          config={config({ viz: 'map', range: undefined })}
+          scope={{ type: 'trigger', id: 't1' }}
+          pageWindow={pageWindow}
+        />,
+      );
+      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith('trigger', 't1', {
+        ...pageWindow,
+        filter: undefined,
+      });
+      rerender(
+        <PaneChart
+          config={config({ viz: 'map', range: '1h' })}
+          scope={{ type: 'trigger', id: 't1' }}
+          pageWindow={pageWindow}
+        />,
+      );
+      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith('trigger', 't1', {
+        from: 'now-1h',
+        filter: undefined,
       });
     });
 

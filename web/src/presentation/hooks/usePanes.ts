@@ -4,7 +4,8 @@ import {
   CreatePaneRequest,
   PaneConfig,
   PaneScopeType,
-  PANE_RANGE_TO_FROM,
+  PaneWindow,
+  resolvePaneWindow,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
 import { eventRepository, paneRepository } from '../../infrastructure/repositories';
@@ -90,12 +91,16 @@ const BREAKDOWN_CROSS_LIMIT = 12;
  * card is always weekday x hour, whatever the dimension; only the heatmap and the
  * stack read the cross axis.
  */
-export function paneBreakdownParams(config: PaneConfig, tz?: string): BreakdownParams {
+export function paneBreakdownParams(
+  config: PaneConfig,
+  tz?: string,
+  pageWindow?: PaneWindow,
+): BreakdownParams {
   const filter =
     config.filters && Object.keys(config.filters).length > 0
       ? JSON.stringify(config.filters)
       : undefined;
-  const base = { from: PANE_RANGE_TO_FROM[config.range], filter, tz };
+  const base = { ...resolvePaneWindow(config, pageWindow), filter, tz };
   if (config.viz === 'punchcard') {
     return { ...base, dimension: 'weekday', cross: 'hour' };
   }
@@ -121,8 +126,9 @@ const browserTimeZone = (): string | undefined => {
 export function usePaneBreakdown(
   scope: { type: PaneScopeType; id: string } | undefined,
   config: PaneConfig,
+  pageWindow?: PaneWindow,
 ): { breakdown: ScopedBreakdown | undefined; isLoading: boolean } {
-  const params = paneBreakdownParams(config, browserTimeZone());
+  const params = paneBreakdownParams(config, browserTimeZone(), pageWindow);
   const query = useQuery({
     queryKey: ['pane-breakdown', scope?.type, scope?.id, params],
     queryFn: () =>

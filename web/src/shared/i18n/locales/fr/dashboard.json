@@ -77,7 +77,9 @@
     "scopeGroup": "Groupe",
     "open": "Ouvrir",
     "edit": "Modifier dans Explorer",
-    "remove": "Retirer de l'aperçu"
+    "remove": "Retirer de l'aperçu",
+    "fixed": "{{range}} · fixe",
+    "fixedHint": "Ce pane garde sa propre période. Modifie-le dans Explorer pour qu'il suive à nouveau la page."
   },
   "table": {
     "trigger": "Trigger",
