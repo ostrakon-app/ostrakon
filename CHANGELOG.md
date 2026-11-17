@@ -3,6 +3,65 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.5.0] - 2026-11-17
+
+### Bug Fixes
+- Pass the trigger name to the fire tooltips (4df9972)
+- Make chart tooltips readable in dark theme and expose donut labels (3ab884c)
+- Stream the group page with the group's own owner filter (06b4cff)
+- Return slug_exists when a trigger slug is taken by another owner (3c8f5ac)
+- Keep pane list working when default panes cannot be computed (a9b9575)
+- Resolve client IP from X-Forwarded-For behind trusted proxies (1c6b757)
+- Hide system metadata of foreign public triggers in GET /events (43d01b8)
+- Map trigger name unique violations to name_exists (b712b36)
+- Hide system metadata from public-only readers on per-trigger reads (06ef4ed)
+- Trim the OSP in the deletion use case like the login does (3534961)
+- Sanitize SSE events for readers of a third party's public trigger (d2689b0)
+- Apply the public quota to authenticated hits on public triggers (a6e9e6c)
+- Clamp the client cursor into the scoped events window (5c21072)
+- Harden SSE fail-closed, public stats cap, grant revoke (f2d1d63)
+- Keep trigger lists rendered when stats or enrichment fail (6f2eb24)
+- Stop the events export when the context is cancelled mid-stream (54951ea)
+- Name the trigger in the dashboard fire tooltip (b7aee48)
+- Truncate trigger timestamps to microseconds at construction (c1aee24)
+- Make public batch quota reservation work and serialise it (00f1430)
+- Use primary-fg text on primary backgrounds (0e2b2af)
+- End the session through one boundary and drop late responses (4e1892d)
+- Send the upper bound of a custom range and keep past ranges static (146a7ab)
+
+### Build
+- Pin dev and test TimescaleDB to the prod image (c63f78b)
+
+### CI/CD
+- Gate the API image push on unit and integration tests (106a119)
+
+### Features
+- Apply default Overview panes once per account and scope (05f8df9)
+- Live updates on the group page, hide badge without stream (4d2a28e)
+- Show a persistent banner on the login page after account deletion (ca7a6b1)
+- Paginate events with a (time, id) cursor and list them across a scope (92a09f5)
+- Tell a server outage from refused credentials on the auth page (ae3ef34)
+- Add per-trigger stats for a scope of triggers (f7b9c65)
+- Add owner=all to GET /triggers and GET /groups (b2b3009)
+- Load list sparklines with one scoped stats request (833d929)
+- Add scoped metadata schema and facets endpoints (3bcaff9)
+- Add the All workspaces selector and a workspace field on create (ad244d8)
+- Serve the events explorer and group panes from scoped endpoints (549e2cf)
+- Follow the active workspace on the events page (11dcdc7)
+- Return the caller's role in each GET /tenants element (437d2cc)
+- Add `audit orphans` command for tenant-less triggers and groups (a2dabcf)
+- Refuse stale trigger updates with optimistic locking (0e0078a)
+- Compute pane figures server-side with GET /events/breakdown (bc77c4d)
+- Flag partial pane figures when the scope is truncated (2553146)
+- Serve hour and weekday breakdowns from an hourly aggregate (02a34c6)
+- Drive the Overview from one page range with per-pane override (ef49238)
+- Reorder Overview panes by drag and drop and pick half or full width (ceb52ef)
+- Edit an Overview pane directly in a single-chart Explore (c3e20f9)
+- Delete panes from the UI and re-pin the unpinned ones (065907b)
+
+### Tests
+- Wait longer for the cold GeoMap canvas render (1a8c079)
+
 ## [0.4.0] - 2026-11-16
 
 ### Bug Fixes
