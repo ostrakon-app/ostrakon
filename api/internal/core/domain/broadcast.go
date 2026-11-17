@@ -22,6 +22,9 @@ type EventSource struct {
 	Type      SourceType `json:"type"`
 	AccountID *uuid.UUID `json:"account_id,omitempty"`
 	AuthType  AuthType   `json:"auth_type,omitempty"` // "jwt" or "api_key" for authenticated events
+	// ClientID is the web tab that emitted a JWT event, so that tab can skip its own echo.
+	// Never forwarded to public streams.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // SourceType indicates whether the event was triggered by an authenticated user or anonymously
@@ -41,6 +44,7 @@ func NewBroadcastMessage(event *Event) *BroadcastMessage {
 		source.Type = SourceTypeAuthenticated
 		source.AccountID = event.SourceAccountID
 		source.AuthType = event.SourceAuthType
+		source.ClientID = event.SourceClientID
 	}
 
 	return &BroadcastMessage{

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -436,4 +437,67 @@ func TestEventHandler_GetEvents_Cursor(t *testing.T) {
 		require.NotNil(t, body.NextCursor)
 		assert.Equal(t, "2026-01-15T10:30:00Z|9", *body.NextCursor)
 	})
+}
+
+func TestEventHandler_Ingest_CarriesTabClientIDForJWTOnly(t *testing.T) {
+	const tabID = "tab-0123456789abcdef"
+	ctx := context.Background()
+
+	tests := []struct {
+		name     string
+		apiKey   bool
+		header   string
+		batch    bool
+		expected string
+	}{
+		{name: "single JWT with valid header", header: tabID, expected: tabID},
+		{name: "batch JWT with valid header", header: tabID, batch: true, expected: tabID},
+		{name: "JWT without header", header: "", expected: ""},
+		{name: "JWT with too short header", header: "abc", expected: ""},
+		{name: "JWT with oversized header", header: strings.Repeat("a", 65), expected: ""},
+		{name: "JWT with illegal characters", header: "tab id/with spaces", expected: ""},
+		{name: "API key ignores the header", apiKey: true, header: tabID, expected: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testApp := testutil.NewTestApp()
+			buffer := &handlerTestBuffer{}
+			eventService := service.NewEventService(buffer, testApp.TriggerRepo, testApp.AccountRepo, testApp.EventRepo, nil)
+			eventHandler := handler.NewEventHandler(eventService)
+
+			account := factory.ValidAccount()
+			require.NoError(t, testApp.AccountRepo.Create(ctx, account))
+			trigger := factory.ValidTrigger(account.ID)
+			require.NoError(t, testApp.TriggerRepo.Create(ctx, trigger))
+
+			if tt.apiKey {
+				testApp.SetAPIKeyAuth(account.ID, []string{"trigger:hit:*"})
+			} else {
+				testApp.SetJWTAuth(account.ID)
+			}
+			testApp.RegisterRoute(http.MethodPost, "/triggers/:id/events", testApp.MockAuthRequired(), eventHandler.Create)
+			testApp.RegisterRoute(http.MethodPost, "/triggers/:id/events/batch", testApp.MockAuthRequired(), eventHandler.CreateBatch)
+
+			url := "/triggers/" + trigger.ID.String() + "/events"
+			var req *http.Request
+			if tt.batch {
+				req = testutil.NewPostRequest(t, url+"/batch", dto.CreateBatchEventRequest{
+					Events: []dto.CreateEventRequest{{Metadata: json.RawMessage(`{"a":1}`)}, {Metadata: json.RawMessage(`{"a":2}`)}},
+				})
+			} else {
+				req = testutil.NewPostRequest(t, url, dto.CreateEventRequest{Metadata: json.RawMessage(`{"a":1}`)})
+			}
+			if tt.header != "" {
+				req.Header.Set("X-Becounted-Client-Id", tt.header)
+			}
+			resp := testApp.PerformRequestNoError(req)
+			testutil.AssertStatus(t, http.StatusAccepted, resp)
+
+			require.NotEmpty(t, buffer.events)
+			for _, e := range buffer.events {
+				assert.Equal(t, tt.expected, e.SourceClientID)
+			}
+		})
+	}
 }

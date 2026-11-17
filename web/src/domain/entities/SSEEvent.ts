@@ -12,6 +12,7 @@ export interface SSEEventData {
     type: 'authenticated' | 'public';
     account_id: string;
     auth_type?: 'api_key' | 'jwt';
+    client_id?: string; // emitting web tab, JWT events only
   };
 }
 
@@ -26,6 +27,7 @@ export interface SSEBatchEventData {
     type: 'authenticated' | 'public';
     account_id?: string; // Optional for public events
     auth_type?: 'api_key' | 'jwt'; // Optional auth type
+    client_id?: string; // emitting web tab, JWT events only
   };
 }
 
@@ -79,6 +81,7 @@ export interface TriggerEvent {
     type: 'authenticated' | 'public';
     accountId: string;
     authType?: 'api_key' | 'jwt';
+    clientId?: string;
   };
 }
 
@@ -92,5 +95,6 @@ export interface TriggerBatchEvent {
     type: 'authenticated' | 'public';
     accountId?: string; // Optional for public events
     authType?: 'api_key' | 'jwt';
+    clientId?: string;
   };
 }

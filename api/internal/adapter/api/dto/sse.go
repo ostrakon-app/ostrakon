@@ -24,6 +24,7 @@ type SSEEventSource struct {
 	Type      string     `json:"type"`
 	AccountID *uuid.UUID `json:"account_id,omitempty"`
 	AuthType  string     `json:"auth_type,omitempty"` // "jwt" or "api_key" for authenticated events
+	ClientID  string     `json:"client_id,omitempty"` // emitting web tab, JWT events only, never on public streams
 }
 
 // SSEConnectedEvent is sent when a client successfully connects
@@ -86,6 +87,7 @@ func NewSSEEventFromBroadcast(msg *domain.BroadcastMessage) *SSEEvent {
 			Type:      string(msg.Source.Type),
 			AccountID: msg.Source.AccountID,
 			AuthType:  string(msg.Source.AuthType),
+			ClientID:  msg.Source.ClientID,
 		}
 	}
 

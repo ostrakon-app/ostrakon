@@ -26,6 +26,7 @@ type Event struct {
 	ExpiresAt       time.Time       `json:"expires_at"`
 	SourceAccountID *uuid.UUID      `json:"-"` // not persisted, used for SSE broadcast
 	SourceAuthType  AuthType        `json:"-"` // not persisted, used for SSE broadcast ("jwt" or "api_key")
+	SourceClientID  string          `json:"-"` // not persisted, JWT tab that emitted the event (SSE echo filter)
 }
 
 func NewEvent(triggerID uuid.UUID, metadata json.RawMessage, plan PlanTier, sourceAccountID *uuid.UUID, sourceAuthType AuthType) *Event {

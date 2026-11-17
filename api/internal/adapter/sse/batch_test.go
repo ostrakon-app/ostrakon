@@ -162,3 +162,30 @@ func TestBuildBatchBroadcasts_SplitsDistinctAccountsAndTriggers(t *testing.T) {
 	require.NotNil(t, byTrigger[triggerB][0].Source)
 	assert.Equal(t, domain.SourceTypePublic, byTrigger[triggerB][0].Source.Type)
 }
+
+func TestBuildBatchBroadcasts_KeepsDistinctTabsApart(t *testing.T) {
+	triggerID := uuid.New()
+	accountID := uuid.New()
+	base := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
+
+	withTab := func(clientID string, at time.Time) *domain.Event {
+		e := authenticatedEvent(triggerID, accountID, at, domain.AuthTypeJWT)
+		e.SourceClientID = clientID
+		return e
+	}
+
+	messages := buildBatchBroadcasts([]*domain.Event{
+		withTab("tab-aaaaaaaa", base),
+		withTab("tab-bbbbbbbb", base.Add(time.Second)),
+		withTab("tab-aaaaaaaa", base.Add(2*time.Second)),
+		withTab("", base.Add(3*time.Second)),
+	})
+
+	require.Len(t, messages, 3)
+	counts := map[string]int{}
+	for _, m := range messages {
+		require.NotNil(t, m.Source)
+		counts[m.Source.ClientID] += m.EventCount
+	}
+	assert.Equal(t, map[string]int{"tab-aaaaaaaa": 2, "tab-bbbbbbbb": 1, "": 1}, counts)
+}

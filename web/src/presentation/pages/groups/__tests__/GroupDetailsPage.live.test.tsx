@@ -7,6 +7,7 @@ import type { Account } from '@/domain/entities/Account';
 import type { Group } from '@/domain/entities/Group';
 import type { SSEBatchEventData, SSEEventData } from '@/domain/entities/SSEEvent';
 import type { Trigger } from '@/domain/entities/Trigger';
+import { getClientId } from '@/infrastructure/api/clientId';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
 import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
@@ -255,10 +256,24 @@ describe('GroupDetailsPage live updates', () => {
     act(() => {
       streamConfig().onBatchEvent({
         ...batch('trigger-1', 3, account.id),
-        source: { type: 'authenticated', account_id: account.id, auth_type: 'jwt' },
+        source: { type: 'authenticated', account_id: account.id, auth_type: 'jwt', client_id: getClientId() },
       });
     });
 
     expect(screen.getByText(/15 events today/)).toBeInTheDocument();
+  });
+
+  it('counts a JWT event of the same account emitted by another tab', async () => {
+    renderPage();
+    await waitForLoaded();
+
+    act(() => {
+      streamConfig().onBatchEvent({
+        ...batch('trigger-1', 3, account.id),
+        source: { type: 'authenticated', account_id: account.id, auth_type: 'jwt', client_id: 'other-tab-0001' },
+      });
+    });
+
+    await waitFor(() => expect(screen.getByText(/18 events today/)).toBeInTheDocument());
   });
 });

@@ -4,10 +4,10 @@ import { Group, GroupStatsResponse } from '../../domain/entities/Group';
 import { TriggerBatchEvent, TriggerEvent } from '../../domain/entities/SSEEvent';
 import { ScopedStats } from '../../domain/entities/Stats';
 import { Trigger } from '../../domain/entities/Trigger';
+import { isOwnTabEvent } from '../../infrastructure/api/clientId';
 import { INTERVAL_MS, StatsInterval } from '../../shared/constants/config';
 import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { PERSONAL_WORKSPACE_ID } from '../../shared/workspace';
-import { useAuthStore } from '../stores/authStore';
 import { useSSEAllEvents } from './useSSE';
 
 interface Bucket {
@@ -94,13 +94,12 @@ export function useGroupLiveEvents(group: Group | undefined, triggerIds: string[
       triggerId: string,
       eventTime: string,
       count: number,
-      source: { accountId?: string; authType?: string },
+      source: { authType?: string; clientId?: string },
     ) => {
       if (!groupId || !triggerIdsRef.current.has(triggerId)) return;
       // Our own Fire is applied optimistically and the group queries are
       // invalidated once it is accepted, so counting it here would double it.
-      const accountId = useAuthStore.getState().account?.id;
-      if (accountId && source.accountId === accountId && source.authType === 'jwt') return;
+      if (isOwnTabEvent(source)) return;
       applyToGroupCaches(queryClient, groupId, triggerId, eventTime, count);
     },
     [queryClient, groupId],

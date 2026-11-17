@@ -1,5 +1,6 @@
 import { getSessionGeneration, useAuthStore } from '../../presentation/stores/authStore';
 import { API_CONFIG } from '../../shared/constants/config';
+import { CLIENT_ID_HEADER, getClientId } from './clientId';
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -68,6 +69,7 @@ class HttpClient {
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
+      headers[CLIENT_ID_HEADER] = getClientId();
     }
 
     return headers;

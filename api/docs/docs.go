@@ -5111,6 +5111,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "name": "X-Becounted-Client-Id",
+                        "in": "header"
+                    },
+                    {
                         "description": "Métadonnées de l'événement",
                         "name": "request",
                         "in": "body",
@@ -5199,6 +5205,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "name": "X-Becounted-Client-Id",
+                        "in": "header"
                     },
                     {
                         "description": "Batch of events",

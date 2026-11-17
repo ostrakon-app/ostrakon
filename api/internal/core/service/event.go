@@ -156,6 +156,9 @@ type IngestOptions struct {
 	GeoCity    string
 	GeoLat     *float64
 	GeoLon     *float64
+	// ClientID identifies the emitting web tab (X-Becounted-Client-Id). Only set
+	// for JWT ingestion; carried in the SSE source, never stored.
+	ClientID string
 }
 
 // defaultMetadata builds the server-injected metadata for an event.
@@ -171,6 +174,15 @@ func defaultMetadata(opts IngestOptions) domain.DefaultMetadata {
 		GeoLon:     opts.GeoLon,
 		Timestamp:  time.Now(),
 	}
+}
+
+// sourceClientID returns the emitting tab ID to carry in the SSE source. Only JWT
+// sessions have a tab; API keys and SDKs always count on every stream.
+func sourceClientID(authType domain.AuthType, opts IngestOptions) string {
+	if authType != domain.AuthTypeJWT {
+		return ""
+	}
+	return opts.ClientID
 }
 
 // Ingest adds an event to the buffer
@@ -218,6 +230,7 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 
 	// Create event with source account ID and auth type for SSE broadcast
 	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+	event.SourceClientID = sourceClientID(authType, opts)
 
 	// Push to buffer
 	if !s.buffer.Push(event) {
@@ -623,6 +636,7 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 
 		// Create event with source account ID and auth type for SSE broadcast
 		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+		event.SourceClientID = sourceClientID(authType, opts)
 
 		// Push to buffer
 		if !s.buffer.Push(event) {

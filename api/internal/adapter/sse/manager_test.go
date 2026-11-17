@@ -238,6 +238,7 @@ func TestManager_Distribute_StripsSourceAccountIDForPublicClients(t *testing.T) 
 		Metadata:        json.RawMessage(`{"page":"/home"}`),
 		SourceAccountID: &accountID,
 		SourceAuthType:  domain.AuthTypeJWT,
+		SourceClientID:  "tab-0123456789",
 	}
 	payload, err := json.Marshal(domain.NewBroadcastMessage(event))
 	require.NoError(t, err)
@@ -247,6 +248,7 @@ func TestManager_Distribute_StripsSourceAccountIDForPublicClients(t *testing.T) 
 	publicPayload := <-publicClient.Messages()
 	assert.NotContains(t, string(publicPayload), "account_id")
 	assert.NotContains(t, string(publicPayload), "auth_type")
+	assert.NotContains(t, string(publicPayload), "client_id")
 	var publicMsg domain.BroadcastMessage
 	require.NoError(t, json.Unmarshal(publicPayload, &publicMsg))
 	assert.Equal(t, domain.SourceTypePublic, publicMsg.Source.Type)
@@ -257,6 +259,7 @@ func TestManager_Distribute_StripsSourceAccountIDForPublicClients(t *testing.T) 
 	require.NoError(t, json.Unmarshal(<-ownerClient.Messages(), &ownerMsg))
 	require.NotNil(t, ownerMsg.Source.AccountID)
 	assert.Equal(t, accountID, *ownerMsg.Source.AccountID)
+	assert.Equal(t, "tab-0123456789", ownerMsg.Source.ClientID)
 }
 
 func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testing.T) {
@@ -273,6 +276,7 @@ func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testin
 		Type:      domain.SourceTypeAuthenticated,
 		AccountID: &accountID,
 		AuthType:  domain.AuthTypeJWT,
+		ClientID:  "tab-0123456789",
 	})
 	payload, err := json.Marshal(batch)
 	require.NoError(t, err)
@@ -282,6 +286,7 @@ func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testin
 	publicPayload := <-publicClient.Messages()
 	assert.NotContains(t, string(publicPayload), "account_id")
 	assert.NotContains(t, string(publicPayload), "auth_type")
+	assert.NotContains(t, string(publicPayload), "client_id")
 	var publicMsg domain.BatchBroadcastMessage
 	require.NoError(t, json.Unmarshal(publicPayload, &publicMsg))
 	require.NotNil(t, publicMsg.Source)
@@ -294,6 +299,7 @@ func TestManager_Distribute_StripsBatchSourceAccountIDForPublicClients(t *testin
 	require.NotNil(t, ownerMsg.Source)
 	require.NotNil(t, ownerMsg.Source.AccountID)
 	assert.Equal(t, accountID, *ownerMsg.Source.AccountID)
+	assert.Equal(t, "tab-0123456789", ownerMsg.Source.ClientID)
 }
 
 // TestManager_Distribute_AfterShutdownDoesNotPanic covers the send-on-closed

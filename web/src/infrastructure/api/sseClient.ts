@@ -21,6 +21,7 @@ export const mapEventToDomain = (data: SSEEventData): TriggerEvent => ({
     type: data.source.type,
     accountId: data.source.account_id,
     authType: data.source.auth_type,
+    clientId: data.source.client_id,
   },
 });
 
@@ -34,6 +35,7 @@ export const mapBatchEventToDomain = (data: SSEBatchEventData): TriggerBatchEven
     type: data.source.type,
     accountId: data.source.account_id,
     authType: data.source.auth_type,
+    clientId: data.source.client_id,
   },
 });
 

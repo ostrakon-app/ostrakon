@@ -1,4 +1,5 @@
 import { endSession, useAuthStore } from '@/presentation/stores/authStore';
+import { getClientId } from '../clientId';
 import { httpClient } from '../httpClient';
 
 function ok(body: unknown, status = 200): Response {
@@ -223,5 +224,20 @@ describe('HttpClient identity boundary', () => {
     resolveSlow(ok({ secret: 'of-a' }));
 
     expect(((await pending) as Error).message).toBe('Session changed');
+  });
+});
+
+describe('HttpClient tab identity', () => {
+  it('sends the tab client id on authenticated requests only', async () => {
+    const fetchMock = vi.fn(async () => ok({}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await httpClient.post('/triggers/t1/events', {});
+    await httpClient.post('/auth/login', {}, true);
+
+    const headersOf = (i: number) =>
+      (fetchMock.mock.calls[i] as unknown as [string, RequestInit])[1].headers as Record<string, string>;
+    expect(headersOf(0)['X-Becounted-Client-Id']).toBe(getClientId());
+    expect(headersOf(1)['X-Becounted-Client-Id']).toBeUndefined();
   });
 });

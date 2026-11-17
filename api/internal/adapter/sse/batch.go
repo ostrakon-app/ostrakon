@@ -10,12 +10,13 @@ import (
 )
 
 // batchGroupKey identifies one source inside an aggregated flush: the trigger
-// plus the account and auth type that fired the events. Public events leave
+// plus the account, auth type and web tab that fired the events. Public events leave
 // accountID empty and hasAccount false.
 type batchGroupKey struct {
 	triggerID  uuid.UUID
 	accountID  uuid.UUID
 	authType   domain.AuthType
+	clientID   string
 	hasAccount bool
 }
 
@@ -35,6 +36,7 @@ func buildBatchBroadcasts(events []*domain.Event) []*domain.BatchBroadcastMessag
 		if e.SourceAccountID != nil {
 			key.accountID = *e.SourceAccountID
 			key.authType = e.SourceAuthType
+			key.clientID = e.SourceClientID
 			key.hasAccount = true
 		}
 
@@ -67,7 +69,10 @@ func buildBatchBroadcasts(events []*domain.Event) []*domain.BatchBroadcastMessag
 			if a.accountID != b.accountID {
 				return a.accountID.String() < b.accountID.String()
 			}
-			return a.authType < b.authType
+			if a.authType != b.authType {
+				return a.authType < b.authType
+			}
+			return a.clientID < b.clientID
 		}
 		return false
 	})
@@ -81,6 +86,7 @@ func buildBatchBroadcasts(events []*domain.Event) []*domain.BatchBroadcastMessag
 				Type:      domain.SourceTypeAuthenticated,
 				AccountID: &accountID,
 				AuthType:  key.authType,
+				ClientID:  key.clientID,
 			}
 		} else {
 			source = &domain.EventSource{Type: domain.SourceTypePublic}

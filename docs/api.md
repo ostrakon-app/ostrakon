@@ -36,6 +36,7 @@ http://localhost:3000/api/v1
 ### Events (nested under triggers)
 - `POST /api/v1/triggers/:id/events` — Track single event
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
+  - Optional header `X-Becounted-Client-Id` (8-64 characters `[A-Za-z0-9_-]`), sent by the web app with a per-tab random ID. JWT only: ignored with an API key. A malformed value is ignored (never a `400`). It is not stored and is not an idempotency key: it only travels in the SSE `source` (see SSE below).
   - Hitting someone else's public trigger (access from public visibility alone: not owner, not organization member, not grantee) consumes the same per-trigger public quota as the anonymous routes: `429` `quota_exceeded` once full, a batch is truncated to what remains. Owners, members, grantees and their keys are unaffected
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
 - `GET /api/v1/triggers/:id/events` — List events for a trigger
@@ -137,6 +138,7 @@ http://localhost:3000/api/v1
   - SQL: the schema is one statement (`unnest(ids)` + `LATERAL ... ORDER BY time DESC LIMIT 1000`, then `DISTINCT ON (key)`); facets are two (summary, top values) over `trigger_id = ANY`. A call costs a constant number of statements whatever the scope (resolution included, at most 7). Measured on 1M events / 10000 triggers (BEC-207 bench, warm cache, 30-day window): schema 194 ms at 50 triggers, 384 ms at 500, 3.7 s at 10000 (`scope=all`); facets over 30 days 175-250 ms at 50 and 500 triggers, 0.4-1.0 s at 10000. Worst case for the schema at 10000 dense triggers (10M sampled rows) was not measured and may hit the 10 s limit (`503`).
 - `GET /api/v1/events/stream` — Stream all events
 - `GET /api/v1/events/stream/:id` — Stream events for specific trigger
+  - Emitter tab: for an event ingested with a JWT and a valid `X-Becounted-Client-Id`, the authenticated `source` of the `event` and `batch_event` messages carries `client_id`. A web tab skips an event only when `source.auth_type` is `jwt` and `source.client_id` is its own ID (it already counted it optimistically); another tab or device of the same account counts it. An event without `client_id` (API key, SDK, old client) is counted by every tab. Ingestion batches of one flush are split per tab, so a batch mixing two tabs yields one `batch_event` per tab. `client_id` is never sent to anonymous readers nor to readers whose access comes from the trigger's public visibility alone (their `source` stays a plain `public` one).
   - A reader whose access comes from the trigger's public visibility alone gets the anonymous payload (no `_source_ip`, `_user_agent`, `_geo_*`, emitter). It fails closed: only a positive owner/member/grantee access gets the raw payload. Revoking an access grant re-evaluates the open streams of the trigger on every instance: the revoked account drops the trigger (private) or switches to the anonymous payload (public).
 
 ### Public Endpoints (no auth, IP rate-limited)

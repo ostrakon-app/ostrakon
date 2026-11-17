@@ -4887,6 +4887,11 @@ paths:
         name: id
         required: true
         type: string
+      - description: ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement,
+          relayé dans source.client_id du SSE
+        in: header
+        name: X-Becounted-Client-Id
+        type: string
       - description: Métadonnées de l'événement
         in: body
         name: request
@@ -4944,6 +4949,11 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement,
+          relayé dans source.client_id du SSE
+        in: header
+        name: X-Becounted-Client-Id
         type: string
       - description: Batch of events
         in: body

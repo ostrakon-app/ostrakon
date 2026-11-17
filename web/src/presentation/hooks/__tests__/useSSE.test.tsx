@@ -5,6 +5,7 @@ import type { Account } from '@/domain/entities/Account';
 import type { SSEBatchEventData } from '@/domain/entities/SSEEvent';
 import type { StatsResponse } from '@/domain/entities/Stats';
 import type { PublicTrigger, TriggerWithStats } from '@/domain/entities/Trigger';
+import { getClientId } from '@/infrastructure/api/clientId';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useSSEStatusStore } from '@/presentation/stores/sseStatusStore';
 import { useWorkspaceStore } from '@/presentation/stores/workspaceStore';
@@ -40,13 +41,13 @@ const account: Account = {
   createdAt: '2026-01-01T00:00:00Z',
 };
 
-const batchPayload = (accountId: string): SSEBatchEventData => ({
+const batchPayload = (accountId: string, clientId?: string): SSEBatchEventData => ({
   id: 'batch-1',
   type: 'batch_event',
   trigger_id: 'trigger-1',
   event_count: 2,
   event_time: '2026-11-15T13:31:00Z',
-  source: { type: 'authenticated', account_id: accountId, auth_type: 'jwt' },
+  source: { type: 'authenticated', account_id: accountId, auth_type: 'jwt', ...(clientId ? { client_id: clientId } : {}) },
 });
 
 const publicBatchPayload = (): SSEBatchEventData => ({
@@ -129,7 +130,7 @@ describe('useSSEAllEvents batch events', () => {
     const onBatchEvent = vi.fn();
     renderHook(() => useSSEAllEvents({ onBatchEvent }), { wrapper: createWrapper() });
 
-    act(() => lastClientConfig().onBatchEvent(batchPayload('account-1')));
+    act(() => lastClientConfig().onBatchEvent(batchPayload('account-1', getClientId())));
 
     expect(onBatchEvent).toHaveBeenCalledTimes(1);
     expect(onBatchEvent.mock.calls[0][0].triggerId).toBe('trigger-1');
@@ -171,11 +172,94 @@ describe('useSSEAllEvents batch events', () => {
     renderHook(() => useSSEAllEvents({}), { wrapper });
 
     act(() => lastClientConfig().onBatchEvent(publicBatchPayload()));
-    act(() => lastClientConfig().onBatchEvent(batchPayload('account-1')));
+    act(() => lastClientConfig().onBatchEvent(batchPayload('account-1', getClientId())));
 
     const triggers = queryClient.getQueryData<TriggerWithStats[]>(['triggers']);
     expect(triggers?.[0].count).toBe(6);
     expect(triggers?.[0].totalEvents).toBe(6);
+  });
+
+  describe('tab echo filter', () => {
+    const seed = (): TriggerWithStats => ({
+      id: 'trigger-1',
+      name: 'nas-cron',
+      slug: null,
+      color: null,
+      tags: [],
+      accountId: 'account-1',
+      createdAt: '2026-01-01T00:00:00Z',
+      allowPublicEvents: false,
+      eventMode: 'both',
+      maxBatchSize: null,
+      totalEvents: 5,
+      groupId: null,
+      count: 5,
+      trend: [5],
+      buckets: [{ time: '2026-11-15T13:00:00Z', count: 5 }],
+      totalTriggers: '1',
+      colorClass: '',
+      bgClass: '',
+      strokeColor: '#60a5fa',
+      icon: 'bolt',
+    });
+
+    const setup = () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(['triggers'], [seed()]);
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      );
+      renderHook(() => useSSEAllEvents({}), { wrapper });
+      return () => queryClient.getQueryData<TriggerWithStats[]>(['triggers'])?.[0].count;
+    };
+
+    const singleEvent = (clientId?: string) => ({
+      type: 'event' as const,
+      trigger_id: 'trigger-1',
+      event_time: '2026-11-15T13:31:00Z',
+      metadata: {},
+      source: {
+        type: 'authenticated' as const,
+        account_id: 'account-1',
+        auth_type: 'jwt' as const,
+        ...(clientId ? { client_id: clientId } : {}),
+      },
+    });
+
+    it('counts a batch of the same account emitted by another tab', () => {
+      const count = setup();
+
+      act(() => lastClientConfig().onBatchEvent(batchPayload('account-1', 'other-tab-0001')));
+
+      expect(count()).toBe(7);
+    });
+
+    it('counts a same-account JWT batch that carries no client id', () => {
+      const count = setup();
+
+      act(() => lastClientConfig().onBatchEvent(batchPayload('account-1')));
+
+      expect(count()).toBe(7);
+    });
+
+    it('ignores only this tab part of a flush mixed with another tab', () => {
+      const count = setup();
+
+      act(() => lastClientConfig().onBatchEvent(batchPayload('account-1', getClientId())));
+      act(() => lastClientConfig().onBatchEvent(batchPayload('account-1', 'other-tab-0001')));
+
+      expect(count()).toBe(7);
+    });
+
+    it('counts a single event once: own echo ignored, other tab counted', () => {
+      const count = setup();
+
+      act(() => lastClientConfig().onEvent(singleEvent(getClientId())));
+      expect(count()).toBe(5);
+
+      act(() => lastClientConfig().onEvent(singleEvent('other-tab-0001')));
+      expect(count()).toBe(6);
+    });
   });
 });
 

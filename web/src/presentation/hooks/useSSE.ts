@@ -14,6 +14,7 @@ import {
 } from '../../domain/entities/SSEEvent';
 import { StatsResponse } from '../../domain/entities/Stats';
 import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
+import { isOwnTabEvent } from '../../infrastructure/api/clientId';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
 import { streamOwnerFromWorkspace } from '../../shared/useCases/workspace';
 import { useAuthStore } from '../stores/authStore';
@@ -194,16 +195,14 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
 
       debug('[SSE] Event data received:', data);
 
-      const currentAccountId = useAuthStore.getState().account?.id;
-      const isOurJwtEvent = currentAccountId
-        && event.source.accountId === currentAccountId
-        && event.source.authType === 'jwt';
+      // Only the tab that emitted the event skips it: another tab or device of
+      // the same account must count it.
+      const isOurJwtEvent = isOwnTabEvent(event.source);
 
       debug('[SSE] Event received:', {
         triggerId: event.triggerId,
         eventAccountId: event.source.accountId,
         authType: event.source.authType,
-        currentAccountId,
         isOurJwtEvent,
       });
 
@@ -254,10 +253,9 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
 
       debug('[SSE] Batch event data received:', data);
 
-      const currentAccountId = useAuthStore.getState().account?.id;
-      const isOurJwtEvent = currentAccountId
-        && batchEvent.source.accountId === currentAccountId
-        && batchEvent.source.authType === 'jwt';
+      // Only the tab that emitted the event skips it: another tab or device of
+      // the same account must count it.
+      const isOurJwtEvent = isOwnTabEvent(batchEvent.source);
 
       debug('[SSE] Batch event received:', {
         triggerId: batchEvent.triggerId,
@@ -265,7 +263,6 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
         sourceType: batchEvent.source.type,
         authType: batchEvent.source.authType,
         eventAccountId: batchEvent.source.accountId,
-        currentAccountId,
         isOurJwtEvent,
       });
 
@@ -358,16 +355,14 @@ export function useSSETriggerEvents(
 
       debug('[SSE] Event data received:', data);
 
-      const currentAccountId = useAuthStore.getState().account?.id;
-      const isOurJwtEvent = currentAccountId
-        && event.source.accountId === currentAccountId
-        && event.source.authType === 'jwt';
+      // Only the tab that emitted the event skips it: another tab or device of
+      // the same account must count it.
+      const isOurJwtEvent = isOwnTabEvent(event.source);
 
       debug('[SSE:Trigger] Event received:', {
         triggerId: event.triggerId,
         eventAccountId: event.source.accountId,
         authType: event.source.authType,
-        currentAccountId,
         isOurJwtEvent,
       });
 
@@ -405,10 +400,9 @@ export function useSSETriggerEvents(
 
       debug('[SSE] Batch event data received:', data);
 
-      const currentAccountId = useAuthStore.getState().account?.id;
-      const isOurJwtEvent = currentAccountId
-        && batchEvent.source.accountId === currentAccountId
-        && batchEvent.source.authType === 'jwt';
+      // Only the tab that emitted the event skips it: another tab or device of
+      // the same account must count it.
+      const isOurJwtEvent = isOwnTabEvent(batchEvent.source);
 
       debug('[SSE:Trigger] Batch event received:', {
         triggerId: batchEvent.triggerId,
@@ -416,7 +410,6 @@ export function useSSETriggerEvents(
         sourceType: batchEvent.source.type,
         authType: batchEvent.source.authType,
         eventAccountId: batchEvent.source.accountId,
-        currentAccountId,
         isOurJwtEvent,
       });
 

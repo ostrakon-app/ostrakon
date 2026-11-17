@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -30,6 +31,12 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 	return &EventHandler{eventService: eventService}
 }
 
+// clientIDHeader carries the per-tab ID a web client sends on authenticated ingestion.
+const clientIDHeader = "X-Becounted-Client-Id"
+
+// clientIDPattern bounds the accepted tab ID: 8 to 64 URL-safe characters.
+var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+
 // ingestOptions extracts client info (source IP, user agent, geo) from the
 // request. Geo fields are only present when the GeoIP middleware resolved the
 // client IP.
@@ -37,6 +44,7 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 	opts := service.IngestOptions{
 		SourceIP:  middleware.GetClientIP(c),
 		UserAgent: c.Get("User-Agent"),
+		ClientID:  validClientID(c.Get(clientIDHeader)),
 	}
 	if info, ok := middleware.GetGeoIPInfo(c); ok {
 		opts.GeoCountry = info.CountryCode
@@ -45,6 +53,15 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 		opts.GeoLon = info.Longitude
 	}
 	return opts
+}
+
+// validClientID returns the tab ID, or "" when absent or malformed: the header is
+// optional, so a bad value never rejects an ingestion.
+func validClientID(v string) string {
+	if !clientIDPattern.MatchString(v) {
+		return ""
+	}
+	return v
 }
 
 // Create handles POST /api/v1/triggers/:id/events
@@ -56,6 +73,7 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id       path      string                  true  "ID du trigger (UUID)"
+// @Param        X-Becounted-Client-Id  header  string  false  "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE"
 // @Param        request  body      dto.CreateEventRequest  false "Métadonnées de l'événement"
 // @Success      202      {object}  dto.SuccessResponse     "Événement accepté pour traitement"
 // @Failure      400      {object}  dto.ErrorResponse       "Requête invalide"
@@ -159,6 +177,7 @@ const MaxBatchSize = 100
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id       path      string                       true  "Trigger ID (UUID)"
+// @Param        X-Becounted-Client-Id  header  string  false  "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE"
 // @Param        request  body      dto.CreateBatchEventRequest  true  "Batch of events"
 // @Success      202      {object}  dto.BatchEventResponse       "Events accepted for processing"
 // @Failure      400      {object}  dto.ErrorResponse            "Invalid request"
