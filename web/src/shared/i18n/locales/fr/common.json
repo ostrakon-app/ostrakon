@@ -308,6 +308,7 @@
     "switch": "Changer d'espace de travail",
     "lostAccess": "Vous n'avez plus accès à cet espace — basculé sur votre espace par défaut"
   },
+  "staleTrigger": "Ce trigger a été modifié ailleurs — rechargé avec la dernière version, votre changement n'a pas été appliqué",
   "eventsLog": {
     "clear": "Effacer",
     "events": "{{count}} événements",

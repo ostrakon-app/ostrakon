@@ -458,7 +458,7 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/triggers/:id
 // @Summary      Modifier un trigger
-// @Description  Met à jour un trigger. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*
+// @Description  Met à jour un trigger. Si version (updated_at lu précédemment) est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
@@ -471,7 +471,7 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 // @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
 // @Failure      403      {object}  dto.ErrorResponse         "Permissions insuffisantes"
 // @Failure      404      {object}  dto.ErrorResponse         "Trigger non trouvé"
-// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug déjà existant"
+// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug déjà existant, ou version périmée (code stale_update)"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers/{id} [patch]
 func (h *TriggerHandler) Update(c *fiber.Ctx) error {
@@ -547,7 +547,7 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 		}
 	}
 
-	trigger, err := h.triggerService.Update(service.WithAuthSubject(c.Context(), auth), auth.AccountID, id, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.Visibility, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
+	trigger, err := h.triggerService.UpdateIfUnmodified(service.WithAuthSubject(c.Context(), auth), auth.AccountID, id, req.Version, req.Name, req.Slug, req.Tags, req.Color, req.Description, req.Visibility, req.AllowPublicEvents, quotaParams, req.EventMode, req.MaxBatchSize, groupID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) || errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -559,6 +559,12 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
 				Error:   "name_exists",
 				Message: "a trigger with this name already exists",
+			})
+		}
+		if errors.Is(err, service.ErrTriggerStale) {
+			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+				Error:   "stale_update",
+				Message: "trigger was modified since it was read, reload and retry",
 			})
 		}
 		if errors.Is(err, service.ErrSlugExists) {

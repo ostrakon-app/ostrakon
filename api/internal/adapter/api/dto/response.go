@@ -96,6 +96,7 @@ type TriggerResponse struct {
 	OwnerName         string               `json:"owner_name,omitempty" example:"Acme"` // organization name, only set by owner=all
 	TotalEvents       *int64               `json:"total_events,omitempty" example:"15234"`
 	CreatedAt         time.Time            `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	UpdatedAt         time.Time            `json:"updated_at" example:"2024-01-15T10:30:00.123456Z"` // version for optimistic locking on PATCH
 }
 
 // NewTriggerResponse creates a trigger response from domain
@@ -122,6 +123,7 @@ func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota,
 		PublicQuota:       NewPublicQuotaResponse(quota),
 		TotalEvents:       totalEvents,
 		CreatedAt:         trigger.CreatedAt,
+		UpdatedAt:         trigger.UpdatedAt,
 	}
 }
 

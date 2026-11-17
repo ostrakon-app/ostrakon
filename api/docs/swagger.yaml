@@ -1231,6 +1231,10 @@ definitions:
       total_events:
         example: 15234
         type: integer
+      updated_at:
+        description: version for optimistic locking on PATCH
+        example: "2024-01-15T10:30:00.123456Z"
+        type: string
       visibility:
         enum:
         - private
@@ -1317,6 +1321,12 @@ definitions:
         items:
           type: string
         type: array
+      version:
+        description: |-
+          Version is the updated_at last read for this trigger; when set, the update is
+          refused with 409 stale_update if the trigger changed since. Omit to overwrite.
+        example: "2024-01-15T10:30:00.123456Z"
+        type: string
       visibility:
         enum:
         - private
@@ -4370,8 +4380,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Met à jour un trigger. Passer en private coupe les flux SSE publics
-        et remet allow_public_events à false. Nécessite le scope trigger:manage:*
+      description: Met à jour un trigger. Si version (updated_at lu précédemment)
+        est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en
+        private coupe les flux SSE publics et remet allow_public_events à false. Nécessite
+        le scope trigger:manage:*
       parameters:
       - description: ID du trigger (UUID)
         in: path
@@ -4408,7 +4420,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":
-          description: Nom ou slug déjà existant
+          description: Nom ou slug déjà existant, ou version périmée (code stale_update)
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":

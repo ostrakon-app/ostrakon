@@ -622,6 +622,21 @@ func (m *MockTriggerRepository) Update(ctx context.Context, trigger *domain.Trig
 	return nil
 }
 
+func (m *MockTriggerRepository) UpdateIfUnmodified(ctx context.Context, trigger *domain.Trigger, version time.Time) error {
+	if m.UpdateErr != nil {
+		return m.UpdateErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored, ok := m.triggers[trigger.ID]
+	if !ok || !stored.UpdatedAt.Equal(version) {
+		return port.ErrTriggerStale
+	}
+	trigger.UpdatedAt = version.Add(time.Microsecond)
+	m.triggers[trigger.ID] = trigger
+	return nil
+}
+
 func (m *MockTriggerRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr

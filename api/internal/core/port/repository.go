@@ -32,6 +32,10 @@ var ErrTriggerSlugTaken = errors.New("trigger slug already taken")
 // concurrent create or rename that slipped past the service pre-check.
 var ErrTriggerNameTaken = errors.New("trigger name already taken")
 
+// ErrTriggerStale is returned by TriggerRepository.UpdateIfUnmodified when the stored
+// updated_at no longer matches the version the caller read (or the row is gone).
+var ErrTriggerStale = errors.New("trigger was modified since it was read")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner
@@ -149,6 +153,10 @@ type TriggerRepository interface {
 	// tenant, or system). Used for the tenant plan trigger quota.
 	CountByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error)
 	Update(ctx context.Context, trigger *domain.Trigger) error
+	// UpdateIfUnmodified is Update guarded by optimistic locking: the write only
+	// lands when the stored updated_at equals version, otherwise ErrTriggerStale.
+	// On success trigger.UpdatedAt holds the new version.
+	UpdateIfUnmodified(ctx context.Context, trigger *domain.Trigger, version time.Time) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	// Owner methods (for account or tenant owned triggers)
 	GetByOwner(ctx context.Context, ownerType string, ownerID uuid.UUID) ([]*domain.Trigger, error)

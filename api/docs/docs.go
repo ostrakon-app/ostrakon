@@ -4511,7 +4511,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Met à jour un trigger. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*",
+                "description": "Met à jour un trigger. Si version (updated_at lu précédemment) est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -4572,7 +4572,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Nom ou slug déjà existant",
+                        "description": "Nom ou slug déjà existant, ou version périmée (code stale_update)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -7504,6 +7504,11 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 15234
                 },
+                "updated_at": {
+                    "description": "version for optimistic locking on PATCH",
+                    "type": "string",
+                    "example": "2024-01-15T10:30:00.123456Z"
+                },
                 "visibility": {
                     "type": "string",
                     "enum": [
@@ -7622,6 +7627,11 @@ const docTemplate = `{
                         "production",
                         "critical"
                     ]
+                },
+                "version": {
+                    "description": "Version is the updated_at last read for this trigger; when set, the update is\nrefused with 409 stale_update if the trigger changed since. Omit to overwrite.",
+                    "type": "string",
+                    "example": "2024-01-15T10:30:00.123456Z"
                 },
                 "visibility": {
                     "type": "string",

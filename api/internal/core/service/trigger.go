@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -24,6 +25,7 @@ var (
 	ErrInvalidVisibility          = errors.New("invalid visibility")
 	ErrMaxBatchSizeInvalid        = errors.New("max_batch_size must be positive and <= 100")
 	ErrSlugExists                 = errors.New("slug already exists")
+	ErrTriggerStale               = errors.New("trigger was modified since it was read")
 )
 
 // MaxGlobalBatchSize is the maximum allowed batch size
@@ -476,10 +478,22 @@ func (s *TriggerService) getForAction(ctx context.Context, id uuid.UUID, account
 
 // Update updates a trigger's name, slug, tags, color, description and public settings
 func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, name *string, slug **string, tags *[]string, color **string, description **string, visibility *string, allowPublicEvents *bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize **int, groupID **uuid.UUID) (*domain.Trigger, error) {
+	return s.UpdateIfUnmodified(ctx, accountID, triggerID, nil, name, slug, tags, color, description, visibility, allowPublicEvents, publicQuota, eventMode, maxBatchSize, groupID)
+}
+
+// UpdateIfUnmodified is Update with optimistic locking: when version is set, the write
+// is refused with ErrTriggerStale unless it equals the trigger's current updated_at.
+// A nil version keeps the unconditional behaviour.
+func (s *TriggerService) UpdateIfUnmodified(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, version *time.Time, name *string, slug **string, tags *[]string, color **string, description **string, visibility *string, allowPublicEvents *bool, publicQuota *PublicQuotaParams, eventMode *string, maxBatchSize **int, groupID **uuid.UUID) (*domain.Trigger, error) {
 	// Get and verify manage access
 	trigger, err := s.getForAction(ctx, triggerID, accountID, domain.ActionManage)
 	if err != nil {
 		return nil, err
+	}
+
+	// Cheap pre-check; the repository write below is the race-proof guard.
+	if version != nil && !version.Equal(trigger.UpdatedAt) {
+		return nil, ErrTriggerStale
 	}
 
 	// Update name if provided
@@ -591,7 +605,16 @@ func (s *TriggerService) Update(ctx context.Context, accountID uuid.UUID, trigge
 		}
 	}
 
-	if err := s.triggerRepo.Update(ctx, trigger); err != nil {
+	var persistErr error
+	if version != nil {
+		persistErr = s.triggerRepo.UpdateIfUnmodified(ctx, trigger, *version)
+	} else {
+		persistErr = s.triggerRepo.Update(ctx, trigger)
+	}
+	if err := persistErr; err != nil {
+		if errors.Is(err, port.ErrTriggerStale) {
+			return nil, ErrTriggerStale
+		}
 		if errors.Is(err, port.ErrTriggerSlugTaken) {
 			return nil, ErrSlugExists
 		}

@@ -23,6 +23,7 @@ export interface APITriggerResponse {
   owner_name?: string;
   visibility: TriggerVisibility;
   created_at: string;
+  updated_at?: string;
   allow_public_events: boolean;
   event_mode: 'click' | 'batch' | 'both';
   max_batch_size: number | null;
@@ -65,6 +66,7 @@ export const mapApiTriggerToDomain = (api: APITriggerResponse): Trigger => {
     ownerName: api.owner_name || undefined,
     visibility: normalizeVisibility(api.visibility),
     createdAt: api.created_at,
+    updatedAt: api.updated_at,
     allowPublicEvents: api.allow_public_events ?? false,
     eventMode: api.event_mode ?? 'both',
     maxBatchSize: api.max_batch_size ?? null,
@@ -107,6 +109,7 @@ interface APIUpdateTriggerRequest {
   event_mode?: 'click' | 'batch' | 'both';
   max_batch_size?: number | null;
   group_id?: string | null;
+  version?: string;
 }
 
 export const triggerApi = {
@@ -162,6 +165,7 @@ export const triggerApi = {
       event_mode: data.event_mode,
       max_batch_size: data.max_batch_size,
       group_id: data.group_id,
+      version: data.version,
     };
     // `slug: null` clears the slug server-side, so only send it when the caller
     // explicitly provided a value (undefined means "leave unchanged").

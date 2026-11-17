@@ -1116,3 +1116,42 @@ func TestTriggerHandler_SlugTakenByAnotherOwner(t *testing.T) {
 		assert.Equal(t, wantMessage, result.Message)
 	})
 }
+
+// TestTriggerHandler_Update_StaleVersion covers BEC-196: a PATCH carrying a version
+// older than the trigger's updated_at is refused with 409 stale_update.
+func TestTriggerHandler_Update_StaleVersion(t *testing.T) {
+	accountRepo := mock.NewMockAccountRepository()
+	triggerRepo := mock.NewMockTriggerRepository()
+	eventRepo := mock.NewMockEventRepository()
+	triggerHandler := setupTriggerHandler(accountRepo, triggerRepo, eventRepo)
+	account, trigger := createAccountAndTrigger(t, accountRepo, triggerRepo)
+
+	testApp := testutil.NewTestApp()
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterProtectedRoute(http.MethodPatch, "/triggers/:id", triggerHandler.Update)
+	patch := func(req dto.UpdateTriggerRequest) *http.Response {
+		return testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/triggers/"+trigger.ID.String(), req))
+	}
+
+	version := trigger.UpdatedAt
+	first, second := "first", "second"
+
+	resp := patch(dto.UpdateTriggerRequest{Name: &first, Version: &version})
+	defer resp.Body.Close()
+	testutil.AssertStatus(t, http.StatusOK, resp)
+	var ok dto.TriggerResponse
+	testutil.ParseJSONResponse(t, resp, &ok)
+	assert.True(t, ok.UpdatedAt.After(version), "response carries the new version")
+
+	resp = patch(dto.UpdateTriggerRequest{Name: &second, Version: &version})
+	defer resp.Body.Close()
+	testutil.AssertStatus(t, http.StatusConflict, resp)
+	var errResp dto.ErrorResponse
+	testutil.ParseJSONResponse(t, resp, &errResp)
+	assert.Equal(t, "stale_update", errResp.Error)
+
+	// Without a version the write still applies.
+	resp = patch(dto.UpdateTriggerRequest{Name: &second})
+	defer resp.Body.Close()
+	testutil.AssertStatus(t, http.StatusOK, resp)
+}

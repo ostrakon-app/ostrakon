@@ -2,6 +2,7 @@ package dto
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -57,6 +58,9 @@ type UpdateTriggerRequest struct {
 	EventMode         *string             `json:"event_mode,omitempty" example:"click" enums:"click,batch,both"`
 	MaxBatchSize      **int               `json:"max_batch_size,omitempty" example:"50"`
 	GroupID           **string            `json:"group_id,omitempty"`
+	// Version is the updated_at last read for this trigger; when set, the update is
+	// refused with 409 stale_update if the trigger changed since. Omit to overwrite.
+	Version *time.Time `json:"version,omitempty" example:"2024-01-15T10:30:00.123456Z"`
 }
 
 // PublicQuotaRequest represents the public event quota settings

@@ -162,3 +162,34 @@ func TestTriggerRepository_NameUniqueViolationMapping(t *testing.T) {
 		assert.Equal(t, 1, ok, "exactly one create wins")
 	})
 }
+
+// BEC-196: UpdateIfUnmodified only writes when updated_at still matches, at the
+// column's microsecond precision (the version survives a Go time round trip).
+func TestTriggerRepository_UpdateIfUnmodified(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	repo := postgres.NewTriggerRepository(db.DB)
+
+	a := newIntegrationAccount(t, accountRepo, "lock-a")
+	tr := newSlugTrigger(a.ID, "locked", nil)
+	require.NoError(t, repo.Create(ctx, tr))
+
+	stored, err := repo.GetByID(ctx, tr.ID)
+	require.NoError(t, err)
+	version := stored.UpdatedAt
+
+	first := *stored
+	first.Name = "first"
+	require.NoError(t, repo.UpdateIfUnmodified(ctx, &first, version))
+	assert.True(t, first.UpdatedAt.After(version), "new version is returned")
+
+	second := *stored
+	second.Name = "second"
+	assert.ErrorIs(t, repo.UpdateIfUnmodified(ctx, &second, version), port.ErrTriggerStale)
+
+	got, err := repo.GetByID(ctx, tr.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "first", got.Name)
+	assert.True(t, got.UpdatedAt.Equal(first.UpdatedAt))
+}

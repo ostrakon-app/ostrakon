@@ -474,18 +474,39 @@ func (r *TriggerRepository) GetByOwnerAndGroup(ctx context.Context, ownerType st
 }
 
 func (r *TriggerRepository) Update(ctx context.Context, trigger *domain.Trigger) error {
-	query := `UPDATE triggers SET name = $1, slug = $2, tags = $3, color = $4, description = $5, visibility = $6, allow_public_events = $7, event_mode = $8, max_batch_size = $9, group_id = $10, owner_type = $11, owner_id = $12, account_id = $13 WHERE id = $14`
+	query := `UPDATE triggers SET name = $1, slug = $2, tags = $3, color = $4, description = $5, visibility = $6, allow_public_events = $7, event_mode = $8, max_batch_size = $9, group_id = $10, owner_type = $11, owner_id = $12, account_id = $13 WHERE id = $14 RETURNING updated_at`
 
-	result, err := r.db.Pool.Exec(ctx, query, trigger.Name, trigger.Slug, trigger.Tags, trigger.Color, trigger.Description, trigger.Visibility, trigger.AllowPublicEvents, trigger.EventMode, trigger.MaxBatchSize, trigger.GroupID, trigger.OwnerType, trigger.OwnerID, trigger.AccountID, trigger.ID)
+	// RETURNING keeps trigger.UpdatedAt in step with the updated_at DB trigger, so callers
+	// hand out the new version.
+	err := r.db.Pool.QueryRow(ctx, query, trigger.Name, trigger.Slug, trigger.Tags, trigger.Color, trigger.Description, trigger.Visibility, trigger.AllowPublicEvents, trigger.EventMode, trigger.MaxBatchSize, trigger.GroupID, trigger.OwnerType, trigger.OwnerID, trigger.AccountID, trigger.ID).Scan(&trigger.UpdatedAt)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
 		if taken := triggerUniqueViolation(err); taken != nil {
 			return taken
 		}
 		return fmt.Errorf("failed to update trigger: %w", err)
 	}
 
-	if result.RowsAffected() == 0 {
-		return nil
+	return nil
+}
+
+// UpdateIfUnmodified writes the trigger only when updated_at still equals version
+// (compared at the column's microsecond precision, set by the updated_at DB trigger).
+// Zero rows means another write landed first, or the row is gone: ErrTriggerStale.
+func (r *TriggerRepository) UpdateIfUnmodified(ctx context.Context, trigger *domain.Trigger, version time.Time) error {
+	query := `UPDATE triggers SET name = $1, slug = $2, tags = $3, color = $4, description = $5, visibility = $6, allow_public_events = $7, event_mode = $8, max_batch_size = $9, group_id = $10, owner_type = $11, owner_id = $12, account_id = $13 WHERE id = $14 AND updated_at = $15 RETURNING updated_at`
+
+	err := r.db.Pool.QueryRow(ctx, query, trigger.Name, trigger.Slug, trigger.Tags, trigger.Color, trigger.Description, trigger.Visibility, trigger.AllowPublicEvents, trigger.EventMode, trigger.MaxBatchSize, trigger.GroupID, trigger.OwnerType, trigger.OwnerID, trigger.AccountID, trigger.ID, version).Scan(&trigger.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return port.ErrTriggerStale
+		}
+		if taken := triggerUniqueViolation(err); taken != nil {
+			return taken
+		}
+		return fmt.Errorf("failed to update trigger: %w", err)
 	}
 
 	return nil

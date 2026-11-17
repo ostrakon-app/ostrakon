@@ -29,6 +29,8 @@ export interface Trigger {
   ownerName?: string;
   visibility?: TriggerVisibility;
   createdAt: string;
+  /** Server updated_at, sent back as `version` on update (optimistic locking). Opaque: never reformat it. */
+  updatedAt?: string;
   allowPublicEvents: boolean;
   eventMode: EventMode;
   maxBatchSize: number | null;
@@ -83,6 +85,8 @@ export interface UpdateTriggerRequest {
   event_mode?: EventMode;
   max_batch_size?: number | null;
   group_id?: string | null;
+  /** updated_at last read for this trigger; a stale one is refused with 409 stale_update. */
+  version?: string;
 }
 
 export interface CreateEventRequest {

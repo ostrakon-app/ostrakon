@@ -308,6 +308,7 @@
     "switch": "Switch workspace",
     "lostAccess": "You no longer have access to this workspace — switched to your default workspace"
   },
+  "staleTrigger": "This trigger was modified elsewhere — reloaded with the latest version, your change was not applied",
   "eventsLog": {
     "clear": "Clear",
     "events": "{{count}} events",

@@ -59,6 +59,14 @@ const createWrapper = () => {
   );
 };
 
+const createClientWrapper = () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  return { queryClient, wrapper };
+};
+
 const mockTrigger: Trigger = {
   id: 'trigger-1',
   name: 'Test Trigger',
@@ -333,6 +341,44 @@ describe('useUpdateTrigger', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(triggerRepository.update).toHaveBeenCalledWith('trigger-1', { name: 'Updated' });
+  });
+
+  it('sends the cached updatedAt as version', async () => {
+    vi.mocked(triggerRepository.update).mockResolvedValue({ ...mockTrigger, updatedAt: 'v2' });
+    const { queryClient, wrapper } = createClientWrapper();
+    queryClient.setQueryData(['trigger', 'trigger-1'], { ...mockTrigger, updatedAt: 'v1' });
+
+    const { result } = renderHook(() => useUpdateTrigger(), { wrapper });
+    result.current.mutate({ id: 'trigger-1', data: { name: 'Updated' } });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(triggerRepository.update).toHaveBeenCalledWith('trigger-1', { name: 'Updated', version: 'v1' });
+  });
+
+  it('reloads the trigger and shows a message on 409 stale_update, without retrying', async () => {
+    const err = Object.assign(new Error('stale'), { status: 409, data: { error: 'stale_update' } });
+    vi.mocked(triggerRepository.update).mockRejectedValue(err);
+    const { queryClient, wrapper } = createClientWrapper();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useUpdateTrigger(), { wrapper });
+    result.current.mutate({ id: 'trigger-1', data: { visibility: 'public' } });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['trigger', 'trigger-1'] });
+    expect(toast.error).toHaveBeenCalledWith('staleTrigger');
+    expect(triggerRepository.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show the stale message on a name conflict', async () => {
+    const err = Object.assign(new Error('exists'), { status: 409, data: { error: 'name_exists' } });
+    vi.mocked(triggerRepository.update).mockRejectedValue(err);
+
+    const { result } = renderHook(() => useUpdateTrigger(), { wrapper: createWrapper() });
+    result.current.mutate({ id: 'trigger-1', data: { name: 'x' } });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 

@@ -1,7 +1,8 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { QueryClient, useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { TransferTriggerRequest } from '../../domain/entities/Tenant';
-import { TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
+import { Trigger, TriggerWithStats, CreateTriggerRequest, UpdateTriggerRequest } from '../../domain/entities/Trigger';
 import type { StatsParams } from '../../domain/repositories/EventRepository';
 import { triggerApi } from '../../infrastructure/api/triggerApi';
 import { triggerRepository, eventRepository } from '../../infrastructure/repositories';
@@ -20,6 +21,7 @@ import { ownerFilterFromWorkspace } from '../../shared/useCases/workspace';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { TRIGGER_ACCESS_QUERY_KEY } from './useTriggerAccess';
 import { TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
+import type { HttpError } from '../../infrastructure/api/httpClient';
 import { fallbackToDefaultWorkspace, isForbiddenError } from './workspaceFallback';
 
 export const TRIGGERS_QUERY_KEY = ['triggers'];
@@ -109,16 +111,58 @@ export function useCreateTrigger() {
   });
 }
 
+export const isStaleUpdateError = (err: unknown): boolean =>
+  err instanceof Error &&
+  (err as HttpError).status === 409 &&
+  (err as HttpError).data?.error === 'stale_update';
+
+// The version a form was built from: the updated_at of the cached copy of the
+// trigger (detail view first, then any list). Sent back as `version`, so a write
+// made from a stale copy is refused instead of overwriting a newer change.
+const cachedVersion = (queryClient: QueryClient, id: string): string | undefined => {
+  const detail = queryClient.getQueriesData<Trigger>({ queryKey: ['trigger', id] });
+  for (const [, data] of detail) if (data?.updatedAt) return data.updatedAt;
+  const lists = queryClient.getQueriesData<Trigger[]>({ queryKey: TRIGGERS_QUERY_KEY });
+  for (const [, data] of lists) {
+    const found = Array.isArray(data) ? data.find((tr) => tr.id === id) : undefined;
+    if (found?.updatedAt) return found.updatedAt;
+  }
+  return undefined;
+};
+
 export function useUpdateTrigger() {
+  const { t } = useTranslation('common');
   const queryClient = useQueryClient();
   const updateTrigger = updateTriggerUseCase(triggerRepository);
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateTriggerRequest }) =>
-      updateTrigger(id, data),
-    onSuccess: (_data, variables) => {
+    mutationFn: ({ id, data }: { id: string; data: UpdateTriggerRequest }) => {
+      const version = data.version ?? cachedVersion(queryClient, id);
+      return updateTrigger(id, version ? { ...data, version } : data);
+    },
+    onSuccess: (updated, variables) => {
+      // Adopt the new version right away: a second save before the refetch lands
+      // must not be refused against the old one.
+      if (updated.updatedAt) {
+        const { id } = variables;
+        const version = updated.updatedAt;
+        queryClient.setQueriesData<Trigger>({ queryKey: ['trigger', id] }, (old) =>
+          old && !Array.isArray(old) ? { ...old, updatedAt: version } : old
+        );
+        queryClient.setQueriesData<Trigger[]>({ queryKey: TRIGGERS_QUERY_KEY }, (old) =>
+          Array.isArray(old) ? old.map((tr) => (tr.id === id ? { ...tr, updatedAt: version } : tr)) : old
+        );
+      }
       queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['trigger', variables.id] });
+    },
+    onError: (err, variables) => {
+      // Someone else changed the trigger: reload it, tell the user, never retry.
+      if (isStaleUpdateError(err)) {
+        queryClient.invalidateQueries({ queryKey: TRIGGERS_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: ['trigger', variables.id] });
+        toast.error(t('staleTrigger'));
+      }
     },
   });
 }
