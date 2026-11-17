@@ -39,6 +39,8 @@ Only scalar metadata values (non-empty string, number, boolean) form a bucket.
   public visibility alone, a `dimension`, `cross` or `filter` on a `_` key (and
   `@country`) is a 400. A `_` key is read only when the merged schema exposes it;
   otherwise the result is empty.
+- `hour` and `weekday` (without `filter`, whole-hour zones) are read from the hourly aggregate
+  `events_hourly` plus the raw edges of the window: same figures, see `events-hourly-aggregate.md`.
 - Same per-account concurrency cap and timeout as schema and facets.
 
 ## Web

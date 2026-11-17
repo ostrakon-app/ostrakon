@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -294,6 +295,12 @@ func (r *TenantRepository) DeleteWithTriggers(ctx context.Context, id uuid.UUID,
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit tenant deletion: %w", err)
+	}
+	if len(result.DeletedTriggerIDs) > 0 {
+		// Their hourly aggregate rows go with the next policy run at the latest; do it now.
+		if err := refreshEventsHourly(ctx, r.db.Pool); err != nil {
+			slog.Warn("events_hourly not refreshed after tenant deletion", "tenant_id", id, "error", err)
+		}
 	}
 
 	return result, nil

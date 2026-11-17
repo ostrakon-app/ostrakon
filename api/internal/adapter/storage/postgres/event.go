@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -19,6 +20,9 @@ type EventRepository struct {
 	// idsReady caches a successful CheckEventIDsReady: the schema only moves
 	// forward while a binary runs, so a pass never needs to be repeated.
 	idsReady atomic.Bool
+	// rawBreakdown makes GetScopedBreakdown skip the hourly aggregate. Set by tests only
+	// (export_test.go), to compare both paths.
+	rawBreakdown bool
 }
 
 func NewEventRepository(db *DB) *EventRepository {
@@ -425,6 +429,18 @@ func (r *EventRepository) DeleteExpired(ctx context.Context) (int64, error) {
 	const batchPause = 100 * time.Millisecond
 
 	var totalDeleted int64
+	// A deleted event still counted by the hourly aggregate would outlive its deletion
+	// until the next policy run: re-materialise the window, also after a partial run.
+	defer func() {
+		if totalDeleted == 0 {
+			return
+		}
+		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if err := refreshEventsHourly(refreshCtx, r.db.Pool); err != nil {
+			slog.Warn("events_hourly not refreshed after expiry purge", "error", err)
+		}
+	}()
 
 	for {
 		// Rows are matched on (trigger_id, time), never on ctid: on a hypertable a

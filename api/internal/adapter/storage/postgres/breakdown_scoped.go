@@ -51,13 +51,44 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		return tz
 	}
 
+	// Hour and weekday requests without filter read the hourly aggregate for
+	// the whole hours of the window and raw events for its two ragged edges.
+	aggFrom, aggTo, useAgg := aggregateRange(query, from, to)
+	useAgg = useAgg && !r.rawBreakdown
+	timeCol := "time"
+	if useAgg {
+		timeCol = "t"
+	}
+	// source is what the axes read, with its row weight; raw events weigh 1 each.
+	source := `
+				FROM events
+				WHERE trigger_id = ANY($1)
+				  AND time >= $2
+				  AND time <= $3` + filterClause
+	count := "count(*)"
+	if useAgg {
+		a, b := arg(aggFrom), arg(aggTo)
+		source = `
+				FROM (
+					SELECT bucket AS t, n FROM events_hourly
+					WHERE trigger_id = ANY($1) AND bucket >= ` + a + ` AND bucket < ` + b + `
+					UNION ALL
+					SELECT time, 1 FROM events
+					WHERE trigger_id = ANY($1) AND time >= $2 AND time < ` + a + `
+					UNION ALL
+					SELECT time, 1 FROM events
+					WHERE trigger_id = ANY($1) AND time >= ` + b + ` AND time <= $3
+				) s`
+		count = "sum(n)"
+	}
+
 	// axisExpr is the SQL value of one axis as text, NULL when the event has none.
 	axisExpr := func(axis string) string {
 		switch axis {
 		case port.BreakdownHour:
-			return "EXTRACT(HOUR FROM time AT TIME ZONE " + zone() + "::text)::int::text"
+			return "EXTRACT(HOUR FROM " + timeCol + " AT TIME ZONE " + zone() + "::text)::int::text"
 		case port.BreakdownWeekday:
-			return "EXTRACT(ISODOW FROM time AT TIME ZONE " + zone() + "::text)::int::text"
+			return "EXTRACT(ISODOW FROM " + timeCol + " AT TIME ZONE " + zone() + "::text)::int::text"
 		}
 		key := arg(axis) + "::text"
 		return "CASE WHEN jsonb_typeof(metadata->" + key + ") IN ('string', 'number', 'boolean') AND metadata->>" + key + " <> '' THEN metadata->>" + key + " END"
@@ -82,18 +113,18 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 
 	if query.Cross == "" {
 		dim := axisExpr(query.Dimension)
+		weight := ""
+		if useAgg {
+			weight = ", n"
+		}
 		q := `
-			SELECT d, count(*)::bigint AS n, (sum(count(*)) OVER ())::bigint AS total
+			SELECT d, ` + count + `::bigint AS n, (sum(` + count + `) OVER ())::bigint AS total
 			FROM (
-				SELECT ` + dim + ` AS d
-				FROM events
-				WHERE trigger_id = ANY($1)
-				  AND time >= $2
-				  AND time <= $3` + filterClause + `
+				SELECT ` + dim + ` AS d` + weight + source + `
 			) b
 			WHERE d IS NOT NULL
 			GROUP BY d
-			ORDER BY ` + axisOrder(query.Dimension, "d", "count(*)") + `
+			ORDER BY ` + axisOrder(query.Dimension, "d", count) + `
 			LIMIT ` + axisLimit(query.Dimension)
 		rows, err := r.db.Pool.Query(ctx, q, args...)
 		if err != nil {
@@ -118,11 +149,7 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	dim, cross := axisExpr(query.Dimension), axisExpr(query.Cross)
 	q := `
 		WITH pairs AS (
-			SELECT ` + dim + ` AS d, ` + cross + ` AS c, count(*) AS n
-			FROM events
-			WHERE trigger_id = ANY($1)
-			  AND time >= $2
-			  AND time <= $3` + filterClause + `
+			SELECT ` + dim + ` AS d, ` + cross + ` AS c, ` + count + ` AS n` + source + `
 			GROUP BY 1, 2
 		), full_pairs AS (
 			SELECT d, c, n FROM pairs WHERE d IS NOT NULL AND c IS NOT NULL

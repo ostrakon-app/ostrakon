@@ -42,6 +42,10 @@ Migrations 035 to 038 (034 is `034_pane_defaults_applied`, BEC-212, untouched).
 - Rollback: `migrate down` step by step (038 restores the old index, 037 drops the new one, 036
   drops NOT NULL, 035 drops column and sequence). Roll the binary back first.
 
+Migration 039 (BEC-231, `events_hourly` aggregate, see `events-hourly-aggregate.md`) is applied by
+the same `migrate up` of step c, after the backfill. It creates an empty view (`WITH NO DATA`); a
+background policy fills it. Keep the backfill before it.
+
 ### Backfill sizing assumption
 
 The backfill updates one UTC day per transaction, so a very busy day is one big `UPDATE` (long

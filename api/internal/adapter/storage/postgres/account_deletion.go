@@ -177,6 +177,10 @@ func (r *AccountRepository) PurgeAccount(ctx context.Context, id uuid.UUID) (boo
 			r.afterEventChunk(n)
 		}
 	}
+	// Their hourly aggregate rows go with the next policy run at the latest; do it now.
+	if err := refreshEventsHourly(ctx, r.db.Pool); err != nil {
+		slog.Warn("events_hourly not refreshed after account purge", "account_id", id, "error", err)
+	}
 
 	tx, err := r.db.Pool.Begin(ctx)
 	if err != nil {

@@ -2,7 +2,7 @@
 
 package postgres_test
 
-// BEC-229: plan and timing of GET /events/breakdown's statements. Measurement
+// BEC-229 (and BEC-231: aggregate vs raw timings): plan and timing of GET /events/breakdown's statements. Measurement
 // code, not a regression test: gated behind BEC229_BENCH=1, rows in BEC229_ROWS
 // (default 1000000), BEC229_PLANS=1 prints the plans. The statements run are the
 // ones the repository sends (captured by a pgx tracer), not a copy.
@@ -71,6 +71,14 @@ func TestBreakdownBench(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.Pool.Exec(ctx, `ANALYZE events`)
 	require.NoError(t, err)
+	// BEC-231: fill the hourly aggregate the way the policy would, then time every case
+	// on both paths ("raw" skips the aggregate).
+	started := time.Now()
+	_, err = db.Pool.Exec(ctx, `CALL refresh_continuous_aggregate('events_hourly', now() - interval '31 days', date_trunc('hour', now() - interval '1 hour'))`)
+	require.NoError(t, err)
+	t.Logf("materialised events_hourly in %v", time.Since(started).Round(time.Millisecond))
+	_, err = db.Pool.Exec(ctx, `ANALYZE`)
+	require.NoError(t, err)
 
 	cfg, err := pgxpool.ParseConfig(db.DSN)
 	require.NoError(t, err)
@@ -80,6 +88,7 @@ func TestBreakdownBench(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	repo := postgres.NewEventRepository(&postgres.DB{Pool: pool})
+	rawRepo := postgres.NewEventRepository(&postgres.DB{Pool: pool}).RawBreakdown()
 
 	re := regexp.MustCompile(`Execution Time: ([0-9.]+) ms`)
 	cases := []struct {
@@ -97,6 +106,8 @@ func TestBreakdownBench(t *testing.T) {
 		{"500 triggers, 30d, page", ids[:500], "now-720h", port.ScopedBreakdownQuery{Dimension: "page"}, false},
 		{"500 triggers, 30d, user x page (worst case, 250000 pairs)", ids[:500], "now-720h", port.ScopedBreakdownQuery{Dimension: "user", Cross: "page"}, true},
 		{"1000 triggers, 30d, weekday x hour", ids, "now-720h", port.ScopedBreakdownQuery{Dimension: "weekday", Cross: "hour"}, true},
+		{"500 triggers, 30d, hour", ids[:500], "now-720h", port.ScopedBreakdownQuery{Dimension: "hour"}, false},
+		{"500 triggers, 30d, @country (raw by design)", ids[:500], "now-720h", port.ScopedBreakdownQuery{Dimension: "_geo_country"}, false},
 	}
 	for _, tc := range cases {
 		q := tc.q
@@ -105,6 +116,12 @@ func TestBreakdownBench(t *testing.T) {
 		_, err := repo.GetScopedBreakdown(ctx, q)
 		require.NoError(t, err)
 		wall := time.Since(started)
+		started = time.Now()
+		_, rawErr := rawRepo.GetScopedBreakdown(ctx, q) // may hit the 10 s timeout on big volumes
+		rawWall := time.Since(started).Round(time.Millisecond).String()
+		if rawErr != nil {
+			rawWall = "failed after " + rawWall + ": " + rawErr.Error()
+		}
 
 		rec.mu.Lock()
 		sql, args := rec.sql, rec.args
@@ -120,7 +137,7 @@ func TestBreakdownBench(t *testing.T) {
 		rows.Close()
 		m := re.FindStringSubmatch(plan)
 		require.NotNil(t, m, plan)
-		t.Logf("%s: %sms executing (%v with the round trip)", tc.name, m[1], wall.Round(time.Millisecond))
+		t.Logf("%s: %sms executing (%v with the round trip; raw events only: %s)", tc.name, m[1], wall.Round(time.Millisecond), rawWall)
 		if os.Getenv("BEC229_PLANS") == "1" {
 			t.Logf("plan:\n%s", plan)
 		}
