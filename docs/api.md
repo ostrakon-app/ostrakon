@@ -36,7 +36,7 @@ http://localhost:3000/api/v1
 ### Events (nested under triggers)
 - `POST /api/v1/triggers/:id/events` — Track single event
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
-  - Optional header `X-Becounted-Client-Id` (8-64 characters `[A-Za-z0-9_-]`), sent by the web app with a per-tab random ID. JWT only: ignored with an API key. A malformed value is ignored (never a `400`). It is not stored and is not an idempotency key: it only travels in the SSE `source` (see SSE below).
+  - Optional header `X-Becounted-Client-Id` (8-64 characters `[A-Za-z0-9_-]`), sent by the web app on its authenticated requests, with one random ID per page load (kept in memory, so a duplicated tab gets its own). JWT only: ignored with an API key. Absent or not matching `^[A-Za-z0-9_-]{8,64}$`, it is ignored as if it was not sent (never a `400`, the event is still accepted). It is not stored and is not an idempotency key: it only travels in the SSE `source` (see SSE below).
   - Hitting someone else's public trigger (access from public visibility alone: not owner, not organization member, not grantee) consumes the same per-trigger public quota as the anonymous routes: `429` `quota_exceeded` once full, a batch is truncated to what remains. Owners, members, grantees and their keys are unaffected
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
 - `GET /api/v1/triggers/:id/events` — List events for a trigger

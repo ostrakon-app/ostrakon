@@ -165,6 +165,19 @@ function useEventStream(triggerId: string, token: string) {
 }
 ```
 
+## Onglet émetteur (écho)
+
+L'application web compte un événement qu'elle vient d'envoyer avant même de le recevoir par le stream. Pour ne pas le compter deux fois, elle ignore son propre écho, et seulement le sien.
+
+- **Header** : `X-Becounted-Client-Id` sur `POST /triggers/:id/events` et `/events/batch`. Le web l'envoie sur ses requêtes authentifiées, avec un ID aléatoire par chargement de page (`[A-Za-z0-9_-]`, 8 à 64 caractères).
+- **Valeur invalide** : un header absent ou hors du motif `^[A-Za-z0-9_-]{8,64}$` est ignoré, jamais rejeté (l'événement est accepté).
+- **Stream** : pour un événement envoyé avec un JWT et un ID valide, le `source` du message `event` / `batch_event` porte `client_id`. Un onglet saute l'événement uniquement si `source.auth_type` vaut `jwt` et `source.client_id` est le sien. Un autre onglet, ou un autre appareil du même compte, le compte normalement.
+- **Sans `client_id`** : un événement envoyé avec un JWT mais sans ID valide est compté par tous les onglets.
+- **Clé d'API** : le header est ignoré, ces événements ne portent jamais de `client_id` et sont comptés partout.
+- **Streams publics** : `client_id` n'est jamais exposé. Les lecteurs anonymes, et ceux dont l'accès vient de la seule visibilité publique du trigger, reçoivent un `source` public réduit à son type.
+
+L'ID n'est pas stocké et ne sert pas de clé d'idempotence.
+
 ## Authentification avec SSE
 
 EventSource ne supporte pas les headers personnalisés nativement. Utilisez un query parameter :
