@@ -134,6 +134,19 @@ describe('PaneChart', () => {
     expect(screen.getByText('explore.noValues')).toBeInTheDocument();
   });
 
+  it('flags a truncated scope with a badge whose tooltip states the cap', () => {
+    serve({ ...envs, truncated: true });
+    render(<PaneChart config={config({ viz: 'bars' })} scope={scope} />);
+    const badge = screen.getByText('explore.partial.badge');
+    expect(badge).toHaveAttribute('title', 'explore.partial.tooltip');
+    expect(screen.getByTestId('bars')).toBeInTheDocument();
+  });
+
+  it('shows no partial badge when the scope was fully counted', () => {
+    render(<PaneChart config={config({ viz: 'bars' })} scope={scope} />);
+    expect(screen.queryByText('explore.partial.badge')).not.toBeInTheDocument();
+  });
+
   it('renders bars for the bars viz', () => {
     render(<PaneChart config={config({ viz: 'bars' })} scope={scope} />);
     expect(screen.getByTestId('bars')).toHaveAttribute('data-count', '2');

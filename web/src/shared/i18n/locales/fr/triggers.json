@@ -207,6 +207,10 @@
     },
     "events": "événements",
     "other": "autres",
+    "partial": {
+      "badge": "Partiel",
+      "tooltip": "Résultat partiel : seuls les {{max}} premiers triggers du périmètre sont comptés"
+    },
     "loading": "Chargement des événements…",
     "noValues": "Aucune valeur pour cette dimension.",
     "emptyTitle": "Rien à explorer pour l'instant",

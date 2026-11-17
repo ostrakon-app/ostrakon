@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PANE_RANGE_TO_FROM, type PaneConfig, type PaneScopeType } from '@/domain/entities/Pane';
 import { GeoStatsMap } from '@/presentation/components/features/GeoStatsMap';
+import { Badge } from '@/presentation/components/ui/Badge';
 import {
   Bars,
   ChartTable,
@@ -34,6 +35,8 @@ interface PaneChartProps {
   scope?: { type: PaneScopeType; id: string };
 }
 
+// The API resolves at most this many triggers of a scope (MaxScopeTriggers).
+const MAX_SCOPE_TRIGGERS = 500;
 const MAX_BARS = 12;
 const MAX_DONUT_SLICES = 5;
 const MAX_TABLE_ROWS = 15;
@@ -222,49 +225,64 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     return <p className="py-10 text-center text-sm text-text-muted">{t('explore.noValues')}</p>;
   }
 
-  switch (config.viz) {
-    case 'donut':
-      return (
-        <DonutChart
-          data={donutData}
-          centerValue={total.toLocaleString()}
-          centerLabel={t('explore.events')}
-          height={Math.min(height, 220)}
-        />
-      );
-    case 'table':
-      return (
-        <ChartTable
-          rows={tableRows}
-          valueLabel={t('explore.table.value')}
-          eventsLabel={t('explore.table.events')}
-          shareLabel={t('explore.table.share')}
-        />
-      );
-    case 'punchcard':
-      return <Punchcard rows={punchRows} color={color} axisLabels={punchAxisLabels} />;
-    case 'line':
-      return <LineChart data={buckets} color={color} height={height} />;
-    case 'heatmap':
-      return heatmap ? (
-        <Heatmap
-          columns={heatmap.columns}
-          rows={heatmap.rows}
-          color={color}
-          totalLabel={t('explore.table.events')}
-        />
-      ) : (
-        <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
-      );
-    case 'stack':
-      return stacked ? (
-        <StackedBars data={stacked.data} series={stacked.series} height={height} />
-      ) : (
-        <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
-      );
-    case 'bars':
-    case 'cols':
-    default:
-      return <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />;
-  }
+  const chart = ((): React.ReactNode => {
+    switch (config.viz) {
+      case 'donut':
+        return (
+          <DonutChart
+            data={donutData}
+            centerValue={total.toLocaleString()}
+            centerLabel={t('explore.events')}
+            height={Math.min(height, 220)}
+          />
+        );
+      case 'table':
+        return (
+          <ChartTable
+            rows={tableRows}
+            valueLabel={t('explore.table.value')}
+            eventsLabel={t('explore.table.events')}
+            shareLabel={t('explore.table.share')}
+          />
+        );
+      case 'punchcard':
+        return <Punchcard rows={punchRows} color={color} axisLabels={punchAxisLabels} />;
+      case 'line':
+        return <LineChart data={buckets} color={color} height={height} />;
+      case 'heatmap':
+        return heatmap ? (
+          <Heatmap
+            columns={heatmap.columns}
+            rows={heatmap.rows}
+            color={color}
+            totalLabel={t('explore.table.events')}
+          />
+        ) : (
+          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
+        );
+      case 'stack':
+        return stacked ? (
+          <StackedBars data={stacked.data} series={stacked.series} height={height} />
+        ) : (
+          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
+        );
+      case 'bars':
+      case 'cols':
+      default:
+        return <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />;
+    }
+  })();
+
+  if (!breakdown.truncated) return <>{chart}</>;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex justify-end">
+        <Badge variant="warning" title={t('explore.partial.tooltip', { max: MAX_SCOPE_TRIGGERS })}>
+          {t('explore.partial.badge')}
+        </Badge>
+      </div>
+      {chart}
+    </div>
+  );
 };

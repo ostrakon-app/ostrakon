@@ -207,6 +207,10 @@
     },
     "events": "events",
     "other": "other",
+    "partial": {
+      "badge": "Partial",
+      "tooltip": "Partial result: only the first {{max}} triggers of the scope are counted"
+    },
     "loading": "Loading events…",
     "noValues": "No values for this dimension.",
     "emptyTitle": "Nothing to explore yet",
