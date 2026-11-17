@@ -212,7 +212,7 @@ var authRotateCmd = &cobra.Command{
 			return f.WriteObject(resp)
 		default:
 			fmt.Printf("New OSP: %s\n", resp.OSP)
-			fmt.Println("All existing sessions invalidated. Save your new OSP.")
+			fmt.Println("Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max). Save your new OSP.")
 			return nil
 		}
 	},

@@ -42,7 +42,7 @@ Instead of user-chosen passwords, Becounted generates a secure **One-Shot Passwo
 
 - Eliminates weak password choices
 - Provides 16 characters of cryptographic randomness
-- Can be rotated at any time, invalidating all sessions
+- Can be rotated at any time, revoking all refresh tokens
 
 ### Registration Flow
 
@@ -151,7 +151,7 @@ Authorization: Bearer <access_token>
 
 #### OSP Rotation
 
-Generate a new OSP and invalidate **all** existing sessions:
+Generate a new OSP and revoke **all** refresh tokens:
 
 ```
 POST /api/v1/auth/rotate
@@ -165,7 +165,7 @@ Authorization: Bearer <access_token>
 }
 ```
 
-**Warning:** This invalidates all refresh tokens. All sessions will be logged out.
+**Warning:** This revokes all refresh tokens and the old OSP no longer logs in. Access tokens already issued stay valid until they expire (15 minutes max), so sessions end within that window.
 
 #### JWT Token Structure
 

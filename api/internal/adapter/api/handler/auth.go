@@ -377,7 +377,7 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 
 // Rotate handles POST /api/v1/auth/rotate
 // @Summary      Rotation de l'OSP
-// @Description  Génère un nouvel OSP et invalide toutes les sessions existantes
+// @Description  Génère un nouvel OSP et révoque tous les refresh tokens. L'ancien OSP ne permet plus de se connecter ; les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -405,7 +405,7 @@ func (h *AuthHandler) Rotate(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"osp":     osp,
-		"message": "OSP rotated successfully. All existing sessions have been invalidated.",
+		"message": "OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max).",
 	})
 }
 

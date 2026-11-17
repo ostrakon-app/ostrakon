@@ -472,7 +472,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Génère un nouvel OSP et invalide toutes les sessions existantes",
+                "description": "Génère un nouvel OSP et révoque tous les refresh tokens. L'ancien OSP ne permet plus de se connecter ; les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
                 "consumes": [
                     "application/json"
                 ],
@@ -7307,7 +7307,7 @@ const docTemplate = `{
             "properties": {
                 "message": {
                     "type": "string",
-                    "example": "OSP rotated successfully. All existing sessions invalidated."
+                    "example": "OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max)."
                 },
                 "osp": {
                     "type": "string",

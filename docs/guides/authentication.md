@@ -85,7 +85,7 @@ curl -X POST https://api.becounted.io/api/v1/auth/rotate \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
-> **Attention** : Cela invalidera tous vos tokens de session.
+> **Attention** : Cela révoque tous vos refresh tokens et l'ancien OSP ne permet plus de se connecter. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).
 
 ## Déconnexion
 

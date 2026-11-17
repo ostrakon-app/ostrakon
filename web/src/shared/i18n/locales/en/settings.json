@@ -62,7 +62,7 @@
     "auth": {
       "title": "Authentication",
       "ospTitle": "One Single Password",
-      "ospDescription": "Your OSP is the only credential for this account. Regenerating it signs out every session.",
+      "ospDescription": "Your OSP is the only credential for this account. Regenerating it revokes every refresh token. Access tokens already issued stay valid until they expire (15 minutes max).",
       "newPasswordGenerated": "New password generated",
       "savePasswordWarning": "Save it now. It will not be shown again.",
       "regeneratePassword": "Regenerate password",
@@ -121,7 +121,7 @@
     },
     "confirmRegenerate": {
       "title": "Regenerate password",
-      "message": "Your old password will be immediately invalidated and every session will be signed out. Make sure to save the new password.",
+      "message": "Your old password stops working immediately and every refresh token is revoked. Access tokens already issued stay valid until they expire (15 minutes max). Make sure to save the new password.",
       "confirm": "Regenerate"
     }
   },

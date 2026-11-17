@@ -62,7 +62,7 @@
     "auth": {
       "title": "Authentification",
       "ospTitle": "Mot de passe unique",
-      "ospDescription": "Votre OSP est le seul identifiant de ce compte. Le régénérer déconnecte toutes les sessions.",
+      "ospDescription": "Votre OSP est le seul identifiant de ce compte. Le régénérer révoque tous les refresh tokens. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
       "newPasswordGenerated": "Nouveau mot de passe généré",
       "savePasswordWarning": "Sauvegardez-le maintenant. Il ne sera plus affiché.",
       "regeneratePassword": "Régénérer le mot de passe",
@@ -121,7 +121,7 @@
     },
     "confirmRegenerate": {
       "title": "Régénérer le mot de passe",
-      "message": "Votre ancien mot de passe sera immédiatement invalidé et toutes les sessions seront déconnectées. Assurez-vous de sauvegarder le nouveau mot de passe.",
+      "message": "Votre ancien mot de passe ne fonctionnera plus et tous les refresh tokens seront révoqués. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max). Assurez-vous de sauvegarder le nouveau mot de passe.",
       "confirm": "Régénérer"
     }
   },

@@ -326,7 +326,7 @@ type SuccessResponse struct {
 // RotateResponse represents the OSP rotation response
 type RotateResponse struct {
 	OSP     string `json:"osp" example:"9x8y7z6w5v4u3t2s"`
-	Message string `json:"message" example:"OSP rotated successfully. All existing sessions invalidated."`
+	Message string `json:"message" example:"OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max)."`
 }
 
 // BatchEventResponse represents the response for batch event submission
