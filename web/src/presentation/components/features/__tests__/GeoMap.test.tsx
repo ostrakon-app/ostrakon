@@ -21,7 +21,14 @@ const geo: GeoStats = {
   ],
 };
 
-describe('GeoMap', () => {
+// The first render of the canvas is cold: dynamic import, then building ~175 country paths and
+// the SVG in jsdom. That outlasts findBy's 1s default on a loaded machine (full parallel suite),
+// so wait on the map with a bound that only exists to catch a real hang.
+const LOAD_TIMEOUT = 15_000;
+const mapReady = (options?: { name: string }) =>
+  screen.findByRole('img', options, { timeout: LOAD_TIMEOUT });
+
+describe('GeoMap', { timeout: 30_000 }, () => {
   it('shows the empty state when no event is geolocated', () => {
     render(<GeoMap geo={{ countries: {}, cities: [] }} />);
     expect(screen.getByText('geo.empty')).toBeInTheDocument();
@@ -32,7 +39,7 @@ describe('GeoMap', () => {
     const { container } = render(
       <GeoMap geo={{ countries: { FR: 10, XX: 7, ZZ: 3 }, cities: [] }} />,
     );
-    await screen.findByRole('img');
+    await mapReady();
 
     expect(screen.getByText(/geo.other/)).toHaveTextContent('10');
     expect(container.querySelector('path[data-country="FR"]')).toBeInTheDocument();
@@ -40,19 +47,19 @@ describe('GeoMap', () => {
 
   it('shows no other total when every country has a shape', async () => {
     render(<GeoMap geo={geo} />);
-    await screen.findByRole('img');
+    await mapReady();
     expect(screen.queryByText(/geo.other/)).not.toBeInTheDocument();
   });
 
   it('excludes Antarctica from the map', async () => {
     const { container } = render(<GeoMap geo={geo} />);
-    await screen.findByRole('img');
+    await mapReady();
     expect(container.querySelector('path[data-country="AQ"]')).not.toBeInTheDocument();
   });
 
   it('offers a screen-reader table of countries sorted by count', async () => {
     render(<GeoMap geo={{ countries: { US: 45, FR: 120 }, cities: [] }} />);
-    await screen.findByRole('img');
+    await mapReady();
 
     const rows = screen.getAllByRole('row');
     expect(rows).toHaveLength(2);
@@ -69,7 +76,7 @@ describe('GeoMap', () => {
   it('renders the choropleth, city dots and legend once the chunk is loaded', async () => {
     const { container } = render(<GeoMap geo={geo} />);
 
-    expect(await screen.findByRole('img', { name: 'geo.mapLabel' })).toBeInTheDocument();
+    expect(await mapReady({ name: 'geo.mapLabel' })).toBeInTheDocument();
     expect(container.querySelector('path[data-country="FR"]')).toHaveAttribute('data-count', '120');
     expect(container.querySelector('path[data-country="US"]')).toHaveAttribute('data-count', '45');
     expect(container.querySelector('path[data-country="DE"]')).toHaveAttribute('data-count', '0');
@@ -80,7 +87,7 @@ describe('GeoMap', () => {
 
   it('sizes city dots by count', async () => {
     const { container } = render(<GeoMap geo={geo} />);
-    await screen.findByRole('img');
+    await mapReady();
     const big = Number(container.querySelector('circle[data-city="Rennes"]')?.getAttribute('r'));
     const small = Number(container.querySelector('circle[data-city="Paris"]')?.getAttribute('r'));
     expect(big).toBeGreaterThan(small);
@@ -88,7 +95,7 @@ describe('GeoMap', () => {
 
   it('shows a tooltip with the country name and count on hover', async () => {
     const { container } = render(<GeoMap geo={geo} />);
-    await screen.findByRole('img');
+    await mapReady();
 
     fireEvent.mouseMove(container.querySelector('path[data-country="FR"]') as Element);
     expect(screen.getByRole('tooltip')).toHaveTextContent('France');
