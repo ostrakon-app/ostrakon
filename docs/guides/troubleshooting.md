@@ -72,3 +72,31 @@ Pour du temps réel, utilisez SSE.
 
 - Réduisez la plage de temps du sélecteur
 - Filtrez par groupe pour limiter les données affichées
+
+## Données orphelines
+
+### Triggers/groupes d'une organisation supprimée
+
+Avant BEC-178, supprimer une organisation laissait ses triggers et groupes en base
+(`owner_type = 'tenant'`, `owner_id` sans organisation correspondante, pas de clé étrangère
+sur l'owner polymorphe). La commande d'audit les repère et peut les nettoyer.
+
+Dry-run (par défaut, ne supprime rien) :
+
+```bash
+./api audit orphans
+```
+
+Sortie : un tableau par type (id, nom, owner_id, nombre d'événements, date de création), puis
+les totaux.
+
+Suppression, après relecture du dry-run :
+
+```bash
+./api audit orphans --apply
+```
+
+- Supprime triggers, groupes, événements et panes liés, dans une seule transaction (tout ou rien).
+- Affiche ce qui a été supprimé.
+- Ne touche jamais les triggers/groupes personnels (`owner_type = 'account'`).
+- Ne jamais lancer `--apply` sur une base de prod ou partagée sans sauvegarde et sans dry-run préalable.
