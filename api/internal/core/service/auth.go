@@ -475,16 +475,14 @@ func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID, client
 	// Create blind index with HMAC-SHA256 (peppered, for O(1) lookup)
 	blindIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
 
-	// Update passphrase and blind index
-	if err := s.accountRepo.UpdatePassphraseHash(ctx, accountID, hash, &blindIndex); err != nil {
-		return "", fmt.Errorf("failed to update passphrase: %w", err)
+	// Swap the credentials and drop every refresh token atomically: a failure
+	// leaves the old OSP valid and nothing revoked.
+	if err := s.accountRepo.RotatePassphrase(ctx, accountID, hash, blindIndex); err != nil {
+		return "", fmt.Errorf("failed to rotate passphrase: %w", err)
 	}
 
-	// Invalidate all refresh tokens
-	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
-		return "", fmt.Errorf("failed to delete refresh tokens: %w", err)
-	}
-
+	// Best effort from here: the rotation is committed, so session revocation
+	// and the audit entry must not turn it into an error.
 	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventRotate, true, client)
 

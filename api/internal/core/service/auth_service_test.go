@@ -32,6 +32,7 @@ func testAuthConfig() config.AuthConfig {
 }
 
 func setupAuthService(accountRepo *mock.MockAccountRepository, refreshTokenRepo *mock.MockRefreshTokenRepository) *AuthService {
+	accountRepo.LinkedRefreshTokens = refreshTokenRepo
 	cfg := testAuthConfig()
 	jwtService := NewJWTService(cfg)
 	return NewAuthService(accountRepo, refreshTokenRepo, jwtService, cfg)
@@ -441,5 +442,82 @@ func TestAuthService_RotateOSP(t *testing.T) {
 
 		assert.Empty(t, newOSP)
 		assert.ErrorIs(t, err, ErrAccountNotFound)
+	})
+}
+
+func TestAuthService_RotateOSP_Atomic(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("token revocation failure leaves the old OSP valid", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		accountRepo.LinkedRefreshTokens = refreshTokenRepo
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		require.NoError(t, err)
+		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+		require.NoError(t, err)
+		before, err := accountRepo.GetByID(ctx, reg.AccountID)
+		require.NoError(t, err)
+		hashBefore, indexBefore := before.PassphraseHash, *before.PassphraseBlindIndex
+
+		refreshTokenRepo.DeleteByAccountIDErr = fmt.Errorf("db down")
+		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
+
+		require.Error(t, err)
+		assert.Empty(t, newOSP)
+		after, err := accountRepo.GetByID(ctx, reg.AccountID)
+		require.NoError(t, err)
+		assert.Equal(t, hashBefore, after.PassphraseHash)
+		assert.Equal(t, indexBefore, *after.PassphraseBlindIndex)
+
+		refreshTokenRepo.DeleteByAccountIDErr = nil
+		_, err = svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+		assert.NoError(t, err, "old OSP must still log in")
+		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(login.RefreshToken))
+		require.NoError(t, err)
+		assert.NotNil(t, rt, "refresh tokens must be untouched")
+	})
+
+	t.Run("success swaps the OSP and revokes refresh tokens", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		accountRepo.LinkedRefreshTokens = refreshTokenRepo
+		svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		require.NoError(t, err)
+		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		_, err = svc.Login(ctx, newOSP, domain.ClientInfo{})
+		assert.NoError(t, err, "new OSP must log in")
+		_, err = svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+		assert.Error(t, err, "old OSP must be rejected")
+		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(login.RefreshToken))
+		require.NoError(t, err)
+		assert.Nil(t, rt)
+	})
+
+	t.Run("audit failure after commit still returns the new OSP", func(t *testing.T) {
+		svc, accountRepo, _, _, loginEventRepo := setupAuthTrackingService()
+		loginEventRepo.CreateErr = fmt.Errorf("audit down")
+
+		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
+		require.NoError(t, err)
+		require.NotEmpty(t, newOSP)
+
+		account, err := accountRepo.GetByID(ctx, reg.AccountID)
+		require.NoError(t, err)
+		valid, err := VerifyArgon2(newOSP, account.PassphraseHash, svc.cfg)
+		require.NoError(t, err)
+		assert.True(t, valid)
 	})
 }

@@ -161,6 +161,32 @@ func (r *AccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UU
 	return nil
 }
 
+// RotatePassphrase swaps the passphrase hash and blind index and deletes the
+// account's refresh tokens in one transaction. A failure at any step rolls
+// everything back, leaving the old passphrase valid and its sessions intact.
+func (r *AccountRepository) RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error {
+	tx, err := r.db.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin passphrase rotation: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx,
+		`UPDATE accounts SET passphrase_hash = $1, passphrase_blind_index = $2 WHERE id = $3`,
+		hash, blindIndex, id); err != nil {
+		return fmt.Errorf("failed to update passphrase: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE account_id = $1`, id); err != nil {
+		return fmt.Errorf("failed to delete refresh tokens: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit passphrase rotation: %w", err)
+	}
+	return nil
+}
+
 func (r *AccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	query := `DELETE FROM accounts WHERE id = $1`
 

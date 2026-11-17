@@ -57,6 +57,10 @@ type AccountRepository interface {
 	GetAll(ctx context.Context) ([]*domain.Account, error)
 	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
 	UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error
+	// RotatePassphrase replaces the passphrase hash and blind index and deletes
+	// every refresh token of the account in one transaction: either all of it
+	// applies, or nothing changes and the old passphrase still works.
+	RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RequestDeletion marks the account as being deleted and cuts its access (refresh
 	// tokens, sessions, API keys) in one short transaction. It returns

@@ -24,9 +24,14 @@ type MockAccountRepository struct {
 	GetAllErr           error
 	UpdatePlanErr       error
 	UpdatePassphraseErr error
+	RotatePassphraseErr error
 	DeleteErr           error
 	RequestDeletionErr  error
 	PurgeErr            error
+
+	// LinkedRefreshTokens, when set, lets RotatePassphrase delete the account's
+	// refresh tokens atomically, like the postgres transaction.
+	LinkedRefreshTokens *MockRefreshTokenRepository
 
 	// BlindIndexLookups records every blind index value queried via GetByBlindIndex,
 	// in order. Useful for asserting which lookup path a service took.
@@ -126,6 +131,20 @@ func (m *MockAccountRepository) UpdatePassphraseHash(ctx context.Context, id uui
 		}
 	}
 	return nil
+}
+
+// RotatePassphrase mimics the postgres transaction: when the token deletion
+// fails, the passphrase is left untouched.
+func (m *MockAccountRepository) RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error {
+	if m.RotatePassphraseErr != nil {
+		return m.RotatePassphraseErr
+	}
+	if m.LinkedRefreshTokens != nil {
+		if err := m.LinkedRefreshTokens.DeleteByAccountID(ctx, id); err != nil {
+			return err
+		}
+	}
+	return m.UpdatePassphraseHash(ctx, id, hash, &blindIndex)
 }
 
 func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error {

@@ -25,6 +25,7 @@ func setupAuthTrackingService() (
 	refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 	sessionRepo := mock.NewMockSessionRepository().WithRefreshTokens(refreshTokenRepo)
 	loginEventRepo := mock.NewMockLoginEventRepository()
+	accountRepo.LinkedRefreshTokens = refreshTokenRepo
 
 	cfg := testAuthConfig()
 	jwtService := NewJWTService(cfg)
