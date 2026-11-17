@@ -365,5 +365,9 @@ func TestClusterStreams_RevokeClosesAnonymousStreamsAcrossInstances(t *testing.T
 
 	mgrB.Distribute(triggerID, []byte("event"))
 	assert.True(t, received(owner), "the owner keeps receiving the trigger")
-	assert.Equal(t, 1, mgrB.ClientCount())
+	// Done() fires when the client is closed, before the manager has
+	// unregistered it, so the count settles asynchronously.
+	require.Eventually(t, func() bool {
+		return mgrB.ClientCount() == 1
+	}, 2*time.Second, 10*time.Millisecond, "the closed anonymous stream must be unregistered")
 }
