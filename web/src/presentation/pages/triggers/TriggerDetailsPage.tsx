@@ -88,6 +88,7 @@ export const TriggerDetailsPage: React.FC = () => {
   const handleTabChange = (tab: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
+    next.delete('pane');
     setSearchParams(next, { replace: true });
   };
 

@@ -139,7 +139,7 @@ describe('PinnedPanes', () => {
     expect(screen.getByText('Hourly activity')).toBeInTheDocument();
     expect(screen.getByTestId('pane-chart')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /pinned.open/ }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore');
+    expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore&pane=pane-1');
   });
 
   it('edits a map pane in Explore with its id and spans the full grid width', () => {

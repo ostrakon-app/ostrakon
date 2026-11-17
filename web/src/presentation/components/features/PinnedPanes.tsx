@@ -89,7 +89,7 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
   const dimensionLabel = labelKey ? t(`triggers:${labelKey}`) : pane.config.dimension;
   const isMap = pane.config.viz === 'map';
 
-  const openScope = () => navigate(`/trigger/${pane.scopeId}?tab=explore`);
+  // Open and the pencil both land on the pane in edit mode.
   const editPane = () => navigate(`/${pane.scopeType}/${pane.scopeId}?tab=explore&pane=${pane.id}`);
   const unpin = () => pinPane.mutate({ id: pane.id, pinned: false });
 
@@ -147,7 +147,7 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
           {pane.scopeType === 'trigger' && (
             <button
               type="button"
-              onClick={openScope}
+              onClick={editPane}
               className="text-primary hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
             >
               {t('pinned.open')} →

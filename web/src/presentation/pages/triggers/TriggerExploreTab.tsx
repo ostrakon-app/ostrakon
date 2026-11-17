@@ -1,4 +1,4 @@
-import { Pencil, Pin, PinOff, Save, Trash2 } from 'lucide-react';
+import { Pin, PinOff, Save } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -10,17 +10,14 @@ import type {
   PaneRange,
   PaneScopeType,
   PaneViz,
-  PaneWindow,
 } from '@/domain/entities/Pane';
 import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Button, toast } from '@/presentation/components/ui';
-import { useConfirm } from '@/presentation/hooks/useConfirm';
 import { usePageRange } from '@/presentation/hooks/usePageRange';
 import {
   useCreatePane,
-  useDeletePane,
   usePanes,
   usePinPane,
   useUpdatePane,
@@ -111,97 +108,6 @@ const Chip: React.FC<{
   </button>
 );
 
-interface SavedPaneCardProps {
-  pane: Pane;
-  color: string;
-  isActive: boolean;
-  pageWindow: PaneWindow;
-  pageRangeLabel: string;
-  onEdit: () => void;
-  onPin: () => void;
-  onRemove: () => void;
-}
-
-const SavedPaneCard: React.FC<SavedPaneCardProps> = ({
-  pane,
-  color,
-  isActive,
-  pageWindow,
-  pageRangeLabel,
-  onEdit,
-  onPin,
-  onRemove,
-}) => {
-  const { t } = useTranslation('triggers');
-
-  const dimensionLabel = (key: string) => {
-    const labelKey = dimensionLabelKey(key);
-    return labelKey ? t(labelKey) : key;
-  };
-
-  const vizLabel = (viz: PaneViz): string => t(`explore.visualizations.${VIZ_TO_VISUALIZATION[viz]}`);
-
-  return (
-    <article
-      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-4 ${
-        pane.config.viz === 'map' ? 'col-span-full ' : ''
-      }${isActive ? 'border-primary' : 'border-border'}`}
-    >
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
-          <p className="font-mono text-xs text-text-muted">
-            {pane.config.viz === 'map'
-              ? t('explore.map.subtitle')
-              : t('explore.panes.summary', {
-                  dimension: dimensionLabel(pane.config.dimension),
-                  viz: vizLabel(pane.config.viz),
-                  range: pane.config.range ?? pageRangeLabel,
-                })}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onPin}
-            title={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-            aria-label={pane.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-            aria-pressed={pane.pinned}
-            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            {pane.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={onEdit}
-            title={t('explore.panes.edit')}
-            aria-label={t('explore.panes.edit')}
-            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <Pencil className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            title={t('explore.panes.delete')}
-            aria-label={t('explore.panes.delete')}
-            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-      </div>
-      <PaneChart
-        config={pane.config}
-        color={color}
-        scope={{ type: pane.scopeType, id: pane.scopeId }}
-        pageWindow={pageWindow}
-        height={200}
-      />
-    </article>
-  );
-};
-
 interface TriggerExploreTabProps {
   events: TriggerEvent[];
   metadataSchema?: MetadataSchemaResponse;
@@ -239,17 +145,20 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const [paneName, setPaneName] = useState('');
   const [activePaneId, setActivePaneId] = useState<string | null>(null);
   const [appliedConfig, setAppliedConfig] = useState<PaneConfig | null>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const builderRef = useRef<HTMLElement>(null);
+  // The requested pane that could not be loaded (deleted, or no longer visible).
+  const [paneUnavailable, setPaneUnavailable] = useState(false);
+  const loadedPaneIdRef = useRef<string | null>(null);
 
-  const { data: panes, isLoading: isLoadingPanes } = usePanes(scopeType, scopeId);
+  const { data: panes } = usePanes(scopeType, scopeId);
   const createPane = useCreatePane();
   const updatePane = useUpdatePane();
-  const deletePane = useDeletePane();
   const pinPane = usePinPane();
-  const { confirm } = useConfirm();
   const pageRange = usePageRange();
   const pageWindow = pageRangeWindow(pageRange);
+  const activePane = panes?.find((pane) => pane.id === activePaneId) ?? null;
+  // `?pane=<id>` puts the builder in edit mode on that pane, and stays in the
+  // URL so a reload or a shared link keeps it.
+  const requestedPaneId = searchParams.get('pane');
 
   const isCustomRange = timeRange === 'custom';
   const paneInterval: PaneInterval = isCustomRange ? '1h' : PANE_INTERVAL_BY_TIME_RANGE[timeRange];
@@ -275,6 +184,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     dimension: activeDimension,
     ...(activeCross ? { cross: activeCross } : {}),
     ...(rangeOverride ? { range: rangeOverride } : {}),
+    // Editing a pane keeps the filters the builder cannot express.
+    ...(activePane?.config.filters ? { filters: activePane.config.filters } : {}),
     interval: paneInterval,
   };
   // A freshly applied pane keeps its full config (range, interval, cross,
@@ -282,20 +193,25 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const chartConfig = appliedConfig ?? builderConfig;
 
   // The Overview pencil links here with `?pane=<id>`: load that pane in the
-  // builder once the list is in, then drop the param.
-  const requestedPaneId = searchParams.get('pane');
+  // builder once the list is in. An unknown pane drops the param and falls back
+  // to a free exploration.
   useEffect(() => {
-    if (!requestedPaneId || !panes) return;
+    if (!requestedPaneId || !panes || loadedPaneIdRef.current === requestedPaneId) return;
+    loadedPaneIdRef.current = requestedPaneId;
     const requested = panes.find((pane) => pane.id === requestedPaneId);
-    if (requested) applyPane(requested);
+    if (requested) {
+      applyPane(requested);
+      return;
+    }
+    setPaneUnavailable(true);
     const next = new URLSearchParams(searchParams);
     next.delete('pane');
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedPaneId, panes]);
 
-  const activePane = panes?.find((pane) => pane.id === activePaneId) ?? null;
-  const isEditing = appliedConfig !== null && activePane !== null;
+  const isEditing = activePane !== null;
+  const isEditMode = !!requestedPaneId && isEditing;
 
   const dimensionLabel = (key: string) => {
     const labelKey = dimensionLabelKey(key);
@@ -323,9 +239,12 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
           range: rangeOverride ?? pageRangeLabel(pageRange),
         });
 
-  const focusBuilder = () => {
-    builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    nameInputRef.current?.focus();
+  // Back to the Overview, nothing saved.
+  const handleCancel = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('pane');
+    next.delete('tab');
+    setSearchParams(next);
   };
 
   const handleSave = () => {
@@ -377,12 +296,6 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setRangeOverride(pane.config.range ?? null);
   };
 
-  const editPane = (pane: Pane) => {
-    applyPane(pane);
-    builderRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    nameInputRef.current?.focus();
-  };
-
   const togglePin = (pane: Pane) => {
     pinPane.mutate(
       { id: pane.id, pinned: !pane.pinned },
@@ -423,33 +336,13 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     );
   };
 
-  const removePane = async (pane: Pane) => {
-    const confirmed = await confirm({
-      title: t('explore.panes.deleteTitle'),
-      message: t('explore.panes.deleteMessage', { name: pane.name }),
-      confirmText: t('common:actions.delete'),
-      cancelText: t('common:actions.cancel'),
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-
-    deletePane.mutate(pane.id, {
-      onSuccess: () => {
-        if (activePaneId === pane.id) {
-          setActivePaneId(null);
-          setAppliedConfig(null);
-        }
-        toast.success(t('explore.panes.deleteSuccess'));
-      },
-      onError: () => toast.error(t('explore.panes.deleteError')),
-    });
-  };
-
+  // Editing a pane keeps it as the save target; a free exploration starts over.
   const resetApplied = () => {
+    setAppliedConfig(null);
+    if (isEditMode) return;
     setRangeOverride(null);
     setPaneName('');
     setActivePaneId(null);
-    setAppliedConfig(null);
   };
 
   const handleDimensionChange = (value: string) => {
@@ -494,16 +387,26 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <section
-        ref={builderRef}
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <div>
-          <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
-          <p className="text-xs text-text-muted">
-            {t('explore.subtitle')}
-          </p>
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
+            <p className="text-xs text-text-muted">
+              {t('explore.subtitle')}
+            </p>
+          </div>
+          {isEditMode && activePane && (
+            <span className="rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-xs text-primary">
+              {t('explore.editing', { name: activePane.name })}
+            </span>
+          )}
         </div>
+
+        {paneUnavailable && (
+          <p role="status" className="text-xs text-text-muted">
+            {t('explore.paneUnavailable')}
+          </p>
+        )}
 
         <div className="flex flex-col gap-2">
           <ChipRow label={t('explore.show')}>
@@ -569,7 +472,6 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               {t('explore.name')}
             </span>
             <input
-              ref={nameInputRef}
               type="text"
               value={paneName}
               onChange={(event) => setPaneName(event.target.value)}
@@ -583,94 +485,56 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="text-sm font-semibold text-text-primary">{t('explore.panes.title')}</h2>
-          {panes && panes.length > 0 && (
-            <span className="font-mono text-xs text-text-muted">{panes.length}</span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
-          <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:col-span-2">
-            <div className="flex flex-wrap items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-sm font-semibold text-text-primary">{paneTitle}</h3>
-                <p className="font-mono text-xs text-text-muted">{liveSummary}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={<Save className="size-3.5" />}
-                  onClick={handleSave}
-                  disabled={!canSave}
-                >
-                  {isEditing ? t('explore.panes.update') : t('explore.panes.save')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={
-                    activePane?.pinned ? (
-                      <PinOff className="size-3.5" />
-                    ) : (
-                      <Pin className="size-3.5" />
-                    )
-                  }
-                  onClick={handlePinCurrent}
-                  disabled={!canPin}
-                >
-                  {activePane?.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
-                </Button>
-              </div>
-            </div>
-
-            {chartConfig.viz !== 'map' && !isLoading && events.length === 0 ? (
-              <EmptyState
-                title={t('explore.emptyTitle')}
-                description={t('explore.emptyDescription')}
-              />
-            ) : (
-              <PaneChart
-                config={chartConfig}
-                color={color}
-                scope={scopeId ? { type: scopeType, id: scopeId } : undefined}
-                pageWindow={pageWindow}
-                height={240}
-              />
+      <article className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-semibold text-text-primary">{paneTitle}</h3>
+            <p className="font-mono text-xs text-text-muted">{liveSummary}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {isEditMode && activePane && (
+              <Button variant="outline" size="sm" onClick={handleCancel}>
+                {t('common:actions.cancel')}
+              </Button>
             )}
-          </article>
-
-          {isLoadingPanes ? (
-            <p className="py-4 text-center text-sm text-text-muted sm:col-span-2">
-              {t('explore.panes.loading')}
-            </p>
-          ) : !panes || panes.length === 0 ? (
-            <button
-              type="button"
-              onClick={focusBuilder}
-              className="rounded-lg border border-dashed border-border-strong p-7 text-center text-text-secondary transition-colors hover:border-primary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary sm:col-span-2"
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<Save className="size-3.5" />}
+              onClick={handleSave}
+              disabled={!canSave}
             >
-              {t('explore.panes.empty')}
-            </button>
-          ) : (
-            panes.map((pane) => (
-              <SavedPaneCard
-                key={pane.id}
-                pane={pane}
-                color={color}
-                isActive={activePaneId === pane.id}
-                pageWindow={pageWindow}
-                pageRangeLabel={pageRangeLabel(pageRange)}
-                onEdit={() => editPane(pane)}
-                onPin={() => togglePin(pane)}
-                onRemove={() => void removePane(pane)}
-              />
-            ))
-          )}
+              {isEditing ? t('explore.panes.update') : t('explore.panes.save')}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={
+                activePane?.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />
+              }
+              onClick={handlePinCurrent}
+              disabled={!canPin}
+            >
+              {activePane?.pinned ? t('explore.panes.unpin') : t('explore.panes.pin')}
+            </Button>
+          </div>
         </div>
-      </section>
-    </div>
-  );
+
+        {chartConfig.viz !== 'map' && !isLoading && events.length === 0 ? (
+          <EmptyState
+            title={t('explore.emptyTitle')}
+            description={t('explore.emptyDescription')}
+          />
+        ) : (
+          <PaneChart
+            config={chartConfig}
+            color={color}
+            scope={scopeId ? { type: scopeType, id: scopeId } : undefined}
+            pageWindow={pageWindow}
+            height={240}
+          />
+        )}
+      </article>
+  </div>
+);
 };

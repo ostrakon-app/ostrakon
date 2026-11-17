@@ -173,6 +173,8 @@
     "range": "Range",
     "rangeFollow": "Follow the page",
     "rangeFollowHint": "The pane reads the range picked at the top of the page",
+    "editing": "Editing: {{name}}",
+    "paneUnavailable": "This pane no longer exists or you cannot access it. Showing a free exploration.",
     "dimensions": {
       "hour": "Hour of day",
       "weekday": "Weekday",

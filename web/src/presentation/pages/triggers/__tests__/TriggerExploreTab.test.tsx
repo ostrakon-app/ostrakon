@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
 import { TriggerExploreTab } from '../TriggerExploreTab';
@@ -252,9 +252,8 @@ describe('TriggerExploreTab map visualization', () => {
 
   it('deserialises a saved map pane back into the builder with the map selected', () => {
     mocks.usePanes.mockReturnValue({ data: [mapPane], isLoading: false });
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-map');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
 
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
     expect(
@@ -273,22 +272,28 @@ describe('TriggerExploreTab map visualization', () => {
 
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
     expect(screen.getByLabelText('explore.name')).toHaveValue('Map pane');
-    expect(mocks.setSearchParams).toHaveBeenCalled();
+    // The pane stays in the URL so a reload keeps the edit mode.
+    expect(mocks.setSearchParams).not.toHaveBeenCalled();
   });
 });
 
 describe('TriggerExploreTab panes', () => {
-  it('keeps the saved panes visible when the trigger has no events', () => {
+  it('does not list the other panes in Explore', () => {
+    renderTab();
+
+    expect(screen.queryByText('Line pane')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('pane-chart')).toHaveLength(1);
+  });
+
+  it('shows the empty state when the trigger has no events', () => {
     renderTab({ events: [] });
 
-    expect(screen.getByText('Line pane')).toBeInTheDocument();
     expect(screen.getByText('explore.emptyTitle')).toBeInTheDocument();
   });
 
   it('applies the full pane config, including unsupported viz and cross', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
 
     const chart = liveChart();
     expect(chart).toHaveAttribute('data-viz', 'line');
@@ -335,9 +340,8 @@ describe('TriggerExploreTab panes', () => {
   });
 
   it('edits the range of a saved pane in place, back to the page included', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     fireEvent.click(screen.getByRole('button', { name: 'explore.rangeFollow' }));
     fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
 
@@ -377,9 +381,8 @@ describe('TriggerExploreTab panes', () => {
   });
 
   it('updates the applied pane instead of creating a duplicate', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
 
     expect(mocks.updateMutate).toHaveBeenCalledWith(
@@ -389,22 +392,10 @@ describe('TriggerExploreTab panes', () => {
     expect(mocks.createMutate).not.toHaveBeenCalled();
   });
 
-  it('deletes a pane after confirmation', async () => {
-    renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.delete'));
-
-    await waitFor(() =>
-      expect(mocks.deleteMutate).toHaveBeenCalledWith('pane-1', expect.anything()),
-    );
-    expect(mocks.confirm).toHaveBeenCalled();
-  });
-
   it('pins the active pane through the pin mutation', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
-    fireEvent.click(screen.getByLabelText('explore.panes.unpin'));
+    fireEvent.click(screen.getByText('explore.panes.unpin'));
 
     expect(mocks.pinMutate).toHaveBeenCalledWith(
       { id: 'pane-1', pinned: false },
@@ -453,33 +444,104 @@ describe('TriggerExploreTab panes', () => {
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
   });
 
-  it('keeps the applied viz when the dimension changes before saving', () => {
+  it('keeps the applied viz and the update target when the dimension changes in edit mode', () => {
     mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-
-    fireEvent.click(screen.getByLabelText('explore.panes.edit'));
     const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
     fireEvent.click(within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
-    fireEvent.click(screen.getByText('explore.panes.save'));
+    fireEvent.click(screen.getByText('explore.panes.update'));
 
-    expect(mocks.createMutate).toHaveBeenCalledWith(
+    expect(mocks.updateMutate).toHaveBeenCalledWith(
       expect.objectContaining({
-        // Detaching from the applied pane clears its name, so the auto title
-        // wins instead of duplicating "Line pane".
-        name: 'explore.autoTitle.by',
-        config: expect.objectContaining({ viz: 'line', dimension: 'weekday' }),
+        id: 'pane-1',
+        data: expect.objectContaining({
+          name: 'Line pane',
+          config: expect.objectContaining({ viz: 'line', dimension: 'weekday' }),
+        }),
       }),
       expect.anything(),
     );
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('TriggerExploreTab edit mode', () => {
+  beforeEach(() => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
   });
 
-  it('shows a dashed empty state that focuses the builder', () => {
-    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  it('opens the pane in edit mode with its full config and an indicator', () => {
     renderTab();
 
-    const empty = screen.getByText('explore.panes.empty');
-    fireEvent.click(empty);
+    expect(screen.getByText('explore.editing')).toBeInTheDocument();
+    const chart = liveChart();
+    expect(chart).toHaveAttribute('data-viz', 'line');
+    expect(chart).toHaveAttribute('data-range', '7d');
+    expect(chart).toHaveAttribute('data-cross', 'region');
+    expect(screen.getByLabelText('explore.name')).toHaveValue('Line pane');
+    expect(screen.getAllByTestId('pane-chart')).toHaveLength(1);
+  });
 
-    expect(screen.getByLabelText('explore.name')).toHaveFocus();
+  it('shows no edit indicator in a free exploration', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore');
+    renderTab();
+
+    expect(screen.queryByText('explore.editing')).not.toBeInTheDocument();
+    expect(screen.queryByText('common:actions.cancel')).not.toBeInTheDocument();
+  });
+
+  it('saves through the update call, never a create', () => {
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
+
+    expect(mocks.updateMutate).toHaveBeenCalledWith(
+      { id: 'pane-1', data: { name: 'Line pane', config: pane.config } },
+      expect.anything(),
+    );
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it('keeps updating the same pane after the builder is changed, filters included', () => {
+    renderTab();
+
+    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.crossNone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
+
+    expect(mocks.updateMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'pane-1',
+        data: expect.objectContaining({
+          config: expect.objectContaining({ range: '7d', filters: { env: 'prod' } }),
+        }),
+      }),
+      expect.anything(),
+    );
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it('cancels back to the Overview without calling the API', () => {
+    renderTab();
+
+    fireEvent.click(screen.getByText('common:actions.cancel'));
+
+    const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
+    expect(next.has('pane')).toBe(false);
+    expect(next.has('tab')).toBe(false);
+    expect(mocks.updateMutate).not.toHaveBeenCalled();
+    expect(mocks.createMutate).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a free exploration with a message for an unknown pane', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=gone');
+    renderTab();
+
+    expect(screen.getByRole('status')).toHaveTextContent('explore.paneUnavailable');
+    expect(screen.queryByText('explore.editing')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('explore.name')).toHaveValue('');
+    const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
+    expect(next.has('pane')).toBe(false);
+    expect(next.get('tab')).toBe('explore');
   });
 });

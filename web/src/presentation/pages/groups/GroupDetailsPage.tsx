@@ -352,6 +352,7 @@ export const GroupDetailsPage: React.FC = () => {
       return;
     }
     const next = new URLSearchParams(searchParams);
+    next.delete('pane');
     if (value === 'overview') next.delete('tab');
     else next.set('tab', value);
     setSearchParams(next, { replace: true });

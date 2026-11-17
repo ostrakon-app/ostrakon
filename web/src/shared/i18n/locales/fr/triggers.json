@@ -173,6 +173,8 @@
     "range": "Période",
     "rangeFollow": "Suit la page",
     "rangeFollowHint": "Le pane lit la période choisie en haut de la page",
+    "editing": "Modification : {{name}}",
+    "paneUnavailable": "Ce pane n'existe plus ou vous n'y avez plus accès. Exploration libre affichée.",
     "dimensions": {
       "hour": "Heure de la journée",
       "weekday": "Jour de la semaine",
