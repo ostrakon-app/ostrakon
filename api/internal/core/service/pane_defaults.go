@@ -85,6 +85,7 @@ func buildDefaultPanes(accountID uuid.UUID, scopeType domain.PaneScopeType, scop
 	for i, sp := range specs {
 		sp.config.Interval = defaultPaneInterval
 		pane := domain.NewPane(accountID, scopeType, scopeID, truncatePaneName(sp.name), sp.config, true)
+		pane.Position = i
 		pane.CreatedAt = base.Add(time.Duration(i) * time.Millisecond)
 		pane.UpdatedAt = pane.CreatedAt
 		panes = append(panes, pane)

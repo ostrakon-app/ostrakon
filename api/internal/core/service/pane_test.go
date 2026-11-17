@@ -303,7 +303,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		name := "Hijacked"
 
-		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil)
+		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneNotFound)
@@ -330,7 +330,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		bad := validPaneConfig()
 		bad.Viz = domain.PaneViz("scatter")
 
-		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil)
+		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -379,7 +379,7 @@ func TestPaneService_UpdatePersists(t *testing.T) {
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 	name := "New"
 
-	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil)
+	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil, nil)
 	require.NoError(t, err)
 
 	stored, err := svc.Get(context.Background(), owner.ID, pane.ID)
@@ -438,4 +438,188 @@ func TestPaneService_TenantGroupScope(t *testing.T) {
 
 	_, err := svc.Create(ctx, uuid.New(), domain.PaneScopeGroup, group.ID, "Hourly", validPaneConfig(), false)
 	assert.ErrorIs(t, err, ErrPaneForbidden, "a non-member is refused")
+}
+
+func seedOrderedPanes(t *testing.T, paneRepo *mock.MockPaneRepository, accountID, scopeID uuid.UUID, names ...string) []*domain.Pane {
+	t.Helper()
+	panes := make([]*domain.Pane, 0, len(names))
+	for _, name := range names {
+		pane := domain.NewPane(accountID, domain.PaneScopeTrigger, scopeID, name, validPaneConfig(), true)
+		require.NoError(t, paneRepo.Create(context.Background(), pane))
+		panes = append(panes, pane)
+	}
+	return panes
+}
+
+func paneIDs(panes []*domain.Pane) []uuid.UUID {
+	ids := make([]uuid.UUID, len(panes))
+	for i, pane := range panes {
+		ids[i] = pane.ID
+	}
+	return ids
+}
+
+func TestPaneService_Reorder(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("persists the new order and returns it", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a", "b", "c")
+
+		reordered, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[2].ID, panes[0].ID, panes[1].ID})
+
+		require.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{panes[2].ID, panes[0].ID, panes[1].ID}, paneIDs(reordered))
+		listed, err := svc.ListByScope(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID)
+		require.NoError(t, err)
+		assert.Equal(t, paneIDs(reordered), paneIDs(listed), "the order survives a re-read")
+	})
+
+	t.Run("rejects duplicate ids and writes nothing", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a", "b")
+
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[1].ID, panes[1].ID})
+
+		assert.ErrorIs(t, err, ErrPaneInvalidOrder)
+		listed, _ := svc.ListByScope(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID)
+		assert.Equal(t, paneIDs(panes), paneIDs(listed))
+	})
+
+	t.Run("rejects an empty list", func(t *testing.T) {
+		svc, _, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, nil)
+
+		assert.ErrorIs(t, err, ErrPaneInvalidOrder)
+	})
+
+	t.Run("rejects an unknown id", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a", "b")
+
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[1].ID, uuid.New()})
+
+		assert.ErrorIs(t, err, ErrPaneNotFound)
+		listed, _ := svc.ListByScope(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID)
+		assert.Equal(t, paneIDs(panes), paneIDs(listed), "a rejected request leaves the order alone")
+	})
+
+	t.Run("rejects a pane of another scope", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		other := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
+		foreign := seedOrderedPanes(t, paneRepo, owner.ID, other.ID, "x")
+
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[0].ID, foreign[0].ID})
+
+		assert.ErrorIs(t, err, ErrPaneNotFound)
+	})
+
+	t.Run("rejects a pane owned by another account on a shared scope", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		other := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		mine := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
+		theirs := seedOrderedPanes(t, paneRepo, other.ID, trigger.ID, "x")
+
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{mine[0].ID, theirs[0].ID})
+
+		assert.ErrorIs(t, err, ErrPaneNotFound)
+	})
+
+	t.Run("rejects a scope the account cannot read", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		intruder := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
+
+		_, err := svc.Reorder(ctx, intruder.ID, domain.PaneScopeTrigger, trigger.ID, paneIDs(panes))
+
+		assert.ErrorIs(t, err, ErrPaneForbidden)
+	})
+
+	t.Run("new panes go to the end of the order", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a", "b")
+		_, err := svc.Reorder(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, []uuid.UUID{panes[1].ID, panes[0].ID})
+		require.NoError(t, err)
+
+		created, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "c", validPaneConfig(), true)
+		require.NoError(t, err)
+
+		listed, _ := svc.ListByScope(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID)
+		assert.Equal(t, []uuid.UUID{panes[1].ID, panes[0].ID, created.ID}, paneIDs(listed))
+	})
+}
+
+func TestPaneService_Width(t *testing.T) {
+	ctx := context.Background()
+	full, half, bad := domain.PaneWidthFull, domain.PaneWidthHalf, domain.PaneWidth("wide")
+
+	t.Run("a new pane is half width, a map is full width", func(t *testing.T) {
+		svc, _, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		mapConfig := validPaneConfig()
+		mapConfig.Viz = domain.PaneVizMap
+
+		bars, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "bars", validPaneConfig(), true)
+		require.NoError(t, err)
+		world, err := svc.Create(ctx, owner.ID, domain.PaneScopeTrigger, trigger.ID, "map", mapConfig, true)
+		require.NoError(t, err)
+
+		assert.Equal(t, half, bars.Width)
+		assert.Equal(t, full, world.Width)
+	})
+
+	t.Run("update changes the width", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
+
+		updated, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, nil, &full)
+
+		require.NoError(t, err)
+		assert.Equal(t, full, updated.Width)
+		stored, _ := svc.Get(ctx, owner.ID, panes[0].ID)
+		assert.Equal(t, full, stored.Width)
+	})
+
+	t.Run("update rejects an unknown width", func(t *testing.T) {
+		svc, paneRepo, triggerRepo, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
+
+		_, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, nil, &bad)
+
+		assert.ErrorIs(t, err, ErrPaneInvalidWidth)
+	})
+
+	t.Run("update hides panes owned by another account", func(t *testing.T) {
+		svc, paneRepo, _, _ := setupPaneService()
+		owner := factory.ValidAccount()
+		intruder := factory.ValidAccount()
+		panes := seedOrderedPanes(t, paneRepo, owner.ID, uuid.New(), "a")
+
+		_, err := svc.Update(ctx, intruder.ID, panes[0].ID, nil, nil, nil, &full)
+
+		assert.ErrorIs(t, err, ErrPaneNotFound)
+	})
 }

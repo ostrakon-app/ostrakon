@@ -1,4 +1,4 @@
-import { Pane, CreatePaneRequest, UpdatePaneRequest } from '../../domain/entities/Pane';
+import { Pane, PaneScopeType, CreatePaneRequest, UpdatePaneRequest } from '../../domain/entities/Pane';
 import { PaneRepository } from '../../domain/repositories/PaneRepository';
 import { paneApi } from '../api/paneApi';
 
@@ -25,6 +25,10 @@ export class PaneRepositoryImpl implements PaneRepository {
 
   async delete(id: string): Promise<void> {
     await paneApi.delete(id);
+  }
+
+  async reorder(scopeType: PaneScopeType, scopeId: string, paneIds: string[]): Promise<Pane[]> {
+    return paneApi.reorder(scopeType, scopeId, paneIds);
   }
 
   async pin(id: string, pinned?: boolean): Promise<Pane> {

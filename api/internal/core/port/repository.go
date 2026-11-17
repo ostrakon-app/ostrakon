@@ -481,6 +481,7 @@ type PaneUpdate struct {
 	Name   *string
 	Config *domain.PaneConfig
 	Pinned *bool
+	Width  *domain.PaneWidth
 }
 
 // PaneRepository defines the interface for Explore pane persistence
@@ -496,6 +497,10 @@ type PaneRepository interface {
 	// SetPinned sets the pinned state, or toggles it atomically when pinned is nil.
 	SetPinned(ctx context.Context, id uuid.UUID, accountID uuid.UUID, pinned *bool) (*domain.Pane, error)
 	ListPinnedByAccount(ctx context.Context, accountID uuid.UUID) ([]*domain.Pane, error)
+	// Reorder gives the panes of a scope the positions 0..n-1 in the order of ids,
+	// in one transaction. It returns false and changes nothing when an id is not a
+	// pane of accountID in that scope.
+	Reorder(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID, ids []uuid.UUID) (bool, error)
 	// HasDefaultsApplied reports whether the account already received the
 	// default panes of a scope (even if it deleted them since).
 	HasDefaultsApplied(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID) (bool, error)

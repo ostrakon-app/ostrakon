@@ -5,6 +5,7 @@ import {
   PaneRange,
   PaneScopeType,
   PaneViz,
+  PaneWidth,
   CreatePaneRequest,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
@@ -28,6 +29,8 @@ interface APIPaneResponse {
   name: string;
   config: APIPaneConfig;
   pinned: boolean;
+  position: number;
+  width: PaneWidth;
   created_at: string;
   updated_at: string;
 }
@@ -44,6 +47,7 @@ interface APIUpdatePaneRequest {
   name?: string;
   config?: APIPaneConfig;
   pinned?: boolean;
+  width?: PaneWidth;
 }
 
 // The config fields already share their names with the backend; only the
@@ -77,6 +81,8 @@ export const mapApiPaneToDomain = (api: APIPaneResponse): Pane => ({
   name: api.name,
   config: mapApiPaneConfigToDomain(api.config),
   pinned: api.pinned,
+  position: api.position,
+  width: api.width,
   createdAt: api.created_at,
   updatedAt: api.updated_at,
 });
@@ -114,12 +120,28 @@ export const paneApi = {
     if (data.name !== undefined) body.name = data.name;
     if (data.config !== undefined) body.config = mapPaneConfigToApi(data.config);
     if (data.pinned !== undefined) body.pinned = data.pinned;
+    if (data.width !== undefined) body.width = data.width;
     const response = await httpClient.patch<APIPaneResponse>(`/panes/${id}`, body);
     return mapApiPaneToDomain(response);
   },
 
   delete: async (id: string): Promise<void> => {
     await httpClient.delete(`/panes/${id}`);
+  },
+
+  reorder: async (
+    scopeType: PaneScopeType,
+    scopeId: string,
+    paneIds: string[],
+  ): Promise<Pane[]> => {
+    const resource = scopeType === 'trigger' ? 'triggers' : 'groups';
+    const response = await httpClient.put<APIPaneResponse[]>(
+      `/${resource}/${scopeId}/panes/order`,
+      {
+        pane_ids: paneIds,
+      },
+    );
+    return response.map(mapApiPaneToDomain);
   },
 
   pin: async (id: string, pinned?: boolean): Promise<Pane> => {

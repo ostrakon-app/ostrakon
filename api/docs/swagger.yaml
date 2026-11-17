@@ -712,6 +712,9 @@ definitions:
       pinned:
         example: false
         type: boolean
+      position:
+        example: 0
+        type: integer
       scope_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
         type: string
@@ -719,6 +722,12 @@ definitions:
         example: trigger
         type: string
       updated_at:
+        type: string
+      width:
+        enum:
+        - half
+        - full
+        example: half
         type: string
     type: object
   dto.PinPaneRequest:
@@ -824,6 +833,13 @@ definitions:
       osp:
         example: 7a3b9c4d8e2f1a6b
         type: string
+    type: object
+  dto.ReorderPanesRequest:
+    properties:
+      pane_ids:
+        items:
+          type: string
+        type: array
     type: object
   dto.RotateResponse:
     properties:
@@ -1340,6 +1356,12 @@ definitions:
       pinned:
         example: true
         type: boolean
+      width:
+        enum:
+        - half
+        - full
+        example: full
+        type: string
     type: object
   dto.UpdateTenantRequest:
     properties:
@@ -2620,6 +2642,59 @@ paths:
       summary: List group panes
       tags:
       - Panes
+  /groups/{id}/panes/order:
+    put:
+      consumes:
+      - application/json
+      description: Sets the display order of the account's panes on a group. pane_ids
+        lists the panes in their new order; every id must be a pane of the account
+        on that group, without duplicates. Returns the group's panes in the new order.
+      parameters:
+      - description: Group ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Pane ids in the new order
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReorderPanesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Panes in the new order
+          schema:
+            items:
+              $ref: '#/definitions/dto.PaneResponse'
+            type: array
+        "400":
+          description: Invalid group ID, empty or duplicate ids
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No access to this group
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: A pane id is unknown or not on this group
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Reorder group panes
+      tags:
+      - Panes
   /groups/{id}/stats:
     get:
       consumes:
@@ -2951,7 +3026,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates a pane's name, config, or pinned state
+      description: Updates a pane's name, config, pinned state, or width (half or
+        full)
       parameters:
       - description: Pane ID (UUID)
         in: path
@@ -5308,6 +5384,60 @@ paths:
       security:
       - BearerAuth: []
       summary: List trigger panes
+      tags:
+      - Panes
+  /triggers/{id}/panes/order:
+    put:
+      consumes:
+      - application/json
+      description: Sets the display order of the account's panes on a trigger. pane_ids
+        lists the panes in their new order; every id must be a pane of the account
+        on that trigger, without duplicates. Returns the trigger's panes in the new
+        order.
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Pane ids in the new order
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReorderPanesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Panes in the new order
+          schema:
+            items:
+              $ref: '#/definitions/dto.PaneResponse'
+            type: array
+        "400":
+          description: Invalid trigger ID, empty or duplicate ids
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No access to this trigger
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: A pane id is unknown or not on this trigger
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Reorder trigger panes
       tags:
       - Panes
   /triggers/{id}/stats:

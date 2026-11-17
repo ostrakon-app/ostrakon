@@ -62,6 +62,8 @@ export { useTriggerAccess, useGrantAccess, useRevokeAccess, TRIGGER_ACCESS_QUERY
 export { useTriggerEvents, TRIGGER_EVENTS_QUERY_KEY } from './useTriggerEvents';
 export {
   usePanes,
+  useReorderPanes,
+  useSetPaneWidth,
   usePinnedPanes,
   usePaneBreakdown,
   useCreatePane,

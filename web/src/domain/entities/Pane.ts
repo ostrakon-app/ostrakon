@@ -2,6 +2,9 @@
 
 export type PaneScopeType = 'trigger' | 'group';
 
+/** Share of the Overview row: `half` is one of two columns, `full` spans both. */
+export type PaneWidth = 'half' | 'full';
+
 export type PaneViz =
   | 'heatmap'
   | 'punchcard'
@@ -56,6 +59,9 @@ export interface Pane {
   name: string;
   config: PaneConfig;
   pinned: boolean;
+  /** Display order inside its scope, ascending. */
+  position: number;
+  width: PaneWidth;
   createdAt: string;
   updatedAt: string;
 }
@@ -72,4 +78,5 @@ export interface UpdatePaneRequest {
   name?: string;
   config?: PaneConfig;
   pinned?: boolean;
+  width?: PaneWidth;
 }

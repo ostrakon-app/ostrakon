@@ -1706,6 +1706,85 @@
                 }
             }
         },
+        "/groups/{id}/panes/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets the display order of the account's panes on a group. pane_ids lists the panes in their new order; every id must be a pane of the account on that group, without duplicates. Returns the group's panes in the new order.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Reorder group panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pane ids in the new order",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReorderPanesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Panes in the new order",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID, empty or duplicate ids",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "A pane id is unknown or not on this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/groups/{id}/stats": {
             "get": {
                 "security": [
@@ -2269,7 +2348,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates a pane's name, config, or pinned state",
+                "description": "Updates a pane's name, config, pinned state, or width (half or full)",
                 "consumes": [
                     "application/json"
                 ],
@@ -5773,6 +5852,85 @@
                 }
             }
         },
+        "/triggers/{id}/panes/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets the display order of the account's panes on a trigger. pane_ids lists the panes in their new order; every id must be a pane of the account on that trigger, without duplicates. Returns the trigger's panes in the new order.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Reorder trigger panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pane ids in the new order",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReorderPanesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Panes in the new order",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trigger ID, empty or duplicate ids",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "A pane id is unknown or not on this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/triggers/{id}/stats": {
             "get": {
                 "security": [
@@ -6943,6 +7101,10 @@
                     "type": "boolean",
                     "example": false
                 },
+                "position": {
+                    "type": "integer",
+                    "example": 0
+                },
                 "scope_id": {
                     "type": "string",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
@@ -6953,6 +7115,14 @@
                 },
                 "updated_at": {
                     "type": "string"
+                },
+                "width": {
+                    "type": "string",
+                    "enum": [
+                        "half",
+                        "full"
+                    ],
+                    "example": "half"
                 }
             }
         },
@@ -7100,6 +7270,17 @@
                 "osp": {
                     "type": "string",
                     "example": "7a3b9c4d8e2f1a6b"
+                }
+            }
+        },
+        "dto.ReorderPanesRequest": {
+            "type": "object",
+            "properties": {
+                "pane_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -7774,6 +7955,14 @@
                 "pinned": {
                     "type": "boolean",
                     "example": true
+                },
+                "width": {
+                    "type": "string",
+                    "enum": [
+                        "half",
+                        "full"
+                    ],
+                    "example": "full"
                 }
             }
         },

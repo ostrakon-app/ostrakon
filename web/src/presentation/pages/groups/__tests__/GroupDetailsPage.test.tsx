@@ -52,6 +52,8 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   useUpdatePane: () => ({ mutate: vi.fn(), isPending: false }),
   useDeletePane: () => ({ mutate: vi.fn(), isPending: false }),
   usePinPane: () => ({ mutate: vi.fn(), isPending: false }),
+  useReorderPanes: () => ({ mutate: vi.fn() }),
+  useSetPaneWidth: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock('@/presentation/hooks/useConfirm', () => ({

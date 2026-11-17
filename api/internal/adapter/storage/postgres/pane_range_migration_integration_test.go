@@ -70,8 +70,16 @@ func TestMigration040_PaneRangeFollowPage(t *testing.T) {
 	_, _, updated = read(withRange)
 	assert.True(t, updated.After(old), "pane_updated_at trigger re-enabled")
 
-	// Down restores a 24h range on panes that have none.
-	require.NoError(t, db.DB.MigrateDown())
+	// Down restores a 24h range on panes that have none (later migrations go down first).
+	for {
+		version, dirty, err := db.DB.MigrateStatus()
+		require.NoError(t, err)
+		require.False(t, dirty)
+		if version <= 39 {
+			break
+		}
+		require.NoError(t, db.DB.MigrateDown())
+	}
 	hasRange, _, _ = read(withoutRange)
 	assert.True(t, hasRange, "down gives every pane a range back")
 }

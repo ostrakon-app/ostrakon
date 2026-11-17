@@ -103,6 +103,8 @@ const pane: Pane = {
     interval: '1d',
   },
   pinned: true,
+  position: 0,
+  width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };

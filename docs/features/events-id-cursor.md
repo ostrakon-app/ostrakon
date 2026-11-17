@@ -46,6 +46,11 @@ Migration 039 (BEC-231, `events_hourly` aggregate, see `events-hourly-aggregate.
 the same `migrate up` of step c, after the backfill. It creates an empty view (`WITH NO DATA`); a
 background policy fills it. Keep the backfill before it.
 
+Migrations 040 (BEC-233, data) to 042 (BEC-234) are applied by the same `migrate up`. 041 adds
+`panes.position` and `panes.width` (constant defaults, catalog only) and rewrites the
+`pane_updated_at` trigger function; 042 is a data update on the tiny `panes` table (map panes
+become full width). None of them is heavy.
+
 ### Backfill sizing assumption
 
 The backfill updates one UTC day per transaction, so a very busy day is one big `UPDATE` (long

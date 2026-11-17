@@ -8,7 +8,30 @@ const mocks = vi.hoisted(() => ({
   usePanes: vi.fn(),
   navigate: vi.fn(),
   pinMutate: vi.fn(),
+  reorderMutate: vi.fn(),
+  widthMutate: vi.fn(),
+  dragEnd: undefined as undefined | ((event: unknown) => void),
 }));
+
+// Capture the drag-end handler: jsdom has no layout to drive a real pointer drag.
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dnd-kit/core')>();
+  return {
+    ...actual,
+    DndContext: ({
+      onDragEnd,
+      children,
+    }: {
+      onDragEnd: (event: unknown) => void;
+      children: React.ReactNode;
+    }) => {
+      mocks.dragEnd = onDragEnd;
+      return <>{children}</>;
+    },
+  };
+});
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -22,6 +45,8 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   usePinnedPanes: mocks.usePinnedPanes,
   usePanes: mocks.usePanes,
   usePinPane: () => ({ mutate: mocks.pinMutate }),
+  useReorderPanes: () => ({ mutate: mocks.reorderMutate }),
+  useSetPaneWidth: () => ({ mutate: mocks.widthMutate }),
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
@@ -56,6 +81,8 @@ const triggerPane: Pane = {
   name: 'Hourly activity',
   config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
   pinned: true,
+  position: 0,
+  width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
@@ -120,6 +147,7 @@ describe('PinnedPanes', () => {
       ...triggerPane,
       id: 'pane-map',
       name: 'Map pane',
+      width: 'full',
       config: { viz: 'map', dimension: '@country', range: '7d', interval: '1d' },
     };
     mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [mapPane] });
@@ -127,7 +155,7 @@ describe('PinnedPanes', () => {
     render(<PinnedPanes />);
 
     expect(screen.getByText('triggers:explore.map.subtitle')).toBeInTheDocument();
-    expect(screen.getByText('Map pane').closest('section')).toHaveClass('col-span-full');
+    expect(screen.getByText('Map pane').closest('section')).toHaveClass('sm:col-span-2');
     fireEvent.click(screen.getByRole('button', { name: 'pinned.edit' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/trigger/trigger-1?tab=explore&pane=pane-map');
   });
@@ -203,6 +231,96 @@ describe('PinnedPanes', () => {
     expect(mocks.usePinnedPanes).toHaveBeenCalledWith({ enabled: false });
     expect(screen.getByText('Hourly activity')).toBeInTheDocument();
     expect(screen.queryByText('Unpinned')).not.toBeInTheDocument();
+  });
+
+  describe('layout', () => {
+    const second: Pane = { ...triggerPane, id: 'pane-2b', name: 'Second', position: 1 };
+    const third: Pane = { ...triggerPane, id: 'pane-3b', name: 'Third', position: 2 };
+    const renderScoped = () => {
+      mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [] });
+      mocks.usePanes.mockReturnValue({ isLoading: false, data: [triggerPane, second, third] });
+      render(<PinnedPanes filter={{ scopeType: 'trigger', scopeId: 'trigger-1' }} />);
+    };
+    const handles = () => screen.getAllByRole('button', { name: 'pinned.move' });
+
+    it('saves the new order after a drag', () => {
+      renderScoped();
+
+      mocks.dragEnd?.({ active: { id: 'pane-3b' }, over: { id: 'pane-1' } });
+
+      expect(mocks.reorderMutate).toHaveBeenCalledWith(
+        { scopeType: 'trigger', scopeId: 'trigger-1', ids: ['pane-3b', 'pane-1', 'pane-2b'] },
+        expect.any(Object),
+      );
+    });
+
+    it('ignores a drop on itself or outside the list', () => {
+      renderScoped();
+
+      mocks.dragEnd?.({ active: { id: 'pane-1' }, over: { id: 'pane-1' } });
+      mocks.dragEnd?.({ active: { id: 'pane-1' }, over: null });
+
+      expect(mocks.reorderMutate).not.toHaveBeenCalled();
+    });
+
+    it('moves a pane with the arrow keys on its handle', () => {
+      renderScoped();
+
+      fireEvent.keyDown(handles()[0], { key: 'ArrowDown' });
+      expect(mocks.reorderMutate).toHaveBeenLastCalledWith(
+        { scopeType: 'trigger', scopeId: 'trigger-1', ids: ['pane-2b', 'pane-1', 'pane-3b'] },
+        expect.any(Object),
+      );
+
+      fireEvent.keyDown(handles()[2], { key: 'ArrowUp' });
+      expect(mocks.reorderMutate).toHaveBeenLastCalledWith(
+        { scopeType: 'trigger', scopeId: 'trigger-1', ids: ['pane-1', 'pane-3b', 'pane-2b'] },
+        expect.any(Object),
+      );
+    });
+
+    it('does not move the first pane up nor the last one down', () => {
+      renderScoped();
+
+      fireEvent.keyDown(handles()[0], { key: 'ArrowUp' });
+      fireEvent.keyDown(handles()[2], { key: 'ArrowDown' });
+
+      expect(mocks.reorderMutate).not.toHaveBeenCalled();
+    });
+
+    it('has no drag handle on the account-wide list', () => {
+      mocks.usePinnedPanes.mockReturnValue({ isLoading: false, data: [triggerPane, groupPane] });
+
+      render(<PinnedPanes />);
+
+      expect(screen.queryByRole('button', { name: 'pinned.move' })).not.toBeInTheDocument();
+    });
+
+    it('toggles a pane between half and full width', () => {
+      mocks.usePinnedPanes.mockReturnValue({
+        isLoading: false,
+        data: [triggerPane, { ...second, width: 'full' }],
+      });
+
+      render(<PinnedPanes />);
+      fireEvent.click(screen.getByRole('button', { name: 'pinned.widthFull' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pinned.widthHalf' }));
+
+      expect(mocks.widthMutate).toHaveBeenNthCalledWith(
+        1,
+        { id: 'pane-1', width: 'full' },
+        expect.any(Object),
+      );
+      expect(mocks.widthMutate).toHaveBeenNthCalledWith(
+        2,
+        { id: 'pane-2b', width: 'half' },
+        expect.any(Object),
+      );
+      expect(screen.getByText('Second').closest('section')).toHaveClass('sm:col-span-2');
+      expect(screen.getByText('Hourly activity').closest('section')).not.toHaveClass(
+        'sm:col-span-2',
+      );
+    });
   });
 
   it('keeps the account-wide pinned list without a scope', () => {

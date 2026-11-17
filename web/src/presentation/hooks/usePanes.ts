@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BreakdownParams, ScopedBreakdown } from '../../domain/entities/Event';
 import {
   CreatePaneRequest,
+  Pane,
   PaneConfig,
   PaneScopeType,
+  PaneWidth,
   PaneWindow,
   resolvePaneWindow,
   UpdatePaneRequest,
@@ -67,6 +69,94 @@ export function useDeletePane() {
   });
 }
 
+const scopeKey = (scopeType: PaneScopeType, scopeId: string) => [
+  ...PANES_QUERY_KEY,
+  scopeType,
+  scopeId,
+];
+
+/**
+ * Applies `patch` to the cached pane lists right away and hands back a rollback.
+ * The mutation then confirms (or the rollback restores) what the server says.
+ */
+function patchPaneCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  patch: (panes: Pane[]) => Pane[],
+) {
+  const snapshots = queryClient.getQueriesData<Pane[]>({ queryKey: PANES_QUERY_KEY });
+  for (const [key, panes] of snapshots) {
+    if (Array.isArray(panes)) queryClient.setQueryData(key, patch(panes));
+  }
+  return () => {
+    for (const [key, panes] of snapshots) queryClient.setQueryData(key, panes);
+  };
+}
+
+/** The panes in the order of `ids`; panes not listed keep their order after them. */
+export const orderPanes = (panes: Pane[], ids: string[]): Pane[] => {
+  const byId = new Map(panes.map((pane) => [pane.id, pane]));
+  const listed = ids.flatMap((id) => byId.get(id) ?? []);
+  const rest = panes.filter((pane) => !ids.includes(pane.id));
+  return [...listed, ...rest].map((pane, position) => ({ ...pane, position }));
+};
+
+/**
+ * Saves the display order of a scope's panes in one request. The cache follows
+ * the new order immediately; an error puts the previous order back.
+ */
+export function useReorderPanes() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      scopeType,
+      scopeId,
+      ids,
+    }: {
+      scopeType: PaneScopeType;
+      scopeId: string;
+      ids: string[];
+    }) => paneRepository.reorder(scopeType, scopeId, ids),
+    onMutate: async ({ scopeType, scopeId, ids }) => {
+      await queryClient.cancelQueries({ queryKey: PANES_QUERY_KEY });
+      const key = scopeKey(scopeType, scopeId);
+      const previous = queryClient.getQueryData<Pane[]>(key);
+      if (previous) queryClient.setQueryData(key, orderPanes(previous, ids));
+      return { key, previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(context.key, context.previous);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: PANES_QUERY_KEY });
+    },
+  });
+}
+
+/** Switches a pane between half and full width, optimistically. */
+export function useSetPaneWidth() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, width }: { id: string; width: PaneWidth }) =>
+      paneRepository.update(id, { width }),
+    onMutate: async ({ id, width }) => {
+      await queryClient.cancelQueries({ queryKey: PANES_QUERY_KEY });
+      return {
+        rollback: patchPaneCache(queryClient, (panes) =>
+          panes.map((pane) => (pane.id === id ? { ...pane, width } : pane)),
+        ),
+      };
+    },
+    onError: (_error, _vars, context) => {
+      context?.rollback();
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: PANES_QUERY_KEY });
+    },
+  });
+}
+
 export function usePinPane() {
   const queryClient = useQueryClient();
 
@@ -78,7 +168,6 @@ export function usePinPane() {
     },
   });
 }
-
 
 // Values the server keeps per axis: what the richest viz draws (12 bars or stack
 // columns, 15 table rows) so the charts never cut on their own. The rest of the
@@ -105,7 +194,12 @@ export function paneBreakdownParams(
     return { ...base, dimension: 'weekday', cross: 'hour' };
   }
   if (config.cross && (config.viz === 'heatmap' || config.viz === 'stack')) {
-    return { ...base, dimension: config.dimension, cross: config.cross, limit: BREAKDOWN_CROSS_LIMIT };
+    return {
+      ...base,
+      dimension: config.dimension,
+      cross: config.cross,
+      limit: BREAKDOWN_CROSS_LIMIT,
+    };
   }
   return { ...base, dimension: config.dimension, limit: BREAKDOWN_LIMIT };
 }

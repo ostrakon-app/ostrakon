@@ -309,3 +309,24 @@ func TestPaneService_DefaultPanesFailures(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
+
+func TestPaneService_DefaultPanesLayout(t *testing.T) {
+	svc, _, triggerRepo, _ := setupDefaultPaneService([]port.MetadataField{
+		{Key: "plan", Type: "string"},
+		{Key: "browser", Type: "string"},
+	})
+	account := factory.ValidAccount()
+	trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+
+	panes, err := svc.ListByScope(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID)
+
+	require.NoError(t, err)
+	require.Len(t, panes, 4)
+	widths := make([]domain.PaneWidth, len(panes))
+	for i, pane := range panes {
+		assert.Equal(t, i, pane.Position, "defaults keep their display order as positions")
+		widths[i] = pane.Width
+	}
+	assert.Equal(t, []domain.PaneWidth{domain.PaneWidthFull, domain.PaneWidthHalf, domain.PaneWidthHalf, domain.PaneWidthHalf}, widths,
+		"the map spans the row, as it always did")
+}

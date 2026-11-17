@@ -337,6 +337,9 @@ func (r *Router) setupRoutes() {
 		v1.Get("/triggers/:id/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ListByTrigger)
 		v1.Get("/groups/:id/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ListByGroup)
 
+		v1.Put("/triggers/:id/panes/order", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ReorderByTrigger)
+		v1.Put("/groups/:id/panes/order", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware(), r.paneHandler.ReorderByGroup)
+
 		panes := v1.Group("/panes", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware())
 		panes.Get("/pinned", r.paneHandler.ListPinned)
 		panes.Post("/", r.paneHandler.Create)

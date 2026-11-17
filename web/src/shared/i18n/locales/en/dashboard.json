@@ -79,7 +79,12 @@
     "edit": "Edit in Explore",
     "remove": "Remove from Overview",
     "fixed": "{{range}} · fixed",
-    "fixedHint": "This pane keeps its own range. Edit it in Explore to follow the page again."
+    "fixedHint": "This pane keeps its own range. Edit it in Explore to follow the page again.",
+    "move": "Reorder: drag, or use the arrow keys",
+    "widthFull": "Full width",
+    "widthHalf": "Half width",
+    "reorderError": "Could not save the pane order.",
+    "widthError": "Could not change the pane width."
   },
   "table": {
     "trigger": "Trigger",

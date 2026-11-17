@@ -15,6 +15,7 @@ import { paneApi } from '../paneApi';
 
 const mockGet = httpClient.get as ReturnType<typeof vi.fn>;
 const mockPost = httpClient.post as ReturnType<typeof vi.fn>;
+const mockPut = httpClient.put as ReturnType<typeof vi.fn>;
 const mockPatch = httpClient.patch as ReturnType<typeof vi.fn>;
 const mockDelete = httpClient.delete as ReturnType<typeof vi.fn>;
 
@@ -31,6 +32,8 @@ const apiPane = {
     interval: '1h' as const,
   },
   pinned: true,
+  position: 2,
+  width: 'full' as const,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-02T00:00:00Z',
 };
@@ -50,6 +53,8 @@ const domainPane = {
     interval: '1h',
   },
   pinned: true,
+  position: 2,
+  width: 'full',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-02T00:00:00Z',
 };
@@ -186,6 +191,29 @@ describe('paneApi', () => {
       name: 'Renamed',
       config: { viz: 'donut', dimension: 'weekday', range: '30d', interval: '1d' },
     });
+  });
+
+  it('sends the width of an update', async () => {
+    mockPatch.mockResolvedValue(apiPane);
+
+    const result = await paneApi.update('pane-1', { width: 'full' });
+
+    expect(mockPatch).toHaveBeenCalledWith('/panes/pane-1', { width: 'full' });
+    expect(result.width).toBe('full');
+    expect(result.position).toBe(2);
+  });
+
+  it('reorders the panes of a trigger or a group in one request', async () => {
+    mockPut.mockResolvedValue([apiPane]);
+
+    const result = await paneApi.reorder('trigger', 'trig-1', ['b', 'a']);
+    await paneApi.reorder('group', 'group-1', ['c']);
+
+    expect(mockPut).toHaveBeenNthCalledWith(1, '/triggers/trig-1/panes/order', {
+      pane_ids: ['b', 'a'],
+    });
+    expect(mockPut).toHaveBeenNthCalledWith(2, '/groups/group-1/panes/order', { pane_ids: ['c'] });
+    expect(result[0].id).toBe('pane-1');
   });
 
   it('deletes a pane', async () => {

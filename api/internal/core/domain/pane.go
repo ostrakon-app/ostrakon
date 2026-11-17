@@ -28,6 +28,25 @@ func ValidatePaneScopeType(scopeType string) bool {
 	}
 }
 
+// PaneWidth is the share of the Overview row a pane takes (the row has two columns
+// on wide screens; every pane is full width on narrow ones).
+type PaneWidth string
+
+const (
+	PaneWidthHalf PaneWidth = "half"
+	PaneWidthFull PaneWidth = "full"
+)
+
+// ValidatePaneWidth checks if a width value is valid.
+func ValidatePaneWidth(width string) bool {
+	switch PaneWidth(width) {
+	case PaneWidthHalf, PaneWidthFull:
+		return true
+	default:
+		return false
+	}
+}
+
 // PaneViz is the visualization rendered by a pane.
 type PaneViz string
 
@@ -75,6 +94,8 @@ const (
 	PaneMaxFiltersDepth = 3
 	// PaneMaxDimensionLen caps the length of dimension and cross field names.
 	PaneMaxDimensionLen = 128
+	// PaneMaxReorderIDs caps the panes of one reorder request.
+	PaneMaxReorderIDs = 100
 	// PaneMaxNameLen caps the display name of a pane.
 	PaneMaxNameLen = 100
 )
@@ -180,8 +201,11 @@ type Pane struct {
 	Name      string        `json:"name"`
 	Config    PaneConfig    `json:"config"`
 	Pinned    bool          `json:"pinned"`
-	CreatedAt time.Time     `json:"created_at"`
-	UpdatedAt time.Time     `json:"updated_at"`
+	// Position orders the panes of a scope, ascending (ties fall back on CreatedAt).
+	Position  int       `json:"position"`
+	Width     PaneWidth `json:"width"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // NewPane creates a new pane owned by an account.
@@ -195,7 +219,17 @@ func NewPane(accountID uuid.UUID, scopeType PaneScopeType, scopeID uuid.UUID, na
 		Name:      name,
 		Config:    config,
 		Pinned:    pinned,
+		Width:     DefaultPaneWidth(config.Viz),
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
+}
+
+// DefaultPaneWidth is the width a new pane starts with: the map has always spanned
+// the whole row, every other viz takes half of it.
+func DefaultPaneWidth(viz PaneViz) PaneWidth {
+	if viz == PaneVizMap {
+		return PaneWidthFull
+	}
+	return PaneWidthHalf
 }

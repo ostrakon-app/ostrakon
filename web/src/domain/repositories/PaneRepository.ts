@@ -1,4 +1,4 @@
-import { Pane, CreatePaneRequest, UpdatePaneRequest } from '../entities/Pane';
+import { Pane, PaneScopeType, CreatePaneRequest, UpdatePaneRequest } from '../entities/Pane';
 
 export interface PaneRepository {
   listByTrigger(triggerId: string): Promise<Pane[]>;
@@ -7,5 +7,6 @@ export interface PaneRepository {
   create(data: CreatePaneRequest): Promise<Pane>;
   update(id: string, data: UpdatePaneRequest): Promise<Pane>;
   delete(id: string): Promise<void>;
+  reorder(scopeType: PaneScopeType, scopeId: string, paneIds: string[]): Promise<Pane[]>;
   pin(id: string, pinned?: boolean): Promise<Pane>;
 }

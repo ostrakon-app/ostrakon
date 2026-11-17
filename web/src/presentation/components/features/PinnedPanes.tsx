@@ -1,12 +1,29 @@
-import { Pencil, X } from 'lucide-react';
-import React from 'react';
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import type { Pane, PaneScopeType, PaneWindow } from '@/domain/entities/Pane';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Badge, Skeleton } from '@/presentation/components/ui';
-import { usePanes, usePinnedPanes, usePinPane } from '@/presentation/hooks/usePanes';
+import {
+  usePanes,
+  usePinnedPanes,
+  usePinPane,
+  useReorderPanes,
+  useSetPaneWidth,
+} from '@/presentation/hooks/usePanes';
 import { dimensionLabelKey } from '@/presentation/pages/triggers/exploreData';
 
 interface PinnedPaneCardProps {
@@ -14,6 +31,8 @@ interface PinnedPaneCardProps {
   showScopeBadge: boolean;
   pageWindow?: PaneWindow;
   pageRangeLabel: string;
+  /** Present when the card can be reordered (scoped view): moves it by one place. */
+  onMove?: (direction: -1 | 1) => void;
 }
 
 const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
@@ -21,11 +40,50 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
   showScopeBadge,
   pageWindow,
   pageRangeLabel,
+  onMove,
 }) => {
   const { t } = useTranslation(['dashboard', 'triggers']);
   const navigate = useNavigate();
 
   const pinPane = usePinPane();
+  const setWidth = useSetPaneWidth();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: pane.id, disabled: !onMove });
+
+  // A keyboard move reorders the DOM: give the focus back to the handle.
+  const handleRef = useRef<HTMLButtonElement | null>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (refocus.current) {
+      refocus.current = false;
+      handleRef.current?.focus();
+    }
+  });
+  const onHandleKeyDown = (event: React.KeyboardEvent) => {
+    const direction =
+      event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+        ? -1
+        : event.key === 'ArrowDown' || event.key === 'ArrowRight'
+          ? 1
+          : 0;
+    if (!direction || !onMove) return;
+    event.preventDefault();
+    refocus.current = true;
+    onMove(direction);
+  };
+  const isFull = pane.width === 'full';
+  const toggleWidth = () =>
+    setWidth.mutate(
+      { id: pane.id, width: isFull ? 'half' : 'full' },
+      { onError: () => toast.error(t('pinned.widthError')) },
+    );
 
   const labelKey = dimensionLabelKey(pane.config.dimension);
   const dimensionLabel = labelKey ? t(`triggers:${labelKey}`) : pane.config.dimension;
@@ -37,21 +95,43 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
 
   return (
     <section
-      className={`flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4${
-        isMap ? ' col-span-full' : ''
-      }`}
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`border-border bg-surface relative flex min-w-0 flex-col gap-3 rounded-lg border p-4${
+        isFull ? ' sm:col-span-2' : ''
+      }${isDragging ? ' z-10 opacity-80 shadow-lg' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-text-primary">{pane.name}</h3>
-          <p className="font-mono text-xs text-text-muted">
-            {isMap
-              ? t('triggers:explore.map.subtitle')
-              : t('pinned.subtitle', {
-                  dimension: dimensionLabel,
-                  range: pane.config.range ?? pageRangeLabel,
-                })}
-          </p>
+        <div className="flex min-w-0 items-start gap-1">
+          {onMove && (
+            <button
+              type="button"
+              ref={(node) => {
+                handleRef.current = node;
+                setActivatorNodeRef(node);
+              }}
+              {...attributes}
+              {...listeners}
+              onKeyDown={onHandleKeyDown}
+              title={t('pinned.move')}
+              aria-label={t('pinned.move')}
+              aria-describedby={undefined}
+              className="text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:ring-primary mt-px -ml-1 cursor-grab touch-none rounded p-0.5 transition-colors outline-none focus-visible:ring-2 active:cursor-grabbing"
+            >
+              <GripVertical className="size-4" />
+            </button>
+          )}
+          <div className="min-w-0">
+            <h3 className="text-text-primary truncate text-sm font-semibold">{pane.name}</h3>
+            <p className="text-text-muted font-mono text-xs">
+              {isMap
+                ? t('triggers:explore.map.subtitle')
+                : t('pinned.subtitle', {
+                    dimension: dimensionLabel,
+                    range: pane.config.range ?? pageRangeLabel,
+                  })}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {pane.config.range && (
@@ -68,17 +148,27 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
             <button
               type="button"
               onClick={openScope}
-              className="rounded text-xs text-primary transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
+              className="text-primary hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
             >
               {t('pinned.open')} →
             </button>
           )}
           <button
             type="button"
+            onClick={toggleWidth}
+            title={isFull ? t('pinned.widthHalf') : t('pinned.widthFull')}
+            aria-label={isFull ? t('pinned.widthHalf') : t('pinned.widthFull')}
+            aria-pressed={isFull}
+            className="text-text-secondary hover:bg-surface-hover hover:text-text-primary focus-visible:ring-primary hidden rounded p-1 transition-colors outline-none focus-visible:ring-2 sm:block"
+          >
+            {isFull ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          </button>
+          <button
+            type="button"
             onClick={editPane}
             title={t('pinned.edit')}
             aria-label={t('pinned.edit')}
-            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-text-secondary hover:bg-surface-hover hover:text-text-primary focus-visible:ring-primary rounded p-1 transition-colors outline-none focus-visible:ring-2"
           >
             <Pencil className="size-3.5" />
           </button>
@@ -87,7 +177,7 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
             onClick={unpin}
             title={t('pinned.remove')}
             aria-label={t('pinned.remove')}
-            className="rounded p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-error focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-text-secondary hover:bg-surface-hover hover:text-error focus-visible:ring-primary rounded p-1 transition-colors outline-none focus-visible:ring-2"
           >
             <X className="size-3.5" />
           </button>
@@ -137,8 +227,14 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
   // applies the default panes the first time an account opens the Overview.
   const isScoped = !!filter?.scopeType && !!filter.scopeId;
   const pinnedQuery = usePinnedPanes({ enabled: !isScoped });
-  const scopeQuery = usePanes(filter?.scopeType ?? 'trigger', isScoped ? filter?.scopeId : undefined);
+  const scopeQuery = usePanes(
+    filter?.scopeType ?? 'trigger',
+    isScoped ? filter?.scopeId : undefined,
+  );
   const { data: panes, isLoading, isError } = isScoped ? scopeQuery : pinnedQuery;
+
+  const reorder = useReorderPanes();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const visiblePanes = (panes ?? []).filter(
     (pane) =>
@@ -147,13 +243,37 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
       (!filter?.scopeId || pane.scopeId === filter.scopeId),
   );
 
+  const saveOrder = (ids: string[]) => {
+    if (!isScoped || !filter?.scopeType || !filter.scopeId) return;
+    reorder.mutate(
+      { scopeType: filter.scopeType, scopeId: filter.scopeId, ids },
+      { onError: () => toast.error(t('pinned.reorderError')) },
+    );
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const ids = visiblePanes.map((pane) => pane.id);
+    saveOrder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
+  };
+  const moveBy = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= visiblePanes.length) return;
+    saveOrder(
+      arrayMove(
+        visiblePanes.map((pane) => pane.id),
+        index,
+        target,
+      ),
+    );
+  };
+
   return (
     <section className="flex flex-col gap-3">
       {header ?? (
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold text-text-primary">{t('pinned.title')}</h2>
+          <h2 className="text-text-primary font-semibold">{t('pinned.title')}</h2>
           {visiblePanes.length > 0 && (
-            <span className="font-mono text-xs text-text-muted">{visiblePanes.length}</span>
+            <span className="text-text-muted font-mono text-xs">{visiblePanes.length}</span>
           )}
         </div>
       )}
@@ -164,30 +284,35 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
           <Skeleton className="h-56 w-full rounded-lg" />
         </div>
       ) : isError ? (
-        <p className="rounded-lg border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
+        <p className="border-border bg-surface text-text-muted rounded-lg border px-4 py-6 text-center text-sm">
           {t('pinned.error')}
         </p>
       ) : visiblePanes.length === 0 ? (
-        emptyState ?? (
-          <div className="rounded-lg border border-dashed border-border bg-surface px-5 py-8">
-            <EmptyState
-              title={t('pinned.emptyTitle')}
-              description={t('pinned.emptyDescription')}
-            />
+        (emptyState ?? (
+          <div className="border-border bg-surface rounded-lg border border-dashed px-5 py-8">
+            <EmptyState title={t('pinned.emptyTitle')} description={t('pinned.emptyDescription')} />
           </div>
-        )
+        ))
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {visiblePanes.map((pane) => (
-            <PinnedPaneCard
-              key={pane.id}
-              pane={pane}
-              showScopeBadge={showScopeBadge}
-              pageWindow={pageWindow}
-              pageRangeLabel={pageRangeLabel}
-            />
-          ))}
-        </div>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext
+            items={visiblePanes.map((pane) => pane.id)}
+            strategy={rectSortingStrategy}
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visiblePanes.map((pane, index) => (
+                <PinnedPaneCard
+                  key={pane.id}
+                  pane={pane}
+                  showScopeBadge={showScopeBadge}
+                  pageWindow={pageWindow}
+                  pageRangeLabel={pageRangeLabel}
+                  onMove={isScoped ? (direction) => moveBy(index, direction) : undefined}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
       )}
     </section>
   );

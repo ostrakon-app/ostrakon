@@ -79,7 +79,12 @@
     "edit": "Modifier dans Explorer",
     "remove": "Retirer de l'aperçu",
     "fixed": "{{range}} · fixe",
-    "fixedHint": "Ce pane garde sa propre période. Modifie-le dans Explorer pour qu'il suive à nouveau la page."
+    "fixedHint": "Ce pane garde sa propre période. Modifie-le dans Explorer pour qu'il suive à nouveau la page.",
+    "move": "Réordonner : glisser, ou flèches du clavier",
+    "widthFull": "Pleine largeur",
+    "widthHalf": "Demi-largeur",
+    "reorderError": "Impossible d'enregistrer l'ordre des panes.",
+    "widthError": "Impossible de changer la largeur du pane."
   },
   "table": {
     "trigger": "Trigger",

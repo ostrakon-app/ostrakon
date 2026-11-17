@@ -93,6 +93,75 @@ func (h *PaneHandler) ListByGroup(c *fiber.Ctx) error {
 	return c.JSON(newPaneResponses(panes))
 }
 
+// ReorderByTrigger handles PUT /api/v1/triggers/:id/panes/order
+// @Summary      Reorder trigger panes
+// @Description  Sets the display order of the account's panes on a trigger. pane_ids lists the panes in their new order; every id must be a pane of the account on that trigger, without duplicates. Returns the trigger's panes in the new order.
+// @Tags         Panes
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      string                   true  "Trigger ID (UUID)"
+// @Param        request  body      dto.ReorderPanesRequest  true  "Pane ids in the new order"
+// @Success      200      {array}   dto.PaneResponse         "Panes in the new order"
+// @Failure      400      {object}  dto.ErrorResponse        "Invalid trigger ID, empty or duplicate ids"
+// @Failure      401      {object}  dto.ErrorResponse        "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse        "No access to this trigger"
+// @Failure      404      {object}  dto.ErrorResponse        "A pane id is unknown or not on this trigger"
+// @Failure      500      {object}  dto.ErrorResponse        "Internal error"
+// @Router       /triggers/{id}/panes/order [put]
+func (h *PaneHandler) ReorderByTrigger(c *fiber.Ctx) error {
+	return h.reorder(c, domain.PaneScopeTrigger, "invalid trigger ID")
+}
+
+// ReorderByGroup handles PUT /api/v1/groups/:id/panes/order
+// @Summary      Reorder group panes
+// @Description  Sets the display order of the account's panes on a group. pane_ids lists the panes in their new order; every id must be a pane of the account on that group, without duplicates. Returns the group's panes in the new order.
+// @Tags         Panes
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id       path      string                   true  "Group ID (UUID)"
+// @Param        request  body      dto.ReorderPanesRequest  true  "Pane ids in the new order"
+// @Success      200      {array}   dto.PaneResponse         "Panes in the new order"
+// @Failure      400      {object}  dto.ErrorResponse        "Invalid group ID, empty or duplicate ids"
+// @Failure      401      {object}  dto.ErrorResponse        "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse        "No access to this group"
+// @Failure      404      {object}  dto.ErrorResponse        "A pane id is unknown or not on this group"
+// @Failure      500      {object}  dto.ErrorResponse        "Internal error"
+// @Router       /groups/{id}/panes/order [put]
+func (h *PaneHandler) ReorderByGroup(c *fiber.Ctx) error {
+	return h.reorder(c, domain.PaneScopeGroup, "invalid group ID")
+}
+
+func (h *PaneHandler) reorder(c *fiber.Ctx, scopeType domain.PaneScopeType, invalidIDMessage string) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
+	}
+
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: invalidIDMessage,
+		})
+	}
+
+	var req dto.ReorderPanesRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "invalid request body",
+		})
+	}
+
+	panes, err := h.paneService.Reorder(c.Context(), auth.AccountID, scopeType, id, req.PaneIDs)
+	if err != nil {
+		return paneErrorResponse(c, err)
+	}
+	return c.JSON(newPaneResponses(panes))
+}
+
 // ListPinned handles GET /api/v1/panes/pinned
 // @Summary      List pinned panes
 // @Description  Returns all pinned Explore panes for the authenticated account
@@ -174,7 +243,7 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/panes/:id
 // @Summary      Update a pane
-// @Description  Updates a pane's name, config, or pinned state
+// @Description  Updates a pane's name, config, pinned state, or width (half or full)
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -208,14 +277,19 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 			Message: "invalid request body",
 		})
 	}
-	if req.Name == nil && req.Config == nil && req.Pinned == nil {
+	if req.Name == nil && req.Config == nil && req.Pinned == nil && req.Width == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "at least one field (name, config, pinned) is required",
+			Message: "at least one field (name, config, pinned, width) is required",
 		})
 	}
+	var width *domain.PaneWidth
+	if req.Width != nil {
+		w := domain.PaneWidth(*req.Width)
+		width = &w
+	}
 
-	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, req.Pinned)
+	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, req.Pinned, width)
 	if err != nil {
 		return paneErrorResponse(c, err)
 	}
@@ -322,6 +396,8 @@ func paneErrorResponse(c *fiber.Ctx, err error) error {
 			Message: "no access to this scope",
 		})
 	case errors.Is(err, service.ErrPaneInvalidScopeType),
+		errors.Is(err, service.ErrPaneInvalidWidth),
+		errors.Is(err, service.ErrPaneInvalidOrder),
 		errors.Is(err, service.ErrPaneInvalidName),
 		errors.Is(err, service.ErrPaneInvalidConfig):
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{

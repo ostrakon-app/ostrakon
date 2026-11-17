@@ -34,6 +34,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Trigger Groups](./features/trigger-groups.md)
 - [Dashboard](./features/dashboard.md)
 - [Pane breakdown](./features/pane-breakdown.md) — exact pane figures from `GET /events/breakdown` (BEC-229)
+- [Pane order and width](./features/pane-layout.md) — drag and drop reorder, half/full width, `PUT .../panes/order` (BEC-234)
 - [Events hourly aggregate](./features/events-hourly-aggregate.md) — continuous aggregate behind the hour and weekday breakdowns, refresh on deletes (BEC-231)
 - [bctl CLI](./features/bctl.md)
 - [Tracking Plan](./features/tracking-plan.md) — Umami analytics events

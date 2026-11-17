@@ -32,6 +32,7 @@ type MockPaneRepository struct {
 	ListPinnedByAccountErr error
 	HasDefaultsAppliedErr  error
 	ApplyDefaultsErr       error
+	ReorderErr             error
 }
 
 func NewMockPaneRepository() *MockPaneRepository {
@@ -47,7 +48,16 @@ func (m *MockPaneRepository) Create(ctx context.Context, pane *domain.Pane) erro
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.panes[pane.ID] = clonePane(pane)
+	stored := clonePane(pane)
+	// Like the SQL repository: a new pane goes to the end of its scope.
+	next := 0
+	for _, other := range m.panes {
+		if other.AccountID == pane.AccountID && other.ScopeType == pane.ScopeType && other.ScopeID == pane.ScopeID && other.Position >= next {
+			next = other.Position + 1
+		}
+	}
+	stored.Position = next
+	m.panes[pane.ID] = stored
 	return nil
 }
 
@@ -66,6 +76,9 @@ func (m *MockPaneRepository) ListByScope(ctx context.Context, accountID uuid.UUI
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].Pinned != result[j].Pinned {
 			return result[i].Pinned
+		}
+		if result[i].Position != result[j].Position {
+			return result[i].Position < result[j].Position
 		}
 		return result[i].CreatedAt.Before(result[j].CreatedAt)
 	})
@@ -105,6 +118,9 @@ func (m *MockPaneRepository) Update(ctx context.Context, id uuid.UUID, accountID
 	}
 	if update.Pinned != nil {
 		updated.Pinned = *update.Pinned
+	}
+	if update.Width != nil {
+		updated.Width = *update.Width
 	}
 	m.panes[id] = updated
 	return clonePane(updated), nil
@@ -159,6 +175,24 @@ func (m *MockPaneRepository) ListPinnedByAccount(ctx context.Context, accountID 
 	return result, nil
 }
 
+func (m *MockPaneRepository) Reorder(ctx context.Context, accountID uuid.UUID, scopeType string, scopeID uuid.UUID, ids []uuid.UUID) (bool, error) {
+	if m.ReorderErr != nil {
+		return false, m.ReorderErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, id := range ids {
+		pane, ok := m.panes[id]
+		if !ok || pane.AccountID != accountID || string(pane.ScopeType) != scopeType || pane.ScopeID != scopeID {
+			return false, nil
+		}
+	}
+	for i, id := range ids {
+		m.panes[id].Position = i
+	}
+	return true, nil
+}
+
 func (m *MockPaneRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -173,6 +207,7 @@ func (m *MockPaneRepository) Reset() {
 	m.DeleteErr = nil
 	m.SetPinnedErr = nil
 	m.ListPinnedByAccountErr = nil
+	m.ReorderErr = nil
 }
 
 func clonePane(pane *domain.Pane) *domain.Pane {

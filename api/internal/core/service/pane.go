@@ -18,6 +18,8 @@ var (
 	ErrPaneInvalidScopeType = errors.New("invalid pane scope type")
 	ErrPaneInvalidName      = errors.New("invalid pane name")
 	ErrPaneInvalidConfig    = errors.New("invalid pane config")
+	ErrPaneInvalidWidth     = errors.New("invalid pane width")
+	ErrPaneInvalidOrder     = errors.New("invalid pane order")
 )
 
 // PaneService handles Explore pane CRUD and scope authorization.
@@ -122,7 +124,7 @@ func (s *PaneService) Get(ctx context.Context, accountID uuid.UUID, paneID uuid.
 	return pane, nil
 }
 
-// Update partially updates a pane's name, config, or pinned state. Only the
+// Update partially updates a pane's name, config, pinned state, or width. Only the
 // provided fields are written, so concurrent PATCHes do not clobber each other.
 func (s *PaneService) Update(
 	ctx context.Context,
@@ -131,7 +133,11 @@ func (s *PaneService) Update(
 	name *string,
 	config *domain.PaneConfig,
 	pinned *bool,
+	width *domain.PaneWidth,
 ) (*domain.Pane, error) {
+	if width != nil && !domain.ValidatePaneWidth(string(*width)) {
+		return nil, fmt.Errorf("%w: %q", ErrPaneInvalidWidth, *width)
+	}
 	if name != nil {
 		if err := validatePaneName(*name); err != nil {
 			return nil, err
@@ -143,7 +149,7 @@ func (s *PaneService) Update(
 		}
 	}
 
-	if name == nil && config == nil && pinned == nil {
+	if name == nil && config == nil && pinned == nil && width == nil {
 		return s.Get(ctx, accountID, paneID)
 	}
 
@@ -151,6 +157,7 @@ func (s *PaneService) Update(
 		Name:   name,
 		Config: config,
 		Pinned: pinned,
+		Width:  width,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("pane.Update: %w", err)
@@ -159,6 +166,49 @@ func (s *PaneService) Update(
 		return nil, ErrPaneNotFound
 	}
 	return pane, nil
+}
+
+// Reorder sets the display order of the account's panes of a scope: ids are the
+// panes in their new order. Duplicate ids are rejected, and so is any id that is
+// not a pane of the account in that scope (nothing is written then). Returns the
+// scope's panes in their new order.
+func (s *PaneService) Reorder(
+	ctx context.Context,
+	accountID uuid.UUID,
+	scopeType domain.PaneScopeType,
+	scopeID uuid.UUID,
+	ids []uuid.UUID,
+) ([]*domain.Pane, error) {
+	if err := s.authorizeScope(ctx, accountID, scopeType, scopeID); err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 || len(ids) > domain.PaneMaxReorderIDs {
+		return nil, fmt.Errorf("%w: between 1 and %d pane ids expected", ErrPaneInvalidOrder, domain.PaneMaxReorderIDs)
+	}
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			return nil, fmt.Errorf("%w: duplicate pane id %s", ErrPaneInvalidOrder, id)
+		}
+		seen[id] = struct{}{}
+	}
+
+	ok, err := s.paneRepo.Reorder(ctx, accountID, string(scopeType), scopeID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("pane.Reorder: %w", err)
+	}
+	if !ok {
+		return nil, ErrPaneNotFound
+	}
+
+	panes, err := s.paneRepo.ListByScope(ctx, accountID, string(scopeType), scopeID)
+	if err != nil {
+		return nil, fmt.Errorf("pane.Reorder: %w", err)
+	}
+	if panes == nil {
+		return []*domain.Pane{}, nil
+	}
+	return panes, nil
 }
 
 // SetPinned pins or unpins a pane. A nil value toggles the current state

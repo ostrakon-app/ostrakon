@@ -56,6 +56,12 @@ func NewPatchRequest(t *testing.T, url string, body interface{}) *http.Request {
 	return NewRequest(http.MethodPatch, url, JSONBody(t, body))
 }
 
+// NewPutRequest creates a PUT request with JSON body
+func NewPutRequest(t *testing.T, url string, body interface{}) *http.Request {
+	t.Helper()
+	return NewRequest(http.MethodPut, url, JSONBody(t, body))
+}
+
 // NewDeleteRequest creates a DELETE request
 func NewDeleteRequest(url string) *http.Request {
 	return NewRequest(http.MethodDelete, url, nil)

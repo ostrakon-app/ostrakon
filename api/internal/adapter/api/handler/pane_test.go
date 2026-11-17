@@ -660,3 +660,150 @@ func TestPaneRoute_Mutations(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusOK, resp)
 	})
 }
+
+func TestPaneHandler_Reorder(t *testing.T) {
+	newApp := func(h *handler.PaneHandler, accountID uuid.UUID) *testutil.TestApp {
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(accountID)
+		testApp.RegisterProtectedRoute(http.MethodPut, "/triggers/:id/panes/order", h.ReorderByTrigger)
+		testApp.RegisterProtectedRoute(http.MethodPut, "/groups/:id/panes/order", h.ReorderByGroup)
+		return testApp
+	}
+	seed := func(t *testing.T, repo *mock.MockPaneRepository, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID, n int) []uuid.UUID {
+		t.Helper()
+		ids := make([]uuid.UUID, n)
+		for i := range ids {
+			pane := domain.NewPane(accountID, scopeType, scopeID, "pane", testPaneConfig(), true)
+			require.NoError(t, repo.Create(context.Background(), pane))
+			ids[i] = pane.ID
+		}
+		return ids
+	}
+
+	t.Run("reorders trigger panes and returns the new order", func(t *testing.T) {
+		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
+		account := factory.ValidAccount()
+		trigger := seedPaneTrigger(t, triggerRepo, account.ID)
+		ids := seed(t, paneRepo, account.ID, domain.PaneScopeTrigger, trigger.ID, 3)
+
+		req := testutil.NewPutRequest(t, "/triggers/"+trigger.ID.String()+"/panes/order",
+			dto.ReorderPanesRequest{PaneIDs: []uuid.UUID{ids[2], ids[1], ids[0]}})
+		resp := newApp(paneHandler, account.ID).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result []*dto.PaneResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		require.Len(t, result, 3)
+		assert.Equal(t, []uuid.UUID{ids[2], ids[1], ids[0]}, []uuid.UUID{result[0].ID, result[1].ID, result[2].ID})
+		assert.Equal(t, 0, result[0].Position)
+	})
+
+	t.Run("reorders group panes", func(t *testing.T) {
+		paneHandler, paneRepo, _, groupRepo := setupPaneHandler()
+		account := factory.ValidAccount()
+		group := domain.NewGroup(account.ID, "Group", "#a855f7", "bot")
+		require.NoError(t, groupRepo.Create(context.Background(), group))
+		ids := seed(t, paneRepo, account.ID, domain.PaneScopeGroup, group.ID, 2)
+
+		req := testutil.NewPutRequest(t, "/groups/"+group.ID.String()+"/panes/order",
+			dto.ReorderPanesRequest{PaneIDs: []uuid.UUID{ids[1], ids[0]}})
+		resp := newApp(paneHandler, account.ID).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result []*dto.PaneResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		require.Len(t, result, 2)
+		assert.Equal(t, ids[1], result[0].ID)
+	})
+
+	t.Run("returns 400 for duplicate ids", func(t *testing.T) {
+		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
+		account := factory.ValidAccount()
+		trigger := seedPaneTrigger(t, triggerRepo, account.ID)
+		ids := seed(t, paneRepo, account.ID, domain.PaneScopeTrigger, trigger.ID, 2)
+
+		req := testutil.NewPutRequest(t, "/triggers/"+trigger.ID.String()+"/panes/order",
+			dto.ReorderPanesRequest{PaneIDs: []uuid.UUID{ids[0], ids[0]}})
+		resp := newApp(paneHandler, account.ID).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+
+	t.Run("returns 404 for an unknown pane id", func(t *testing.T) {
+		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
+		account := factory.ValidAccount()
+		trigger := seedPaneTrigger(t, triggerRepo, account.ID)
+		ids := seed(t, paneRepo, account.ID, domain.PaneScopeTrigger, trigger.ID, 1)
+
+		req := testutil.NewPutRequest(t, "/triggers/"+trigger.ID.String()+"/panes/order",
+			dto.ReorderPanesRequest{PaneIDs: []uuid.UUID{ids[0], uuid.New()}})
+		resp := newApp(paneHandler, account.ID).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusNotFound, resp)
+	})
+
+	t.Run("returns 403 for a foreign trigger", func(t *testing.T) {
+		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
+		owner := factory.ValidAccount()
+		intruder := factory.ValidAccount()
+		trigger := seedPaneTrigger(t, triggerRepo, owner.ID)
+		ids := seed(t, paneRepo, owner.ID, domain.PaneScopeTrigger, trigger.ID, 1)
+
+		req := testutil.NewPutRequest(t, "/triggers/"+trigger.ID.String()+"/panes/order",
+			dto.ReorderPanesRequest{PaneIDs: ids})
+		resp := newApp(paneHandler, intruder.ID).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+	})
+
+	t.Run("returns 400 for an invalid trigger ID", func(t *testing.T) {
+		paneHandler, _, _, _ := setupPaneHandler()
+
+		req := testutil.NewPutRequest(t, "/triggers/not-a-uuid/panes/order", dto.ReorderPanesRequest{})
+		resp := newApp(paneHandler, uuid.New()).PerformRequestNoError(req)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+}
+
+func TestPaneHandler_UpdateWidth(t *testing.T) {
+	setup := func() (*handler.PaneHandler, *domain.Pane, *domain.Account, *testutil.TestApp) {
+		paneHandler, paneRepo, _, _ := setupPaneHandler()
+		account := factory.ValidAccount()
+		pane := domain.NewPane(account.ID, domain.PaneScopeTrigger, uuid.New(), "Mine", testPaneConfig(), true)
+		require.NoError(t, paneRepo.Create(context.Background(), pane))
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/panes/:id", paneHandler.Update)
+		return paneHandler, pane, account, testApp
+	}
+
+	t.Run("sets the width", func(t *testing.T) {
+		_, pane, _, testApp := setup()
+		width := "full"
+
+		resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/panes/"+pane.ID.String(), dto.UpdatePaneRequest{Width: &width}))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result dto.PaneResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "full", result.Width)
+	})
+
+	t.Run("returns 400 for an unknown width", func(t *testing.T) {
+		_, pane, _, testApp := setup()
+		width := "wide"
+
+		resp := testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/panes/"+pane.ID.String(), dto.UpdatePaneRequest{Width: &width}))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+	})
+}

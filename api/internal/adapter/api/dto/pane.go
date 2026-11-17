@@ -22,6 +22,13 @@ type UpdatePaneRequest struct {
 	Name   *string            `json:"name,omitempty" example:"Hourly activity"`
 	Config *domain.PaneConfig `json:"config,omitempty"`
 	Pinned *bool              `json:"pinned,omitempty" example:"true"`
+	Width  *string            `json:"width,omitempty" enums:"half,full" example:"full"`
+}
+
+// ReorderPanesRequest represents the reorder request body: the pane ids of the
+// scope in their new display order.
+type ReorderPanesRequest struct {
+	PaneIDs []uuid.UUID `json:"pane_ids"`
 }
 
 // PinPaneRequest represents the pin request body. When pinned is omitted the
@@ -39,6 +46,8 @@ type PaneResponse struct {
 	Name      string            `json:"name" example:"Hourly activity"`
 	Config    domain.PaneConfig `json:"config"`
 	Pinned    bool              `json:"pinned" example:"false"`
+	Position  int               `json:"position" example:"0"`
+	Width     string            `json:"width" enums:"half,full" example:"half"`
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
@@ -53,6 +62,8 @@ func NewPaneResponse(pane *domain.Pane) *PaneResponse {
 		Name:      pane.Name,
 		Config:    pane.Config,
 		Pinned:    pane.Pinned,
+		Position:  pane.Position,
+		Width:     string(pane.Width),
 		CreatedAt: pane.CreatedAt,
 		UpdatedAt: pane.UpdatedAt,
 	}

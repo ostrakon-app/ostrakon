@@ -28,6 +28,8 @@ vi.mock('@/presentation/hooks/usePanes', () => ({
   usePanes: mocks.usePanes,
   usePinnedPanes: () => ({ data: undefined, isLoading: false, isError: false }),
   usePinPane: () => ({ mutate: vi.fn() }),
+  useReorderPanes: () => ({ mutate: vi.fn() }),
+  useSetPaneWidth: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock('@/presentation/components/features/ChartControls', () => ({
@@ -117,6 +119,8 @@ const triggerPane: Pane = {
   name: 'Trigger pane',
   config: { viz: 'bars', dimension: 'hour', range: '24h', interval: '1h' },
   pinned: true,
+  position: 0,
+  width: 'half',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
