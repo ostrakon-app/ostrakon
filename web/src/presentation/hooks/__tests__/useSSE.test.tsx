@@ -303,3 +303,31 @@ describe('useSSETriggerEvents batch events', () => {
     expect(queryClient.getQueryData<TriggerWithStats>(['trigger', 'trigger-1'])?.totalEvents).toBe(7);
   });
 });
+
+describe('useSSETriggerEvents range bounds', () => {
+  const seed = (): TriggerWithStats =>
+    ({ id: 'trigger-1', count: 5, totalEvents: 5 }) as unknown as TriggerWithStats;
+  const pastKey = ['trigger', 'trigger-1', 'custom', '2020-01-01T00:00:00.000Z', '2020-01-03T00:00:00.000Z', '1h'];
+  const liveKey = ['trigger', 'trigger-1', '24h', undefined, undefined, '1h'];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.triggerEvents.mockReturnValue(fakeClient);
+    useAuthStore.setState({ accessToken: 'token', tokenExpiry: Date.now() + 3_600_000, account, _hasHydrated: true });
+  });
+
+  it('does not bump a custom range that ended in the past, but bumps a live range', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(pastKey, seed());
+    queryClient.setQueryData(liveKey, seed());
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useSSETriggerEvents('trigger-1'), { wrapper });
+
+    act(() => lastTriggerClientConfig().onBatchEvent(batchPayload('account-2')));
+
+    expect(queryClient.getQueryData<TriggerWithStats>(pastKey)?.count).toBe(5);
+    expect(queryClient.getQueryData<TriggerWithStats>(liveKey)?.count).toBe(7);
+  });
+});

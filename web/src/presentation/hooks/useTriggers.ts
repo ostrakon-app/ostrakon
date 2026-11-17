@@ -58,6 +58,14 @@ export function useTriggersUnscoped(tags?: string, statsParams?: StatsParams) {
   });
 }
 
+// The `trigger` detail key carries the range bounds (`[..., from, to, interval]`).
+// A live count (SSE, optimistic fire) only belongs to ranges that reach now: a
+// custom range that ended in the past must not take events fired after its `to`.
+export const triggerRangeIncludesNow = (query: { queryKey: readonly unknown[] }): boolean => {
+  const to = query.queryKey[4];
+  return typeof to !== 'string' || new Date(to).getTime() >= Date.now();
+};
+
 export function useTrigger(
   triggerId: string,
   timeRange: TimeRange = '24h',
@@ -86,12 +94,18 @@ export function useTrigger(
       interval,
     ],
     queryFn: () => {
-      const from =
-        timeRange === 'custom' && customRange
-          ? formatDateForApi(customRange.from)
-          : TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>];
+      if (timeRange === 'custom' && customRange) {
+        return getTriggerDetails(triggerId, {
+          from: formatDateForApi(customRange.from),
+          to: formatDateForApi(customRange.to),
+          interval,
+        });
+      }
 
-      return getTriggerDetails(triggerId, { from, interval });
+      return getTriggerDetails(triggerId, {
+        from: TIME_RANGE_TO_FROM[timeRange as Exclude<TimeRange, 'custom'>],
+        interval,
+      });
     },
     enabled: !!triggerId && (timeRange !== 'custom' || !!customRange),
     placeholderData: keepPreviousData,
@@ -208,7 +222,7 @@ export function useTriggerEvent() {
 
       // Optimistic update: increment count in single trigger view
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', triggerId] },
+        { queryKey: ['trigger', triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
       );
 

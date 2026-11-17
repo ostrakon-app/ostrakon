@@ -294,6 +294,58 @@ describe('useTrigger', () => {
     await waitFor(() => expect(result.current.withInterval.isSuccess).toBe(true));
     expect(triggerRepository.getById).toHaveBeenCalledTimes(1);
   });
+
+  describe('range bounds', () => {
+    const emptyStats = { triggerId: 'trigger-1', total: 0, from: '', to: '', buckets: [] };
+    const from = new Date('2026-11-01T00:00:00.000Z');
+
+    it('sends both bounds of a custom range', async () => {
+      vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+      vi.mocked(eventRepository.getStats).mockResolvedValue(emptyStats);
+      const to = new Date('2026-11-03T23:59:59.999Z');
+
+      const { result } = renderHook(() => useTrigger('trigger-1', 'custom', { from, to }), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(eventRepository.getStats).toHaveBeenCalledWith('trigger-1', {
+        from: '2026-11-01T00:00:00.000Z',
+        to: '2026-11-03T23:59:59.999Z',
+        interval: '6h',
+      });
+    });
+
+    it('issues two requests for the same start and different ends', async () => {
+      vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+      vi.mocked(eventRepository.getStats).mockResolvedValue(emptyStats);
+
+      const { result } = renderHook(
+        () => ({
+          short: useTrigger('trigger-1', 'custom', { from, to: new Date('2026-11-03T00:00:00.000Z') }, '1d'),
+          long: useTrigger('trigger-1', 'custom', { from, to: new Date('2026-11-09T00:00:00.000Z') }, '1d'),
+        }),
+        { wrapper: createWrapper() },
+      );
+
+      await waitFor(() => expect(result.current.short.isSuccess).toBe(true));
+      await waitFor(() => expect(result.current.long.isSuccess).toBe(true));
+      const tos = vi.mocked(eventRepository.getStats).mock.calls.map(([, params]) => params?.to);
+      expect(tos).toEqual(expect.arrayContaining(['2026-11-03T00:00:00.000Z', '2026-11-09T00:00:00.000Z']));
+      expect(eventRepository.getStats).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends no upper bound for a relative range', async () => {
+      vi.mocked(triggerRepository.getById).mockResolvedValue(mockTrigger);
+      vi.mocked(eventRepository.getStats).mockResolvedValue(emptyStats);
+
+      const { result } = renderHook(() => useTrigger('trigger-1', '24h'), { wrapper: createWrapper() });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      const params = vi.mocked(eventRepository.getStats).mock.calls[0][1];
+      expect(params).not.toHaveProperty('to');
+    });
+  });
 });
 
 describe('useCreateTrigger', () => {

@@ -22,7 +22,7 @@ import { useWorkspaceStore } from '../stores/workspaceStore';
 import { useDebouncedInvalidation } from './useDebouncedInvalidation';
 import { GROUPS_QUERY_KEY } from './useGroups';
 import { PUBLIC_TRIGGERS_QUERY_KEY, PUBLIC_TRIGGER_EVENTS_QUERY_KEY } from './usePublicTriggers';
-import { TRIGGERS_QUERY_KEY } from './useTriggers';
+import { TRIGGERS_QUERY_KEY, triggerRangeIncludesNow } from './useTriggers';
 
 const debug = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
 
@@ -224,7 +224,7 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
           )
       );
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', event.triggerId] },
+        { queryKey: ['trigger', event.triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
       );
 
@@ -286,7 +286,7 @@ export function useSSEAllEvents(options: UseSSEAllEventsOptions = {}): UseSSERes
           )
       );
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', batchEvent.triggerId] },
+        { queryKey: ['trigger', batchEvent.triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + batchEvent.eventCount, totalEvents: old.totalEvents + batchEvent.eventCount } : old)
       );
 
@@ -388,7 +388,7 @@ export function useSSETriggerEvents(
           )
       );
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', event.triggerId] },
+        { queryKey: ['trigger', event.triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
       );
       invalidateChartDebounced(['trigger', event.triggerId]);
@@ -436,7 +436,7 @@ export function useSSETriggerEvents(
           )
       );
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', batchEvent.triggerId] },
+        { queryKey: ['trigger', batchEvent.triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + batchEvent.eventCount, totalEvents: old.totalEvents + batchEvent.eventCount } : old)
       );
       invalidateChartDebounced(['trigger', batchEvent.triggerId]);

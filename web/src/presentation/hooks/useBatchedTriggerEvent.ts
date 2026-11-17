@@ -6,7 +6,7 @@ import { TriggerWithStats, EventMode } from '../../domain/entities/Trigger';
 import { eventApi } from '../../infrastructure/api/eventApi';
 import { MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
 import { GROUPS_QUERY_KEY } from './useGroups';
-import { TRIGGERS_QUERY_KEY } from './useTriggers';
+import { TRIGGERS_QUERY_KEY, triggerRangeIncludesNow } from './useTriggers';
 
 interface QueuedEvent {
   triggerId: string;
@@ -89,7 +89,7 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
             )
         );
         queryClient.setQueriesData<TriggerWithStats>(
-          { queryKey: ['trigger', triggerId] },
+          { queryKey: ['trigger', triggerId], predicate: triggerRangeIncludesNow },
           (old) =>
             old ? { ...old, count: Math.max(0, old.count - count), totalEvents: Math.max(0, old.totalEvents - count) } : old
         );
@@ -162,7 +162,7 @@ export function useBatchedTriggerEvent(delay: number = 300): BatchedTriggerEvent
           )
       );
       queryClient.setQueriesData<TriggerWithStats>(
-        { queryKey: ['trigger', triggerId] },
+        { queryKey: ['trigger', triggerId], predicate: triggerRangeIncludesNow },
         (old) => (old ? { ...old, count: old.count + 1, totalEvents: old.totalEvents + 1 } : old)
       );
 
