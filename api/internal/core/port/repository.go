@@ -22,6 +22,10 @@ var ErrInvalidTimeRange = errors.New("invalid time range")
 // invitation was already used (or has expired) at the time of the atomic claim.
 var ErrInvitationUnavailable = errors.New("invitation already used or expired")
 
+// ErrInvitationNotFound is returned by TriggerInvitationRepository.Delete when no
+// invitation with that ID exists on the given trigger.
+var ErrInvitationNotFound = errors.New("invitation not found")
+
 // ErrTriggerSlugTaken is returned by TriggerRepository.Create and Update when the
 // slug violates the global unique index (idx_triggers_slug_unique), whoever owns
 // the existing slug.
@@ -378,8 +382,9 @@ type TriggerInvitationRepository interface {
 	// ErrInvitationUnavailable when the invitation was already used or has expired,
 	// so exactly one concurrent caller wins.
 	MarkUsed(ctx context.Context, id uuid.UUID, usedBy uuid.UUID) error
-	// Delete deletes an invitation
-	Delete(ctx context.Context, id uuid.UUID) error
+	// Delete deletes an invitation of the given trigger. It returns
+	// ErrInvitationNotFound when the invitation does not exist on that trigger.
+	Delete(ctx context.Context, triggerID, id uuid.UUID) error
 	// DeleteExpired removes all expired unused invitations
 	DeleteExpired(ctx context.Context) (int64, error)
 }

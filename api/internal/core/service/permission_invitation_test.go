@@ -92,3 +92,44 @@ func TestPermissionService_AcceptInvitation_ConcurrentAcceptsOneWinner(t *testin
 	wg.Wait()
 	assert.Equal(t, 1, wins)
 }
+
+func TestPermissionService_DeleteInvitation_ScopedByTrigger(t *testing.T) {
+	ctx := context.Background()
+	triggers := mock.NewMockTriggerRepository()
+	invitations := mock.NewMockTriggerInvitationRepository()
+	svc := NewPermissionService(triggers, mock.NewMockTriggerAccessRepository(), invitations)
+
+	owner1, owner2 := uuid.New(), uuid.New()
+	t1, t2 := factory.ValidTrigger(owner1), factory.ValidTrigger(owner2)
+	require.NoError(t, triggers.Create(ctx, t1))
+	require.NoError(t, triggers.Create(ctx, t2))
+	build := func(triggerID, by uuid.UUID) *domain.TriggerInvitation {
+		inv := factory.NewTriggerInvitationBuilder().WithTriggerID(triggerID).WithCreatedBy(by).WithReadPermission().Build()
+		require.NoError(t, invitations.Create(ctx, inv))
+		return inv
+	}
+	inv1, inv2 := build(t1.ID, owner1), build(t2.ID, owner2)
+
+	t.Run("owner of T1 cannot delete an invitation of T2", func(t *testing.T) {
+		err := svc.DeleteInvitation(ctx, t1.ID, owner1, inv2.ID)
+		assert.ErrorIs(t, err, ErrInvitationNotFound)
+		got, _ := invitations.GetByToken(ctx, inv2.Token)
+		assert.NotNil(t, got, "T2's invitation must be intact")
+	})
+
+	t.Run("non-owner is refused", func(t *testing.T) {
+		err := svc.DeleteInvitation(ctx, t1.ID, owner2, inv1.ID)
+		assert.ErrorIs(t, err, ErrTriggerForbidden)
+	})
+
+	t.Run("nonexistent invitation is not found", func(t *testing.T) {
+		err := svc.DeleteInvitation(ctx, t1.ID, owner1, uuid.New())
+		assert.ErrorIs(t, err, ErrInvitationNotFound)
+	})
+
+	t.Run("owner deletes an invitation of their trigger", func(t *testing.T) {
+		require.NoError(t, svc.DeleteInvitation(ctx, t1.ID, owner1, inv1.ID))
+		got, _ := invitations.GetByToken(ctx, inv1.Token)
+		assert.Nil(t, got)
+	})
+}

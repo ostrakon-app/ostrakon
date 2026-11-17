@@ -312,7 +312,7 @@ func (s *PermissionService) ListInvitations(ctx context.Context, triggerID uuid.
 	return s.invitationRepo.GetByTrigger(ctx, triggerID)
 }
 
-// DeleteInvitation deletes an invitation
+// DeleteInvitation deletes an invitation of a trigger the requester owns
 func (s *PermissionService) DeleteInvitation(ctx context.Context, triggerID uuid.UUID, requesterID uuid.UUID, invitationID uuid.UUID) error {
 	// Verify requester owns the trigger
 	isOwner, err := s.IsOwner(ctx, requesterID, triggerID)
@@ -323,7 +323,13 @@ func (s *PermissionService) DeleteInvitation(ctx context.Context, triggerID uuid
 		return ErrTriggerForbidden
 	}
 
-	return s.invitationRepo.Delete(ctx, invitationID)
+	if err := s.invitationRepo.Delete(ctx, triggerID, invitationID); err != nil {
+		if errors.Is(err, port.ErrInvitationNotFound) {
+			return ErrInvitationNotFound
+		}
+		return fmt.Errorf("failed to delete invitation: %w", err)
+	}
+	return nil
 }
 
 // permissionToAction maps a permission string to a domain Action.

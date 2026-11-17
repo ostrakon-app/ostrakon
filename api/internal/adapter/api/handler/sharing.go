@@ -549,6 +549,12 @@ func (h *SharingHandler) DeleteInvitation(c *fiber.Ctx) error {
 				Message: "trigger not found",
 			})
 		}
+		if errors.Is(err, service.ErrInvitationNotFound) {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "invitation not found",
+			})
+		}
 		if errors.Is(err, service.ErrTriggerForbidden) {
 			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 				Error:   "forbidden",

@@ -685,16 +685,18 @@ func (m *MockTriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.
 	return nil
 }
 
-func (m *MockTriggerInvitationRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (m *MockTriggerInvitationRepository) Delete(ctx context.Context, triggerID, id uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if invitation, ok := m.invitations[id]; ok {
-		delete(m.byToken, invitation.Token)
-		delete(m.invitations, id)
+	invitation, ok := m.invitations[id]
+	if !ok || invitation.TriggerID != triggerID {
+		return port.ErrInvitationNotFound
 	}
+	delete(m.byToken, invitation.Token)
+	delete(m.invitations, id)
 	return nil
 }
 

@@ -143,17 +143,18 @@ func (r *TriggerInvitationRepository) MarkUsed(ctx context.Context, id uuid.UUID
 	return nil
 }
 
-// Delete deletes an invitation
-func (r *TriggerInvitationRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	query := `DELETE FROM trigger_invitations WHERE id = $1`
+// Delete deletes an invitation of the given trigger. The trigger scope keeps a
+// trigger owner from revoking another trigger's invitation by guessing its ID.
+func (r *TriggerInvitationRepository) Delete(ctx context.Context, triggerID, id uuid.UUID) error {
+	query := `DELETE FROM trigger_invitations WHERE id = $1 AND trigger_id = $2`
 
-	result, err := r.db.Pool.Exec(ctx, query, id)
+	result, err := r.db.Pool.Exec(ctx, query, id, triggerID)
 	if err != nil {
 		return fmt.Errorf("failed to delete invitation: %w", err)
 	}
 
 	if result.RowsAffected() == 0 {
-		return nil
+		return port.ErrInvitationNotFound
 	}
 
 	return nil
