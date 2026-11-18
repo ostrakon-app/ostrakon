@@ -34,6 +34,18 @@ export default defineConfig(({ mode }) => {
           '@docs': docsDir,
         }
       },
+      build: {
+        rollupOptions: {
+          output: {
+            // Stable framework chunk: keeps the entry small and cacheable across deploys.
+            manualChunks(id) {
+              if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) {
+                return 'react';
+              }
+            },
+          },
+        },
+      },
       test: {
         globals: true,
         environment: 'jsdom',

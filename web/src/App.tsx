@@ -1,34 +1,59 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from './presentation/components/layout/AppShell';
 import { MarketingShell } from './presentation/components/layout/MarketingShell';
 import { PublicShell } from './presentation/components/layout/PublicShell';
 import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
-import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary } from './presentation/components/ui';
+import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary, Spinner } from './presentation/components/ui';
 import { useAuthListener } from './presentation/hooks/useAuth';
-import {
-  LandingPage,
-  AuthPage,
-  DashboardPage,
-  EventsPage,
-  TriggerDetailsPage,
-  CreateTriggerModal,
-  TriggerSettingsPage,
-  GroupDetailsPage,
-  GroupSettingsPage,
-  ExplorePage,
-  PublicTriggerDetailsPage,
-  SettingsPage,
-  CreateKeyPage,
-  OrganizationsPage,
-  OrganizationPage,
-  AcceptInvitationPage,
-  DocsPage,
-} from './presentation/pages';
 import { QueryProvider } from './presentation/providers/QueryProvider';
+import { useCreateTriggerModalStore } from './presentation/stores/createTriggerModalStore';
 import { useLanguageStore } from './presentation/stores/languageStore';
 import { useThemeStore } from './presentation/stores/themeStore';
+
+// Routes are split per page folder so the first screen only downloads what it
+// renders (map and chart libraries ride along with the pages that use them).
+const LandingPage = lazy(() => import('./presentation/pages/LandingPage').then((m) => ({ default: m.LandingPage })));
+const AuthPage = lazy(() => import('./presentation/pages/auth').then((m) => ({ default: m.AuthPage })));
+const DashboardPage = lazy(() => import('./presentation/pages/dashboard').then((m) => ({ default: m.DashboardPage })));
+const EventsPage = lazy(() => import('./presentation/pages/events').then((m) => ({ default: m.EventsPage })));
+const TriggerDetailsPage = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.TriggerDetailsPage })));
+const TriggerSettingsPage = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.TriggerSettingsPage })));
+const CreateTriggerModal = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.CreateTriggerModal })));
+const GroupDetailsPage = lazy(() => import('./presentation/pages/groups').then((m) => ({ default: m.GroupDetailsPage })));
+const GroupSettingsPage = lazy(() => import('./presentation/pages/groups').then((m) => ({ default: m.GroupSettingsPage })));
+const ExplorePage = lazy(() => import('./presentation/pages/explore').then((m) => ({ default: m.ExplorePage })));
+const PublicTriggerDetailsPage = lazy(() => import('./presentation/pages/explore').then((m) => ({ default: m.PublicTriggerDetailsPage })));
+const SettingsPage = lazy(() => import('./presentation/pages/settings').then((m) => ({ default: m.SettingsPage })));
+const CreateKeyPage = lazy(() => import('./presentation/pages/profile').then((m) => ({ default: m.CreateKeyPage })));
+const OrganizationsPage = lazy(() => import('./presentation/pages/organizations').then((m) => ({ default: m.OrganizationsPage })));
+const OrganizationPage = lazy(() => import('./presentation/pages/organizations').then((m) => ({ default: m.OrganizationPage })));
+const AcceptInvitationPage = lazy(() => import('./presentation/pages/invitations').then((m) => ({ default: m.AcceptInvitationPage })));
+const DocsPage = lazy(() => import('./presentation/pages/docs').then((m) => ({ default: m.DocsPage })));
+
+const RouteFallback: React.FC = () => (
+  <div role="status" className="flex justify-center py-16 text-text-muted">
+    <Spinner />
+  </div>
+);
+
+const Lazy: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+);
+
+// The create-trigger modal is only fetched the first time it is opened.
+const LazyCreateTriggerModal: React.FC = () => {
+  const isOpen = useCreateTriggerModalStore((state) => state.isOpen);
+  const [requested, setRequested] = useState(isOpen);
+  if (isOpen && !requested) setRequested(true);
+  if (!requested) return null;
+  return (
+    <Suspense fallback={null}>
+      <CreateTriggerModal />
+    </Suspense>
+  );
+};
 
 function AuthManager() {
   useAuthListener();
@@ -58,41 +83,41 @@ function App() {
         <RouterErrorBoundary>
           <Routes>
             {/* Marketing / Public Routes */}
-            <Route path="/" element={<MarketingShell><LandingPage /></MarketingShell>} />
-            <Route path="/auth/login" element={<PublicRoute><AuthPage mode="login" /></PublicRoute>} />
-            <Route path="/auth/generate" element={<PublicRoute><AuthPage mode="register" /></PublicRoute>} />
+            <Route path="/" element={<MarketingShell><Lazy><LandingPage /></Lazy></MarketingShell>} />
+            <Route path="/auth/login" element={<PublicRoute><Lazy><AuthPage mode="login" /></Lazy></PublicRoute>} />
+            <Route path="/auth/generate" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
 
             {/* Public pages — AppShell for auth users, MarketingShell for guests */}
-            <Route path="/explore" element={<PublicShell><ExplorePage /></PublicShell>} />
-            <Route path="/explore/:id" element={<PublicShell><PublicTriggerDetailsPage /></PublicShell>} />
-            <Route path="/docs/*" element={<PublicShell><DocsPage /></PublicShell>} />
+            <Route path="/explore" element={<PublicShell><Lazy><ExplorePage /></Lazy></PublicShell>} />
+            <Route path="/explore/:id" element={<PublicShell><Lazy><PublicTriggerDetailsPage /></Lazy></PublicShell>} />
+            <Route path="/docs/*" element={<PublicShell><Lazy><DocsPage /></Lazy></PublicShell>} />
 
             {/* Protected Routes with AppShell */}
-            <Route path="/dashboard" element={<AppShell><PrivateRoute><DashboardPage /></PrivateRoute></AppShell>} />
-            <Route path="/events" element={<AppShell><PrivateRoute><EventsPage /></PrivateRoute></AppShell>} />
-            <Route path="/settings/*" element={<AppShell><PrivateRoute><SettingsPage /></PrivateRoute></AppShell>} />
+            <Route path="/dashboard" element={<AppShell><PrivateRoute><Lazy><DashboardPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/events" element={<AppShell><PrivateRoute><Lazy><EventsPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/settings/*" element={<AppShell><PrivateRoute><Lazy><SettingsPage /></Lazy></PrivateRoute></AppShell>} />
             <Route path="/profile" element={<Navigate to="/settings/account" replace />} />
-            <Route path="/trigger/:id" element={<AppShell><PrivateRoute><TriggerDetailsPage /></PrivateRoute></AppShell>} />
-            <Route path="/trigger/:id/settings" element={<AppShell><PrivateRoute><TriggerSettingsPage /></PrivateRoute></AppShell>} />
-            <Route path="/group/:id" element={<AppShell><PrivateRoute><GroupDetailsPage /></PrivateRoute></AppShell>} />
-            <Route path="/group/:id/settings" element={<AppShell><PrivateRoute><GroupSettingsPage /></PrivateRoute></AppShell>} />
+            <Route path="/trigger/:id" element={<AppShell><PrivateRoute><Lazy><TriggerDetailsPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/trigger/:id/settings" element={<AppShell><PrivateRoute><Lazy><TriggerSettingsPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/group/:id" element={<AppShell><PrivateRoute><Lazy><GroupDetailsPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/group/:id/settings" element={<AppShell><PrivateRoute><Lazy><GroupSettingsPage /></Lazy></PrivateRoute></AppShell>} />
 
             {/* Organizations */}
-            <Route path="/orgs" element={<AppShell><PrivateRoute><OrganizationsPage /></PrivateRoute></AppShell>} />
-            <Route path="/orgs/:id" element={<AppShell><PrivateRoute><OrganizationPage /></PrivateRoute></AppShell>} />
+            <Route path="/orgs" element={<AppShell><PrivateRoute><Lazy><OrganizationsPage /></Lazy></PrivateRoute></AppShell>} />
+            <Route path="/orgs/:id" element={<AppShell><PrivateRoute><Lazy><OrganizationPage /></Lazy></PrivateRoute></AppShell>} />
 
             {/* Modal Routes */}
-            <Route path="/create-key" element={<PrivateRoute><CreateKeyPage /></PrivateRoute>} />
+            <Route path="/create-key" element={<PrivateRoute><Lazy><CreateKeyPage /></Lazy></PrivateRoute>} />
 
             {/* Invitation Routes */}
-            <Route path="/invitations/:token" element={<AcceptInvitationPage />} />
+            <Route path="/invitations/:token" element={<Lazy><AcceptInvitationPage /></Lazy>} />
           </Routes>
         </RouterErrorBoundary>
         <CommandPalette />
       </Router>
       <ToastProvider />
       <ConfirmModal />
-      <CreateTriggerModal />
+      <LazyCreateTriggerModal />
     </QueryProvider>
   );
 }
