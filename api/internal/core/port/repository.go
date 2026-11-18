@@ -534,3 +534,16 @@ type GroupStatsResult struct {
 	Total   int64         `json:"total"`
 	Buckets []StatsBucket `json:"buckets"`
 }
+
+// SystemInfoRepository reads deployment facts from the database and the
+// embedded migrations.
+type SystemInfoRepository interface {
+	// MigrationStatus returns the applied schema version and its dirty flag
+	// (0, false when no migration was applied yet).
+	MigrationStatus(ctx context.Context) (applied uint, dirty bool, err error)
+	// ExpectedMigration returns the highest migration version embedded in the binary.
+	ExpectedMigration() (uint, error)
+	// TimescaleDBVersion returns the installed timescaledb extension version,
+	// or "" when the extension is not installed.
+	TimescaleDBVersion(ctx context.Context) (string, error)
+}

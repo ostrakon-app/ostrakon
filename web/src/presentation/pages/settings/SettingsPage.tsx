@@ -2,6 +2,7 @@ import { X, Settings } from 'lucide-react';
 import React, { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { SettingsSidebar } from '@/presentation/components/features/settings';
+import { AboutPage } from './AboutPage';
 import { AccountPage } from './AccountPage';
 import { ApiKeysPage } from './ApiKeysPage';
 import { AppearancePage } from './AppearancePage';
@@ -60,6 +61,7 @@ export const SettingsPage: React.FC = () => {
               <Route path="playground" element={<PlaygroundPage />} />
               <Route path="appearance" element={<AppearancePage />} />
               <Route path="date-format" element={<DateFormatPage />} />
+              <Route path="about" element={<AboutPage />} />
               <Route path="danger" element={<DangerZonePage />} />
             </Routes>
           </div>

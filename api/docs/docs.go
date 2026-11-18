@@ -3413,6 +3413,43 @@ const docTemplate = `{
                 }
             }
         },
+        "/system/info": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the build identity (version, commit, build date), the environment, the schema migration state and the TimescaleDB version. Available to any authenticated account.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "System info",
+                "responses": {
+                    "200": {
+                        "description": "System info",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SystemInfoResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/tenants": {
             "get": {
                 "security": [
@@ -7019,6 +7056,23 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.MigrationStatusResponse": {
+            "type": "object",
+            "properties": {
+                "applied": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "dirty": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "expected": {
+                    "type": "integer",
+                    "example": 42
+                }
+            }
+        },
         "dto.PaneResponse": {
             "type": "object",
             "properties": {
@@ -7505,6 +7559,34 @@ const docTemplate = `{
                 "success": {
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "dto.SystemInfoResponse": {
+            "type": "object",
+            "properties": {
+                "build_date": {
+                    "type": "string",
+                    "example": "2026-11-18T10:30:00Z"
+                },
+                "commit": {
+                    "type": "string",
+                    "example": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c"
+                },
+                "environment": {
+                    "type": "string",
+                    "example": "prod"
+                },
+                "migration": {
+                    "$ref": "#/definitions/dto.MigrationStatusResponse"
+                },
+                "timescaledb_version": {
+                    "type": "string",
+                    "example": "2.24.0"
+                },
+                "version": {
+                    "type": "string",
+                    "example": "v0.6.1"
                 }
             }
         },

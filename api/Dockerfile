@@ -21,7 +21,16 @@ RUN swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
 
 # Build the binary (compile entire package, not just main.go)
 ARG TARGETARCH=amd64
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -ldflags="-w -s" -o /app/bin/api ./cmd/api
+# Build identity (see docs/features/build-info.md); defaults match a plain go build
+ARG APP_VERSION=dev
+ARG APP_COMMIT=unknown
+ARG APP_BUILD_DATE=unknown
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
+    -ldflags="-w -s \
+    -X github.com/hoka/becounted/internal/buildinfo.Version=${APP_VERSION} \
+    -X github.com/hoka/becounted/internal/buildinfo.Commit=${APP_COMMIT} \
+    -X github.com/hoka/becounted/internal/buildinfo.BuildDate=${APP_BUILD_DATE}" \
+    -o /app/bin/api ./cmd/api
 
 # Runtime stage
 FROM alpine:3.19

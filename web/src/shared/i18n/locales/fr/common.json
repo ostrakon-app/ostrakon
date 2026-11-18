@@ -301,6 +301,7 @@
     "searchPlaceholder": "Rechercher...",
     "eventsPerMinute": "{{count}}/min",
     "eventsThisMonth": "événements ce mois-ci",
+    "versionTooltip": "À propos de cette version",
     "commandK": "⌘K"
   },
   "workspace": {

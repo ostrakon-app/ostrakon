@@ -5,3 +5,4 @@ export * from './APIKeyRepository';
 export * from './SessionRepository';
 export * from './PublicTriggerRepository';
 export * from './PaneRepository';
+export * from './SystemRepository';

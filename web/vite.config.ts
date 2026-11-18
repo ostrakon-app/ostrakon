@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
+      // Build identity shown in Settings > About; set by CI through the VITE_APP_* env.
+      define: {
+        __APP_VERSION__: JSON.stringify(env.VITE_APP_VERSION || 'dev'),
+        __APP_COMMIT__: JSON.stringify(env.VITE_APP_COMMIT || 'unknown'),
+        __APP_BUILD_DATE__: JSON.stringify(env.VITE_APP_BUILD_DATE || 'unknown'),
+      },
       plugins: [
         tailwindcss(),
         react(),

@@ -17,6 +17,10 @@
       "appearance": "Appearance",
       "dateFormat": "Date format"
     },
+    "about": {
+      "title": "About",
+      "about": "About"
+    },
     "danger": {
       "title": "Danger zone",
       "deleteAccount": "Delete account"
@@ -317,6 +321,32 @@
       "sharedTenantLink": "Go to organizations",
       "failed": "Could not delete the account. Try again."
     }
+  },
+  "about": {
+    "title": "About",
+    "description": "Version and build details of this app and the server, useful when reporting a problem.",
+    "webTitle": "Web app",
+    "apiTitle": "API",
+    "apiUnavailable": "Server info could not be loaded.",
+    "version": "Version",
+    "commit": "Commit",
+    "buildDate": "Build date",
+    "environment": "Environment",
+    "migration": "Migrations",
+    "migrationValue": "{{applied}} applied / {{expected}} expected",
+    "migrationDirty": "The last migration did not finish. Check the API logs.",
+    "migrationBehind": "The database schema does not match this server version.",
+    "timescaledb": "TimescaleDB",
+    "mismatchTitle": "This tab runs a different build than the server",
+    "mismatchBody": "The web app ({{web}}) and the API ({{api}}) are on different commits. Reload to load the latest build.",
+    "reload": "Reload",
+    "linksTitle": "Links",
+    "changelog": "Changelog for this version",
+    "repository": "GitHub repository",
+    "documentation": "Documentation",
+    "license": "License",
+    "copy": "Copy",
+    "copied": "Version info copied"
   },
   "dateFormat": {
     "title": "Date format",

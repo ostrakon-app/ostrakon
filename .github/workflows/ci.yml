@@ -4,6 +4,11 @@ name: CI — Build & Push
 # Both images are built on every push (no change detection) so release.yml
 # always finds :<sha> for both. Each image is tagged with the parent commit SHA. The release workflow
 # promotes :<sha> → :vX.Y.Z + :prod.
+#
+# Build identity (docs/features/build-info.md): both images get APP_VERSION
+# (main-<short sha>, or the tag on a tag build), APP_COMMIT and APP_BUILD_DATE as
+# build args. release.yml retags without rebuilding, so a released image keeps
+# its main-<short sha> version; the commit pins it to the release.
 
 on:
   push:
@@ -36,12 +41,28 @@ jobs:
           username: ci
           password: ${{ secrets.REGISTRY_CI_PASSWORD }}
 
+      - name: Build metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            version="${{ github.ref_name }}"
+          else
+            version="main-${GITHUB_SHA::7}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: ./api
           push: true
           tags: ${{ env.REGISTRY }}/becounted-api:${{ github.sha }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
@@ -132,6 +153,18 @@ jobs:
           username: ci
           password: ${{ secrets.REGISTRY_CI_PASSWORD }}
 
+      - name: Build metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            version="${{ github.ref_name }}"
+          else
+            version="main-${GITHUB_SHA::7}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
@@ -139,5 +172,9 @@ jobs:
           file: web/Dockerfile
           push: true
           tags: ${{ env.REGISTRY }}/becounted-web:${{ github.sha }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web

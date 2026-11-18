@@ -17,6 +17,10 @@
       "appearance": "Apparence",
       "dateFormat": "Format des dates"
     },
+    "about": {
+      "title": "À propos",
+      "about": "À propos"
+    },
     "danger": {
       "title": "Zone de danger",
       "deleteAccount": "Supprimer le compte"
@@ -317,6 +321,32 @@
       "sharedTenantLink": "Aller aux organisations",
       "failed": "Impossible de supprimer le compte. Réessayez."
     }
+  },
+  "about": {
+    "title": "À propos",
+    "description": "Version et détails de build de l'application et du serveur, utiles pour signaler un problème.",
+    "webTitle": "Application web",
+    "apiTitle": "API",
+    "apiUnavailable": "Impossible de charger les infos du serveur.",
+    "version": "Version",
+    "commit": "Commit",
+    "buildDate": "Date de build",
+    "environment": "Environnement",
+    "migration": "Migrations",
+    "migrationValue": "{{applied}} appliquées / {{expected}} attendues",
+    "migrationDirty": "La dernière migration ne s'est pas terminée. Vérifiez les logs de l'API.",
+    "migrationBehind": "Le schéma de la base ne correspond pas à la version de ce serveur.",
+    "timescaledb": "TimescaleDB",
+    "mismatchTitle": "Cet onglet tourne sur un autre build que le serveur",
+    "mismatchBody": "L'application web ({{web}}) et l'API ({{api}}) sont sur des commits différents. Rechargez pour récupérer le dernier build.",
+    "reload": "Recharger",
+    "linksTitle": "Liens",
+    "changelog": "Changelog de cette version",
+    "repository": "Dépôt GitHub",
+    "documentation": "Documentation",
+    "license": "Licence",
+    "copy": "Copier",
+    "copied": "Infos de version copiées"
   },
   "dateFormat": {
     "title": "Format des dates",

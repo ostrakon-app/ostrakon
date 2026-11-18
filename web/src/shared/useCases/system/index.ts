@@ -1,0 +1,1 @@
+export { getSystemInfoUseCase } from './getSystemInfoUseCase';

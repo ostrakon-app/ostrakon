@@ -15,3 +15,4 @@ export {
   mapApiPaneConfigToDomain,
   mapPaneConfigToApi,
 } from './paneApi';
+export { systemApi, mapSystemInfoToDomain } from './systemApi';

@@ -1,0 +1,58 @@
+# Build info
+
+Every image carries its build identity: version, commit, build date. The web app shows it in Settings > About, the API logs it at startup and exposes it on an authenticated endpoint.
+
+## Where it is injected
+
+| Image | Build args | Mechanism |
+|-------|------------|-----------|
+| `becounted-api` | `APP_VERSION`, `APP_COMMIT`, `APP_BUILD_DATE` | `go build -ldflags "-X .../internal/buildinfo.Version=..."` (`api/Dockerfile`) |
+| `becounted-web` | same three | exported as `VITE_APP_VERSION`, `VITE_APP_COMMIT`, `VITE_APP_BUILD_DATE`, read by Vite `define` as `__APP_VERSION__`, `__APP_COMMIT__`, `__APP_BUILD_DATE__` (`web/Dockerfile`) |
+
+Defaults (no build arg, plain `go build`, `make dev`): `dev` / `unknown` / `unknown`. The dev stack builds with `Dockerfile.dev` and never receives the args, so it shows `dev`.
+
+`ci.yml` passes the args to both images on every push to `main`:
+
+- `APP_VERSION` = `main-<7-char sha>` (the tag name on a tag build)
+- `APP_COMMIT` = full `${{ github.sha }}`
+- `APP_BUILD_DATE` = UTC RFC3339 (`date -u +%Y-%m-%dT%H:%M:%SZ`)
+
+`release.yml` retags the tested `:<sha>` image without rebuilding, so a released image still reports `main-<short sha>`. The `commit` field is what ties it to the release tag.
+
+## Endpoint
+
+`GET /api/v1/system/info`, any authenticated account (JWT or API key), rate limited like the other authenticated GETs. Not part of `/health` nor of any unauthenticated route.
+
+```json
+{
+  "version": "main-bcd0d51",
+  "commit": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c",
+  "build_date": "2026-11-18T10:30:00Z",
+  "environment": "prod",
+  "migration": { "applied": 42, "expected": 42, "dirty": false },
+  "timescaledb_version": "2.24.0"
+}
+```
+
+- `environment`: value of `BECOUNTED_ENV` (the dev compose stack sets `dev`), `prod` when unset.
+- `migration.applied` / `dirty`: row of `schema_migrations`. `expected`: highest migration embedded in the binary. `applied < expected` means a pending migration.
+- `timescaledb_version`: `pg_extension`, cached 5 minutes, `""` when the extension is absent or the lookup fails (the endpoint never fails on it).
+- A failing `schema_migrations` read returns `500`.
+
+## Build locally with args
+
+```bash
+docker build -f api/Dockerfile \
+  --build-arg APP_VERSION=v9.9.9 \
+  --build-arg APP_COMMIT=$(git rev-parse HEAD) \
+  --build-arg APP_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+  -t becounted-api:local api
+
+docker build -f web/Dockerfile \
+  --build-arg APP_VERSION=v9.9.9 \
+  --build-arg APP_COMMIT=$(git rev-parse HEAD) \
+  --build-arg APP_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+  -t becounted-web:local .
+```
+
+Without Docker: `cd api && go build -ldflags "-X github.com/hoka/becounted/internal/buildinfo.Version=v9.9.9" ./cmd/api`.

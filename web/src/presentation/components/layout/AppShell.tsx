@@ -38,6 +38,7 @@ import { CreateGroupModal } from '../features/CreateGroupModal';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Logo } from '../ui/Logo';
+import { VersionBadge } from './VersionBadge';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -481,6 +482,8 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
           <Settings className="size-4" />
         </button>
       </div>
+
+      <VersionBadge onNavigate={onNavigate} />
 
       <CreateGroupModal
         isOpen={isCreateGroupOpen}

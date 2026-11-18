@@ -36,6 +36,14 @@ COPY docs/openapi.json ./public/docs/openapi.json
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
+# Build identity shown in Settings > About (docs/features/build-info.md)
+ARG APP_VERSION=dev
+ARG APP_COMMIT=unknown
+ARG APP_BUILD_DATE=unknown
+ENV VITE_APP_VERSION=$APP_VERSION \
+    VITE_APP_COMMIT=$APP_COMMIT \
+    VITE_APP_BUILD_DATE=$APP_BUILD_DATE
+
 # Build the application
 RUN pnpm build
 

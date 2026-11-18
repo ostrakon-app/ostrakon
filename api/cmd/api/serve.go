@@ -21,9 +21,11 @@ import (
 	"github.com/hoka/becounted/internal/adapter/storage/postgres"
 	redisAdapter "github.com/hoka/becounted/internal/adapter/storage/redis"
 	"github.com/hoka/becounted/internal/adapter/worker"
+	"github.com/hoka/becounted/internal/buildinfo"
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hoka/becounted/internal/devseed"
 	"github.com/hoka/becounted/internal/telemetry"
 )
 
@@ -60,6 +62,13 @@ func runServe(cmd *cobra.Command, args []string) error {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: logLevel,
 	})))
+
+	build := buildinfo.Get()
+	slog.Info("build info",
+		"version", build.Version,
+		"commit", build.Commit,
+		"build_date", build.BuildDate,
+	)
 
 	slog.Info("configuration loaded",
 		"server.host", cfg.Server.Host,
@@ -314,6 +323,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	sessionHandler := handler.NewSessionHandler(sessionService)
 	sessionHandler.WithCookieConfig(cfg.Cookie)
 	loginHistoryHandler := handler.NewLoginHistoryHandler(loginEventService)
+	systemInfoHandler := handler.NewSystemInfoHandler(service.NewSystemInfoService(
+		postgres.NewSystemInfoRepository(db), build, runtimeEnvironment()))
 
 	// Initialize router
 	router := api.NewRouter(api.RouterConfig{
@@ -335,6 +346,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		PaneHandler:         paneHandler,
 		SessionHandler:      sessionHandler,
 		LoginHistoryHandler: loginHistoryHandler,
+		SystemInfoHandler:   systemInfoHandler,
 		GeoIPResolver:       geoIPResolver,
 		CORSOrigins:         cfg.CORS.Origins,
 		SwaggerHost:         cfg.Server.SwaggerHost,
@@ -419,4 +431,14 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	slog.Info("server stopped gracefully")
 	return nil
+}
+
+// runtimeEnvironment names the deployment environment reported by
+// /api/v1/system/info. BECOUNTED_ENV=dev is set by the dev compose stack;
+// anything unset is a production deployment.
+func runtimeEnvironment() string {
+	if env := os.Getenv(devseed.EnvVar); env != "" {
+		return env
+	}
+	return "prod"
 }

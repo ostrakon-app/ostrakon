@@ -19,6 +19,9 @@ http://localhost:3000/api/v1
 - `POST /api/v1/auth/logout-all` — Logout all sessions
 - `POST /api/v1/auth/rotate` — Rotate credentials
 
+### System
+- `GET /api/v1/system/info` — Build identity, environment, migration state, TimescaleDB version (any authenticated account, see [build info](./features/build-info.md))
+
 ### API Keys
 - `GET /api/v1/keys` — List API keys
 - `POST /api/v1/keys` — Create API key

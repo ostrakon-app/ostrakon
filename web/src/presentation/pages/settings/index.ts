@@ -8,3 +8,4 @@ export { PlaygroundPage } from './PlaygroundPage';
 export { AppearancePage } from './AppearancePage';
 export { DangerZonePage } from './DangerZonePage';
 export { DateFormatPage } from './DateFormatPage';
+export { AboutPage } from './AboutPage';

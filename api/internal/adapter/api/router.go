@@ -46,6 +46,7 @@ type Router struct {
 	clientIP            fiber.Handler
 	sessionHandler      *handler.SessionHandler
 	loginHistoryHandler *handler.LoginHistoryHandler
+	systemInfoHandler   *handler.SystemInfoHandler
 	corsOrigins         string
 	cookieConfig        config.CookieConfig
 	failsafeStopCh      chan struct{}
@@ -71,6 +72,7 @@ type RouterConfig struct {
 	PaneHandler         *handler.PaneHandler
 	SessionHandler      *handler.SessionHandler
 	LoginHistoryHandler *handler.LoginHistoryHandler
+	SystemInfoHandler   *handler.SystemInfoHandler
 	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata
 	CORSOrigins         string                   // Comma-separated list of allowed origins
 	SwaggerHost         string                   // Host for Swagger UI (e.g., "api.example.com")
@@ -125,6 +127,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		clientIP:            middleware.ClientIP(cfg.ProxyHeader, trustedProxies),
 		sessionHandler:      cfg.SessionHandler,
 		loginHistoryHandler: cfg.LoginHistoryHandler,
+		systemInfoHandler:   cfg.SystemInfoHandler,
 		corsOrigins:         cfg.CORSOrigins,
 		cookieConfig:        cfg.CookieConfig,
 		failsafeStopCh:      make(chan struct{}),
@@ -249,6 +252,11 @@ func (r *Router) setupRoutes() {
 	// Account routes (auth required) - usage statistics
 	account := v1.Group("/account", r.authMiddleware.Required(), r.rateLimiter.Middleware())
 	account.Get("/usage", r.authHandler.Usage)
+
+	// System info (any authenticated account) - build identity and database state
+	if r.systemInfoHandler != nil {
+		v1.Get("/system/info", r.authMiddleware.Required(), r.rateLimiter.Middleware(), r.systemInfoHandler.Get)
+	}
 
 	// API Keys routes (JWT auth required - API Keys cannot manage API Keys to prevent privilege escalation)
 	keys := v1.Group("/keys", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware())

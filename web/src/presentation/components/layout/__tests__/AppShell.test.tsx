@@ -44,6 +44,10 @@ vi.mock('@/presentation/hooks/usePublicTriggers', () => ({
   usePublicTrigger: mocks.usePublicTrigger,
 }));
 
+vi.mock('@/presentation/hooks/useSystemInfo', () => ({
+  useSystemInfo: () => ({ data: undefined }),
+}));
+
 vi.mock('@/presentation/hooks/useAuth', () => ({
   useLogout: () => mocks.logout,
 }));

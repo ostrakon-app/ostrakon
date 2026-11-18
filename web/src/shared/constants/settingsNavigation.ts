@@ -1,4 +1,4 @@
-import { User, CreditCard, Shield, Bell, KeyRound, Code2, Palette, Calendar, Trash2 } from 'lucide-react';
+import { User, CreditCard, Shield, Bell, KeyRound, Code2, Palette, Calendar, Info, Trash2 } from 'lucide-react';
 import React from 'react';
 
 export interface SettingsNavItem {
@@ -38,6 +38,13 @@ export const SETTINGS_NAVIGATION: SettingsNavSection[] = [
     items: [
       { path: 'appearance', titleKey: 'settings:navigation.preferences.appearance', icon: React.createElement(Palette, { className: 'w-4 h-4' }) },
       { path: 'date-format', titleKey: 'settings:navigation.preferences.dateFormat', icon: React.createElement(Calendar, { className: 'w-4 h-4' }) },
+    ],
+  },
+  {
+    id: 'about',
+    titleKey: 'settings:navigation.about.title',
+    items: [
+      { path: 'about', titleKey: 'settings:navigation.about.about', icon: React.createElement(Info, { className: 'w-4 h-4' }) },
     ],
   },
   {
