@@ -248,3 +248,46 @@ func TestIngestWorker_ConcurrentPushAndShutdownDoesNotPanic(t *testing.T) {
 	require.NotPanics(t, func() { w.Shutdown(5 * time.Second) })
 	wg.Wait()
 }
+
+// panicBroadcaster panics on its first call, then records the batch sizes it receives.
+type panicBroadcaster struct {
+	port.Broadcaster
+	calls atomic.Int32
+	got   chan int
+}
+
+func (b *panicBroadcaster) PublishBatchAggregated(_ context.Context, events []*domain.Event) error {
+	if b.calls.Add(1) == 1 {
+		panic("broadcast boom")
+	}
+	b.got <- len(events)
+	return nil
+}
+
+func TestIngestWorker_BroadcastPanicIsRecoveredCountedAndKeepsServing(t *testing.T) {
+	repo := &stubEventRepo{insert: func([]*domain.Event) error { return nil }}
+	b := &panicBroadcaster{got: make(chan int, 1)}
+	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 2, FlushInterval: time.Hour, Workers: 1}).
+		WithBroadcaster(b)
+	w.Start()
+	panics := counterValue(t, "becounted_sse_broadcast_panics_total")
+
+	for _, e := range newEvents(2) {
+		require.NoError(t, w.Push(e))
+	}
+	require.Eventually(t, func() bool {
+		return counterValue(t, "becounted_sse_broadcast_panics_total")-panics == 1
+	}, 5*time.Second, 10*time.Millisecond, "the broadcast panic is counted")
+
+	// The process and the worker survived: the next flush still broadcasts.
+	for _, e := range newEvents(2) {
+		require.NoError(t, w.Push(e))
+	}
+	select {
+	case n := <-b.got:
+		assert.Equal(t, 2, n)
+	case <-time.After(5 * time.Second):
+		t.Fatal("next flush did not broadcast")
+	}
+	w.Shutdown(5 * time.Second)
+}

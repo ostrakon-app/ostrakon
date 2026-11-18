@@ -244,6 +244,15 @@ func (w *IngestWorker) workerLoop(id int) {
 					eventsCopy := make([]*domain.Event, len(batch))
 					copy(eventsCopy, batch)
 					go func() {
+						// A panic in the broadcaster would kill the whole process from this
+						// goroutine: the events are already stored, so log, count and move on.
+						defer func() {
+							if r := recover(); r != nil {
+								telemetry.RecordSSEBroadcastPanic()
+								slog.Error("sse broadcast panicked",
+									"worker", id, "count", len(eventsCopy), "panic", r, "stack", string(debug.Stack()))
+							}
+						}()
 						// SECURITY: Add timeout to prevent goroutine leaks if broadcast hangs
 						ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 						defer cancel()

@@ -274,3 +274,15 @@ func routeLabel(route *fiber.Route, reqPath string) string {
 	}
 	return strings.Clone(route.Path)
 }
+
+var sseBroadcastPanics = promauto.NewCounter(
+	prometheus.CounterOpts{
+		Name: "becounted_sse_broadcast_panics_total",
+		Help: "Total number of panics recovered in the async SSE broadcast after a flush",
+	},
+)
+
+// RecordSSEBroadcastPanic increments the recovered broadcast panics counter
+func RecordSSEBroadcastPanic() {
+	sseBroadcastPanics.Inc()
+}

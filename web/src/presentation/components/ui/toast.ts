@@ -4,8 +4,8 @@ export const toastSuccess = (message: string) => {
   toast.success(message);
 };
 
-export const toastError = (message: string) => {
-  toast.error(message);
+export const toastError = (message: string, action?: { label: string; onClick: () => void }) => {
+  toast.error(message, action ? { action } : undefined);
 };
 
 export { toast };

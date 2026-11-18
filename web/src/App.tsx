@@ -83,10 +83,16 @@ const LazyCreateTriggerModal: React.FC = () => {
     <ModalChunkBoundary
       key={attempt}
       onFail={(error) => {
-        // Stale chunk after a deploy: one reload; if the guard refuses, just retry on next click.
-        // Any other error is a real bug in the modal: say so instead of closing silently.
-        if (isChunkLoadError(error)) reloadOnceForStaleChunk();
-        else {
+        // Stale chunk after a deploy: one reload; if the guard refuses, offer a manual one
+        // instead of closing silently. Any other error is a real bug in the modal: say so too.
+        if (isChunkLoadError(error)) {
+          if (!reloadOnceForStaleChunk()) {
+            toastError(t('errorBoundary.staleChunk'), {
+              label: t('errorBoundary.reload'),
+              onClick: () => window.location.reload(),
+            });
+          }
+        } else {
           console.error('[CreateTriggerModal]', error);
           toastError(t('errorBoundary.title'));
         }

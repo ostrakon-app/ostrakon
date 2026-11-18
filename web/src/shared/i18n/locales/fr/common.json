@@ -8,6 +8,7 @@
     "title": "Une erreur est survenue",
     "description": "Cette page n'a pas pu être affichée. Réessayez ou revenez au tableau de bord.",
     "backToDashboard": "Aller au tableau de bord",
+    "staleChunk": "Une nouvelle version est disponible. Rechargez pour continuer.",
     "reload": "Recharger"
   },
   "notFound": {

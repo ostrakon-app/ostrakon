@@ -8,6 +8,7 @@
     "title": "Something went wrong",
     "description": "This page could not be displayed. Try again, or head back to the dashboard.",
     "backToDashboard": "Go to dashboard",
+    "staleChunk": "A new version is available. Reload to continue.",
     "reload": "Reload"
   },
   "notFound": {
