@@ -20,7 +20,9 @@ const DashboardPage = lazy(() => import('./presentation/pages/dashboard').then((
 const EventsPage = lazy(() => import('./presentation/pages/events').then((m) => ({ default: m.EventsPage })));
 const TriggerDetailsPage = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.TriggerDetailsPage })));
 const TriggerSettingsPage = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.TriggerSettingsPage })));
-const CreateTriggerModal = lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.CreateTriggerModal })));
+const loadCreateTriggerModal = () =>
+  lazy(() => import('./presentation/pages/triggers').then((m) => ({ default: m.CreateTriggerModal })));
+let CreateTriggerModal = loadCreateTriggerModal();
 const GroupDetailsPage = lazy(() => import('./presentation/pages/groups').then((m) => ({ default: m.GroupDetailsPage })));
 const GroupSettingsPage = lazy(() => import('./presentation/pages/groups').then((m) => ({ default: m.GroupSettingsPage })));
 const ExplorePage = lazy(() => import('./presentation/pages/explore').then((m) => ({ default: m.ExplorePage })));
@@ -42,16 +44,50 @@ const Lazy: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Suspense fallback={<RouteFallback />}>{children}</Suspense>
 );
 
+// A failed chunk fetch (e.g. app left open across a deploy) must not unmount the
+// app: drop the modal, re-create the lazy component (a rejected one stays
+// rejected) and let the next click retry. It sits outside <Router>, so no <Link>.
+class ModalChunkBoundary extends React.Component<
+  { onFail: () => void; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    CreateTriggerModal = loadCreateTriggerModal();
+    this.props.onFail();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 // The create-trigger modal is only fetched the first time it is opened.
 const LazyCreateTriggerModal: React.FC = () => {
   const isOpen = useCreateTriggerModalStore((state) => state.isOpen);
+  const close = useCreateTriggerModalStore((state) => state.close);
   const [requested, setRequested] = useState(isOpen);
+  const [attempt, setAttempt] = useState(0);
   if (isOpen && !requested) setRequested(true);
   if (!requested) return null;
   return (
-    <Suspense fallback={null}>
-      <CreateTriggerModal />
-    </Suspense>
+    <ModalChunkBoundary
+      key={attempt}
+      onFail={() => {
+        close();
+        setRequested(false);
+        setAttempt((n) => n + 1);
+      }}
+    >
+      <Suspense fallback={null}>
+        <CreateTriggerModal />
+      </Suspense>
+    </ModalChunkBoundary>
   );
 };
 
