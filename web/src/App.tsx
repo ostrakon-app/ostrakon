@@ -1,16 +1,18 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from './presentation/components/layout/AppShell';
 import { MarketingShell } from './presentation/components/layout/MarketingShell';
 import { PublicShell } from './presentation/components/layout/PublicShell';
 import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
-import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary, Spinner } from './presentation/components/ui';
+import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary, Spinner, toastError } from './presentation/components/ui';
 import { useAuthListener } from './presentation/hooks/useAuth';
 import { QueryProvider } from './presentation/providers/QueryProvider';
 import { useCreateTriggerModalStore } from './presentation/stores/createTriggerModalStore';
 import { useLanguageStore } from './presentation/stores/languageStore';
 import { useThemeStore } from './presentation/stores/themeStore';
+import { isChunkLoadError, reloadOnceForStaleChunk } from './shared/utils/chunkReload';
 
 // Routes are split per page folder so the first screen only downloads what it
 // renders (map and chart libraries ride along with the pages that use them).
@@ -44,11 +46,11 @@ const Lazy: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Suspense fallback={<RouteFallback />}>{children}</Suspense>
 );
 
-// A failed chunk fetch (e.g. app left open across a deploy) must not unmount the
-// app: drop the modal, re-create the lazy component (a rejected one stays
-// rejected) and let the next click retry. It sits outside <Router>, so no <Link>.
+// A failed modal must not unmount the app: drop the modal and let the next click
+// retry. It sits outside <Router>, so the stock ErrorBoundary (a <Link>) cannot
+// be used; the parent reports the error instead.
 class ModalChunkBoundary extends React.Component<
-  { onFail: () => void; children: React.ReactNode },
+  { onFail: (error: unknown) => void; children: React.ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -57,9 +59,10 @@ class ModalChunkBoundary extends React.Component<
     return { failed: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
+    // A rejected lazy stays rejected, so re-create it.
     CreateTriggerModal = loadCreateTriggerModal();
-    this.props.onFail();
+    this.props.onFail(error);
   }
 
   render() {
@@ -71,6 +74,7 @@ class ModalChunkBoundary extends React.Component<
 const LazyCreateTriggerModal: React.FC = () => {
   const isOpen = useCreateTriggerModalStore((state) => state.isOpen);
   const close = useCreateTriggerModalStore((state) => state.close);
+  const { t } = useTranslation('common');
   const [requested, setRequested] = useState(isOpen);
   const [attempt, setAttempt] = useState(0);
   if (isOpen && !requested) setRequested(true);
@@ -78,7 +82,14 @@ const LazyCreateTriggerModal: React.FC = () => {
   return (
     <ModalChunkBoundary
       key={attempt}
-      onFail={() => {
+      onFail={(error) => {
+        // Stale chunk after a deploy: one reload; if the guard refuses, just retry on next click.
+        // Any other error is a real bug in the modal: say so instead of closing silently.
+        if (isChunkLoadError(error)) reloadOnceForStaleChunk();
+        else {
+          console.error('[CreateTriggerModal]', error);
+          toastError(t('errorBoundary.title'));
+        }
         close();
         setRequested(false);
         setAttempt((n) => n + 1);

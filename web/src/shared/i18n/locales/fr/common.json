@@ -7,7 +7,8 @@
   "errorBoundary": {
     "title": "Une erreur est survenue",
     "description": "Cette page n'a pas pu être affichée. Réessayez ou revenez au tableau de bord.",
-    "backToDashboard": "Aller au tableau de bord"
+    "backToDashboard": "Aller au tableau de bord",
+    "reload": "Recharger"
   },
   "notFound": {
     "code": "404",

@@ -82,4 +82,64 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('recovered content')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  describe('stale chunk after a deploy', () => {
+    const reload = vi.fn();
+    const realLocation = window.location;
+    const chunkBomb = () => {
+      throw new TypeError('Failed to fetch dynamically imported module: /assets/a-1.js');
+    };
+
+    beforeEach(() => {
+      reload.mockClear();
+      window.sessionStorage.clear();
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...realLocation, reload },
+      });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+    });
+
+    it('reloads once automatically, and not again within the window', () => {
+      const Chunk: React.FC = () => chunkBomb();
+      const view = (key: string) => (
+        <MemoryRouter>
+          <ErrorBoundary key={key}>
+            <Chunk />
+          </ErrorBoundary>
+        </MemoryRouter>
+      );
+      const { rerender } = render(view('/a'));
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      rerender(view('/b'));
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
+    });
+
+    it('offers a Reload button instead of an in-place retry once the guard blocks', () => {
+      window.sessionStorage.setItem('bc:chunk-reload-at', String(Date.now()));
+      const Chunk: React.FC = () => chunkBomb();
+      render(
+        <MemoryRouter>
+          <ErrorBoundary>
+            <Chunk />
+          </ErrorBoundary>
+        </MemoryRouter>,
+      );
+      expect(reload).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload for an ordinary render error', () => {
+      render(boundary(true));
+      expect(reload).not.toHaveBeenCalled();
+    });
+  });
 });
