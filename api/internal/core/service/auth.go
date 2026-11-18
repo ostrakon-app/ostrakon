@@ -12,6 +12,7 @@ import (
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 var (
@@ -71,6 +72,16 @@ type RegisterResult struct {
 
 // Register creates a new account and returns the OSP
 func (s *AuthService) Register(ctx context.Context, client domain.ClientInfo) (*RegisterResult, error) {
+	result, err := s.register(ctx, client)
+	if err != nil {
+		telemetry.RecordRegister(telemetry.RegisterError)
+	} else {
+		telemetry.RecordRegister(telemetry.RegisterOK)
+	}
+	return result, err
+}
+
+func (s *AuthService) register(ctx context.Context, client domain.ClientInfo) (*RegisterResult, error) {
 	// Generate OSP
 	osp, err := GenerateOSP(s.cfg.OSPLength)
 	if err != nil {
@@ -110,6 +121,19 @@ type LoginResult struct {
 
 // Login authenticates an account with OSP and returns tokens
 func (s *AuthService) Login(ctx context.Context, osp string, client domain.ClientInfo) (*LoginResult, error) {
+	result, err := s.login(ctx, osp, client)
+	switch {
+	case err == nil:
+		telemetry.RecordLogin(telemetry.LoginOK)
+	case errors.Is(err, ErrInvalidOSP):
+		telemetry.RecordLogin(telemetry.LoginBadCredentials)
+	default:
+		telemetry.RecordLogin(telemetry.LoginError)
+	}
+	return result, err
+}
+
+func (s *AuthService) login(ctx context.Context, osp string, client domain.ClientInfo) (*LoginResult, error) {
 	// Primary lookup: HMAC-SHA256 blind index (peppered).
 	hmacIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
 	account, err := s.accountRepo.GetByBlindIndex(ctx, hmacIndex)
@@ -197,6 +221,27 @@ func (s *AuthService) Login(ctx context.Context, osp string, client domain.Clien
 
 // Refresh generates a new access token and rotates the refresh token
 func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginResult, error) {
+	var outcome string
+	result, err := s.refresh(ctx, refreshToken, &outcome)
+	if outcome == "" {
+		switch {
+		case err == nil:
+			outcome = telemetry.RefreshOK
+		case errors.Is(err, ErrRefreshTokenReuse):
+			outcome = telemetry.RefreshReuse
+		case errors.Is(err, ErrInvalidRefreshToken), errors.Is(err, ErrAccountNotFound):
+			outcome = telemetry.RefreshInvalid
+		default:
+			outcome = telemetry.RefreshError
+		}
+	}
+	telemetry.RecordRefresh(outcome)
+	return result, err
+}
+
+// refresh does the work of Refresh. It sets *outcome only when the error alone
+// does not tell the telemetry result (an expired token).
+func (s *AuthService) refresh(ctx context.Context, refreshToken string, outcome *string) (*LoginResult, error) {
 	// Hash the provided token
 	hash := HashSHA256(refreshToken)
 
@@ -223,6 +268,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*LoginR
 		}
 
 		// Token is expired - cleanup
+		*outcome = telemetry.RefreshExpired
 		_ = s.refreshTokenRepo.DeleteByID(ctx, rt.ID)
 		return nil, ErrInvalidRefreshToken
 	}
@@ -432,6 +478,7 @@ func (s *AuthService) LogoutAll(ctx context.Context, accountID uuid.UUID, client
 		return err
 	}
 
+	telemetry.RecordLogoutAll()
 	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventLogout, true, client)
 	return nil
@@ -483,6 +530,7 @@ func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID, client
 
 	// Best effort from here: the rotation is committed, so session revocation
 	// and the audit entry must not turn it into an error.
+	telemetry.RecordOSPRotation()
 	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventRotate, true, client)
 

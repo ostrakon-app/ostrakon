@@ -75,6 +75,13 @@ sse:
 cors:
   origins: "http://localhost:3000,http://127.0.0.1:3000"
 
+# Metrics collector (Prometheus business gauges, see docs/features/metrics.md)
+# collect_interval: how often accounts / triggers / sessions / events_hourly lag are
+#   re-counted (minimum 10s). Scrapes of /metrics never query the database: they serve
+#   the last collected values. Not settable via env (multi-word key).
+metrics:
+  collect_interval: 5m
+
 # Logging configuration
 # Level: debug, info, warn, error
 # Env: BECOUNTED_LOG_LEVEL

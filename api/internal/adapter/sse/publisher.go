@@ -14,6 +14,7 @@ import (
 
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 const (
@@ -131,6 +132,7 @@ func (p *Publisher) PublishBatch(ctx context.Context, events []*domain.Event) er
 
 	_, err := pipe.Exec(ctx)
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
 		slog.Error("failed to publish event batch to Redis", "error", err, "count", len(events))
 		p.SetDegraded(true)
 		return err
@@ -184,6 +186,7 @@ func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain
 
 	_, err := pipe.Exec(ctx)
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
 		slog.Error("failed to publish aggregated batch to Redis", "error", err, "messages", len(messages))
 		p.SetDegraded(true)
 		return err
@@ -234,6 +237,7 @@ func (p *Publisher) publishControl(ctx context.Context, channel string) error {
 	}
 
 	if err := p.redis.Publish(ctx, channel, "").Err(); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
 		return fmt.Errorf("failed to publish SSE control message: %w", err)
 	}
 
@@ -253,6 +257,9 @@ func (p *Publisher) publishSingle(ctx context.Context, event *domain.Event) erro
 	pipe.Publish(ctx, triggerChannel, msg)
 
 	_, err = pipe.Exec(ctx)
+	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
+	}
 	return err
 }
 
@@ -310,6 +317,7 @@ func (p *Publisher) flushBatchLocked() {
 	}
 
 	if _, err := pipe.Exec(ctx); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
 		slog.Error("failed to flush event batch to Redis", "error", err, "count", len(p.batch))
 		p.SetDegraded(true)
 	} else {

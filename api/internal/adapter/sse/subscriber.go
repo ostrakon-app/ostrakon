@@ -12,6 +12,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 // Subscriber subscribes to Redis Pub/Sub and distributes messages to local clients
@@ -44,6 +45,7 @@ func (s *Subscriber) Start() error {
 	// Wait for subscription confirmation
 	_, err := s.pubsub.Receive(s.ctx)
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
 		return err
 	}
 

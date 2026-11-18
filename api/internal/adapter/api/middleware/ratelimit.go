@@ -14,6 +14,7 @@ import (
 
 	"github.com/hoka/becounted/internal/adapter/api/dto"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 const (
@@ -192,6 +193,7 @@ func (r *RateLimiter) increment(ctx context.Context, key string) (int, error) {
 
 	count, err := redisIncrExpire(ctx, r.redis, key)
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpRateLimit)
 		r.mu.Lock()
 		r.degraded = true
 		r.recoverCount = 0
@@ -304,6 +306,7 @@ func (r *RateLimiter) GetCurrentUsage(ctx context.Context, accountID uuid.UUID) 
 	// Get from Redis using MGet
 	results, err := r.redis.MGet(ctx, keys...).Result()
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpRateLimit)
 		// Fall back to in-memory on error
 		read = r.inMemory.getCount(keys[0])
 		write = r.inMemory.getCount(keys[1])
@@ -590,6 +593,7 @@ func (r *PublicRateLimiter) incrementTTL(ctx context.Context, key string, ttlSec
 
 	count, err := redisIncrExpireTTL(ctx, r.redis, key, ttlSeconds)
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpRateLimit)
 		r.mu.Lock()
 		r.degraded = true
 		r.recoverCount = 0

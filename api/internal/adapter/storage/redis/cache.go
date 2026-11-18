@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 const (
@@ -46,6 +47,7 @@ func (c *Cache) GetAPIKey(ctx context.Context, keyHash string) (*CachedAPIKey, e
 		if errors.Is(err, redis.Nil) {
 			return nil, nil // Cache miss
 		}
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return nil, fmt.Errorf("failed to get cached API key: %w", err)
 	}
 
@@ -67,6 +69,7 @@ func (c *Cache) SetAPIKey(ctx context.Context, keyHash string, apiKey *CachedAPI
 	}
 
 	if err := c.client.Set(ctx, key, data, apiKeyCacheTTL).Err(); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return fmt.Errorf("failed to cache API key: %w", err)
 	}
 
@@ -78,6 +81,7 @@ func (c *Cache) InvalidateAPIKey(ctx context.Context, keyHash string) error {
 	key := apiKeyCachePrefix + keyHash
 
 	if err := c.client.Del(ctx, key).Err(); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return fmt.Errorf("failed to invalidate cached API key: %w", err)
 	}
 
@@ -94,11 +98,13 @@ func (c *Cache) InvalidateAPIKeyByPattern(ctx context.Context, pattern string) e
 	for {
 		keys, nextCursor, err := c.client.Scan(ctx, cursor, matchPattern, batchSize).Result()
 		if err != nil {
+			telemetry.RecordRedisError(telemetry.RedisOpCache)
 			return fmt.Errorf("failed to scan cache keys: %w", err)
 		}
 
 		if len(keys) > 0 {
 			if err := c.client.Del(ctx, keys...).Err(); err != nil {
+				telemetry.RecordRedisError(telemetry.RedisOpCache)
 				return fmt.Errorf("failed to delete cache keys: %w", err)
 			}
 		}
@@ -128,12 +134,14 @@ func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.U
 	for {
 		keys, nextCursor, err := c.client.Scan(ctx, cursor, apiKeyCachePrefix+"*", batchSize).Result()
 		if err != nil {
+			telemetry.RecordRedisError(telemetry.RedisOpCache)
 			return fmt.Errorf("failed to scan cached API keys: %w", err)
 		}
 
 		if len(keys) > 0 {
 			values, err := c.client.MGet(ctx, keys...).Result()
 			if err != nil {
+				telemetry.RecordRedisError(telemetry.RedisOpCache)
 				return fmt.Errorf("failed to read cached API keys: %w", err)
 			}
 
@@ -160,6 +168,7 @@ func (c *Cache) InvalidateAPIKeysByAccount(ctx context.Context, accountID uuid.U
 
 	if len(stale) > 0 {
 		if err := c.client.Del(ctx, stale...).Err(); err != nil {
+			telemetry.RecordRedisError(telemetry.RedisOpCache)
 			return fmt.Errorf("failed to delete cached API keys: %w", err)
 		}
 	}
@@ -174,6 +183,7 @@ func (c *Cache) DenyAccount(ctx context.Context, accountID uuid.UUID, ttl time.D
 	key := accountDenylistPrefix + accountID.String()
 
 	if err := c.client.Set(ctx, key, "1", ttl).Err(); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return fmt.Errorf("failed to deny account: %w", err)
 	}
 
@@ -186,6 +196,7 @@ func (c *Cache) IsAccountDenied(ctx context.Context, accountID uuid.UUID) (bool,
 
 	n, err := c.client.Exists(ctx, key).Result()
 	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return false, fmt.Errorf("failed to check account denylist: %w", err)
 	}
 

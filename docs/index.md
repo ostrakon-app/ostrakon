@@ -32,6 +32,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Release image gating](./features/release-image-gating.md) — API image pushed only after unit and integration tests, release timing, flaky job re-run (BEC-243)
 - [Ingest durability](./features/ingest-durability.md) — what a `202` guarantees, loss window on crash, full buffer, the three loss metrics (BEC-246)
 - [Build info](./features/build-info.md) — version, commit and build date injected into both images, `GET /system/info` (BEC-259)
+- [Metrics](./features/metrics.md) — every Prometheus metric: name, type, labels and their values, collection interval, cardinality rule (BEC-257)
 
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)

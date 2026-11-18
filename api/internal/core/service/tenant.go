@@ -12,6 +12,7 @@ import (
 
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 var (
@@ -142,6 +143,7 @@ func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name stri
 	}
 
 	if !account.CanCreateTenant(count) {
+		telemetry.RecordQuotaRejection(account.Plan, telemetry.QuotaKindTenants, 1)
 		return nil, ErrTenantLimitReached
 	}
 

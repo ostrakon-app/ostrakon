@@ -547,3 +547,15 @@ type SystemInfoRepository interface {
 	// or "" when the extension is not installed.
 	TimescaleDBVersion(ctx context.Context) (string, error)
 }
+
+// MetricsRepository serves the read-only queries behind the Prometheus
+// business and dependency gauges.
+type MetricsRepository interface {
+	// BusinessCounts returns the platform size aggregates.
+	BusinessCounts(ctx context.Context) (*domain.BusinessCounts, error)
+	// EventsHourlyRefreshLag returns the time since the last successful refresh
+	// of the events_hourly continuous aggregate policy. ok is false (with a nil
+	// error) when there is nothing to measure: the job does not exist, has never
+	// run successfully, or the TimescaleDB views are absent.
+	EventsHourlyRefreshLag(ctx context.Context) (lag time.Duration, ok bool, err error)
+}

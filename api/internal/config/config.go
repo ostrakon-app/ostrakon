@@ -24,6 +24,7 @@ type Config struct {
 	CORS     CORSConfig     `koanf:"cors"`
 	Cookie   CookieConfig   `koanf:"cookie"`
 	Log      LogConfig      `koanf:"log"`
+	Metrics  MetricsConfig  `koanf:"metrics"`
 }
 
 type ServerConfig struct {
@@ -105,6 +106,13 @@ type SSEConfig struct {
 	ClientBufferSize  int           `koanf:"client_buffer_size"`
 	BatchSize         int           `koanf:"batch_size"`
 	BatchDelay        time.Duration `koanf:"batch_delay"`
+}
+
+type MetricsConfig struct {
+	// CollectInterval is how often the business gauges (accounts, triggers,
+	// sessions, events_hourly lag...) are refreshed. Scrapes never query the
+	// database: they serve the last collected values.
+	CollectInterval time.Duration `koanf:"collect_interval"`
 }
 
 type CORSConfig struct {
@@ -195,6 +203,9 @@ func defaultConfig() *Config {
 		},
 		Log: LogConfig{
 			Level: "info",
+		},
+		Metrics: MetricsConfig{
+			CollectInterval: 5 * time.Minute,
 		},
 	}
 }
@@ -344,6 +355,10 @@ func (c *Config) Validate() error {
 		if c.SSE.HeartbeatInterval < time.Second {
 			errs = append(errs, errors.New("sse.heartbeat_interval must be at least 1 second"))
 		}
+	}
+
+	if c.Metrics.CollectInterval < 10*time.Second {
+		errs = append(errs, errors.New("metrics.collect_interval must be at least 10 seconds"))
 	}
 
 	// Cookie validation

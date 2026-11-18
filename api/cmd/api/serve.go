@@ -97,6 +97,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	}
 	defer db.Close()
 	slog.Info("database connected")
+	telemetry.RegisterDBPool(db.Pool)
 
 	// Warn (never fail) when the applied schema is behind the latest embedded
 	// migration, so a stale dev/prod database is visible at startup.
@@ -297,6 +298,10 @@ func runServe(cmd *cobra.Command, args []string) error {
 	retentionWorker.WithSessionRepo(sessionRepo)
 	retentionWorker.Start()
 
+	// Business gauges and the events_hourly refresh lag, refreshed off the scrape path.
+	metricsCollector := worker.NewMetricsCollectorWorker(postgres.NewMetricsRepository(db), cfg.Metrics.CollectInterval)
+	metricsCollector.Start()
+
 	// Account purge worker: finishes the deletions DELETE /auth/account accepted
 	// (and resumes the ones a restart interrupted).
 	accountPurgeWorker := worker.NewAccountPurgeWorker(accountRepo, 10*time.Second)
@@ -422,6 +427,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Stop retention worker
 	retentionWorker.Stop()
+
+	// Stop metrics collector
+	metricsCollector.Stop()
 
 	// Stop account purge worker (pending purges resume on the next start)
 	accountPurgeWorker.Stop()

@@ -68,6 +68,8 @@ BECOUNTED_LOG_LEVEL=info
 
 See `api/config.yaml.example` for full reference with comments.
 
+`metrics.collect_interval` (default `5m`, minimum `10s`, config.yaml only) sets how often the business gauges of `/metrics` are re-counted. See [Metrics](./features/metrics.md).
+
 ## Web
 
 | Variable | Default | Description |

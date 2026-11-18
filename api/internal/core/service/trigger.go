@@ -11,6 +11,7 @@ import (
 
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 var (
@@ -173,6 +174,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		}
 
 		if !account.CanCreateTrigger(count) {
+			telemetry.RecordQuotaRejection(account.Plan, telemetry.QuotaKindTriggers, 1)
 			return nil, ErrTriggerLimitReached
 		}
 	} else if ownerType == domain.OwnerTypeTenant {
@@ -196,6 +198,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		}
 
 		if !tenant.CanCreateTrigger(count) {
+			telemetry.RecordQuotaRejection(tenant.Plan, telemetry.QuotaKindTriggers, 1)
 			return nil, ErrTriggerLimitReached
 		}
 	}

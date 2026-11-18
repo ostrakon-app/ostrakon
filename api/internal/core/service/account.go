@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 // revocationTimeout bounds the best-effort credential revocation that follows
@@ -64,6 +65,8 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, os
 		}
 		return fmt.Errorf("failed to request account deletion: %w", err)
 	}
+
+	telemetry.RecordAccountDeleted()
 
 	// The account is cut off, but credentials issued before the deletion are still
 	// live: purge the cached API keys, deny the unexpired JWTs, and close the

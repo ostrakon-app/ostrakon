@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 // consumesPublicQuota reports whether an authenticated hit must go through the
@@ -32,6 +33,7 @@ func (s *EventService) reservePublicQuota(ctx context.Context, triggerID uuid.UU
 		return fmt.Errorf("failed to check quota: %w", err)
 	}
 	if !allowed {
+		telemetry.RecordQuotaRejection(telemetry.QuotaPlanUnknown, telemetry.QuotaKindPublicEvents, 1)
 		return ErrQuotaExceeded
 	}
 	return nil
@@ -47,6 +49,8 @@ func (s *EventService) reservePublicQuotaN(ctx context.Context, triggerID uuid.U
 	if err != nil {
 		return 0, fmt.Errorf("failed to check quota: %w", err)
 	}
+	// Events beyond what fits are refused too, whether or not any fit.
+	telemetry.RecordQuotaRejection(telemetry.QuotaPlanUnknown, telemetry.QuotaKindPublicEvents, n-allowed)
 	if allowed == 0 {
 		return 0, ErrQuotaExceeded
 	}

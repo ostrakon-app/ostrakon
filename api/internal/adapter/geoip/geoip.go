@@ -9,6 +9,8 @@ import (
 	"net"
 
 	"github.com/oschwald/maxminddb-golang"
+
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 // Info is the geo information resolved for a single IP address.
@@ -82,11 +84,13 @@ func (r *Resolver) Lookup(ip string) Info {
 
 	parsed := parseIP(ip)
 	if parsed == nil {
+		telemetry.RecordGeoIPLookup(telemetry.GeoIPError)
 		return Info{}
 	}
 
 	var record cityRecord
 	if err := r.db.Lookup(parsed, &record); err != nil {
+		telemetry.RecordGeoIPLookup(telemetry.GeoIPError)
 		return Info{}
 	}
 
@@ -100,6 +104,12 @@ func (r *Resolver) Lookup(ip string) Info {
 	if record.Location.Latitude != nil && record.Location.Longitude != nil {
 		info.Latitude = record.Location.Latitude
 		info.Longitude = record.Location.Longitude
+	}
+
+	if info.Found() {
+		telemetry.RecordGeoIPLookup(telemetry.GeoIPHit)
+	} else {
+		telemetry.RecordGeoIPLookup(telemetry.GeoIPMiss)
 	}
 
 	return info

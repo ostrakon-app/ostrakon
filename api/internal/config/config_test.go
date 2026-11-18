@@ -28,8 +28,9 @@ func validConfig() *config.Config {
 			OSPPepper: "test-osp-pepper-at-least-32-characters",
 			OSPLength: 16,
 		},
-		Buffer: config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
-		Cookie: config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
+		Buffer:  config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
+		Cookie:  config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
+		Metrics: config.MetricsConfig{CollectInterval: 5 * time.Minute},
 	}
 }
 
@@ -75,6 +76,22 @@ func TestConfigValidateRejectsNegativeRefreshReuseGrace(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "auth.refresh_reuse_grace must not be negative")
+}
+
+func TestConfigValidateRejectsTooShortMetricsInterval(t *testing.T) {
+	cfg := validConfig()
+	cfg.Metrics.CollectInterval = time.Second
+
+	err := cfg.Validate()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "metrics.collect_interval must be at least 10 seconds")
+}
+
+func TestConfigMetricsCollectIntervalDefaultsToFiveMinutes(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.Equal(t, 5*time.Minute, cfg.Metrics.CollectInterval)
 }
 
 func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {
