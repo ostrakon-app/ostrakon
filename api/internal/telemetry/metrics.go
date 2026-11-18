@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/adaptor/v2"
@@ -150,10 +151,22 @@ func NewMetrics() *Metrics {
 func (m *Metrics) Middleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		start := time.Now()
-		method := c.Method()
-		path := c.Route().Path
+		// c.Method() is a zero-copy view of a reused fasthttp buffer: clone it, the
+		// metric vector keeps label strings for the lifetime of the series.
+		method := strings.Clone(c.Method())
 
 		err := c.Next()
+		if err != nil {
+			// A returned error has not hit the app error handler yet, so the response
+			// status is still 200: resolve it now (same approach as the logger middleware).
+			if herr := c.App().ErrorHandler(c, err); herr != nil {
+				_ = c.SendStatus(fiber.StatusInternalServerError)
+			}
+			err = nil
+		}
+
+		// Read the route after Next: before it, c.Route() is this app.Use entry (path "/").
+		path := routeLabel(c.Route(), c.Path())
 
 		duration := time.Since(start).Seconds()
 		status := strconv.Itoa(c.Response().StatusCode())
@@ -242,4 +255,22 @@ func RecordSSEMessageDropped() {
 // RecordSSESubscription updates the subscription count for a trigger
 func RecordSSESubscription(triggerID string, count int) {
 	sseSubscriptionsByTrigger.WithLabelValues(triggerID).Set(float64(count))
+}
+
+// unmatchedPath is the single path label for requests that reached no route
+// handler (404s, or rejected by a Use middleware), keeping cardinality bounded.
+const unmatchedPath = "unmatched"
+
+// routeLabel returns the route template (e.g. /api/v1/triggers/:id), never the raw path.
+//
+// After c.Next() c.Route() is the last route entry that ran. When no handler
+// matched (404) that is the root app.Use entry: Fiber copies Use entries per HTTP
+// method, so it is indistinguishable from a real route except by its path "/",
+// which cannot match a request path other than "/". A Group.Use entry keeps its
+// literal prefix, which is bounded.
+func routeLabel(route *fiber.Route, reqPath string) string {
+	if route == nil || (route.Path == "/" && reqPath != "/") {
+		return unmatchedPath
+	}
+	return strings.Clone(route.Path)
 }
