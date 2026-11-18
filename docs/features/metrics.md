@@ -114,8 +114,9 @@ There is no `quota` op: the public quota counters live in PostgreSQL, not Redis.
 | `becounted_http_request_duration_seconds` | histogram | `method`, `path` | Request duration. |
 | `becounted_event_buffer_size` / `becounted_event_buffer_capacity` | gauge | none | Ingest buffer fill level and capacity. |
 | `becounted_events_ingested_total` / `_flushed_total` / `_dropped_total` / `_flush_failed_total` / `_lost_shutdown_total` | counter | none | Ingest accounting. See [Ingest durability](./ingest-durability.md). |
-| `becounted_sse_active_connections` | gauge | none | Open SSE connections. |
-| `becounted_sse_messages_sent_total` / `_dropped_total` | counter | none | SSE messages sent, and dropped for slow consumers. |
+| `becounted_sse_active_connections` | gauge | none | SSE streams currently registered on this instance (authenticated and anonymous): +1 on register, -1 on unregister, including account/tenant/trigger revoke closes. An unknown or repeated unregister does not decrement; a registration refused by a limit is not counted. Per instance: sum across instances. |
+| `becounted_sse_messages_sent_total` | counter | none | Messages placed in a client's send buffer, one per client per message (a broadcast to 3 subscribers adds 3). Counts the hand-off to the stream loop, not the TCP write. Local and Redis-relayed messages alike, once per local client. Per instance. |
+| `becounted_sse_messages_dropped_total` | counter | none | Messages refused because a client's buffer was full (slow consumer), one per message, not per log warning. Sends to an already closed client and messages withheld from anonymous clients because they cannot be sanitized count as neither. Per instance. |
 | `becounted_sse_subscriptions` | gauge | none | Current client-trigger subscriptions across open SSE streams, per instance. |
 | `becounted_sse_subscribed_triggers` | gauge | none | Triggers with at least one SSE subscriber, per instance. |
 | `becounted_sse_broadcast_panics_total` | counter | none | Panics recovered in the async SSE broadcast that follows an ingest flush. Any increase is a bug worth a look at the logs (the stack is logged); the worker keeps serving. |

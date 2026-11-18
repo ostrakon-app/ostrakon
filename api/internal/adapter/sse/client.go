@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 // Client represents a connected SSE client
@@ -161,7 +162,10 @@ func (c *Client) isPublicOnly(triggerID uuid.UUID) bool {
 }
 
 // Send sends a message to the client (non-blocking, returns false if buffer full
-// or the client is closed)
+// or the client is closed). It is the single point where a message is handed to a
+// client, so the sent and dropped metrics are recorded here: sent once the message
+// is in the client's buffer, dropped once per message refused because the buffer
+// is full. A send to a closed client counts as neither.
 func (c *Client) Send(data []byte) bool {
 	if c.closed.Load() {
 		return false
@@ -170,9 +174,11 @@ func (c *Client) Send(data []byte) bool {
 	select {
 	case c.messages <- data:
 		c.sent.Add(1)
+		telemetry.RecordSSEMessageSent()
 		return true
 	default:
 		dropped := c.dropped.Add(1)
+		telemetry.RecordSSEMessageDropped()
 		c.lastDropped.Store(time.Now())
 		// Log warning for visibility - silent drops can cause data loss
 		// Only log every 100 drops to avoid log spam

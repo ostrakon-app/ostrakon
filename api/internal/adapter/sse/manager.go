@@ -126,6 +126,7 @@ func (m *Manager) RegisterClient(client *Client) error {
 	// concurrent subscription update sees either both or neither.
 	m.triggersMu.Lock()
 	m.clients.Store(client.ID(), client)
+	telemetry.RecordSSEConnection(1)
 
 	// Subscribe to triggers. A client with no triggers stays subscribed to
 	// nothing: an empty list must never fan out to every trigger.
@@ -159,6 +160,9 @@ func (m *Manager) UnregisterClient(clientID string) {
 
 	client := clientVal.(*Client)
 	m.totalCount.Add(-1)
+	// Only reached for a client that was registered: an unknown or already
+	// removed id returned above, so the gauge cannot drift.
+	telemetry.RecordSSEConnection(-1)
 
 	// Decrement account count
 	if client.AccountID() != nil {
