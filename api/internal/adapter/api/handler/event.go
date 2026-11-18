@@ -81,7 +81,7 @@ func validClientID(v string) string {
 // @Failure      403      {object}  dto.ErrorResponse       "Permissions insuffisantes"
 // @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
 // @Failure      429      {object}  dto.ErrorResponse       "Quota public dépassé (trigger public d'un tiers)"
-// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)"
 // @Failure      500      {object}  dto.ErrorResponse       "Erreur interne"
 // @Router       /triggers/{id}/events [post]
 func (h *EventHandler) Create(c *fiber.Ctx) error {
@@ -151,6 +151,12 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 				Message: "event buffer is full, try again later",
 			})
 		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
+			})
+		}
 		slog.Error("event ingest failed", "error", err, "trigger_id", triggerID, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "ingest_failed",
@@ -185,7 +191,7 @@ const MaxBatchSize = 100
 // @Failure      403      {object}  dto.ErrorResponse            "Insufficient permissions"
 // @Failure      404      {object}  dto.ErrorResponse            "Trigger not found"
 // @Failure      429      {object}  dto.ErrorResponse            "Public quota exceeded (third-party public trigger)"
-// @Failure      503      {object}  dto.ErrorResponse            "Buffer full"
+// @Failure      503      {object}  dto.ErrorResponse            "Buffer full (buffer_full) or server shutting down (shutting_down)"
 // @Failure      500      {object}  dto.ErrorResponse            "Internal error"
 // @Router       /triggers/{id}/events/batch [post]
 func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
@@ -278,6 +284,12 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
 				Error:   "buffer_full",
 				Message: "event buffer is full, try again later",
+			})
+		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
 			})
 		}
 		slog.Error("batch event ingest failed", "error", err, "trigger_id", triggerID, "account_id", auth.AccountID)
@@ -421,7 +433,7 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 // @Failure      403      {object}  dto.ErrorResponse       "Events publics désactivés"
 // @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
 // @Failure      429      {object}  dto.ErrorResponse       "Quota dépassé"
-// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)"
 // @Router       /public/triggers/{id}/events [post]
 func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -483,6 +495,12 @@ func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 				Message: "event buffer is full, try again later",
 			})
 		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
+			})
+		}
 		slog.Error("public event ingest failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "ingest_failed",
@@ -509,7 +527,7 @@ func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 // @Failure      403      {object}  dto.ErrorResponse            "Public events disabled"
 // @Failure      404      {object}  dto.ErrorResponse            "Trigger not found"
 // @Failure      429      {object}  dto.ErrorResponse            "Quota exceeded"
-// @Failure      503      {object}  dto.ErrorResponse            "Buffer full"
+// @Failure      503      {object}  dto.ErrorResponse            "Buffer full (buffer_full) or server shutting down (shutting_down)"
 // @Router       /public/triggers/{id}/events/batch [post]
 func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -594,6 +612,12 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
 				Error:   "buffer_full",
 				Message: "event buffer is full, try again later",
+			})
+		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
 			})
 		}
 		slog.Error("public batch event ingest failed", "error", err, "trigger_id", triggerID)
@@ -959,6 +983,12 @@ func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
 				Message: "event buffer is full, try again later",
 			})
 		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
+			})
+		}
 		slog.Error("create public event by slug failed", "error", err, "slug", slug)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "ingest_failed",
@@ -1066,6 +1096,12 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
 				Error:   "buffer_full",
 				Message: "event buffer is full, try again later",
+			})
+		}
+		if errors.Is(err, service.ErrShuttingDown) {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+				Error:   "shutting_down",
+				Message: "server is shutting down, try again later",
 			})
 		}
 		slog.Error("create public batch events by slug failed", "error", err, "slug", slug)

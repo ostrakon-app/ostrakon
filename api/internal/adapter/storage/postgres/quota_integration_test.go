@@ -26,11 +26,11 @@ type batchBuffer struct {
 	events []*domain.Event
 }
 
-func (b *batchBuffer) Push(e *domain.Event) bool {
+func (b *batchBuffer) Push(e *domain.Event) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.events = append(b.events, e)
-	return true
+	return nil
 }
 
 func (b *batchBuffer) BufferLen() int {

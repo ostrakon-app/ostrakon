@@ -21,6 +21,7 @@ import (
 
 var (
 	ErrBufferFull       = errors.New("event buffer is full")
+	ErrShuttingDown     = errors.New("event buffer is shutting down")
 	ErrQuotaExceeded    = errors.New("public event quota exceeded")
 	ErrBatchNotAllowed  = errors.New("batch events not allowed for this trigger")
 	ErrMetadataTooLarge = errors.New("event metadata exceeds maximum allowed size")
@@ -50,7 +51,8 @@ const MaxMetadataSize = 8 * 1024
 
 // IngestBuffer is the interface for the event buffer
 type IngestBuffer interface {
-	Push(event *domain.Event) bool
+	// Push returns ErrBufferFull or ErrShuttingDown when the event is not accepted
+	Push(event *domain.Event) error
 	BufferLen() int
 }
 
@@ -233,8 +235,8 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 	event.SourceClientID = sourceClientID(authType, opts)
 
 	// Push to buffer
-	if !s.buffer.Push(event) {
-		return ErrBufferFull
+	if err := s.buffer.Push(event); err != nil {
+		return err
 	}
 
 	telemetry.RecordEventIngested()
@@ -333,8 +335,8 @@ func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, me
 	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
 
 	// Push to buffer
-	if !s.buffer.Push(event) {
-		return ErrBufferFull
+	if err := s.buffer.Push(event); err != nil {
+		return err
 	}
 
 	telemetry.RecordEventIngested()
@@ -615,6 +617,7 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 
 	// Process events
 	accepted := 0
+	pushErr := ErrBufferFull // reported when nothing was accepted
 	for i, metadata := range events {
 		if i >= allowedByQuota {
 			break
@@ -639,8 +642,9 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 		event.SourceClientID = sourceClientID(authType, opts)
 
 		// Push to buffer
-		if !s.buffer.Push(event) {
-			// Buffer full, stop processing
+		if err := s.buffer.Push(event); err != nil {
+			// Buffer full or shutting down, stop processing
+			pushErr = err
 			break
 		}
 
@@ -649,7 +653,7 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 	}
 
 	if accepted == 0 && len(events) > 0 {
-		return 0, ErrBufferFull
+		return 0, pushErr
 	}
 
 	return accepted, nil
@@ -701,6 +705,7 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 
 	// Process events (up to allowedByQuota)
 	accepted := 0
+	pushErr := ErrBufferFull // reported when nothing was accepted
 	for i, metadata := range events {
 		if i >= allowedByQuota {
 			break
@@ -724,8 +729,9 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
 
 		// Push to buffer
-		if !s.buffer.Push(event) {
-			// Buffer full, stop processing
+		if err := s.buffer.Push(event); err != nil {
+			// Buffer full or shutting down, stop processing
+			pushErr = err
 			break
 		}
 
@@ -734,7 +740,7 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 	}
 
 	if accepted == 0 && len(events) > 0 {
-		return 0, ErrBufferFull
+		return 0, pushErr
 	}
 
 	return accepted, nil

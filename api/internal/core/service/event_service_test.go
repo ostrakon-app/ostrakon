@@ -348,9 +348,9 @@ func newCapturingBuffer() *capturingBuffer {
 	return &capturingBuffer{}
 }
 
-func (b *capturingBuffer) Push(event *domain.Event) bool {
+func (b *capturingBuffer) Push(event *domain.Event) error {
 	b.events = append(b.events, event)
-	return true
+	return nil
 }
 
 func (b *capturingBuffer) BufferLen() int {

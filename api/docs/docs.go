@@ -3024,7 +3024,7 @@ const docTemplate = `{
                         }
                     },
                     "503": {
-                        "description": "Buffer plein",
+                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3095,7 +3095,7 @@ const docTemplate = `{
                         }
                     },
                     "503": {
-                        "description": "Buffer full",
+                        "description": "Buffer full (buffer_full) or server shutting down (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5098,7 +5098,7 @@ const docTemplate = `{
                         }
                     },
                     "503": {
-                        "description": "Buffer plein",
+                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5195,7 +5195,7 @@ const docTemplate = `{
                         }
                     },
                     "503": {
-                        "description": "Buffer full",
+                        "description": "Buffer full (buffer_full) or server shutting down (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

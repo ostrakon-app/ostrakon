@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/core/service"
 	"github.com/hoka/becounted/internal/telemetry"
 )
 
@@ -25,6 +27,13 @@ type IngestWorker struct {
 	wg          sync.WaitGroup
 	ctx         context.Context
 	cancel      context.CancelFunc
+
+	// mu orders Push against Shutdown: Push holds the read side around its
+	// non-blocking send, Shutdown takes the write side to flip closed and close
+	// the channel. A send never blocks, so neither side waits on the other for
+	// more than a few instructions, even with a full buffer.
+	mu     sync.RWMutex
+	closed bool
 
 	// pending counts accepted events not yet flushed or failed (queued or in a worker batch)
 	pending atomic.Int64
@@ -69,19 +78,27 @@ func (w *IngestWorker) Start() {
 	slog.Info("ingest workers started", "count", w.workers)
 }
 
-// Push adds an event to the buffer (non-blocking if buffer has space)
-func (w *IngestWorker) Push(event *domain.Event) bool {
+// Push adds an event to the buffer without blocking. It returns
+// service.ErrBufferFull when the buffer is full and service.ErrShuttingDown
+// once Shutdown has started.
+func (w *IngestWorker) Push(event *domain.Event) error {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.closed {
+		return service.ErrShuttingDown
+	}
+
 	// Counted before the send so a fast worker never decrements below zero
 	w.pending.Add(1)
 	select {
 	case w.eventChan <- event:
-		return true
+		return nil
 	default:
 		// Buffer full, drop event
 		w.pending.Add(-1)
 		telemetry.RecordEventDropped()
 		w.warnBufferFull()
-		return false
+		return service.ErrBufferFull
 	}
 }
 
@@ -105,8 +122,14 @@ func (w *IngestWorker) Shutdown(timeout time.Duration) {
 	// Signal workers to stop accepting new events
 	w.cancel()
 
-	// Close channel to signal workers to drain and exit
-	close(w.eventChan)
+	// Refuse new pushes, then close the channel so workers drain and exit.
+	// The closed flag also makes a second Shutdown a no-op instead of a double close.
+	w.mu.Lock()
+	if !w.closed {
+		w.closed = true
+		close(w.eventChan)
+	}
+	w.mu.Unlock()
 
 	// Wait for workers to finish with timeout
 	done := make(chan struct{})
@@ -181,6 +204,24 @@ func (w *IngestWorker) workerLoop(id int) {
 		}
 
 		count := len(batch)
+		// settled is set once pending was decremented for this batch, so the
+		// recover below never decrements twice
+		settled := false
+		// A panic in the repo or the flush path loses the batch: count it as a
+		// failed flush, release pending and keep the worker loop alive.
+		defer func() {
+			r := recover()
+			if r == nil {
+				return
+			}
+			slog.Error("ingest flush panicked, events lost",
+				"worker", id, "count", count, "panic", r, "stack", string(debug.Stack()))
+			if !settled {
+				w.pending.Add(-int64(count))
+				telemetry.RecordEventsFlushFailed(count)
+			}
+			batch = batch[:0]
+		}()
 		const maxRetries = 3
 		var lastErr error
 
@@ -192,6 +233,7 @@ func (w *IngestWorker) workerLoop(id int) {
 
 			if err == nil {
 				w.pending.Add(-int64(count))
+				settled = true
 				slog.Debug("flushed events", "worker", id, "count", count)
 				telemetry.RecordEventsFlushed(count)
 
@@ -225,6 +267,7 @@ func (w *IngestWorker) workerLoop(id int) {
 		slog.Error("flush failed after all retries, events lost",
 			"worker", id, "count", count, "error", lastErr)
 		w.pending.Add(-int64(count))
+		settled = true
 		telemetry.RecordEventsFlushFailed(count)
 		batch = batch[:0]
 		telemetry.RecordBufferSize(len(w.eventChan))

@@ -17,11 +17,11 @@ On a crash, the loss is bounded by about `flush_interval` of traffic plus the ba
 
 ## Full buffer
 
-When the buffer is full, `Push` does not block: the event is not accepted and is counted. The client is told: a single event gets `503 buffer_full`; a batch gets `202` with `accepted` lower than the number sent (the rest is dropped), or `503` if none fit. A client that retries on 503 loses nothing here. A warning is logged at most once every 10 s, with `suppressed` (the number of drops since the previous warning) and the buffer `capacity`.
+When the buffer is full, `Push` does not block: the event is not accepted and is counted. The client is told: a single event gets `503 buffer_full`; a batch gets `202` with `accepted` lower than the number sent (the rest is dropped), or `503` if none fit. A client that retries on 503 loses nothing here. After shutdown has started, `Push` refuses new events too: single ingest gets `503 shutting_down` (batch: same `503` when none fit, or a short `accepted`). It is the same retry-later signal as `buffer_full`, with a distinct code so a client or a load balancer can tell a deploy from overload. A warning is logged at most once every 10 s, with `suppressed` (the number of drops since the previous warning) and the buffer `capacity`.
 
 ## Failed inserts
 
-A batch insert is retried 3 times (100, 200, 400 ms backoff). If it still fails, the whole batch is dropped and counted.
+A batch insert is retried 3 times (100, 200, 400 ms backoff). If it still fails, the whole batch is dropped and counted. A panic during the insert is recovered the same way: the batch is counted in `flush_failed`, logged with its stack, and the worker keeps running.
 
 ## Metrics
 

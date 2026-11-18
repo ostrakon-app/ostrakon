@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
 	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hoka/becounted/internal/core/service"
 )
 
 // counterValue reads a counter from the default registry (0 if not registered).
@@ -57,7 +60,7 @@ func TestIngestWorker_FullBufferCountsDroppedEvents(t *testing.T) {
 
 	accepted := 0
 	for _, e := range newEvents(5) {
-		if w.Push(e) {
+		if err := w.Push(e); err == nil {
 			accepted++
 		}
 	}
@@ -74,7 +77,7 @@ func TestIngestWorker_FullBufferWarningIsRateLimited(t *testing.T) {
 
 	w := worker.NewIngestWorker(&stubEventRepo{}, config.BufferConfig{Size: 1, BatchSize: 1, FlushInterval: time.Hour})
 	for _, e := range newEvents(101) { // 1 accepted, 100 dropped
-		w.Push(e)
+		_ = w.Push(e)
 	}
 
 	assert.Equal(t, 1, strings.Count(logs.String(), "event buffer full"), "one warning for a burst of drops")
@@ -97,10 +100,10 @@ func TestIngestWorker_ShutdownTimeoutCountsLostEvents(t *testing.T) {
 	lost := counterValue(t, "becounted_events_lost_shutdown_total")
 
 	// One event is stuck in the blocked insert, four stay queued.
-	require.True(t, w.Push(newEvents(1)[0]))
+	require.NoError(t, w.Push(newEvents(1)[0]))
 	<-entered
 	for _, e := range newEvents(4) {
-		require.True(t, w.Push(e))
+		require.NoError(t, w.Push(e))
 	}
 
 	w.Shutdown(50 * time.Millisecond)
@@ -115,7 +118,7 @@ func TestIngestWorker_GracefulShutdownLosesNothing(t *testing.T) {
 	lost := counterValue(t, "becounted_events_lost_shutdown_total")
 
 	for _, e := range newEvents(5) {
-		require.True(t, w.Push(e))
+		require.NoError(t, w.Push(e))
 	}
 	w.Shutdown(5 * time.Second)
 
@@ -130,7 +133,7 @@ func TestIngestWorker_FailedInsertCountsEventsOfTheBatch(t *testing.T) {
 	dropped := counterValue(t, "becounted_events_dropped_total")
 
 	for _, e := range newEvents(3) {
-		require.True(t, w.Push(e))
+		require.NoError(t, w.Push(e))
 	}
 
 	// Three attempts with 100+200+400ms backoff before the batch is given up.
@@ -139,4 +142,109 @@ func TestIngestWorker_FailedInsertCountsEventsOfTheBatch(t *testing.T) {
 	}, 5*time.Second, 20*time.Millisecond, "the three events of the failed batch are counted")
 	assert.Equal(t, 0.0, counterValue(t, "becounted_events_dropped_total")-dropped, "a failed insert is not a buffer-full drop")
 	w.Shutdown(5 * time.Second)
+}
+
+func TestIngestWorker_PanicInInsertCountsBatchAndReleasesPending(t *testing.T) {
+	var calls atomic.Int32
+	repo := &stubEventRepo{insert: func([]*domain.Event) error {
+		if calls.Add(1) == 1 {
+			panic("boom")
+		}
+		return nil
+	}}
+	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 3, FlushInterval: time.Hour, Workers: 1})
+	w.Start()
+	failed := counterValue(t, "becounted_events_flush_failed_total")
+	flushed := counterValue(t, "becounted_events_flushed_total")
+	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+
+	for _, e := range newEvents(3) {
+		require.NoError(t, w.Push(e))
+	}
+	require.Eventually(t, func() bool {
+		return counterValue(t, "becounted_events_flush_failed_total")-failed == 3
+	}, 5*time.Second, 10*time.Millisecond, "the panicked batch is counted as failed")
+
+	// The worker survived: a second batch is flushed.
+	for _, e := range newEvents(3) {
+		require.NoError(t, w.Push(e))
+	}
+	require.Eventually(t, func() bool {
+		return counterValue(t, "becounted_events_flushed_total")-flushed == 3
+	}, 5*time.Second, 10*time.Millisecond, "the worker keeps flushing after a panic")
+
+	// pending is back to 0: the shutdown reports nothing lost even on timeout.
+	w.Shutdown(5 * time.Second)
+	assert.Equal(t, 0.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+}
+
+func TestIngestWorker_PanicedBatchDoesNotOverReportLostOnShutdownTimeout(t *testing.T) {
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	var calls atomic.Int32
+	repo := &stubEventRepo{insert: func([]*domain.Event) error {
+		if calls.Add(1) == 1 {
+			panic("boom")
+		}
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+		return nil
+	}}
+	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 1, FlushInterval: time.Hour, Workers: 1})
+	w.Start()
+	t.Cleanup(func() { close(release) })
+	failed := counterValue(t, "becounted_events_flush_failed_total")
+	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+
+	require.NoError(t, w.Push(newEvents(1)[0]))
+	require.Eventually(t, func() bool {
+		return counterValue(t, "becounted_events_flush_failed_total")-failed == 1
+	}, 5*time.Second, 10*time.Millisecond)
+
+	// One event stuck in a blocked insert, two queued: three lost, not four.
+	require.NoError(t, w.Push(newEvents(1)[0]))
+	<-entered
+	for _, e := range newEvents(2) {
+		require.NoError(t, w.Push(e))
+	}
+	w.Shutdown(50 * time.Millisecond)
+
+	assert.Equal(t, 3.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+}
+
+func TestIngestWorker_PushAfterShutdownReturnsErrShuttingDown(t *testing.T) {
+	repo := &stubEventRepo{insert: func([]*domain.Event) error { return nil }}
+	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 2, FlushInterval: time.Hour, Workers: 1})
+	w.Start()
+	w.Shutdown(5 * time.Second)
+
+	var err error
+	require.NotPanics(t, func() { err = w.Push(newEvents(1)[0]) })
+	assert.ErrorIs(t, err, service.ErrShuttingDown)
+	require.NotPanics(t, func() { w.Shutdown(time.Second) }, "a second Shutdown is a no-op")
+}
+
+func TestIngestWorker_ConcurrentPushAndShutdownDoesNotPanic(t *testing.T) {
+	repo := &stubEventRepo{insert: func([]*domain.Event) error { return nil }}
+	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 4, BatchSize: 2, FlushInterval: time.Hour, Workers: 1})
+	w.Start()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 500; j++ {
+				err := w.Push(&domain.Event{})
+				if err != nil && !errors.Is(err, service.ErrBufferFull) && !errors.Is(err, service.ErrShuttingDown) {
+					t.Errorf("unexpected error: %v", err)
+				}
+			}
+		}()
+	}
+	require.NotPanics(t, func() { w.Shutdown(5 * time.Second) })
+	wg.Wait()
 }

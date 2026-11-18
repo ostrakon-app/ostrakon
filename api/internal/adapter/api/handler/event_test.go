@@ -287,9 +287,9 @@ type handlerTestBuffer struct {
 	events []*domain.Event
 }
 
-func (b *handlerTestBuffer) Push(event *domain.Event) bool {
+func (b *handlerTestBuffer) Push(event *domain.Event) error {
 	b.events = append(b.events, event)
-	return true
+	return nil
 }
 
 func (b *handlerTestBuffer) BufferLen() int {
@@ -498,6 +498,56 @@ func TestEventHandler_Ingest_CarriesTabClientIDForJWTOnly(t *testing.T) {
 			for _, e := range buffer.events {
 				assert.Equal(t, tt.expected, e.SourceClientID)
 			}
+		})
+	}
+}
+
+// failingBuffer refuses every event with a fixed error.
+type failingBuffer struct{ err error }
+
+func (b *failingBuffer) Push(*domain.Event) error { return b.err }
+func (b *failingBuffer) BufferLen() int           { return 0 }
+
+func TestEventHandler_Ingest_MapsBufferRefusalsTo503(t *testing.T) {
+	tests := []struct {
+		name  string
+		err   error
+		batch bool
+		code  string
+	}{
+		{name: "single buffer full", err: service.ErrBufferFull, code: "buffer_full"},
+		{name: "single shutting down", err: service.ErrShuttingDown, code: "shutting_down"},
+		{name: "batch buffer full", err: service.ErrBufferFull, batch: true, code: "buffer_full"},
+		{name: "batch shutting down", err: service.ErrShuttingDown, batch: true, code: "shutting_down"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			testApp := testutil.NewTestApp()
+			eventService := service.NewEventService(&failingBuffer{err: tt.err}, testApp.TriggerRepo, testApp.AccountRepo, testApp.EventRepo, nil)
+			eventHandler := handler.NewEventHandler(eventService)
+
+			account := factory.ValidAccount()
+			require.NoError(t, testApp.AccountRepo.Create(ctx, account))
+			trigger := factory.ValidTrigger(account.ID)
+			require.NoError(t, testApp.TriggerRepo.Create(ctx, trigger))
+			testApp.SetJWTAuth(account.ID)
+			testApp.RegisterRoute(http.MethodPost, "/triggers/:id/events", testApp.MockAuthRequired(), eventHandler.Create)
+			testApp.RegisterRoute(http.MethodPost, "/triggers/:id/events/batch", testApp.MockAuthRequired(), eventHandler.CreateBatch)
+
+			url := "/triggers/" + trigger.ID.String() + "/events"
+			var req *http.Request
+			if tt.batch {
+				req = testutil.NewPostRequest(t, url+"/batch", dto.CreateBatchEventRequest{
+					Events: []dto.CreateEventRequest{{Metadata: json.RawMessage(`{"a":1}`)}},
+				})
+			} else {
+				req = testutil.NewPostRequest(t, url, dto.CreateEventRequest{Metadata: json.RawMessage(`{"a":1}`)})
+			}
+			resp := testApp.PerformRequestNoError(req)
+			testutil.AssertStatus(t, http.StatusServiceUnavailable, resp)
+			testutil.AssertErrorResponse(t, resp, tt.code)
 		})
 	}
 }
