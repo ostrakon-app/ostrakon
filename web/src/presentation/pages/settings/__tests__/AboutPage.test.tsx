@@ -6,6 +6,7 @@ import { AboutPage } from '../AboutPage';
 
 const mocks = vi.hoisted(() => ({
   useSystemInfo: vi.fn(),
+  refetch: vi.fn(),
   toastSuccess: vi.fn(),
   web: { version: 'v0.6.1', commit: 'aaaaaaa1111111', buildDate: '2026-11-18T09:00:00Z' },
 }));
@@ -27,7 +28,11 @@ const apiInfo: SystemInfo = {
 };
 
 const renderPage = (info?: Partial<SystemInfo>) => {
-  mocks.useSystemInfo.mockReturnValue({ data: info ? { ...apiInfo, ...info } : undefined, isError: !info });
+  mocks.useSystemInfo.mockReturnValue({
+    data: info ? { ...apiInfo, ...info } : undefined,
+    isError: !info,
+    refetch: mocks.refetch,
+  });
   return render(
     <MemoryRouter>
       <AboutPage />
@@ -44,6 +49,11 @@ describe('AboutPage', () => {
     expect(screen.getByText('bbbbbbb')).toBeInTheDocument();
     expect(screen.getByText('prod')).toBeInTheDocument();
     expect(screen.getByText('2.24.0')).toBeInTheDocument();
+  });
+
+  it('refetches the system info when the page mounts', () => {
+    renderPage();
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('hides the mismatch banner when commits match', () => {

@@ -2,13 +2,13 @@ name: CI — Build & Push
 
 # Monorepo CI: builds api and/or web Docker images on push to main.
 # Both images are built on every push (no change detection) so release.yml
-# always finds :<sha> for both. Each image is tagged with the parent commit SHA. The release workflow
-# promotes :<sha> → :vX.Y.Z + :prod.
+# always finds a green run for the commit. Each image is tagged with the commit SHA.
+# release.yml checks this run is green, then rebuilds both images for the tag.
 #
 # Build identity (docs/features/build-info.md): both images get APP_VERSION
 # (main-<short sha>, or the tag on a tag build), APP_COMMIT and APP_BUILD_DATE as
-# build args. release.yml retags without rebuilding, so a released image keeps
-# its main-<short sha> version; the commit pins it to the release.
+# build args. release.yml rebuilds with APP_VERSION=vX.Y.Z, so a released image
+# reports the tag; the :<sha> images here are never promoted.
 
 on:
   push:

@@ -2,14 +2,16 @@ name: Release & Deploy
 
 # Single, manually-gated release (becounted Option A — no PAT).
 # One run does everything, so nothing has to trigger another workflow:
-#   bump version -> verify component images -> promote :<sha> to :vX.Y.Z + :prod
-#   -> git-cliff CHANGELOG -> commit + tag -> GitHub release -> Komodo webhook.
+#   bump version -> check CI is green on this commit -> rebuild both images with
+#   APP_VERSION=vX.Y.Z and push :vX.Y.Z + :prod -> git-cliff CHANGELOG
+#   -> commit + tag -> GitHub release -> Komodo webhook.
 #
-# No manual check of the component CIs: ci.yml pushes :<sha> for the api only
-# after the unit (race) and integration tests pass, and for the web only after
-# lint/typecheck/tests pass. The existence check below is therefore proof that
-# the tests passed on that exact SHA. If an image is missing, CI is still
-# running or a test failed: re-run the failed job, the image follows.
+# The images are rebuilt (not retagged from ci.yml's :<sha>) so the binary and
+# the bundle carry the release tag (docs/features/build-info.md). Gating: the
+# release only runs on a commit whose ci.yml run is green (api-unit,
+# api-integration, web), checked in a job step before anything is built. If it
+# fails, CI is still running or a test failed: re-run the failed job, then
+# re-run the release.
 # Rollback to a previous version: use deploy.yml.
 
 on:
@@ -23,6 +25,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: becounted-release
@@ -61,17 +64,23 @@ jobs:
           echo "Bumping ${latest} -> ${new} (${{ inputs.bump_type }})"
           echo "new=${new}" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve pinned component SHAs
-        id: pins
+      - name: Verify CI is green on this commit (fail before building)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Monorepo: api/ and web/ are tracked as regular directories.
-          # Images are tagged with the parent commit SHA by their CI pipelines.
-          api_sha="${{ github.sha }}"
-          web_sha="${{ github.sha }}"
-          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
-          echo "web_sha=$web_sha" >> "$GITHUB_OUTPUT"
-          echo "Pinned api=$api_sha web=$web_sha"
+          # A successful ci.yml run on this exact SHA means api-unit, api-integration
+          # and web all passed (the api image job needs the first two).
+          run_id="$(gh run list --repo "${{ github.repository }}" --workflow ci.yml \
+            --commit "${{ github.sha }}" --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')"
+          [ -n "$run_id" ] \
+            || { echo "::error::no green ci.yml run for ${{ github.sha }} — wait for CI or re-run the failed jobs"; exit 1; }
+          gh run view "$run_id" --repo "${{ github.repository }}" --json jobs \
+            --jq '[.jobs[] | select(.name == "API unit tests" or .name == "API integration tests" or .name == "Web") | select(.conclusion == "success")] | length' \
+            | grep -qx 3 \
+            || { echo "::error::ci run ${run_id} is missing a green api-unit, api-integration or web job"; exit 1; }
+          echo "CI run ${run_id} is green for ${{ github.sha }}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -83,25 +92,40 @@ jobs:
           username: ci
           password: ${{ secrets.REGISTRY_CI_PASSWORD }}
 
-      - name: Verify component images exist (fail before tagging)
-        run: |
-          set -euo pipefail
-          docker buildx imagetools inspect ${{ env.API_IMAGE }}:${{ steps.pins.outputs.api_sha }} >/dev/null \
-            || { echo "::error::api image not built for ${{ steps.pins.outputs.api_sha }} — run becounted-api CI first"; exit 1; }
-          docker buildx imagetools inspect ${{ env.WEB_IMAGE }}:${{ steps.pins.outputs.web_sha }} >/dev/null \
-            || { echo "::error::web image not built for ${{ steps.pins.outputs.web_sha }} — run becounted-web CI first"; exit 1; }
+      - name: Build date
+        id: meta
+        run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      - name: Promote images (retag, no rebuild)
-        run: |
-          set -euo pipefail
-          docker buildx imagetools create \
-            -t ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }} \
-            -t ${{ env.API_IMAGE }}:prod \
-            ${{ env.API_IMAGE }}:${{ steps.pins.outputs.api_sha }}
-          docker buildx imagetools create \
-            -t ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }} \
-            -t ${{ env.WEB_IMAGE }}:prod \
-            ${{ env.WEB_IMAGE }}:${{ steps.pins.outputs.web_sha }}
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api
+          push: true
+          tags: |
+            ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
+            ${{ env.API_IMAGE }}:prod
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.new }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          push: true
+          tags: |
+            ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
+            ${{ env.WEB_IMAGE }}:prod
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.new }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
       - name: Generate changelog
         uses: orhun/git-cliff-action@v4
@@ -131,8 +155,8 @@ jobs:
           generate_release_notes: true
           body: |
             Deployed images:
-            - `${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}` (api @ ${{ steps.pins.outputs.api_sha }})
-            - `${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}` (web @ ${{ steps.pins.outputs.web_sha }})
+            - `${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}` (api @ ${{ github.sha }})
+            - `${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}` (web @ ${{ github.sha }})
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, ExternalLink, RefreshCw } from 'lucide-react';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button, toastSuccess } from '@/presentation/components/ui';
@@ -45,7 +45,12 @@ const linkClass =
 
 export const AboutPage: React.FC = () => {
   const { t } = useTranslation('settings');
-  const { data: api, isError } = useSystemInfo();
+  const { data: api, isError, refetch } = useSystemInfo();
+
+  // Opening About is the moment someone compares versions: always ask the server.
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
 
   const mismatch = api !== undefined && commitsMismatch(WEB_BUILD.commit, api.commit);
   const migrationWarning = api && migrationNeedsAttention(api.migration)
