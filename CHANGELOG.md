@@ -3,6 +3,24 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.6.2] - 2026-11-18
+
+### Bug Fixes
+- Recover flush panics and refuse pushes after shutdown (4950891)
+- Reload once on stale chunks and surface modal render errors (bcd0d51)
+- Stop duplicate http metric series that break /metrics (14e2666)
+- Recover SSE broadcast panics and make the chunk-reload tests deterministic (1c63719)
+- Drop id-labelled and dead Prometheus metrics (0a649f1)
+
+### Features
+- Show the build version in Settings > About and in the sidebar (fee61dc)
+- Add auth, business and dependency Prometheus metrics (289ea92)
+- Rebuild release images with the tag, add AGPL-3.0, refetch build info (0eddcb3)
+- Wire the SSE connection and message metrics (c063064)
+
+### Tests
+- Give the App tests explicit budgets and warm the app import (e4fa49d)
+
 ## [0.6.1] - 2026-11-18
 
 ### Bug Fixes
