@@ -82,6 +82,8 @@ curl -X POST https://api.becounted.io/api/v1/triggers/{id}/events/batch \
   }'
 ```
 
+Une réponse `202` signifie que l'événement est accepté en mémoire, pas encore écrit en base. Il est enregistré quelques instants plus tard (environ 1 s par défaut). Si le serveur s'arrête brutalement, l'événement peut être perdu (un tampon plein, lui, renvoie `503`) : voir [Ingest durability](../features/ingest-durability.md).
+
 ## Récupérer les statistiques
 
 ```bash

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hoka/becounted/internal/config"
@@ -24,20 +25,31 @@ type IngestWorker struct {
 	wg          sync.WaitGroup
 	ctx         context.Context
 	cancel      context.CancelFunc
+
+	// pending counts accepted events not yet flushed or failed (queued or in a worker batch)
+	pending atomic.Int64
+	// Rate limiting of the buffer-full warning
+	fullWarnEvery time.Duration
+	lastFullWarn  atomic.Int64 // unix nanos of the last emitted warning
+	suppressed    atomic.Int64 // drops since the last emitted warning
 }
+
+// fullWarnInterval is the minimum delay between two buffer-full warnings
+const fullWarnInterval = 10 * time.Second
 
 // NewIngestWorker creates a new ingest worker
 func NewIngestWorker(repo port.EventRepository, cfg config.BufferConfig) *IngestWorker {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &IngestWorker{
-		eventChan:  make(chan *domain.Event, cfg.Size),
-		repo:       repo,
-		batchSize:  cfg.BatchSize,
-		bufferSize: cfg.Size,
-		flushInt:   cfg.FlushInterval,
-		workers:    cfg.Workers,
-		ctx:        ctx,
-		cancel:     cancel,
+		eventChan:     make(chan *domain.Event, cfg.Size),
+		repo:          repo,
+		batchSize:     cfg.BatchSize,
+		bufferSize:    cfg.Size,
+		flushInt:      cfg.FlushInterval,
+		workers:       cfg.Workers,
+		ctx:           ctx,
+		cancel:        cancel,
+		fullWarnEvery: fullWarnInterval,
 	}
 }
 
@@ -59,15 +71,31 @@ func (w *IngestWorker) Start() {
 
 // Push adds an event to the buffer (non-blocking if buffer has space)
 func (w *IngestWorker) Push(event *domain.Event) bool {
+	// Counted before the send so a fast worker never decrements below zero
+	w.pending.Add(1)
 	select {
 	case w.eventChan <- event:
 		return true
 	default:
 		// Buffer full, drop event
-		slog.Warn("event buffer full, dropping event")
+		w.pending.Add(-1)
 		telemetry.RecordEventDropped()
+		w.warnBufferFull()
 		return false
 	}
+}
+
+// warnBufferFull logs at most one warning per fullWarnEvery, with the number
+// of drops suppressed since the previous one. Lock-free: Push is the hot path.
+func (w *IngestWorker) warnBufferFull() {
+	now := time.Now().UnixNano()
+	last := w.lastFullWarn.Load()
+	if now-last < int64(w.fullWarnEvery) || !w.lastFullWarn.CompareAndSwap(last, now) {
+		w.suppressed.Add(1)
+		return
+	}
+	slog.Warn("event buffer full, dropping events",
+		"capacity", w.bufferSize, "suppressed", w.suppressed.Swap(0))
 }
 
 // Shutdown gracefully stops the workers and flushes remaining events
@@ -91,7 +119,9 @@ func (w *IngestWorker) Shutdown(timeout time.Duration) {
 	case <-done:
 		slog.Info("ingest workers shut down gracefully")
 	case <-time.After(timeout):
-		slog.Warn("ingest workers shutdown timed out")
+		lost := int(w.pending.Load())
+		telemetry.RecordEventsLostShutdown(lost)
+		slog.Warn("ingest workers shutdown timed out, events lost", "lost", lost)
 	}
 }
 
@@ -161,6 +191,7 @@ func (w *IngestWorker) workerLoop(id int) {
 			cancel()
 
 			if err == nil {
+				w.pending.Add(-int64(count))
 				slog.Debug("flushed events", "worker", id, "count", count)
 				telemetry.RecordEventsFlushed(count)
 
@@ -191,11 +222,10 @@ func (w *IngestWorker) workerLoop(id int) {
 		}
 
 		// All retries failed - log and record dropped events
-		slog.Error("flush failed after all retries, dropping events",
+		slog.Error("flush failed after all retries, events lost",
 			"worker", id, "count", count, "error", lastErr)
-		for range batch {
-			telemetry.RecordEventDropped()
-		}
+		w.pending.Add(-int64(count))
+		telemetry.RecordEventsFlushFailed(count)
 		batch = batch[:0]
 		telemetry.RecordBufferSize(len(w.eventChan))
 	}

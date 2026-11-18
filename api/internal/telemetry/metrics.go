@@ -66,6 +66,20 @@ var (
 		},
 	)
 
+	eventsLostShutdown = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_events_lost_shutdown_total",
+			Help: "Total number of accepted events still queued or in flight when the shutdown timeout fired",
+		},
+	)
+
+	eventsFlushFailed = promauto.NewCounter(
+		prometheus.CounterOpts{
+			Name: "becounted_events_flush_failed_total",
+			Help: "Total number of events in batches whose insert failed after all retries",
+		},
+	)
+
 	// Auth metrics
 	authAttempts = promauto.NewCounterVec(
 		prometheus.CounterOpts{
@@ -179,6 +193,16 @@ func RecordEventsFlushed(count int) {
 // RecordEventDropped increments the events dropped counter
 func RecordEventDropped() {
 	eventsDropped.Inc()
+}
+
+// RecordEventsLostShutdown adds events still pending when the shutdown timeout fired
+func RecordEventsLostShutdown(count int) {
+	eventsLostShutdown.Add(float64(count))
+}
+
+// RecordEventsFlushFailed adds the events of a batch whose insert failed after all retries
+func RecordEventsFlushFailed(count int) {
+	eventsFlushFailed.Add(float64(count))
 }
 
 // RecordAuthAttempt records an authentication attempt
