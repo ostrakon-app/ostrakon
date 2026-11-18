@@ -13,6 +13,7 @@ import (
 
 	"github.com/hoka/becounted/internal/config"
 	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hoka/becounted/internal/telemetry"
 )
 
 var (
@@ -31,6 +32,10 @@ type Manager struct {
 	// the empty subscriber sets) so a subscription cannot be lost to a
 	// concurrent cleanup.
 	triggersMu sync.Mutex
+
+	// subscriptionCount counts the client-trigger pairs in triggers, guarded by
+	// triggersMu. Only its totals are exported as metrics, never a per-trigger series.
+	subscriptionCount int
 
 	// accessChecker reports whether an account can still read a trigger's
 	// stats. Optional: see RevokeTriggerAccess.
@@ -550,7 +555,21 @@ func (m *Manager) runAccountChecks(accounts []uuid.UUID, failValue bool, check f
 // caller must hold triggersMu.
 func (m *Manager) subscribeToTriggerLocked(clientID string, triggerID uuid.UUID) {
 	subscribers, _ := m.triggers.LoadOrStore(triggerID, &sync.Map{})
-	subscribers.(*sync.Map).Store(clientID, struct{}{})
+	if _, loaded := subscribers.(*sync.Map).Swap(clientID, struct{}{}); !loaded {
+		m.subscriptionCount++
+	}
+	m.recordSubscriptionsLocked()
+}
+
+// recordSubscriptionsLocked publishes the label-free subscription totals. The
+// caller must hold triggersMu.
+func (m *Manager) recordSubscriptionsLocked() {
+	triggers := 0
+	m.triggers.Range(func(_, _ interface{}) bool {
+		triggers++
+		return true
+	})
+	telemetry.RecordSSESubscriptions(m.subscriptionCount, triggers)
 }
 
 // unsubscribeFromTriggerLocked removes a client from a trigger's subscriber
@@ -564,7 +583,9 @@ func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.U
 	}
 
 	subscribers := val.(*sync.Map)
-	subscribers.Delete(clientID)
+	if _, loaded := subscribers.LoadAndDelete(clientID); loaded {
+		m.subscriptionCount--
+	}
 
 	empty := true
 	subscribers.Range(func(_, _ interface{}) bool {
@@ -574,6 +595,7 @@ func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.U
 	if empty {
 		m.triggers.Delete(triggerID)
 	}
+	m.recordSubscriptionsLocked()
 }
 
 // Distribute sends a message to all clients subscribed to the given trigger.

@@ -81,33 +81,6 @@ var (
 		},
 	)
 
-	// Auth metrics
-	authAttempts = promauto.NewCounterVec(
-		prometheus.CounterOpts{
-			Name: "becounted_auth_attempts_total",
-			Help: "Total number of authentication attempts",
-		},
-		[]string{"type", "result"},
-	)
-
-	// Rate limit metrics
-	rateLimitHits = promauto.NewCounter(
-		prometheus.CounterOpts{
-			Name: "becounted_rate_limit_hits_total",
-			Help: "Total number of rate limit hits",
-		},
-	)
-
-	// Database metrics
-	dbQueryDuration = promauto.NewHistogramVec(
-		prometheus.HistogramOpts{
-			Name:    "becounted_db_query_duration_seconds",
-			Help:    "Database query duration in seconds",
-			Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1},
-		},
-		[]string{"operation"},
-	)
-
 	// SSE metrics
 	sseActiveConnections = promauto.NewGauge(
 		prometheus.GaugeOpts{
@@ -123,19 +96,25 @@ var (
 		},
 	)
 
+	sseSubscriptions = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "becounted_sse_subscriptions",
+			Help: "Current number of SSE client-trigger subscriptions",
+		},
+	)
+
+	sseSubscribedTriggers = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "becounted_sse_subscribed_triggers",
+			Help: "Current number of triggers with at least one SSE subscriber",
+		},
+	)
+
 	sseMessagesDropped = promauto.NewCounter(
 		prometheus.CounterOpts{
 			Name: "becounted_sse_messages_dropped_total",
 			Help: "Total number of SSE messages dropped due to slow consumers",
 		},
-	)
-
-	sseSubscriptionsByTrigger = promauto.NewGaugeVec(
-		prometheus.GaugeOpts{
-			Name: "becounted_sse_subscriptions_by_trigger",
-			Help: "Number of SSE subscriptions per trigger",
-		},
-		[]string{"trigger_id"},
 	)
 )
 
@@ -218,25 +197,6 @@ func RecordEventsFlushFailed(count int) {
 	eventsFlushFailed.Add(float64(count))
 }
 
-// RecordAuthAttempt records an authentication attempt
-func RecordAuthAttempt(authType string, success bool) {
-	result := "success"
-	if !success {
-		result = "failure"
-	}
-	authAttempts.WithLabelValues(authType, result).Inc()
-}
-
-// RecordRateLimitHit records a rate limit hit
-func RecordRateLimitHit() {
-	rateLimitHits.Inc()
-}
-
-// RecordDBQuery records a database query duration
-func RecordDBQuery(operation string, duration time.Duration) {
-	dbQueryDuration.WithLabelValues(operation).Observe(duration.Seconds())
-}
-
 // RecordSSEConnection increments/decrements the active SSE connections gauge
 func RecordSSEConnection(delta int) {
 	sseActiveConnections.Add(float64(delta))
@@ -252,9 +212,11 @@ func RecordSSEMessageDropped() {
 	sseMessagesDropped.Inc()
 }
 
-// RecordSSESubscription updates the subscription count for a trigger
-func RecordSSESubscription(triggerID string, count int) {
-	sseSubscriptionsByTrigger.WithLabelValues(triggerID).Set(float64(count))
+// RecordSSESubscriptions sets the subscription totals: client-trigger pairs and
+// distinct triggers with at least one subscriber. No per-trigger label.
+func RecordSSESubscriptions(subscriptions, triggers int) {
+	sseSubscriptions.Set(float64(subscriptions))
+	sseSubscribedTriggers.Set(float64(triggers))
 }
 
 // unmatchedPath is the single path label for requests that reached no route

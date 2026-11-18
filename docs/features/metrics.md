@@ -6,7 +6,7 @@
 
 - No label carries an account, tenant, trigger, group or session id, an email, an IP, a path parameter or anything else derived from a user. A label takes its value from a closed set, listed below.
 - The `Record*` functions fold any value outside the set into a fixed bucket (`error` / `other` / `unknown`), so a new call site cannot grow a label.
-- Known exception, older than this page and not renamed: `becounted_sse_subscriptions_by_trigger{trigger_id}` carries a trigger id. Do not graph or alert on it per series; it will be dropped or reworked in its own ticket.
+- SSE subscriptions are exported as totals (`becounted_sse_subscriptions`, `becounted_sse_subscribed_triggers`), never per trigger. A test fails if any registered metric carries an identifying label name.
 
 ## Collection
 
@@ -116,10 +116,9 @@ There is no `quota` op: the public quota counters live in PostgreSQL, not Redis.
 | `becounted_events_ingested_total` / `_flushed_total` / `_dropped_total` / `_flush_failed_total` / `_lost_shutdown_total` | counter | none | Ingest accounting. See [Ingest durability](./ingest-durability.md). |
 | `becounted_sse_active_connections` | gauge | none | Open SSE connections. |
 | `becounted_sse_messages_sent_total` / `_dropped_total` | counter | none | SSE messages sent, and dropped for slow consumers. |
-| `becounted_sse_subscriptions_by_trigger` | gauge | `trigger_id` | See the cardinality note above. |
+| `becounted_sse_subscriptions` | gauge | none | Current client-trigger subscriptions across open SSE streams, per instance. |
+| `becounted_sse_subscribed_triggers` | gauge | none | Triggers with at least one SSE subscriber, per instance. |
 | `becounted_sse_broadcast_panics_total` | counter | none | Panics recovered in the async SSE broadcast that follows an ingest flush. Any increase is a bug worth a look at the logs (the stack is logged); the worker keeps serving. |
-
-Declared but not recorded by any code path today: `becounted_auth_attempts_total`, `becounted_rate_limit_hits_total`, `becounted_db_query_duration_seconds`. They always read 0 or are absent; use the auth metrics above.
 
 ## Query cost of the collector
 

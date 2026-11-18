@@ -144,3 +144,25 @@ func labelKey(ls []*dto.LabelPair) string {
 	}
 	return strings.Join(parts, ",")
 }
+
+// TestNoIdentifyingLabelNames guards the cardinality rule across every metric
+// registered by the process: no label may carry an id or a user-derived value.
+func TestNoIdentifyingLabelNames(t *testing.T) {
+	forbidden := map[string]bool{
+		"trigger" + "_id": true, "account_id": true, "tenant_id": true, "group_id": true,
+		"session_id": true, "email": true, "ip": true, "user_id": true,
+	}
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		for _, m := range f.GetMetric() {
+			for _, l := range m.GetLabel() {
+				if forbidden[l.GetName()] {
+					t.Errorf("metric %s has label %s", f.GetName(), l.GetName())
+				}
+			}
+		}
+	}
+}
