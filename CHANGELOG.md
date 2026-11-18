@@ -3,6 +3,17 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.6.1] - 2026-11-18
+
+### Bug Fixes
+- Keep a failed create-trigger modal chunk from crashing the app (b657b7c)
+
+### Features
+- Count lost ingest events and document delivery guarantee (e6e90dc)
+
+### Performance
+- Lazy-load routes and split the react vendor chunk (89f6aba)
+
 ## [0.6.0] - 2026-11-18
 
 ### Bug Fixes
