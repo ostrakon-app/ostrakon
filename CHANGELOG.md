@@ -3,6 +3,21 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.6.0] - 2026-11-18
+
+### Bug Fixes
+- Clear all eslint warnings and fail lint on new ones (683a779)
+
+### Documentation
+- Document the per-tab SSE client ID contract (f4ee4a7)
+- Fix OSP rotation wording on access token validity (3170a78)
+
+### Refactor
+- Remove the pane pinned state end to end (1a521e3)
+
+### Tests
+- Wait for SSE client unregistration after revoke (462d728)
+
 ## [0.5.1] - 2026-11-17
 
 ### Bug Fixes
