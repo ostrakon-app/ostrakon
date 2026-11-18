@@ -38,6 +38,20 @@ const reload = vi.fn();
 const realLocation = window.location;
 let cleanup: () => void = () => {};
 
+// Rendering the real app tree in jsdom costs 0.5-1 s per test unloaded, and about 10x that
+// when the suite shares a loaded machine (reviewer saw 6 s with load ~26), so this file
+// gets its own explicit budgets instead of relying on the 5 s / 1 s defaults.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+
+// The first import of the app graph (transform + evaluation of every shell and UI module)
+// is the only slow step, and it varies a lot under load. Pay it once here, with its own
+// hook budget, so the per-test re-import after vi.resetModules() hits warm caches.
+beforeAll(async () => {
+  await import('@/shared/i18n');
+  await import('@testing-library/react');
+  await import('../App');
+}, 60_000);
+
 beforeEach(() => {
   ctl.authChunk = Promise.resolve();
   ctl.triggersChunkError = null;
@@ -64,6 +78,7 @@ async function setup(hash: string) {
   const rtl = await import('@testing-library/react');
   const { useCreateTriggerModalStore } = await import('@/presentation/stores/createTriggerModalStore');
   const { default: App } = await import('../App');
+  rtl.configure({ asyncUtilTimeout: 10_000 });
   cleanup = rtl.cleanup;
   window.location.hash = hash;
   return { ...rtl, App, modal: useCreateTriggerModalStore };
