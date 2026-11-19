@@ -3,6 +3,30 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.7.0] - 2026-11-19
+
+### Bug Fixes
+- Order breakdown pairs so aggregate and raw agree (8fd01dd)
+- Harden bctl hook mode and failure log (0a17e30)
+- Keep env and flag overrides out of bctl config set/unset (5210caa)
+- Treat any 2xx as success in bctl events send (9e810eb)
+- Report the real auth source and fix account usage (fced397)
+- Reject an empty icon in bctl groups update before any request (fde87f1)
+
+### Documentation
+- Note the release gate limit right after a release (0790f75)
+- Rewrite the bctl reference and add an in-app CLI guide (e3df3fe)
+- Fix the scope needed to send events (trigger:hit, not trigger:write) (00f1558)
+- Use trigger:hit in the API key example scopes (964129a)
+
+### Features
+- Make bctl a drop-in sender for hooks and scripts (674bf88)
+- Publish bctl release binaries and a one-line installer (eaeee80)
+
+### Refactor
+- Rename Go module to github.com/hokanosekai/becounted/api (215fda3)
+- Rename cmd/cli to cmd/bctl so go install yields bctl (a2917ac)
+
 ## [0.6.2] - 2026-11-18
 
 ### Bug Fixes
