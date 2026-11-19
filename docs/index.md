@@ -35,6 +35,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [bctl release and install](./features/bctl-release.md) — release archives, `install.sh`, dry run, version fallback, `go install` tag caveat (BEC-267)
 - [Build info](./features/build-info.md) — version, commit and build date injected into both images, `GET /system/info` (BEC-259)
 - [Metrics](./features/metrics.md) — every Prometheus metric: name, type, labels and their values, collection interval, cardinality rule (BEC-257)
+- [Orphan audit](./features/orphan-audit.md) — `api audit orphans`: list and delete triggers and groups of deleted organizations (BEC-178)
 
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)

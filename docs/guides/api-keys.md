@@ -14,14 +14,14 @@ Les clés API permettent un accès programmatique à BeCounted sans avoir à gé
 ### Via l'interface web
 
 1. Connectez-vous à votre compte
-2. Allez dans **Profile** > **API Keys**
-3. Cliquez sur **Create New Key**
-4. Donnez un nom descriptif et sélectionnez les scopes
+2. Allez dans **Paramètres** > **Développeur** > **Clés API**
+3. Cliquez sur **Nouvelle clé**
+4. Donnez un nom descriptif et sélectionnez les permissions (scopes)
 
 ### Via l'API
 
 ```bash
-curl -X POST https://api.becounted.io/api/v1/keys \
+curl -X POST https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -34,11 +34,11 @@ Réponse :
 
 ```json
 {
-  "id": "key_abc123",
+  "id": "sk_abc123XY",
   "name": "production-server",
-  "key": "sk_live_xxxxxxxxxxxxxxxxxxxx",
+  "key": "sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
   "scopes": ["trigger:read:*", "trigger:hit:*"],
-  "createdAt": "2024-01-15T10:30:00Z"
+  "created_at": "2024-01-15T10:30:00Z"
 }
 ```
 
@@ -49,8 +49,8 @@ Réponse :
 Ajoutez la clé dans le header `X-API-Key` :
 
 ```bash
-curl https://api.becounted.io/api/v1/triggers \
-  -H "X-API-Key: sk_live_xxxxxxxxxxxxxxxxxxxx"
+curl https://ostrakon.dev/api/v1/triggers \
+  -H "X-API-Key: sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 ```
 
 ## Scopes disponibles
@@ -58,15 +58,17 @@ curl https://api.becounted.io/api/v1/triggers \
 | Scope | Description |
 |-------|-------------|
 | `trigger:hit:*` | Envoyer des événements à tous les triggers (`trigger:hit:<id>` pour un seul) |
-| `trigger:read:*` | Lire les triggers |
-| `trigger:stats:*` | Lire les événements et statistiques |
-| `trigger:write:*` | Modifier les paramètres des triggers (n'autorise pas l'envoi d'événements) |
-| `trigger:delete:*` | Supprimer des triggers |
-| `trigger:manage:*` | Gérer les triggers (inclut tous les droits ci-dessus) |
-| `key:manage:*` | Créer et révoquer des clés API |
+| `trigger:read:*` | Lister et lire les triggers |
+| `trigger:stats:*` | Lire les événements, statistiques, métadonnées et streams SSE (inclut `read`) |
+| `trigger:manage:*` | Créer, modifier, supprimer et partager les triggers (inclut tous les droits `trigger:*`, `hit` compris) |
+| `group:read:*` | Lire les groupes et leurs triggers |
+| `group:stats:*` | Lire les statistiques des groupes (inclut `read`) |
+| `group:manage:*` | Créer, modifier et supprimer les groupes |
 | `tenant:read:*` | Lire les organisations |
 
-Pour envoyer des événements, il faut `trigger:hit` sur le trigger visé : `trigger:write` ne suffit pas (erreur `403`).
+Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur le trigger visé : `trigger:read` et `trigger:stats` ne suffisent pas (erreur `403`, dont le message nomme le scope manquant). À l'inverse, `trigger:hit` seul ne permet ni de lire ni de créer.
+
+`trigger:write` et `trigger:delete` existent mais n'ouvrent ni `PATCH` ni `DELETE` : ces routes demandent `trigger:manage`. Le scope `key:manage` n'ouvre rien non plus : créer, lister et révoquer des clés exige un JWT (une clé ne peut pas gérer les clés). Il en va de même pour le transfert de trigger, les sessions et la rotation de l'OSP.
 
 ## Bonnes pratiques
 
@@ -74,10 +76,16 @@ Pour envoyer des événements, il faut `trigger:hit` sur le trigger visé : `tri
 
 ```bash
 # Développement
-curl -X POST /api/v1/keys -d '{"name": "dev-server", ...}'
+curl -X POST https://ostrakon.dev/api/v1/keys \
+  -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "dev-server", "scopes": ["trigger:hit:*"]}'
 
 # Production
-curl -X POST /api/v1/keys -d '{"name": "prod-server", ...}'
+curl -X POST https://ostrakon.dev/api/v1/keys \
+  -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "prod-server", "scopes": ["trigger:hit:*"]}'
 ```
 
 ### 2. Appliquez le principe du moindre privilège
@@ -95,7 +103,7 @@ Ne donnez que les scopes nécessaires :
 
 ```bash
 # Variables d'environnement
-export BECOUNTED_API_KEY="sk_live_xxx"
+export BECOUNTED_API_KEY="sk_xxx"
 
 # Dans votre code
 const apiKey = process.env.BECOUNTED_API_KEY;
@@ -112,16 +120,18 @@ Renouvelez vos clés périodiquement :
 ## Lister vos clés
 
 ```bash
-curl https://api.becounted.io/api/v1/keys \
+curl https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
 ## Révoquer une clé
 
 ```bash
-curl -X DELETE https://api.becounted.io/api/v1/keys/{keyId} \
+curl -X DELETE https://ostrakon.dev/api/v1/keys/{keyId} \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
+
+`{keyId}` est l'`id` de la clé (`sk_` suivi de 8 caractères, visible dans la liste), pas la clé complète. Réponse `204`.
 
 ## Exemples d'intégration
 
@@ -132,7 +142,7 @@ const BECOUNTED_API_KEY = process.env.BECOUNTED_API_KEY;
 
 async function trackEvent(triggerId, metadata) {
   const response = await fetch(
-    `https://api.becounted.io/api/v1/triggers/${triggerId}/events`,
+    `https://ostrakon.dev/api/v1/triggers/${triggerId}/events`,
     {
       method: 'POST',
       headers: {
@@ -156,7 +166,7 @@ API_KEY = os.environ['BECOUNTED_API_KEY']
 
 def track_event(trigger_id, metadata):
     response = requests.post(
-        f'https://api.becounted.io/api/v1/triggers/{trigger_id}/events',
+        f'https://ostrakon.dev/api/v1/triggers/{trigger_id}/events',
         headers={'X-API-Key': API_KEY},
         json={'metadata': metadata}
     )

@@ -6,66 +6,129 @@ BeCounted supporte le streaming d'événements en temps réel via Server-Sent Ev
 
 **Server-Sent Events** est une technologie qui permet au serveur d'envoyer des mises à jour au client via une connexion HTTP persistante. C'est plus simple que WebSockets et parfait pour les flux unidirectionnels.
 
+## Messages nommés
+
+Le serveur envoie des messages **nommés** (`event: <nom>`), pas des messages anonymes. Côté navigateur, `onmessage` ne se déclenche donc jamais : écoutez chaque nom avec `addEventListener`.
+
+| Nom | Quand |
+|-----|-------|
+| `connected` | Une fois, à l'ouverture du stream |
+| `event` | Des événements ont été enregistrés sur un trigger suivi |
+| `heartbeat` | Toutes les 30 secondes, pour garder la connexion ouverte |
+
+Vous pouvez le voir à la main avec `curl -N` :
+
+```bash
+curl -N https://ostrakon.dev/api/v1/events/stream/{triggerId} \
+  -H "X-API-Key: sk_votre_cle"
+```
+
+```
+event: connected
+data: {"type":"connected","client_id":"...","subscriptions":["<id du trigger>"]}
+
+event: event
+data: {"id":"...","type":"batch_event","trigger_id":"<id du trigger>","event_count":1,"event_time":"2024-01-15T10:30:00Z","source":{"type":"authenticated","account_id":"...","auth_type":"api_key"}}
+
+event: heartbeat
+data: {"type":"heartbeat","timestamp":"2024-01-15T10:30:30Z"}
+```
+
 ## Se connecter au stream
-
-### Tous les événements
-
-```javascript
-const token = 'VOTRE_TOKEN';
-
-// Le token est passé en query parameter car EventSource
-// ne supporte pas les headers personnalisés dans le navigateur
-const eventSource = new EventSource(
-  `https://api.becounted.io/api/v1/events/stream?token=${token}`
-);
-
-eventSource.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  console.log('Nouvel événement:', data);
-};
-
-eventSource.onerror = (error) => {
-  console.error('Erreur SSE:', error);
-};
-```
-
-### Événements d'un trigger spécifique
-
-```javascript
-const token = 'VOTRE_TOKEN';
-
-const eventSource = new EventSource(
-  `https://api.becounted.io/api/v1/events/stream/${triggerId}?token=${token}`
-);
-```
 
 ### Stream public (sans auth)
 
+Pour un trigger public, le `EventSource` natif suffit (par ID, ou par slug avec `/public/events/stream/trigger/{slug}`) :
+
 ```javascript
 const eventSource = new EventSource(
-  `https://api.becounted.io/api/v1/public/events/stream/${publicTriggerId}`
+  `https://ostrakon.dev/api/v1/public/events/stream/${publicTriggerId}`
 );
+
+eventSource.addEventListener('connected', (e) => {
+  console.log('Connecté:', JSON.parse(e.data));
+});
+
+eventSource.addEventListener('event', (e) => {
+  const message = JSON.parse(e.data);
+  console.log('Nouveaux événements:', message.event_count ?? 1);
+});
+
+eventSource.addEventListener('heartbeat', () => {
+  console.log('Connexion vivante');
+});
 ```
 
-## Types d'événements
+### Streams authentifiés
 
-Le stream envoie différents types d'événements :
+`EventSource` ne peut pas envoyer de header, or les streams privés attendent `Authorization: Bearer <JWT>` ou `X-API-Key: <clé>`. Utilisez un client qui envoie des headers, par exemple [`@microsoft/fetch-event-source`](https://github.com/Azure/fetch-event-source) (celui de l'application web). Le nom du message arrive dans `msg.event` :
 
-### event
+```javascript
+import { fetchEventSource } from '@microsoft/fetch-event-source';
 
-Nouvel événement créé :
+const controller = new AbortController();
+
+fetchEventSource('https://ostrakon.dev/api/v1/events/stream', {
+  headers: { Authorization: `Bearer ${accessToken}` }, // ou { 'X-API-Key': apiKey }
+  signal: controller.signal,
+  onmessage(msg) {
+    const data = JSON.parse(msg.data);
+    if (msg.event === 'connected') console.log('Abonné à', data.subscriptions);
+    if (msg.event === 'event') console.log('Nouveaux événements:', data.event_count ?? 1);
+    // msg.event === 'heartbeat' : rien à faire
+  },
+});
+
+// Plus tard : controller.abort();
+```
+
+Les routes :
+
+| Route | Scope requis |
+|-------|--------------|
+| `GET /events/stream` : tous les triggers que vous pouvez lire | `trigger:stats:*` |
+| `GET /events/stream/{triggerId}` : un trigger | `trigger:stats:<id>` |
+| `GET /public/events/stream/{triggerId}` ou `/public/events/stream/trigger/{slug}` : trigger public | aucun |
+
+Le scope est `trigger:stats` (et non `trigger:read`). Un JWT l'a d'office sur vos triggers.
+
+## Contenu des messages
+
+### connected
 
 ```json
 {
-  "type": "event",
-  "data": {
-    "id": "evt_abc123",
-    "triggerId": "trg_xyz",
-    "metadata": {"page": "/home"},
-    "createdAt": "2024-01-15T10:30:00Z"
+  "type": "connected",
+  "client_id": "9b2e3a52-...",
+  "subscriptions": ["550e8400-e29b-41d4-a716-446655440000"]
+}
+```
+
+`subscriptions` liste les triggers suivis par ce stream.
+
+### event
+
+Des événements ont été enregistrés. Les événements acceptés sont regroupés à l'écriture en base, par trigger et par source : le message courant est un `batch_event`, qui compte les événements sans les contenir.
+
+```json
+{
+  "id": "e67fce20-fa9e-44eb-92c8-4339ba95d6d5",
+  "type": "batch_event",
+  "trigger_id": "550e8400-e29b-41d4-a716-446655440000",
+  "event_count": 3,
+  "event_time": "2024-01-15T10:30:00Z",
+  "source": {
+    "type": "authenticated",
+    "account_id": "6605be92-7b3b-4693-a58a-dc4e5d332e46",
+    "auth_type": "api_key"
   }
 }
 ```
+
+- `event_count` : nombre d'événements du lot, `event_time` : date du plus récent.
+- `source.type` vaut `authenticated` ou `public`. `auth_type` (`jwt` ou `api_key`) et `account_id` ne sont présents que pour une source authentifiée.
+- Pour lire les événements eux-mêmes, appelez `GET /triggers/{id}/events` après le message.
+- Le protocole prévoit aussi un message `type: "event"` (un seul événement, avec son champ `metadata`, sans `event_count`) : traitez les deux types.
 
 ### heartbeat
 
@@ -74,35 +137,20 @@ Signal de maintien de connexion (toutes les 30 secondes) :
 ```json
 {
   "type": "heartbeat",
-  "data": {
-    "timestamp": "2024-01-15T10:30:30Z"
-  }
+  "timestamp": "2024-01-15T10:30:30Z"
 }
 ```
 
-### stats
-
-Mise à jour des statistiques :
-
-```json
-{
-  "type": "stats",
-  "data": {
-    "triggerId": "trg_xyz",
-    "total": 15421,
-    "today": 343
-  }
-}
-```
+Il n'existe pas de message `stats` : pour un total à jour, comptez les `event_count` reçus ou rappelez `GET /triggers/{id}/stats`.
 
 ## Gestion de la connexion
 
 ### Reconnexion automatique
 
-EventSource gère automatiquement les reconnexions. Vous pouvez personnaliser le comportement :
+`EventSource` se reconnecte tout seul. Vous pouvez personnaliser le comportement :
 
 ```javascript
-eventSource.onerror = (error) => {
+eventSource.addEventListener('error', () => {
   if (eventSource.readyState === EventSource.CLOSED) {
     console.log('Connexion fermée, reconnexion...');
     // Recréer la connexion après un délai
@@ -110,58 +158,49 @@ eventSource.onerror = (error) => {
       createEventSource();
     }, 5000);
   }
-};
+});
 ```
+
+`fetchEventSource` réessaie aussi par défaut (`onerror` pour ajuster ou arrêter).
 
 ### Fermer proprement
 
 ```javascript
 // Fermer la connexion quand elle n'est plus nécessaire
-eventSource.close();
+eventSource.close();   // EventSource
+controller.abort();    // fetchEventSource
 ```
 
 ## Utilisation avec React
 
 ```tsx
 import { useEffect, useState } from 'react';
+import { fetchEventSource } from '@microsoft/fetch-event-source';
 
-interface Event {
-  id: string;
-  triggerId: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-}
-
-function useEventStream(triggerId: string, token: string) {
-  const [events, setEvents] = useState<Event[]>([]);
+function useEventStream(triggerId: string, accessToken: string) {
+  const [received, setReceived] = useState(0);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    const eventSource = new EventSource(
-      `/api/v1/events/stream/${triggerId}?token=${token}`
-    );
+    const controller = new AbortController();
 
-    eventSource.onopen = () => {
-      setConnected(true);
-    };
+    fetchEventSource(`/api/v1/events/stream/${triggerId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+      onopen: async () => setConnected(true),
+      onmessage(msg) {
+        if (msg.event === 'event') {
+          const data = JSON.parse(msg.data);
+          setReceived((n) => n + (data.event_count ?? 1));
+        }
+      },
+      onerror: () => setConnected(false),
+    });
 
-    eventSource.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      if (data.type === 'event') {
-        setEvents(prev => [data.data, ...prev].slice(0, 100));
-      }
-    };
+    return () => controller.abort();
+  }, [triggerId, accessToken]);
 
-    eventSource.onerror = () => {
-      setConnected(false);
-    };
-
-    return () => {
-      eventSource.close();
-    };
-  }, [triggerId, token]);
-
-  return { events, connected };
+  return { received, connected };
 }
 ```
 
@@ -171,7 +210,7 @@ L'application web compte un événement qu'elle vient d'envoyer avant même de l
 
 - **Header** : `X-Becounted-Client-Id` sur `POST /triggers/:id/events` et `/events/batch`. Le web l'envoie sur ses requêtes authentifiées, avec un ID aléatoire par chargement de page (`[A-Za-z0-9_-]`, 8 à 64 caractères).
 - **Valeur invalide** : un header absent ou hors du motif `^[A-Za-z0-9_-]{8,64}$` est ignoré, jamais rejeté (l'événement est accepté).
-- **Stream** : pour un événement envoyé avec un JWT et un ID valide, le `source` du message `event` / `batch_event` porte `client_id`. Un onglet saute l'événement uniquement si `source.auth_type` vaut `jwt` et `source.client_id` est le sien. Un autre onglet, ou un autre appareil du même compte, le compte normalement.
+- **Stream** : pour un événement envoyé avec un JWT et un ID valide, le `source` du message `event` (de type `event` ou `batch_event`) porte `client_id`. Un onglet saute l'événement uniquement si `source.auth_type` vaut `jwt` et `source.client_id` est le sien. Un autre onglet, ou un autre appareil du même compte, le compte normalement.
 - **Sans `client_id`** : un événement envoyé avec un JWT mais sans ID valide est compté par tous les onglets.
 - **Clé d'API** : le header est ignoré, ces événements ne portent jamais de `client_id` et sont comptés partout.
 - **Streams publics** : `client_id` n'est jamais exposé. Les lecteurs anonymes, et ceux dont l'accès vient de la seule visibilité publique du trigger, reçoivent un `source` public réduit à son type.
@@ -180,18 +219,16 @@ L'ID n'est pas stocké et ne sert pas de clé d'idempotence.
 
 ## Authentification avec SSE
 
-EventSource ne supporte pas les headers personnalisés nativement. Utilisez un query parameter :
+Les streams privés s'authentifient par header, comme le reste de l'API :
 
-```javascript
-// Le token est passé en query parameter
-const eventSource = new EventSource(
-  `/api/v1/events/stream?token=${accessToken}`
-);
-```
+- `Authorization: Bearer <access_token>` (JWT) ;
+- `X-API-Key: <clé>` avec le scope `trigger:stats` (voir [API Keys](/docs/guides/api-keys)).
+
+Pour une connexion qui se rouvre (réseau, redémarrage), repartez d'un access token à jour (15 minutes de validité, voir [Authentication](/docs/guides/authentication)).
 
 ## Bonnes pratiques
 
-1. **Gérez les reconnexions** - SSE se reconnecte automatiquement, mais gérez les erreurs
+1. **Gérez les reconnexions** - Gérez les erreurs et rouvrez le stream avec un token à jour
 
 2. **Fermez les connexions inutilisées** - Évitez les fuites de ressources
 
@@ -204,29 +241,32 @@ const eventSource = new EventSource(
 ## Exemple complet
 
 ```tsx
-function LiveCounter({ triggerId }: { triggerId: string }) {
+import { useEffect, useState } from 'react';
+import { fetchEventSource } from '@microsoft/fetch-event-source';
+
+function LiveCounter({ triggerId, accessToken }: { triggerId: string; accessToken: string }) {
   const [count, setCount] = useState(0);
   const [status, setStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
 
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    const es = new EventSource(`/api/v1/events/stream/${triggerId}?token=${token}`);
+    const controller = new AbortController();
 
-    es.onopen = () => setStatus('connected');
-    es.onerror = () => setStatus('error');
+    fetchEventSource(`/api/v1/events/stream/${triggerId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+      onopen: async () => setStatus('connected'),
+      onerror: () => setStatus('error'),
+      onmessage(msg) {
+        // Messages nommés : connected, event, heartbeat
+        if (msg.event === 'event') {
+          const data = JSON.parse(msg.data);
+          setCount((c) => c + (data.event_count ?? 1));
+        }
+      },
+    });
 
-    es.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      if (data.type === 'event') {
-        setCount(c => c + 1);
-      }
-      if (data.type === 'stats') {
-        setCount(data.data.total);
-      }
-    };
-
-    return () => es.close();
-  }, [triggerId]);
+    return () => controller.abort();
+  }, [triggerId, accessToken]);
 
   return (
     <div>
@@ -236,3 +276,5 @@ function LiveCounter({ triggerId }: { triggerId: string }) {
   );
 }
 ```
+
+Le compteur part de zéro à la connexion : il compte les événements reçus, pas le total du trigger (`GET /triggers/{id}/stats`).

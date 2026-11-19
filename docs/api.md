@@ -10,7 +10,15 @@ Swagger/OpenAPI docs served at `/swagger/` when the API is running.
 http://localhost:3000/api/v1
 ```
 
+Production (the host used by every example in the in-app guides):
+
+```
+https://ostrakon.dev/api/v1
+```
+
 ## Endpoints
+
+Every route registered in `api/internal/adapter/api/router.go` is listed below (88 under `/api/v1`, plus `/health`, `/metrics` and `/swagger/*` at the host root). `docs/openapi.json` is the machine-readable index of the same routes. Auth and scope per route family are summarised in the "Auth by route" section below.
 
 ### Authentication
 - `POST /api/v1/auth/register` — Register new account
@@ -19,7 +27,11 @@ http://localhost:3000/api/v1
 - `GET /api/v1/auth/me` — Get current account info
 - `POST /api/v1/auth/logout` — Logout current session
 - `POST /api/v1/auth/logout-all` — Logout all sessions
-- `POST /api/v1/auth/rotate` — Rotate credentials
+- `POST /api/v1/auth/rotate` — Rotate the OSP (JWT only)
+- `DELETE /api/v1/auth/account` — Delete the account and all its data. Body `{"osp": "..."}` confirms; `202`, access is cut at once and erasure continues in the background (JWT only, irreversible, `409` while the account owns a shared tenant)
+- `GET /api/v1/auth/sessions` — List the active sessions (JWT only)
+- `DELETE /api/v1/auth/sessions/:id` — Revoke a session and its refresh token (JWT only)
+- `GET /api/v1/auth/login-history` — Authentication events of the account, newest first (JWT only)
 
 ### System
 - `GET /api/v1/system/info` — Build identity, environment, migration state, TimescaleDB version (any authenticated account, see [build info](./features/build-info.md))
@@ -53,6 +65,7 @@ http://localhost:3000/api/v1
 - Public triggers of someone else (all per-trigger reads: `/events`, `/events/export`, `/metadata`, `/metadata/facets`, `/stats`, `/geo`): a caller whose access comes only from the trigger being public (not its owner, not a member of its organization, not a grantee) is treated like an anonymous reader. `_`-prefixed metadata keys (`_source_ip`, `_user_agent`, `_geo_*`) are removed from events and CSV rows and from the metadata schema, a facet on such a field returns `400`, and a `filter` on such a key returns `400` (it would confirm a visitor IP). `/geo` and `/stats` stay readable (country/city and count aggregates, like the public routes). Owners, members, grantees and their API keys are unchanged.
 - `GET /api/v1/triggers/:id/events/export` — Export events as CSV (streamed, `from`/`to`/`filter` as the list, range capped at 31 days, scope `stats`)
 - `GET /api/v1/triggers/:id/metadata` — Get metadata schema for a trigger
+- `GET /api/v1/triggers/:id/geo` — Event counts per country and city (scope `stats`; query `from`, `to`, `filter`)
 - `GET /api/v1/triggers/:id/metadata/facets` — Facets of one metadata field over all the events of the range (scope `stats`, not public)
   - Query: `field` (required, max 128 chars, no control chars), `from` (default `now-1h`), `to`, `filter` (same as `/events`), `limit` (top values, default 5, max 50, `0` skips the top query)
   - Response: `total_events` (events of the range and filter), `present` (events holding the key, so coverage = `present / total_events`), `top` (`[{value, count}]`, scalar string/number/boolean values only, `value` keeps its JSON type), `min`/`max` (only when at least one event holds a number; other types under the key are ignored), effective `from`/`to`
@@ -63,7 +76,10 @@ http://localhost:3000/api/v1
   - Groups and global scope: no endpoint, call it once per trigger and sum the counts client-side
 
 ### Trigger Transfer
-- `POST /api/v1/triggers/:id/transfer` — Transfer trigger ownership to another account
+- `POST /api/v1/triggers/:id/transfer` — Move a trigger between a personal account and a tenant (JWT only, no API key). Body `{"target_type": "tenant" | "account", "target_id": "<uuid>"}`.
+  - `target_type: "tenant"`: the caller must own the trigger personally and be owner or admin of the tenant.
+  - `target_type: "account"`: the trigger must belong to a tenant, the caller must be owner or admin of it, and `target_id` is the receiving account. A personal trigger cannot be handed to another account directly (`403`).
+  - The trigger becomes private (`allow_public_events` off) and leaves its group.
 
 ### Account
 - `GET /api/v1/account/usage` — Get account usage statistics
@@ -104,7 +120,17 @@ http://localhost:3000/api/v1
 - `GET /api/v1/groups/:id/stats` — Get group statistics
 - `GET /api/v1/groups/:id/geo` — Get group geo breakdown (countries + cities, `from`/`to`/`filter`)
 
-### SSE (Server-Sent Events, authenticated)
+### Panes (Explore panels, JWT only)
+- `GET /api/v1/panes` — List the account's panes, most recently updated first
+- `POST /api/v1/panes` — Create a pane on a trigger or group the account can access
+- `PATCH /api/v1/panes/:id` — Update a pane (name, config, width `half`/`full`)
+- `DELETE /api/v1/panes/:id` — Delete a pane
+- `GET /api/v1/triggers/:id/panes` — Panes of a trigger (the first call on a readable trigger also creates its default panes, once)
+- `PUT /api/v1/triggers/:id/panes/order` — Set the display order of a trigger's panes
+- `GET /api/v1/groups/:id/panes` — Panes of a group
+- `PUT /api/v1/groups/:id/panes/order` — Set the display order of a group's panes
+
+### Scoped reads and SSE (authenticated)
 - `GET /api/v1/events` — List the events of a scope of several triggers, in one global `(time, id)` order (JWT or API key, no route-level scope: `stats` is checked per trigger)
   - Scope: exactly one of `owner`, `scope=all`, `group_id`, `trigger_ids`; none or several is `400`. No scope parameter is never `scope=all`, and an empty value (`owner=`) is `400`.
     - `owner=personal` or `owner=tenant:<id>`: the triggers owned by that workspace, like `GET /triggers?owner=`. Triggers shared with the caller by grant are NOT included (use `scope=all` or `trigger_ids`). A tenant needs membership (any role, a viewer included).
@@ -141,8 +167,11 @@ http://localhost:3000/api/v1
     - A server-generated field (`_*`) is facetable only when the merged schema exposes it, like on one trigger (`400` otherwise).
   - Public triggers of someone else: when the scope holds one trigger read through its public visibility alone (`ResolvedScope.PublicOnly`), the whole call reads like an anonymous visitor. Schema: every `_*` field is dropped from the merged schema (also those of the caller's own triggers in the same scope: the merged schema does not say which trigger a field came from). Facets: a `_*` `field` is `400` (`invalid field`) and a `filter` on a `_*` key is `400`, as for `GET /events` and `GET /stats`.
   - SQL: the schema is one statement (`unnest(ids)` + `LATERAL ... ORDER BY time DESC LIMIT 1000`, then `DISTINCT ON (key)`); facets are two (summary, top values) over `trigger_id = ANY`. A call costs a constant number of statements whatever the scope (resolution included, at most 7). Measured on 1M events / 10000 triggers (BEC-207 bench, warm cache, 30-day window): schema 194 ms at 50 triggers, 384 ms at 500, 3.7 s at 10000 (`scope=all`); facets over 30 days 175-250 ms at 50 and 500 triggers, 0.4-1.0 s at 10000. Worst case for the schema at 10000 dense triggers (10M sampled rows) was not measured and may hit the 10 s limit (`503`).
-- `GET /api/v1/events/stream` — Stream all events
-- `GET /api/v1/events/stream/:id` — Stream events for specific trigger
+- `GET /api/v1/events/breakdown` — Exact breakdown of the events of a scope by one axis (`dimension`: `hour`, `weekday`, `@country` or a metadata key) or by a pair of axes (`cross`); `tz` (IANA, default UTC), `from`, `to`, `filter`, `limit` (default 20, max 50). Same scope parameters, access rules and limits as `GET /events` (see `docs/features/pane-breakdown.md`).
+- `GET /api/v1/events/stream` — Stream all events (scope `trigger:stats:*`)
+- `GET /api/v1/events/stream/:id` — Stream events for specific trigger (scope `trigger:stats:<id>`)
+  - Wire format: named SSE messages `connected` (`{type, client_id, subscriptions}`), `event` (payload `type` is `batch_event` — `id`, `trigger_id`, `event_count`, `event_time`, `source` — or `event`, one event with its `metadata`) and `heartbeat` (`{type, timestamp}`, every 30 s by default). There is no `stats` message. A browser `EventSource` must use `addEventListener` with these names: `onmessage` only receives unnamed messages, so it never fires.
+  - Authenticate with a header (`Authorization: Bearer` or `X-API-Key`), which a native `EventSource` cannot send.
   - Emitter tab: for an event ingested with a JWT and a valid `X-Becounted-Client-Id`, the authenticated `source` of the `event` and `batch_event` messages carries `client_id`. A web tab skips an event only when `source.auth_type` is `jwt` and `source.client_id` is its own ID (it already counted it optimistically); another tab or device of the same account counts it. An event without `client_id` (API key, SDK, old client) is counted by every tab. Ingestion batches of one flush are split per tab, so a batch mixing two tabs yields one `batch_event` per tab. `client_id` is never sent to anonymous readers nor to readers whose access comes from the trigger's public visibility alone (their `source` stays a plain `public` one).
   - A reader whose access comes from the trigger's public visibility alone gets the anonymous payload (no `_source_ip`, `_user_agent`, `_geo_*`, emitter). It fails closed: only a positive owner/member/grantee access gets the raw payload. Revoking an access grant re-evaluates the open streams of the trigger on every instance: the revoked account drops the trigger (private) or switches to the anonymous payload (public).
 
@@ -156,6 +185,7 @@ http://localhost:3000/api/v1
   - One grouped SQL pass, two statements per call whatever the number of ids, bounded to 10 s (`503`). Shares the public `stats` rate limit (per IP). At most 2 calls per client IP and 16 in total run at once per API instance; beyond that `429` (`too_many_requests`).
 - `GET /api/v1/public/triggers/:id/events` — List public trigger events
 - `GET /api/v1/public/triggers/:id/metadata` — Get public trigger metadata schema
+- `GET /api/v1/public/triggers/:id/geo` — Event counts per country and city of a public trigger
 - `POST /api/v1/public/triggers/:id/events` — Track event on public trigger
 - `POST /api/v1/public/triggers/:id/events/batch` — Track batch events on public trigger
 - `GET /api/v1/public/trigger/:slug` — Get public trigger by slug
@@ -168,6 +198,41 @@ http://localhost:3000/api/v1
 - `GET /health` — Health check
 - `GET /metrics` — Prometheus metrics (optionally auth-protected)
 - `GET /swagger/*` — Swagger UI documentation
+
+## Auth by route
+
+"JWT or key" means `Authorization: Bearer <access_token>` or `X-API-Key: <key>`. "JWT only" routes answer `403` to an API key. A scope is `<resource>:<action>:<target>` (`*` or an id); `manage` implies every action of its resource, `stats` and `write` imply `read`, `delete` implies `write`. `hit` is implied only by `manage` (and `admin`).
+
+| Routes | Auth | Scope |
+|--------|------|-------|
+| `POST /auth/register`, `/auth/login`, `/auth/refresh` | none | none (per-IP limit, registration 5 per hour) |
+| `GET /auth/me`, `POST /auth/logout`, `/auth/logout-all`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
+| `POST /auth/rotate`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
+| `/keys*` | JWT only | none (`key:manage` opens nothing) |
+| `GET /triggers` | JWT or key | `trigger:read:*` |
+| `POST /triggers` | JWT or key | `trigger:manage:*` |
+| `GET /triggers/:id` | JWT or key | `trigger:read:<id>` |
+| `PATCH`, `DELETE /triggers/:id`, `/triggers/:id/access*`, `/triggers/:id/invitations*` | JWT or key | `trigger:manage:<id>` |
+| `POST /triggers/:id/events`, `/events/batch` | JWT or key | `trigger:hit:<id>` |
+| `GET /triggers/:id/stats`, `/events`, `/events/export`, `/metadata`, `/metadata/facets`, `/geo` | JWT or key | `trigger:stats:<id>` |
+| `POST /triggers/:id/transfer`, `/triggers/:id/panes*`, `/groups/:id/panes*`, `/panes*` | JWT only | none (ownership or access is checked by the service) |
+| `GET /events`, `/stats`, `/events/schema`, `/events/facets`, `/events/breakdown` | JWT or key | none on the route, `trigger:stats` checked per trigger |
+| `GET /events/stream` | JWT or key | `trigger:stats:*` |
+| `GET /events/stream/:id` | JWT or key | `trigger:stats:<id>` |
+| `GET /groups`, `/groups/:id`, `/groups/:id/triggers` | JWT or key | `group:read:*` |
+| `POST /groups`, `PATCH`, `DELETE /groups/:id` | JWT or key | `group:manage:*` |
+| `GET /groups/:id/stats`, `/groups/:id/geo` | JWT or key | `group:stats:*` |
+| `GET /tenants` | JWT or key | `tenant:read:*` |
+| `POST /tenants` | JWT or key | `tenant:admin:*` |
+| `GET /tenants/:id`, `/members`, `POST /tenants/:id/leave` | JWT or key | `tenant:read:<id>` |
+| `PATCH /tenants/:id` | JWT or key | `tenant:write:<id>` |
+| `DELETE /tenants/:id` | JWT or key | `tenant:delete:<id>` |
+| `PATCH`, `DELETE /tenants/:id/members/:mid`, `/tenants/:id/invitations*` | JWT or key | `tenant:admin:<id>` |
+| `POST /invitations/:token/accept`, `POST /tenants/invitations/:token/accept` | JWT or key | none |
+| `GET /tenants/invitations/:token` | none | none |
+| `/public/*` | none | none (per-IP limits: 30 req/min, 120 req/min for stats) |
+
+Rate limits: authenticated requests are limited per account and per plan, public routes per IP. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp, end of the current minute) and `X-RateLimit-Type`; there is no `Retry-After` header. Plan values are in `api/internal/core/domain/plan.go`.
 
 ## Auth details
 

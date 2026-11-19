@@ -103,7 +103,7 @@ POST /api/v1/auth/login
 Include the access token in the `Authorization` header:
 
 ```bash
-curl -X GET https://api.example.com/api/v1/triggers \
+curl -X GET https://ostrakon.dev/api/v1/triggers \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
 ```
 
@@ -229,10 +229,10 @@ Authorization: Bearer <access_token>
 Include the API key in the `X-API-Key` header:
 
 ```bash
-curl -X POST https://api.example.com/api/v1/triggers/abc123/events \
+curl -X POST https://ostrakon.dev/api/v1/triggers/550e8400-e29b-41d4-a716-446655440000/events \
   -H "X-API-Key: sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6" \
   -H "Content-Type: application/json" \
-  -d '{"value": 1}'
+  -d '{"metadata": {"value": 1}}'
 ```
 
 #### Listing API Keys
@@ -286,12 +286,14 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 
 | Scope | Description |
 |-------|-------------|
-| `trigger:read:*` | Read all triggers and their stats |
-| `trigger:read:<id>` | Read a specific trigger and its stats |
+| `trigger:read:*` | List and read all triggers (not their events or stats) |
+| `trigger:read:<id>` | Read a specific trigger |
+| `trigger:stats:*` | Read events, stats, metadata and SSE streams of all triggers (implies read) |
+| `trigger:stats:<id>` | Same, for a specific trigger |
 | `trigger:hit:*` | Send events to all triggers |
 | `trigger:hit:<id>` | Send events to a specific trigger |
-| `trigger:write:*` | Edit trigger settings (does not allow sending events) |
-| `trigger:manage:*` | Create, update, and delete triggers |
+| `trigger:write:*`, `trigger:delete:*` | Valid scopes, but no route accepts them: `PATCH` and `DELETE` on a trigger need `trigger:manage` |
+| `trigger:manage:*` | Create, update, delete and share triggers (implies every `trigger:*` action, `hit` included) |
 
 #### Group Scopes
 
@@ -307,7 +309,7 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 
 | Scope | Description |
 |-------|-------------|
-| `key:manage:*` | Create and revoke API keys |
+| `key:manage:*` | Valid scope, but `/keys` is JWT only: an API key cannot create, list or revoke keys |
 
 #### Tenant Scopes
 
@@ -336,7 +338,7 @@ Scopes support wildcard matching:
 | Create trigger | Yes | No (needs `trigger:manage:*`) | No |
 | Send events to any trigger | Yes | Yes | No |
 | Send events to `abc123` | Yes | Yes | Yes |
-| Read trigger stats | Yes | No (needs `trigger:read:*`) | No |
+| Read trigger stats | Yes | No (needs `trigger:stats:*`) | No |
 
 ### Minimum Scopes for Common Use Cases
 
@@ -344,11 +346,11 @@ Scopes support wildcard matching:
 |----------|-----------------|
 | Send events to all triggers | `trigger:hit:*` |
 | Send events to one trigger | `trigger:hit:<id>` |
-| Read stats for all triggers | `trigger:read:*` |
+| Read stats for all triggers | `trigger:stats:*` |
 | Full trigger management | `trigger:manage:*` |
 | Manage groups | `group:manage:*` |
 | Read group stats | `group:stats:*` |
-| Manage API keys | `key:manage:*` |
+| Manage API keys | JWT only (no scope opens `/keys`) |
 
 ---
 
@@ -416,15 +418,20 @@ When rate limited, you'll receive:
 
 ```
 HTTP/1.1 429 Too Many Requests
-Retry-After: 30
+X-RateLimit-Limit: 120
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1699999999
+X-RateLimit-Type: read
 ```
 
 ```json
 {
   "error": "rate_limit_exceeded",
-  "message": "Rate limit exceeded. Try again in 30 seconds."
+  "message": "read rate limit of 120 requests per minute exceeded"
 }
 ```
+
+There is no `Retry-After` header: wait until `X-RateLimit-Reset`.
 
 ---
 
@@ -517,20 +524,20 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 
 ```bash
 # 1. Register
-RESPONSE=$(curl -s -X POST https://api.example.com/api/v1/auth/register)
+RESPONSE=$(curl -s -X POST https://ostrakon.dev/api/v1/auth/register)
 OSP=$(echo $RESPONSE | jq -r '.osp')
 ACCOUNT_ID=$(echo $RESPONSE | jq -r '.account_id')
 echo "Save your OSP: $OSP"
 
 # 2. Login
-TOKENS=$(curl -s -X POST https://api.example.com/api/v1/auth/login \
+TOKENS=$(curl -s -X POST https://ostrakon.dev/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d "{\"osp\": \"$OSP\"}")
 ACCESS_TOKEN=$(echo $TOKENS | jq -r '.access_token')
 REFRESH_TOKEN=$(echo $TOKENS | jq -r '.refresh_token')
 
 # 3. Use access token
-curl -s https://api.example.com/api/v1/auth/me \
+curl -s https://ostrakon.dev/api/v1/auth/me \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
@@ -538,14 +545,14 @@ curl -s https://api.example.com/api/v1/auth/me \
 
 ```bash
 # 1. Create API key (requires JWT auth)
-KEY_RESPONSE=$(curl -s -X POST https://api.example.com/api/v1/keys \
+KEY_RESPONSE=$(curl -s -X POST https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "My Integration", "scopes": ["trigger:hit:*"]}')
 API_KEY=$(echo $KEY_RESPONSE | jq -r '.key')
 
 # 2. Use API key
-curl -s -X POST https://api.example.com/api/v1/triggers/$TRIGGER_ID/events \
+curl -s -X POST https://ostrakon.dev/api/v1/triggers/$TRIGGER_ID/events \
   -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"value": 1}'
