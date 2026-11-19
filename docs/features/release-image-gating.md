@@ -12,7 +12,7 @@ A `ci.yml` run with conclusion `success` on a SHA therefore means api-unit, api-
 
 Order of a run (two phases, nothing is published before the tag exists):
 
-1. Checks (`gh run list --workflow ci.yml --commit <sha> --status success`, then the three job conclusions) that CI is green on the commit it runs on. Fails before building otherwise.
+1. `scripts/ci-green-gate.sh` checks that CI is green on the commit it runs on: lists the `ci.yml` runs of the exact SHA (`gh run list --commit <sha> --json headSha,status,conclusion`) and keeps a run with `status == completed` and `conclusion == success` (jq, no `--status success` filter: the runs API query missed a green run, BEC-289), then checks the three job conclusions. Polls up to 10 times, 30 s apart (`CI_GATE_ATTEMPTS`, `CI_GATE_SLEEP`) for indexing lag or a run still in progress, then fails before building and lists the runs found with their conclusions. Tested by `scripts/test-ci-green-gate.sh` (stubbed `gh`, run by `release-script-check.yml`).
 2. Builds the bctl archives and stages them for the web image (`bctl-release.md`): the web image carries them, so they are published only with it, in phase 2.
 3. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha` on hosted runners, the daemon's own cache on self-hosted, see `../ci.md`).
 4. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).

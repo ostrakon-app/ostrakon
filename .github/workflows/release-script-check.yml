@@ -1,7 +1,7 @@
 name: release script check
 
 # Tests scripts/release-push.sh (BEC-275) against local bare git repos and
-# shellchecks it. No registry, no network, nothing published.
+# scripts/ci-green-gate.sh (BEC-289) with a stubbed gh, and shellchecks them. No registry, no network, nothing published.
 
 on:
   push:
@@ -22,10 +22,13 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Check runner tools
-        run: scripts/ci-require-tools.sh git shellcheck
+        run: scripts/ci-require-tools.sh git jq shellcheck
 
       - name: Shellcheck
-        run: shellcheck scripts/release-push.sh scripts/test-release-push.sh
+        run: shellcheck scripts/release-push.sh scripts/test-release-push.sh scripts/ci-green-gate.sh scripts/test-ci-green-gate.sh
 
       - name: Test release-push.sh
         run: scripts/test-release-push.sh
+
+      - name: Test ci-green-gate.sh
+        run: scripts/test-ci-green-gate.sh

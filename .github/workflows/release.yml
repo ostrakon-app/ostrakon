@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check runner tools
-        run: scripts/ci-require-tools.sh git gh docker openssl awk curl tar sha256sum
+        run: scripts/ci-require-tools.sh git gh docker openssl awk curl tar sha256sum jq
 
       - name: Compute next version
         id: ver
@@ -73,20 +73,7 @@ jobs:
       - name: Verify CI is green on this commit (fail before building)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # A successful ci.yml run on this exact SHA means api-unit, api-integration
-          # and web all passed (the api image job needs the first two).
-          run_id="$(gh run list --repo "${{ github.repository }}" --workflow ci.yml \
-            --commit "${{ github.sha }}" --status success --limit 1 \
-            --json databaseId --jq '.[0].databaseId // empty')"
-          [ -n "$run_id" ] \
-            || { echo "::error::no green ci.yml run for ${{ github.sha }} — wait for CI or re-run the failed jobs"; exit 1; }
-          gh run view "$run_id" --repo "${{ github.repository }}" --json jobs \
-            --jq '[.jobs[] | select(.name == "API unit tests" or .name == "API integration tests" or .name == "Web") | select(.conclusion == "success")] | length' \
-            | grep -qx 3 \
-            || { echo "::error::ci run ${run_id} is missing a green api-unit, api-integration or web job"; exit 1; }
-          echo "CI run ${run_id} is green for ${{ github.sha }}"
+        run: scripts/ci-green-gate.sh "${{ github.repository }}" "${{ github.sha }}"
 
       # Hosted: docker-container builder (gha cache). Self-hosted: the VM's default
       # builder (docker driver, local build cache), nothing to set up (docs/ci.md).
