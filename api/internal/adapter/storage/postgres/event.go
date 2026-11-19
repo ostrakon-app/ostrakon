@@ -527,21 +527,15 @@ func (r *EventRepository) CountByTriggerIDs(ctx context.Context, triggerIDs []uu
 }
 
 // CountByAccountIDInPeriod counts events for all triggers owned by an account within a time period.
-// Matches both account-owned triggers (owner_type='account', owner_id=accountID)
-// and legacy triggers using the deprecated account_id column.
+// Only account-owned triggers count (owner_type='account', owner_id=accountID), like CountByAccountID.
 func (r *EventRepository) CountByAccountIDInPeriod(ctx context.Context, accountID uuid.UUID, from, to time.Time) (int64, error) {
 	query := `
 		SELECT COUNT(e.*)
 		FROM events e
 		INNER JOIN triggers t ON e.trigger_id = t.id
-		WHERE ((t.owner_type = 'account' AND t.owner_id = $1)
-		   OR (t.owner_type = '' AND t.account_id = $1))
+		WHERE t.owner_type = 'account' AND t.owner_id = $1
 		  AND e.time >= $2
 		  AND e.time <= $3
-
-
-
-
 	`
 
 	var count int64
