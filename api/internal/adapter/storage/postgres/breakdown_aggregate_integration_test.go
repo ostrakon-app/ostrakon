@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -29,10 +30,10 @@ import (
 
 // materialise fills events_hourly the way a policy run does, up to the last whole hour
 // before the real-time part.
-func materialise(t *testing.T, pool *pgxpool.Pool) {
+func materialise(t *testing.T, pool *pgxpool.Pool, now time.Time) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(),
-		`CALL refresh_continuous_aggregate('events_hourly', now() - interval '31 days', date_trunc('hour', now() - interval '1 hour'))`)
+		`CALL refresh_continuous_aggregate('events_hourly', $1::timestamptz - interval '31 days', date_trunc('hour', $1::timestamptz - interval '1 hour'))`, now)
 	require.NoError(t, err)
 }
 
@@ -86,6 +87,9 @@ func TestEventRepository_GetScopedBreakdown_AggregateEqualsRaw(t *testing.T) {
 
 	rng := rand.New(rand.NewSource(231))
 	now := time.Now().UTC()
+	if v := os.Getenv("BEC_TEST_NOW"); v != "" {
+		now, _ = time.Parse(time.RFC3339, v)
+	}
 	expires := now.Add(60 * 24 * time.Hour)
 	countries := []string{"FR", "FR", "FR", "US", "US", "DE", "JP"}
 	gen := func(id uuid.UUID, from, to time.Duration) *domain.Event {
@@ -112,7 +116,7 @@ func TestEventRepository_GetScopedBreakdown_AggregateEqualsRaw(t *testing.T) {
 		past = append(past, gen(ids[rng.Intn(3)], 120*time.Hour, 90*time.Minute))
 	}
 	insertEvents(t, writer, past)
-	materialise(t, db.Pool)
+	materialise(t, db.Pool, now)
 	require.Positive(t, materialisedRows(t, db.Pool, `trigger_id = $1`, ids[0]), "the aggregate must hold rows, or the test reads raw events only")
 	// Everything from the first hour materialise() left out: the real-time part. An
 	// event stamped before it would be a late write into a materialised hour, which
@@ -188,10 +192,10 @@ func TestEventRepository_GetScopedBreakdown_AggregateEqualsRaw(t *testing.T) {
 	})
 
 	t.Run("an event stamped in the last hour counts before any refresh", func(t *testing.T) {
-		q := port.ScopedBreakdownQuery{TriggerIDs: ids[:1], From: "now-24h", To: now.Add(time.Hour).Format(time.RFC3339Nano), Timezone: "UTC", Dimension: port.BreakdownHour, Limit: 20}
+		q := port.ScopedBreakdownQuery{TriggerIDs: ids[:1], From: now.Add(-24 * time.Hour).Format(time.RFC3339Nano), To: now.Add(time.Hour).Format(time.RFC3339Nano), Timezone: "UTC", Dimension: port.BreakdownHour, Limit: 20}
 		before, err := repo.GetScopedBreakdown(ctx, q)
 		require.NoError(t, err)
-		insertEvents(t, writer, []*domain.Event{newEvent(ids[0], time.Now().Add(-time.Second), `{}`, expires)})
+		insertEvents(t, writer, []*domain.Event{newEvent(ids[0], now.Add(-time.Second), `{}`, expires)})
 		after, err := repo.GetScopedBreakdown(ctx, q)
 		require.NoError(t, err)
 		assert.Equal(t, before.Total+1, after.Total)
@@ -232,13 +236,13 @@ func TestBreakdownAggregate_DeletedEventsAreNotCounted(t *testing.T) {
 		tr := newIntegrationTrigger(t, postgres.NewTriggerRepository(db.DB), domain.OwnerTypeAccount, owner.ID, owner.ID, owner.ID, "stale", domain.VisibilityPrivate)
 		repo := postgres.NewEventRepository(db.DB)
 		seed(t, repo, tr.ID, 40, 0, time.Now().Add(time.Hour))
-		materialise(t, db.Pool)
+		materialise(t, db.Pool, time.Now().UTC())
 		require.EqualValues(t, 40, hourTotal(t, repo, tr.ID))
 
 		_, err := db.Pool.Exec(ctx, `DELETE FROM events WHERE trigger_id = $1`, tr.ID)
 		require.NoError(t, err)
 		assert.EqualValues(t, 40, hourTotal(t, repo, tr.ID), "premise: the aggregate is stale after a plain delete")
-		materialise(t, db.Pool)
+		materialise(t, db.Pool, time.Now().UTC())
 		assert.EqualValues(t, 0, hourTotal(t, repo, tr.ID))
 	})
 
@@ -249,7 +253,7 @@ func TestBreakdownAggregate_DeletedEventsAreNotCounted(t *testing.T) {
 		repo := postgres.NewEventRepository(db.DB)
 		seed(t, repo, tr.ID, 40, 0, time.Now().Add(-time.Hour))             // expired
 		seed(t, repo, tr.ID, 15, 30*time.Second, time.Now().Add(time.Hour)) // live, same hours
-		materialise(t, db.Pool)
+		materialise(t, db.Pool, time.Now().UTC())
 		require.EqualValues(t, 55, hourTotal(t, repo, tr.ID))
 
 		deleted, err := repo.DeleteExpired(ctx)
@@ -264,7 +268,7 @@ func TestBreakdownAggregate_DeletedEventsAreNotCounted(t *testing.T) {
 		account, tr := seedAccountEvents(t, db, 5)
 		repo := postgres.NewEventRepository(db.DB)
 		seed(t, repo, tr.ID, 40, 0, time.Now().Add(time.Hour))
-		materialise(t, db.Pool)
+		materialise(t, db.Pool, time.Now().UTC())
 		require.Positive(t, materialisedRows(t, db.Pool, `trigger_id = $1`, tr.ID))
 
 		accounts := postgres.NewAccountRepository(db.DB)
@@ -286,7 +290,7 @@ func TestBreakdownAggregate_DeletedEventsAreNotCounted(t *testing.T) {
 		tr := newIntegrationTrigger(t, postgres.NewTriggerRepository(db.DB), domain.OwnerTypeTenant, tenant.ID, uuid.Nil, owner.ID, "agg-t", domain.VisibilityPrivate)
 		repo := postgres.NewEventRepository(db.DB)
 		seed(t, repo, tr.ID, 40, 0, time.Now().Add(time.Hour))
-		materialise(t, db.Pool)
+		materialise(t, db.Pool, time.Now().UTC())
 		require.Positive(t, materialisedRows(t, db.Pool, `trigger_id = $1`, tr.ID))
 
 		_, err := tenantRepo.DeleteWithTriggers(ctx, tenant.ID, false)

@@ -101,6 +101,14 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		}
 		return count + " DESC, " + value
 	}
+	// pairOrder gives the pairs a stable order: the same figures must come back in the
+	// same order whatever the plan (hash or sort grouping, aggregate or raw source).
+	pairOrder := func(axis, value string) string {
+		if axis == port.BreakdownHour || axis == port.BreakdownWeekday {
+			return value + "::int"
+		}
+		return value
+	}
 	axisLimit := func(axis string) string {
 		if axis == port.BreakdownHour || axis == port.BreakdownWeekday {
 			return fmt.Sprintf("%d", breakdownBuiltinLimit)
@@ -162,10 +170,13 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 			ORDER BY ` + axisOrder(query.Cross, "c", "sum(n)") + `
 			LIMIT ` + axisLimit(query.Cross) + `
 		)
-		SELECT d, CASE WHEN c IN (SELECT c FROM top_c) THEN c END AS cross_key, sum(n)::bigint AS n
-		FROM full_pairs
-		WHERE d IN (SELECT d FROM top_d)
-		GROUP BY 1, 2`
+		SELECT d, cross_key, n FROM (
+			SELECT d, CASE WHEN c IN (SELECT c FROM top_c) THEN c END AS cross_key, sum(n)::bigint AS n
+			FROM full_pairs
+			WHERE d IN (SELECT d FROM top_d)
+			GROUP BY 1, 2
+		) kept
+		ORDER BY ` + pairOrder(query.Dimension, "d") + `, ` + pairOrder(query.Cross, "cross_key") + ` NULLS LAST`
 	rows, err := r.db.Pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query scoped breakdown pairs: %w", err)
