@@ -15,6 +15,7 @@
       "triggers": "Triggers & events",
       "events": "Real-time events",
       "groups": "Groups",
+      "cli": "CLI (bctl)",
       "troubleshooting": "Troubleshooting"
     },
     "apiSections": {
@@ -64,6 +65,7 @@
       "triggers": "Create triggers, send events",
       "events": "Streaming with SSE",
       "groups": "Organize triggers into folders",
+      "cli": "curl and bctl, side by side",
       "troubleshooting": "Fix the common problems"
     }
   },

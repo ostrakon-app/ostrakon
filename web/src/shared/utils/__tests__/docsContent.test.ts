@@ -8,6 +8,10 @@ describe('docsContent', () => {
     expect(markdown).toContain('## Prérequis');
   });
 
+  it('bundles the CLI guide', () => {
+    expect(getGuideMarkdown('cli')).toContain('bctl');
+  });
+
   it('returns null for an unknown guide', () => {
     expect(getGuideMarkdown('does-not-exist')).toBeNull();
   });

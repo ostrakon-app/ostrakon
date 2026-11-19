@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Button, toastSuccess } from '@/presentation/components/ui';
 import { useSystemInfo } from '@/presentation/hooks/useSystemInfo';
 import { WEB_BUILD } from '@/shared/buildInfo';
-import { CLI_DOCS_URL, DEFAULT_ORIGIN, LICENSE_URL, RELEASES_URL, REPO_URL } from '@/shared/constants/project';
+import { CLI_GUIDE_PATH, DEFAULT_ORIGIN, LICENSE_URL, RELEASES_URL, REPO_URL } from '@/shared/constants/project';
 import {
   commitsMismatch,
   formatVersionInfo,
@@ -167,10 +167,9 @@ export const AboutPage: React.FC = () => {
             </a>
           </li>
           <li>
-            <a href={CLI_DOCS_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            <Link to={CLI_GUIDE_PATH} className={linkClass}>
               {t('about.cliGuide')}
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
+            </Link>
           </li>
         </ul>
       </section>

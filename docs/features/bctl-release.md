@@ -64,5 +64,4 @@ subdirectory module only from tags named `api/vX.Y.Z`; the repo tags are plain `
 ## Settings > About
 
 The CLI block shows the install command (origin of the app, fallback `https://ostrakon.dev`) with a copy
-button, a link to the latest release assets and a link to `docs/cli/bctl.md` on GitHub (until the in-app CLI
-guide, BEC-268, exists).
+button, a link to the latest release assets and a link to the in-app CLI guide (`/docs/guides/cli`, source `docs/guides/cli.md`).

@@ -12,6 +12,7 @@
 - [API Keys](./guides/api-keys.md) — create, manage, scope permissions
 - [Triggers & Events](./guides/triggers.md) — create triggers, send events
 - [Trigger Groups](./guides/groups.md) — organize triggers by project, team, environment
+- [CLI (bctl)](./guides/cli.md) — curl and bctl side by side: install, API key, send events, hooks
 - [Real-time Events](./guides/events.md) — SSE streaming
 - [Troubleshooting](./guides/troubleshooting.md) — common errors and solutions
 
@@ -24,7 +25,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 
 ## CLI
 
-- [bctl](./cli/bctl.md) — terminal BeCounted client (WIP)
+- [bctl](./cli/bctl.md) — terminal BeCounted client: install, auth, commands, hook mode, exit codes, config
 
 ## Features
 

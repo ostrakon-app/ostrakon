@@ -113,10 +113,9 @@ describe('AboutPage', () => {
       'href',
       'https://github.com/hokanosekai/becounted/releases/latest',
     );
-    expect(screen.getByRole('link', { name: /CLI guide/ })).toHaveAttribute(
-      'href',
-      'https://github.com/hokanosekai/becounted/blob/main/docs/cli/bctl.md',
-    );
+    const guideLink = screen.getByRole('link', { name: /CLI guide/ });
+    expect(guideLink).toHaveAttribute('href', '/docs/guides/cli');
+    expect(guideLink).not.toHaveAttribute('target');
   });
 
   it('copies the install command and confirms with a toast', async () => {
