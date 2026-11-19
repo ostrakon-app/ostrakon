@@ -78,11 +78,8 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 // @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	var req dto.LoginRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.OSP == "" {
@@ -135,11 +132,8 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 	refreshToken := c.Cookies(h.cookieCfg.Name)
 	if refreshToken == "" {
 		var req dto.RefreshRequest
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error:   "invalid_request",
-				Message: "invalid request body",
-			})
+		if err := bindJSON(c, &req); err != nil {
+			return bindError(c, err)
 		}
 		refreshToken = req.RefreshToken
 	}
@@ -199,11 +193,8 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 	refreshToken := c.Cookies(h.cookieCfg.Name)
 	if refreshToken == "" {
 		var req dto.LogoutRequest
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error:   "invalid_request",
-				Message: "invalid request body",
-			})
+		if err := bindJSON(c, &req); err != nil {
+			return bindError(c, err)
 		}
 		refreshToken = req.RefreshToken
 	}
@@ -294,11 +285,8 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 	}
 
 	var req dto.DeleteAccountRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.OSP == "" {

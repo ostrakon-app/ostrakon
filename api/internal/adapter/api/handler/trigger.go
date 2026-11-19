@@ -257,11 +257,8 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateTriggerRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.Name == "" {
@@ -492,11 +489,8 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 	}
 
 	var req dto.UpdateTriggerRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// At least one field must be provided for update

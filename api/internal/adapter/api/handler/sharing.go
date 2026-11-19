@@ -57,11 +57,8 @@ func (h *SharingHandler) GrantAccess(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.GrantAccessRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Parse target account ID
@@ -294,11 +291,8 @@ func (h *SharingHandler) CreateInvitation(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.CreateInvitationRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Default to 24 hours if not specified

@@ -148,11 +148,8 @@ func (h *PaneHandler) reorder(c *fiber.Ctx, scopeType domain.PaneScopeType, inva
 	}
 
 	var req dto.ReorderPanesRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	panes, err := h.paneService.Reorder(c.Context(), auth.AccountID, scopeType, id, req.PaneIDs)
@@ -207,11 +204,8 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreatePaneRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 	if !domain.ValidatePaneScopeType(req.ScopeType) {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
@@ -270,11 +264,8 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 	}
 
 	var req dto.UpdatePaneRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 	if req.Name == nil && req.Config == nil && req.Width == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{

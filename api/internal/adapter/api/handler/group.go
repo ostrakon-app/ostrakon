@@ -167,11 +167,8 @@ func (h *GroupHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateGroupRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.Name == "" {
@@ -347,11 +344,8 @@ func (h *GroupHandler) Update(c *fiber.Ctx) error {
 	}
 
 	var req dto.UpdateGroupRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.Name == nil && req.Color == nil && req.Icon == nil {

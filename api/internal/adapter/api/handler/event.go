@@ -104,11 +104,8 @@ func (h *EventHandler) Create(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.CreateEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Default empty metadata if not provided
@@ -214,11 +211,8 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.CreateBatchEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Validate batch size
@@ -448,11 +442,8 @@ func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.CreateEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Default empty metadata if not provided
@@ -542,11 +533,8 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 
 	// Parse request body
 	var req dto.CreateBatchEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Validate batch size
@@ -938,11 +926,8 @@ func (h *EventHandler) CreatePublicBySlug(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Default empty metadata if not provided
@@ -1027,11 +1012,8 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateBatchEventRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Validate batch size

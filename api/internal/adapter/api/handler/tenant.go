@@ -86,11 +86,8 @@ func (h *TenantHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateTenantRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.Name == "" {
@@ -224,11 +221,8 @@ func (h *TenantHandler) Update(c *fiber.Ctx) error {
 	}
 
 	var req dto.UpdateTenantRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.Name == nil && req.Description == nil && req.Color == nil {
@@ -302,7 +296,13 @@ func (h *TenantHandler) Delete(c *fiber.Ctx) error {
 	}
 
 	var req dto.DeleteTenantRequest
-	_ = c.BodyParser(&req) // Optional body
+	// Optional body: a missing or malformed one is ignored, an unknown field is not.
+	if err := bindJSON(c, &req); err != nil {
+		var unknown *unknownFieldError
+		if errors.As(err, &unknown) {
+			return bindError(c, err)
+		}
+	}
 
 	err = h.tenantService.Delete(c.Context(), auth.AccountID, id, req.TransferTriggers)
 	if err != nil {
@@ -439,11 +439,8 @@ func (h *TenantHandler) UpdateMemberRole(c *fiber.Ctx) error {
 	}
 
 	var req dto.UpdateMemberRoleRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Validate role
@@ -716,11 +713,8 @@ func (h *TenantHandler) CreateInvitation(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateTenantInvitationRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	// Default role is member
@@ -986,11 +980,8 @@ func (h *TenantHandler) TransferTrigger(c *fiber.Ctx) error {
 	}
 
 	var req dto.TransferTriggerRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if req.TargetType != "account" && req.TargetType != "tenant" {

@@ -555,7 +555,7 @@ API_KEY=$(echo $KEY_RESPONSE | jq -r '.key')
 curl -s -X POST https://ostrakon.dev/api/v1/triggers/$TRIGGER_ID/events \
   -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"value": 1}'
+  -d '{"metadata": {"value": 1}}'
 ```
 
 ---

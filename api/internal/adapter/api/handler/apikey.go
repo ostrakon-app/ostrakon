@@ -79,11 +79,8 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req dto.CreateAPIKeyRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "invalid request body",
-		})
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
 	if len(req.Scopes) == 0 {

@@ -234,6 +234,10 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 
 Rate limits: authenticated requests are limited per account and per plan, public routes per IP. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp, end of the current minute) and `X-RateLimit-Type`; there is no `Retry-After` header. Plan values are in `api/internal/core/domain/plan.go`.
 
+## Errors
+
+Errors are `{"error": "<code>", "message": "..."}`. A JSON body carrying a field the endpoint does not declare is a `400` `unknown_field` whose message names the field (`unknown field "icon"`); `metadata` objects are free-form and never rejected for their keys.
+
 ## Auth details
 
 See `docs/auth.md` for full specification: OSP flow, JWT structure, API key scopes, rate limiting.
