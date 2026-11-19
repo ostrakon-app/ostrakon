@@ -26,6 +26,18 @@ var configSetCmd = &cobra.Command{
 	},
 }
 
+var configUnsetCmd = &cobra.Command{
+	Use:   "unset <key>",
+	Short: "Remove an alias (alias.<slug>) or reset a key to its default",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := cfg.Unset(args[0]); err != nil {
+			return err
+		}
+		return cfg.Save()
+	},
+}
+
 var configGetCmd = &cobra.Command{
 	Use:   "get <key>",
 	Short: "Get a config value",
@@ -76,6 +88,6 @@ var configListCmd = &cobra.Command{
 }
 
 func init() {
-	configCmd.AddCommand(configSetCmd, configGetCmd, configListCmd)
+	configCmd.AddCommand(configSetCmd, configUnsetCmd, configGetCmd, configListCmd)
 	rootCmd.AddCommand(configCmd)
 }

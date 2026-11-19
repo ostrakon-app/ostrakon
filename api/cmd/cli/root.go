@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -17,6 +19,10 @@ var (
 	flagAPIKey   string
 	flagEndpoint string
 	flagQuiet    bool
+
+	flagAPIKeyFile     string
+	flagTimeout        time.Duration
+	flagConnectTimeout time.Duration
 
 	// Resolved at pre-run
 	cfg        *config.Config
@@ -36,14 +42,27 @@ var rootCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("load config: %w", err)
 		}
-		cfg.ApplyEnv()
+		if err := cfg.ApplyEnv(); err != nil {
+			return err
+		}
 
 		// Flag overrides
 		if flagEndpoint != "" {
 			cfg.Endpoint = flagEndpoint
 		}
-		if flagAPIKey != "" {
-			cfg.APIKey = flagAPIKey
+		if cmd.Flags().Changed("timeout") {
+			cfg.Timeout = flagTimeout
+		}
+		if cmd.Flags().Changed("connect-timeout") {
+			cfg.ConnectTimeout = flagConnectTimeout
+		}
+		if cfg.Timeout < 0 || cfg.ConnectTimeout < 0 {
+			return fmt.Errorf("timeouts must not be negative")
+		}
+
+		apiKey, err := resolveAPIKey()
+		if err != nil && cmd.Parent() != configCmd {
+			return err
 		}
 
 		// Resolve output format: flag > config > TTY detection
@@ -64,8 +83,10 @@ var rootCmd = &cobra.Command{
 
 		// Setup API client with auth
 		tokens, _ := tokenStore.Load()
-		resolver := client.NewAuthResolver(cfg.APIKey, os.Getenv("BCTL_API_KEY"), tokens)
-		apiClient = client.New(cfg.Endpoint, resolver).WithTokenStore(tokenStore)
+		resolver := client.NewAuthResolver(apiKey, "", tokens)
+		apiClient = client.New(cfg.Endpoint, resolver).
+			WithTokenStore(tokenStore).
+			WithTimeouts(cfg.Timeout, cfg.ConnectTimeout)
 
 		// Fail early when a JWT-only command is invoked with API key auth,
 		// instead of sending a request the server would reject with 403.
@@ -84,6 +105,9 @@ func init() {
 	rootCmd.PersistentFlags().StringVar(&flagAPIKey, "api-key", "", "API key for authentication")
 	rootCmd.PersistentFlags().StringVar(&flagEndpoint, "endpoint", "", "API endpoint URL")
 	rootCmd.PersistentFlags().BoolVarP(&flagQuiet, "quiet", "q", false, "Minimal output")
+	rootCmd.PersistentFlags().StringVar(&flagAPIKeyFile, "api-key-file", "", "File holding the API key (keeps it off argv)")
+	rootCmd.PersistentFlags().DurationVar(&flagTimeout, "timeout", config.DefaultTimeout, "Request timeout (0 disables)")
+	rootCmd.PersistentFlags().DurationVar(&flagConnectTimeout, "connect-timeout", config.DefaultConnectTimeout, "Connect timeout (0 disables)")
 }
 
 // exitError carries a mapped exit code plus the user-facing error code and
@@ -99,4 +123,35 @@ func (e *exitError) Error() string { return e.message }
 // newExitError builds an error carrying the given exit code.
 func newExitError(code int, errCode, message string) error {
 	return &exitError{code: code, errCode: errCode, message: message}
+}
+
+// resolveAPIKey picks the API key: --api-key, --api-key-file, BCTL_API_KEY,
+// api_key_file (config or BCTL_API_KEY_FILE), then api_key in the config file.
+// It returns "" when none is set (JWT auth then applies).
+func resolveAPIKey() (string, error) {
+	if flagAPIKey != "" {
+		return flagAPIKey, nil
+	}
+	if flagAPIKeyFile != "" {
+		return readKeyFile(flagAPIKeyFile)
+	}
+	if cfg.APIKey != "" {
+		return cfg.APIKey, nil
+	}
+	if cfg.APIKeyFile != "" {
+		return readKeyFile(cfg.APIKeyFile)
+	}
+	return strings.TrimSpace(cfg.FileAPIKey), nil
+}
+
+func readKeyFile(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read api key file: %w", err)
+	}
+	key := strings.TrimSpace(string(data))
+	if key == "" {
+		return "", fmt.Errorf("api key file %s is empty", path)
+	}
+	return key, nil
 }

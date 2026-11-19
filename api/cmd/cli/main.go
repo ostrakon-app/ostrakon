@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/hoka/becounted/internal/cli/client"
 	"github.com/hoka/becounted/internal/cli/output"
 )
 
@@ -14,11 +15,14 @@ var Version = "dev"
 func main() {
 	if err := rootCmd.Execute(); err != nil {
 		var ee *exitError
-		if errors.As(err, &ee) {
+		switch {
+		case errors.As(err, &ee):
 			output.PrintError(outFormat, ee.code, ee.errCode, ee.message)
-			os.Exit(ee.code)
+		case errors.Is(err, client.ErrTimeout):
+			output.PrintError(outFormat, client.ExitTimeout, "timeout", err.Error())
+		default:
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		}
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		os.Exit(exitCodeFor(err))
 	}
 }

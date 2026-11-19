@@ -60,6 +60,7 @@ func TestCheckCSVSupport(t *testing.T) {
 		{"account me", accountMeCmd},
 		{"config get", configGetCmd},
 		{"config set", configSetCmd},
+		{"config unset", configUnsetCmd},
 	}
 
 	for _, tt := range scalarCommands {
@@ -85,7 +86,7 @@ func TestConfigList_CSV(t *testing.T) {
 	})
 
 	assert.Contains(t, out, "Key,Value\n")
-	assert.Contains(t, out, "endpoint,http://localhost:3000/api/v1\n")
+	assert.Contains(t, out, "endpoint,https://ostrakon.dev/api/v1\n")
 	assert.Contains(t, out, "output,\n")
 }
 
@@ -109,6 +110,7 @@ func resetRootFlags(t *testing.T) {
 	flagAPIKey = ""
 	flagEndpoint = ""
 	flagQuiet = false
+	resetFlagSet(rootCmd)
 
 	t.Setenv("BCTL_ENDPOINT", "")
 	t.Setenv("BCTL_OUTPUT", "")
