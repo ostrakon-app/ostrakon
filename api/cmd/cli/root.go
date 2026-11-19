@@ -36,6 +36,12 @@ var rootCmd = &cobra.Command{
 	Short: "BeCounted CLI — manage triggers, events, and stats",
 	Long:  "bctl is the command-line client for BeCounted event tracking.",
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		// set/unset edit the file only: env, flags and the key file do not
+		// apply, and a bad override must not block them.
+		if isConfigWrite(cmd) {
+			return nil
+		}
+
 		// Load config
 		var err error
 		cfg, err = config.Load()

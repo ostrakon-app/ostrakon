@@ -6,8 +6,27 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/hoka/becounted/internal/cli/config"
 	"github.com/hoka/becounted/internal/cli/output"
 )
+
+// isConfigWrite reports whether cmd is `config set` or `config unset`.
+func isConfigWrite(cmd *cobra.Command) bool {
+	return cmd == configSetCmd || cmd == configUnsetCmd
+}
+
+// editFileConfig applies one change to the config as stored on disk and saves
+// it. It never sees env or flag overrides, so they cannot leak into the file.
+func editFileConfig(change func(*config.Config) error) error {
+	fileCfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+	if err := change(fileCfg); err != nil {
+		return err
+	}
+	return fileCfg.Save()
+}
 
 var configCmd = &cobra.Command{
 	Use:   "config",
@@ -19,10 +38,7 @@ var configSetCmd = &cobra.Command{
 	Short: "Set a config value",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := cfg.Set(args[0], args[1]); err != nil {
-			return err
-		}
-		return cfg.Save()
+		return editFileConfig(func(c *config.Config) error { return c.Set(args[0], args[1]) })
 	},
 }
 
@@ -31,10 +47,7 @@ var configUnsetCmd = &cobra.Command{
 	Short: "Remove an alias (alias.<slug>) or reset a key to its default",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := cfg.Unset(args[0]); err != nil {
-			return err
-		}
-		return cfg.Save()
+		return editFileConfig(func(c *config.Config) error { return c.Unset(args[0]) })
 	},
 }
 
