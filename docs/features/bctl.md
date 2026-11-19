@@ -20,7 +20,7 @@ BeCounted a une API REST complète et un frontend web, mais aucun client CLI. Le
 | Décision | Choix | Raison |
 |----------|-------|--------|
 | Langage | Go | Partage des DTOs avec l'API, même `go.mod` |
-| Emplacement | `api/cmd/cli/` | Même module, `go build ./cmd/cli` à côté de `go build ./cmd/api` |
+| Emplacement | `api/cmd/bctl/` | Même module, `go build ./cmd/bctl` à côté de `go build ./cmd/api` |
 | Nom du binaire | `bctl` | Court, pas de conflit, suffixe `ctl` reconnu |
 | Auth | OSP (JWT) + API key | OSP interactif pour humains, API key pour agents |
 | Output | TTY auto-detect + override | Table en terminal, JSON en pipe, `--output` pour forcer |
@@ -28,7 +28,7 @@ BeCounted a une API REST complète et un frontend web, mais aucun client CLI. Le
 ## Architecture
 
 ```
-api/cmd/cli/
+api/cmd/bctl/
   main.go              → entrypoint, version info
   root.go              → cobra root, global flags (--output, --api-key, --quiet)
   auth.go              → login, logout, register, status

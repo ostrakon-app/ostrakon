@@ -171,7 +171,7 @@ jobs:
           files: |
             dist/bctl_*.tar.gz
             dist/SHA256SUMS
-          # To make `go install .../api/cmd/cli@vX.Y.Z` resolve, also push an
+          # To make `go install .../api/cmd/bctl@vX.Y.Z` resolve, also push an
           # `api/vX.Y.Z` tag next to vX.Y.Z (the module lives in api/).
           # Not done: see docs/features/bctl-release.md.
           body: |

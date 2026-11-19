@@ -37,7 +37,7 @@ build-cli: ## Build the bctl CLI binary
 	@go build -o $(BINDIR)/bctl -ldflags "\
 		-X main.Version=$$(git describe --tags --always --dirty 2>/dev/null || echo dev) \
 		-X main.Commit=$$(git rev-parse HEAD 2>/dev/null || echo unknown) \
-		-X main.BuildDate=$$(date -u +%Y-%m-%dT%H:%M:%SZ)" ./cmd/cli
+		-X main.BuildDate=$$(date -u +%Y-%m-%dT%H:%M:%SZ)" ./cmd/bctl
 
 run: swagger ## Run the API server locally
 	@go run ./cmd/api serve
