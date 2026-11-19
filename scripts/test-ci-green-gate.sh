@@ -59,6 +59,7 @@ green_jobs s1
 gate s1
 check "exit 0" [ "$rc" -eq 0 ]
 check "green run reported" grep -q "CI run 2 is green" "$tmp/s1/out"
+# shellcheck disable=SC2016 # $1 is expanded by the inner bash, not here
 check "no status=success filter" bash -c '! grep -q -- "--status" "$1"' _ "$tmp/s1/args"
 check "one listing only" [ "$(cat "$tmp/s1/n")" -eq 1 ]
 
