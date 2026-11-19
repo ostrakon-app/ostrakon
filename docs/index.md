@@ -39,6 +39,8 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Metrics](./features/metrics.md) — every Prometheus metric: name, type, labels and their values, collection interval, cardinality rule (BEC-257)
 - [Orphan audit](./features/orphan-audit.md) — `api audit orphans`: list and delete triggers and groups of deleted organizations (BEC-178)
 
+- [CI runners](./ci.md) — self-hosted runners, `CI_RUNS_ON` switch and hosted fallback, shared-daemon rules, runner requirements (BEC-282)
+
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)
 - [Dashboard](./features/dashboard.md)

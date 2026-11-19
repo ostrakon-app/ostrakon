@@ -14,12 +14,12 @@ Order of a run (two phases, nothing is published before the tag exists):
 
 1. Checks (`gh run list --workflow ci.yml --commit <sha> --status success`, then the three job conclusions) that CI is green on the commit it runs on. Fails before building otherwise.
 2. Builds the bctl archives and stages them for the web image (`bctl-release.md`): the web image carries them, so they are published only with it, in phase 2.
-3. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the `gha` cache.
+3. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha` on hosted runners, the daemon's own cache on self-hosted, see `../ci.md`).
 4. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).
 5. Phase 2, publish: pushes `:vX.Y.Z` for api and web (cache hit on the phase 1 layers), then promotes `:prod` with `docker buildx imagetools create` from `:vX.Y.Z`. `:prod` moves last, only once both `:vX.Y.Z` are in the registry.
 6. GitHub release (with the bctl archives), Komodo redeploy (unchanged).
 
-The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` images from CI are only a CI artifact now. The Docker layer cache (`gha`, same scopes as `ci.yml`) keeps the build and the push fast.
+The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` images from CI are only a CI artifact now. The Docker layer cache (`gha` with the same scopes as `ci.yml` on hosted runners, the daemon's build cache on self-hosted) keeps the build and the push fast.
 
 ## What `vX.Y.Z` points at
 
