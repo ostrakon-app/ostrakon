@@ -113,3 +113,15 @@ func TestLoadProxyHeader(t *testing.T) {
 	// Set-but-empty disables header parsing.
 	assert.Empty(t, loadWithProxyEnv(t, true, "").Server.ProxyHeader)
 }
+
+func TestConfigCookieSecureDefaultsToTrue(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.True(t, cfg.Cookie.Secure)
+}
+
+func TestLoadCookieSecureEnvOverride(t *testing.T) {
+	t.Setenv("BECOUNTED_COOKIE_SECURE", "false")
+
+	assert.False(t, loadWithProxyEnv(t, false, "").Cookie.Secure)
+}

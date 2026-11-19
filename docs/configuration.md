@@ -50,7 +50,7 @@ BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in c
 #   outside it, reuse detection revokes the session. Multi-word key: not settable via env.
 BECOUNTED_COOKIE_NAME=bc_refresh
 BECOUNTED_COOKIE_DOMAIN=
-BECOUNTED_COOKIE_SECURE=false
+BECOUNTED_COOKIE_SECURE=true  # default true; set false only for plain-HTTP local dev (the dev stack config does). Never inferred from X-Forwarded-Proto
 BECOUNTED_COOKIE_PATH=/api/v1/auth
 
 # SSE

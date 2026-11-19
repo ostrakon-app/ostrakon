@@ -197,7 +197,7 @@ func defaultConfig() *Config {
 		},
 		Cookie: CookieConfig{
 			Name:     "bc_refresh",
-			Secure:   false,
+			Secure:   true,
 			SameSite: "lax",
 			Path:     "/api/v1/auth",
 		},

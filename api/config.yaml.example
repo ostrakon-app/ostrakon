@@ -75,6 +75,17 @@ sse:
 cors:
   origins: "http://localhost:3000,http://127.0.0.1:3000"
 
+# Refresh-token cookie
+# secure: defaults to true (Secure flag on Set-Cookie). Set false only for plain-HTTP local
+#   dev. Taken from this value, never from X-Forwarded-Proto, so it holds behind a
+#   TLS-terminating proxy.
+# Env: BECOUNTED_COOKIE_SECURE
+cookie:
+  name: "bc_refresh"
+  secure: true
+  same_site: "lax"
+  path: "/api/v1/auth"
+
 # Metrics collector (Prometheus business gauges, see docs/features/metrics.md)
 # collect_interval: how often accounts / triggers / sessions / events_hourly lag are
 #   re-counted (minimum 10s). Scrapes of /metrics never query the database: they serve
