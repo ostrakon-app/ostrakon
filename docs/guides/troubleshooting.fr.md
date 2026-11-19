@@ -18,7 +18,7 @@ L'API répond `401` `invalid token` pour un access token JWT invalide ou expiré
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
-  -d '{"refresh_token": "votre-refresh-token"}'
+  -d '{"refresh_token": "your-refresh-token"}'
 ```
 
 ## Rate Limiting

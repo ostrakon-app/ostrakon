@@ -115,6 +115,62 @@ describe.each(GUIDE_LANGS)('docs freshness guard (BEC-279), %s', (lang) => {
   });
 });
 
+// Code blocks are identical in both languages, so their comments, log strings and
+// placeholders are English (BEC-287). Accented letters and common French words fail.
+// No allowlist: an English code line has no reason to contain either.
+const FRENCH_ACCENTS = /[àâäçéèêëîïôöùûüÿœ]/i;
+const FRENCH_WORDS =
+  /\b(?:de|du|des|la|le|les|un|une|pour|par|avec|et|ou|votre|vos|ton|ta|mon|ma|mes|pas|besoin|ici|sans|dans|sur|nouveau|nouvel|nouveaux|erreur|exemple|premiere|premier|cle|vues|fermer|recreer|connexion|plus|tard|rien|faire)\b/i;
+
+const frenchInCode = (markdown: string): string[] =>
+  codeBlocks(markdown).flatMap((block) =>
+    block
+      .split('\n')
+      .filter((line) => FRENCH_ACCENTS.test(line) || FRENCH_WORDS.test(line))
+  );
+
+describe.each(GUIDE_LANGS)('guide code blocks are English (BEC-287), %s', (lang) => {
+  it.each(GUIDE_SLUGS)('guide %s has no French in its code blocks', (slug) => {
+    expect({ guide: `${slug} (${lang})`, frenchLines: frenchInCode(guide(slug, lang)) }).toEqual({
+      guide: `${slug} (${lang})`,
+      frenchLines: [],
+    });
+  });
+});
+
+describe('guide internal links (BEC-287)', () => {
+  const linkTargets = (markdown: string): string[] =>
+    [...markdown.replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '').matchAll(/\]\((\/[^)\s]*)\)/g)].map(
+      (m) => m[1]
+    );
+
+  it.each(GUIDE_LANGS)('every internal link of the %s guides is an existing guide', (lang) => {
+    for (const slug of GUIDE_SLUGS) {
+      for (const target of linkTargets(guide(slug, lang))) {
+        const m = /^\/docs\/guides\/([^/#?]+)$/.exec(target);
+        expect({ slug, lang, target, known: !!m && GUIDE_SLUGS.includes(m[1]) }).toEqual({
+          slug,
+          lang,
+          target,
+          known: true,
+        });
+      }
+    }
+  });
+
+  it('has no relative .md link left in the guides', () => {
+    for (const lang of GUIDE_LANGS) {
+      for (const slug of GUIDE_SLUGS) {
+        expect({ slug, lang, rel: /\]\(\.{1,2}\/[^)]*\)/.test(guide(slug, lang)) }).toEqual({
+          slug,
+          lang,
+          rel: false,
+        });
+      }
+    }
+  });
+});
+
 describe('docs freshness guard (BEC-279), api.md', () => {
   it('lists every route of the OpenAPI spec and no other', () => {
     const spec = openApiRoutes();

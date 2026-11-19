@@ -75,7 +75,7 @@ Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur l
 ### 1. Utilisez des clés séparées par environnement
 
 ```bash
-# Développement
+# Development
 curl -X POST https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
@@ -95,17 +95,17 @@ Ne donnez que les scopes nécessaires :
 ```json
 {
   "name": "event-collector",
-  "scopes": ["trigger:hit:*"]  // Pas besoin de read
+  "scopes": ["trigger:hit:*"]  // No need for read
 }
 ```
 
 ### 3. Stockez les clés de façon sécurisée
 
 ```bash
-# Variables d'environnement
+# Environment variables
 export BECOUNTED_API_KEY="sk_xxx"
 
-# Dans votre code
+# In your code
 const apiKey = process.env.BECOUNTED_API_KEY;
 ```
 

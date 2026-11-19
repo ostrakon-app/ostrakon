@@ -20,7 +20,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Page Views",
-    "description": "Track des vues de pages",
+    "description": "Track page views",
     "tags": ["analytics", "frontend"],
     "color": "#3B82F6"
   }'
@@ -132,7 +132,7 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
   -H "Content-Type: application/json" \
   -d '{
     "visibility": "public",
-    "slug": "mon-compteur-public"
+    "slug": "my-public-counter"
   }'
 ```
 
@@ -141,17 +141,17 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
 `GET` lit le trigger, sans authentification :
 
 ```bash
-# Par ID
+# By ID
 curl https://ostrakon.dev/api/v1/public/triggers/{id}
 
-# Par slug
-curl https://ostrakon.dev/api/v1/public/trigger/mon-compteur-public
+# By slug
+curl https://ostrakon.dev/api/v1/public/trigger/my-public-counter
 ```
 
 Les statistiques publiques sont sur `/public/triggers/{id}/stats`. Un `POST` ne lit rien : il enregistre un événement, et seulement si le trigger a `allow_public_events: true` (à activer avec un `PATCH`, sinon `403`) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/public/trigger/mon-compteur-public \
+curl -X POST https://ostrakon.dev/api/v1/public/trigger/my-public-counter \
   -H "Content-Type: application/json" \
   -d '{"metadata": {"source": "widget"}}'
 ```

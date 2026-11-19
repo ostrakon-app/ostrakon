@@ -44,7 +44,7 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{triggerId} \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "group_id": "uuid-du-groupe"
+    "group_id": "group-uuid"
   }'
 ```
 

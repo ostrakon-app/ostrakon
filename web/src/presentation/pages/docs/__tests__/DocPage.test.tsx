@@ -1,14 +1,24 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import i18n from '@/shared/i18n';
 import { DocPage } from '../DocPage';
+
+const Location: React.FC = () => <div data-testid="loc">{useLocation().pathname}</div>;
 
 const renderGuide = (slug: string) =>
   render(
     <MemoryRouter initialEntries={[`/docs/guides/${slug}`]}>
       <Routes>
-        <Route path="/docs/guides/:slug" element={<DocPage kind="guide" />} />
+        <Route
+          path="/docs/guides/:slug"
+          element={
+            <>
+              <DocPage kind="guide" />
+              <Location />
+            </>
+          }
+        />
       </Routes>
     </MemoryRouter>
   );
@@ -49,5 +59,18 @@ describe('DocPage', () => {
     renderGuide('does-not-exist');
 
     expect(screen.getByText('Page not found')).toBeInTheDocument();
+  });
+
+  it.each(['en', 'fr'])('follows an internal guide link through the router (%s)', async (lang) => {
+    await act(async () => {
+      await i18n.changeLanguage(lang);
+    });
+    renderGuide('getting-started');
+
+    const link = document.querySelector<HTMLAnchorElement>('article a[href$="/docs/guides/events"]');
+    expect(link).not.toBeNull();
+    expect(fireEvent.click(link as HTMLAnchorElement)).toBe(false);
+
+    expect(screen.getByTestId('loc')).toHaveTextContent('/docs/guides/events');
   });
 });

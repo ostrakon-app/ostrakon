@@ -25,10 +25,10 @@ curl -N https://ostrakon.dev/api/v1/events/stream/{triggerId} \
 
 ```
 event: connected
-data: {"type":"connected","client_id":"...","subscriptions":["<id du trigger>"]}
+data: {"type":"connected","client_id":"...","subscriptions":["<trigger id>"]}
 
 event: event
-data: {"id":"...","type":"batch_event","trigger_id":"<id du trigger>","event_count":1,"event_time":"2024-01-15T10:30:00Z","source":{"type":"authenticated","account_id":"...","auth_type":"api_key"}}
+data: {"id":"...","type":"batch_event","trigger_id":"<trigger id>","event_count":1,"event_time":"2024-01-15T10:30:00Z","source":{"type":"authenticated","account_id":"...","auth_type":"api_key"}}
 
 event: heartbeat
 data: {"type":"heartbeat","timestamp":"2024-01-15T10:30:30Z"}
@@ -46,16 +46,16 @@ const eventSource = new EventSource(
 );
 
 eventSource.addEventListener('connected', (e) => {
-  console.log('Connecté:', JSON.parse(e.data));
+  console.log('Connected:', JSON.parse(e.data));
 });
 
 eventSource.addEventListener('event', (e) => {
   const message = JSON.parse(e.data);
-  console.log('Nouveaux événements:', message.event_count ?? 1);
+  console.log('New events:', message.event_count ?? 1);
 });
 
 eventSource.addEventListener('heartbeat', () => {
-  console.log('Connexion vivante');
+  console.log('Connection alive');
 });
 ```
 
@@ -69,17 +69,17 @@ import { fetchEventSource } from '@microsoft/fetch-event-source';
 const controller = new AbortController();
 
 fetchEventSource('https://ostrakon.dev/api/v1/events/stream', {
-  headers: { Authorization: `Bearer ${accessToken}` }, // ou { 'X-API-Key': apiKey }
+  headers: { Authorization: `Bearer ${accessToken}` }, // or { 'X-API-Key': apiKey }
   signal: controller.signal,
   onmessage(msg) {
     const data = JSON.parse(msg.data);
-    if (msg.event === 'connected') console.log('Abonné à', data.subscriptions);
-    if (msg.event === 'event') console.log('Nouveaux événements:', data.event_count ?? 1);
-    // msg.event === 'heartbeat' : rien à faire
+    if (msg.event === 'connected') console.log('Subscribed to', data.subscriptions);
+    if (msg.event === 'event') console.log('New events:', data.event_count ?? 1);
+    // msg.event === 'heartbeat': nothing to do
   },
 });
 
-// Plus tard : controller.abort();
+// Later: controller.abort();
 ```
 
 The routes:
@@ -152,8 +152,8 @@ There is no `stats` message: for an up-to-date total, count the `event_count` va
 ```javascript
 eventSource.addEventListener('error', () => {
   if (eventSource.readyState === EventSource.CLOSED) {
-    console.log('Connexion fermée, reconnexion...');
-    // Recréer la connexion après un délai
+    console.log('Connection closed, reconnecting...');
+    // Recreate the connection after a delay
     setTimeout(() => {
       createEventSource();
     }, 5000);
@@ -166,7 +166,7 @@ eventSource.addEventListener('error', () => {
 ### Close cleanly
 
 ```javascript
-// Fermer la connexion quand elle n'est plus nécessaire
+// Close the connection when it is no longer needed
 eventSource.close();   // EventSource
 controller.abort();    // fetchEventSource
 ```
@@ -257,7 +257,7 @@ function LiveCounter({ triggerId, accessToken }: { triggerId: string; accessToke
       onopen: async () => setStatus('connected'),
       onerror: () => setStatus('error'),
       onmessage(msg) {
-        // Messages nommés : connected, event, heartbeat
+        // Named messages: connected, event, heartbeat
         if (msg.event === 'event') {
           const data = JSON.parse(msg.data);
           setCount((c) => c + (data.event_count ?? 1));

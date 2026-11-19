@@ -66,8 +66,8 @@ Response:
 
 ```json
 {
-  "access_token": "nouveau-access-token",
-  "refresh_token": "nouveau-refresh-token",
+  "access_token": "new-access-token",
+  "refresh_token": "new-refresh-token",
   "expires_in": 900
 }
 ```
@@ -90,7 +90,7 @@ Response:
 ```json
 {
   "message": "OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. ...",
-  "osp": "nouvel-osp"
+  "osp": "new-osp"
 }
 ```
 
@@ -109,7 +109,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/logout \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "refresh_token": "votre-refresh-token"
+    "refresh_token": "your-refresh-token"
   }'
 ```
 
@@ -128,7 +128,7 @@ These routes require a JWT (no API key):
 
 - `GET /auth/sessions` lists the active sessions (`id`, `device`, `ip`, `created_at`, `last_seen_at`, `expires_at`, `current`), `DELETE /auth/sessions/{id}` revokes one.
 - `GET /auth/login-history` returns the history of logins, logouts and rotations (`event_type`, `success`, `ip`, `device`, `created_at`).
-- `DELETE /auth/account` deletes the account and all its data, irreversibly. The body must contain your OSP: `{"osp": "votre-osp"}`. `202` response: access is cut off immediately, the erasure finishes in the background.
+- `DELETE /auth/account` deletes the account and all its data, irreversibly. The body must contain your OSP: `{"osp": "your-osp"}`. `202` response: access is cut off immediately, the erasure finishes in the background.
 
 ## Security best practices
 

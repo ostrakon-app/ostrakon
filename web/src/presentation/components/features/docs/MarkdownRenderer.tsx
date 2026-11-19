@@ -1,8 +1,14 @@
 import { AlertTriangle } from 'lucide-react';
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
+
+// App routes such as `/docs/guides/events`. A plain <a> would leave the HashRouter
+// and load the real path instead of the `#/docs/...` route.
+const isInternalHref = (href?: string): boolean =>
+  !!href && href.startsWith('/') && !href.startsWith('//');
 
 interface MarkdownRendererProps {
   content: string;
@@ -76,16 +82,21 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         ),
 
         // Links
-        a: ({ href, children }) => (
-          <a
-            href={href}
-            className="text-primary hover:underline"
-            target={href?.startsWith('http') ? '_blank' : undefined}
-            rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
-          >
-            {children}
-          </a>
-        ),
+        a: ({ href, children }) =>
+          isInternalHref(href) ? (
+            <Link to={href as string} className="text-primary hover:underline">
+              {children}
+            </Link>
+          ) : (
+            <a
+              href={href}
+              className="text-primary hover:underline"
+              target={href?.startsWith('http') ? '_blank' : undefined}
+              rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+            >
+              {children}
+            </a>
+          ),
 
         // Code
         code: ({ className, children, ...props }) => {

@@ -35,7 +35,7 @@ Use your OSP to get an access token:
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"osp": "votre-osp"}'
+  -d '{"osp": "your-osp"}'
 ```
 
 Response:
@@ -59,7 +59,7 @@ curl -X POST https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "ma-premiere-cle",
+    "name": "my-first-key",
     "scopes": ["trigger:manage:*"]
   }'
 ```
@@ -78,7 +78,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Page Views",
-    "description": "Track des vues de pages",
+    "description": "Track page views",
     "tags": ["analytics", "frontend"],
     "color": "#3B82F6"
   }'
