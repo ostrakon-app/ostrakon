@@ -1,7 +1,7 @@
 .PHONY: build build-cli run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
         migrate-up-dev migrate-down-dev migrate-status-dev seed-geo \
-        swagger help
+        swagger openapi help
 
 BINARY_NAME := becounted
 BINDIR      := ./bin
@@ -29,6 +29,7 @@ help: ## Show this help
 	@echo "  migrate-status-dev Show migration state of the dev DB"
 	@echo ""
 	@echo "  swagger          Generate Swagger docs"
+	@echo "  openapi          Generate Swagger docs + sync docs/openapi.json (web API reference)"
 
 build: swagger ## Build the application binary
 	@go build -o $(BINDIR)/$(BINARY_NAME) ./cmd/api
@@ -93,4 +94,9 @@ seed-geo: ## Seed geolocated dev events (requires `make dev`; ARGS="--account <u
 # ==============================================================================
 
 swagger: ## Generate Swagger documentation
-	@go run github.com/swaggo/swag/cmd/swag@latest init -g cmd/api/main.go -o docs --parseInternal
+	@go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseInternal
+
+# docs/openapi.json is the web API reference input (web/Dockerfile): a plain copy of the
+# swag output, never edited by hand. CI (openapi-check.yml) fails when it drifts.
+openapi: swagger ## Generate Swagger docs and sync docs/openapi.json
+	@cp docs/swagger.json ../docs/openapi.json

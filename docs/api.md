@@ -2,6 +2,8 @@
 
 Swagger/OpenAPI docs served at `/swagger/` when the API is running.
 
+`docs/openapi.json` (input of the in-app API reference) is a copy of the swag output, never edited by hand. After changing handler annotations run `make openapi`, then commit `api/docs/` and `docs/openapi.json`. CI (`openapi-check.yml`) fails on drift.
+
 ## Base URL
 
 ```

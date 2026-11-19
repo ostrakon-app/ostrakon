@@ -57,6 +57,81 @@
                 }
             }
         },
+        "/auth/account": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). L'accès est coupé immédiatement (sessions, clés API et JWT révoqués), l'effacement des données se poursuit en arrière-plan. Exige l'OSP du compte comme confirmation d'identité. Irréversible.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Supprimer le compte authentifié",
+                "parameters": [
+                    {
+                        "description": "Confirmation OSP",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeleteAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Suppression acceptée, effacement en cours",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SuccessResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "OSP manquant",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "OSP invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Compte introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Le compte possède un tenant partagé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/login": {
             "post": {
                 "description": "Authentifie avec un One-Shot Password et retourne des tokens JWT",
@@ -102,6 +177,63 @@
                     },
                     "500": {
                         "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/login-history": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's authentication events, newest first. The history is capped at the 100 most recent events per account.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Login history",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size (default: 20, max: 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque cursor from next_cursor (\u003cRFC3339\u003e|\u003cuuid\u003e)",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Login history page",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginHistoryResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -248,7 +380,7 @@
         },
         "/auth/refresh": {
             "post": {
-                "description": "Échange un refresh token contre de nouveaux tokens",
+                "description": "Échange un refresh token contre de nouveaux tokens. Un rejeu du refresh token précédent dans la fenêtre de grâce (refresh_reuse_grace) ne renvoie qu'un access token, sans refresh_token ni cookie",
                 "consumes": [
                     "application/json"
                 ],
@@ -367,6 +499,583 @@
                 }
             }
         },
+        "/auth/sessions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's active sessions, most recently seen first. The session making the request is flagged with current=true.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "List active sessions",
+                "responses": {
+                    "200": {
+                        "description": "Active sessions",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.SessionResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/sessions/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revokes one of the authenticated account's sessions and invalidates its refresh token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Revoke a session",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Session ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Session revoked"
+                    },
+                    "400": {
+                        "description": "Invalid session ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Session not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, sont renvoyés sans les clés de métadonnées générées par le serveur (préfixe _), comme pour un lecteur anonyme; un filter sur une clé _ est alors refusé (400) pour tout l'appel dès que le périmètre en contient un. Avec un cursor, le début de la fenêtre (asc) ou sa fin (desc) est le curseur: un from/to relatif recalculé à chaque page ne fait perdre aucun événement.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Lister les événements d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max d'événements (défaut: 100, max: 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page d'événements",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedEventsListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de listings simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/breakdown": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Compte les événements de TOUT le périmètre et de toute la fenêtre par valeur d'un axe (dimension), ou par couple de valeurs de deux axes (cross): c'est ce qu'affichent les panneaux (donut, barres, tableau, heatmap, punchcard, empilé). dimension et cross valent hour (0-23), weekday (1 lundi à 7 dimanche), @country (pays de l'émetteur, clé serveur _geo_country) ou une clé de métadonnée; hour et weekday sont lus dans le fuseau tz (nom IANA, défaut UTC, sinon 400). Sans cross, buckets liste les limit premières valeurs (défaut 20, max 50; ordre naturel pour hour et weekday, sinon par compte décroissant puis valeur) et total compte tous les événements porteurs de la dimension: total moins la somme des buckets est ce que limit a coupé. Avec cross, pairs liste les couples des limit premières valeurs de dimension; un cross_key null regroupe les valeurs de cross au-delà de limit; les événements sans l'une des deux valeurs ne sont pas comptés. Seules les valeurs scalaires (chaîne non vide, nombre, booléen) forment un bucket. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de couper, en une seule requête SQL. Fenêtre bornée aux 30 derniers jours (from défaut now-1h), mêmes règles de périmètre que GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), une dimension, un cross ou un filter sur une clé _ (dont @country) est refusé (400).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Répartition exacte des événements d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Axe: hour, weekday, @country ou clé de métadonnée (128 caractères max)",
+                        "name": "dimension",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Second axe (mêmes valeurs que dimension)",
+                        "name": "cross",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fuseau IANA pour hour et weekday (défaut: UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max de valeurs par axe métadonnée (défaut: 20, max: 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Répartition",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedBreakdownResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/facets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne les valeurs les plus fréquentes, la couverture (present sur total_events) et le min/max numérique d'un champ sur TOUS les événements de la fenêtre et du filtre, pour l'ensemble du périmètre. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de garder les N premières (ce n'est pas une fusion des tops par trigger). Mêmes paramètres et mêmes règles que GET /triggers/{id}/metadata/facets (field obligatoire, limit défaut 5, max 50, 0 sans valeurs, fenêtre bornée aux 30 derniers jours, from défaut now-1h), avec les règles de périmètre de GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), un field ou un filter sur une clé _ est refusé (400). Une clé _ n'est acceptée que si le schéma fusionné l'expose.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Facettes d'un champ de métadonnées sur un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Clé de métadonnée (128 caractères max)",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Nombre max de valeurs (défaut: 5, max: 50, 0 les ignore)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Facettes du champ",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedFacetsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/schema": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne le schéma de métadonnées fusionné de plusieurs triggers en un appel. Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max); aucun ou plusieurs: 400. Mêmes règles de périmètre que GET /events: triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids), owner ou groupe inaccessible: 404, clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation, truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres), jamais 400. Pour chaque trigger, mêmes 1000 événements récents que GET /triggers/{id}/metadata, limités aux 30 derniers jours; fields est l'union des champs, et une clé vue avec plusieurs types garde le plus petit par ordre alphabétique (array, boolean, null, number, object, string), comme sur un trigger seul. total_events_analyzed est le nombre d'événements échantillonnés. Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), tous les champs serveur _* sont retirés du schéma.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Schéma des métadonnées d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Schéma fusionné",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedSchemaResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/events/stream": {
             "get": {
                 "security": [
@@ -377,7 +1086,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Établit une connexion SSE pour recevoir tous les événements des triggers accessibles",
+                "description": "Établit une connexion SSE pour recevoir tous les événements des triggers accessibles. Optionnellement scoper le stream à un owner workspace.",
                 "produces": [
                     "text/event-stream"
                 ],
@@ -391,6 +1100,12 @@
                         "description": "JWT token (fallback pour EventSource)",
                         "name": "token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Scope the stream to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
+                        "name": "owner",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -400,8 +1115,20 @@
                             "type": "string"
                         }
                     },
+                    "400": {
+                        "description": "Invalid owner filter",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -481,6 +1208,731 @@
                     },
                     "503": {
                         "description": "Trop de connexions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns all groups for the authenticated account with trigger and event counts. owner=all returns the personal groups and those of every organization the account is a member of (an API key needs tenant:read on it), with owner_name naming the organization.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "List groups",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Scope the list to an owner workspace: 'personal', 'tenant:\u003cid\u003e' or 'all'",
+                        "name": "owner",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of groups",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.GroupResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid owner filter",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Creates a new group for organizing triggers. The optional owner (\"personal\" or \"tenant:\u003cid\u003e\") attaches the group to a tenant, which requires the tenant:write:\u003cid\u003e scope.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Create a group",
+                "parameters": [
+                    {
+                        "description": "Group details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateGroupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Group created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not a member of this tenant or insufficient permissions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Name already exists",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns details of a specific group with trigger and event counts. Personal groups belong to their owner; tenant groups are readable by any tenant member (tenant:read:\u003cid\u003e scope for API keys).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Get a group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Group details",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Credential lacks tenant:read:\u003cid\u003e for a tenant group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found or not accessible",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Deletes a group (triggers are ungrouped, not deleted). Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:\u003cid\u003e scope.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Delete a group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Invalid group ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Credential lacks tenant:write:\u003cid\u003e for a tenant group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found or not manageable (non-member, viewer)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Updates a group's name, color, or icon. Tenant groups need a role that can manage triggers (not viewer) and the tenant:write:\u003cid\u003e scope.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Update a group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Group fields to update",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateGroupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Group updated",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Name already exists",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/geo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns event counts per country and per city across all triggers in a group",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Get group geo breakdown",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start time (default: now-24h). Supports relative time: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End time (default: now). Supports relative time",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON metadata filter",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Geographic breakdown of group events",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupGeoStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or filter format",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List group panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/panes/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets the display order of the account's panes on a group. pane_ids lists the panes in their new order; every id must be a pane of the account on that group, without duplicates. Returns the group's panes in the new order.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Reorder group panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pane ids in the new order",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReorderPanesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Panes in the new order",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID, empty or duplicate ids",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "A pane id is unknown or not on this group",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns aggregated event statistics for all triggers in a group",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Get group stats",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start time (default: now-1h)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End time (default: now)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bucket interval (default: 1m)",
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON metadata filter",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Group statistics",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/triggers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns all triggers in a group with event counts",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Groups"
+                ],
+                "summary": "Get group triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of triggers in group",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.TriggerResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid group ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -700,11 +2152,8 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Clé révoquée",
-                        "schema": {
-                            "$ref": "#/definitions/dto.SuccessResponse"
-                        }
+                    "204": {
+                        "description": "No Content"
                     },
                     "400": {
                         "description": "Requête invalide",
@@ -726,6 +2175,233 @@
                     },
                     "500": {
                         "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns all Explore panes of the authenticated account, most recently updated first",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List panes",
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates an Explore pane on a trigger or group the account can access",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Create a pane",
+                "parameters": [
+                    {
+                        "description": "Pane details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreatePaneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Pane created",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PaneResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or config",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this scope",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/panes/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes an Explore pane owned by the account",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Delete a pane",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pane ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Invalid pane ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Pane not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates a pane's name, config, or width (half or full)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Update a pane",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Pane ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to update",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdatePaneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pane updated",
+                        "schema": {
+                            "$ref": "#/definitions/dto.PaneResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or config",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Pane not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -820,6 +2496,86 @@
                     },
                     "503": {
                         "description": "Trop de connexions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/stats": {
+            "get": {
+                "description": "Retourne les buckets de stats des triggers publics parmi trigger_ids (50 max), sans authentification. Tout autre id (trigger privé ou inexistant) est renvoyé dans skipped_trigger_ids sans qu'on puisse les distinguer. Mêmes buckets que GET /public/triggers/{id}/stats; fenêtre bornée à 30 jours; un filter sur une clé réservée _ est refusé (400).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Statistiques publiques d'un ensemble de triggers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Intervalle (défaut: 1m)",
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Buckets par trigger public",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de requêtes simultanées",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -936,6 +2692,12 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -998,6 +2760,12 @@
                     },
                     "429": {
                         "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1145,7 +2913,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
                         "name": "filter",
                         "in": "query"
                     },
@@ -1250,7 +3018,7 @@
                         }
                     },
                     "503": {
-                        "description": "Buffer plein",
+                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1321,7 +3089,75 @@
                         }
                     },
                     "503": {
-                        "description": "Buffer full",
+                        "description": "Buffer full (buffer_full) or server shutting down (shutting_down)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/triggers/{id}/geo": {
+            "get": {
+                "description": "Retourne le nombre d'événements par pays et par ville d'un trigger public (sans authentification)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Public"
+                ],
+                "summary": "Obtenir la répartition géographique publique",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID du trigger (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-24h)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Répartition géographique des événements",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GeoStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trigger non trouvé ou non public",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1420,7 +3256,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
                         "name": "filter",
                         "in": "query"
                     }
@@ -1447,6 +3283,167 @@
                 }
             }
         },
+        "/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne les buckets de stats de plusieurs triggers en un appel (sparklines de listes). by=trigger est obligatoire (sans lui: 400). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Les buckets sont ceux de GET /triggers/{id}/stats (mêmes intervalles, même alignement, seuls les buckets non vides, 10000 max par trigger); un trigger lisible sans événement a buckets=[]. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Plus de 200000 buckets au total: 400. Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, refusent un filter sur une clé _ (400) pour tout l'appel.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Statistiques d'un ensemble de triggers, par trigger",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Périmètre: personal ou tenant:{id}",
+                        "name": "owner",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: all",
+                        "name": "scope",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: ID du groupe (UUID)",
+                        "name": "group_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "name": "trigger_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Regroupement: trigger",
+                        "name": "by",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d",
+                        "name": "interval",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Buckets par trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ScopedStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Owner ou groupe introuvable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Trop d'appels simultanés",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Délai dépassé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/info": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the build identity (version, commit, build date), the environment, the schema migration state and the TimescaleDB version. Available to any authenticated account.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "System info",
+                "responses": {
+                    "200": {
+                        "description": "System info",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SystemInfoResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/tenants": {
             "get": {
                 "security": [
@@ -1454,7 +3451,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all tenants where the authenticated account is a member",
+                "description": "Returns all tenants where the authenticated account is a member, each with the account's role in it",
                 "consumes": [
                     "application/json"
                 ],
@@ -1467,11 +3464,11 @@
                 "summary": "List tenants",
                 "responses": {
                     "200": {
-                        "description": "List of tenants",
+                        "description": "List of tenants with the caller's role",
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/dto.TenantResponse"
+                                "$ref": "#/definitions/dto.TenantWithRoleResponse"
                             }
                         }
                     },
@@ -2082,11 +4079,8 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Invitation revoked",
-                        "schema": {
-                            "$ref": "#/definitions/dto.SuccessResponse"
-                        }
+                    "204": {
+                        "description": "No Content"
                     },
                     "400": {
                         "description": "Invalid ID",
@@ -2423,7 +4417,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags.",
+                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit (personnel, organisations dont il est membre, triggers partagés par accès), sans les triggers publics de tiers, trié par (created_at, id) et plafonné à 10000 : la réponse porte alors l'en-tête X-Truncated: true si le plafond est atteint, et owner_name nomme l'organisation. Les tags s'appliquent aussi à owner=all.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2440,6 +4434,12 @@
                         "description": "Filtrer par tags (comma-separated)",
                         "name": "tags",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Scope the list to an owner workspace: 'personal', 'tenant:\u003cid\u003e' or 'all'. personal and tenant take precedence over tags when both are set; all applies tags.",
+                        "name": "owner",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2452,8 +4452,20 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "Filtre owner invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Non membre du tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2475,7 +4487,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Crée un nouveau trigger. Nécessite le scope trigger:manage:* pour les clés API.",
+                "description": "Crée un nouveau trigger. L'owner optionnel (\"personal\" ou \"tenant:\u003cid\u003e\") rattache le trigger à un tenant, ce qui exige la scope tenant:write:\u003cid\u003e. La visibilité (private par défaut, ou public) est un champ explicite, le tag public n'a aucun sens particulier ; allow_public_events exige un trigger public. Nécessite trigger:manage:* pour les clés API.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2517,13 +4529,13 @@
                         }
                     },
                     "403": {
-                        "description": "Limite atteinte ou permissions insuffisantes",
+                        "description": "Limite atteinte, non membre du tenant ou permissions insuffisantes",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Nom de trigger déjà existant",
+                        "description": "Nom ou slug de trigger déjà existant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2630,11 +4642,8 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Trigger supprimé",
-                        "schema": {
-                            "$ref": "#/definitions/dto.SuccessResponse"
-                        }
+                    "204": {
+                        "description": "No Content"
                     },
                     "400": {
                         "description": "ID invalide",
@@ -2677,7 +4686,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Met à jour le nom d'un trigger. Nécessite le scope trigger:manage:*",
+                "description": "Met à jour un trigger. Si version (updated_at lu précédemment) est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -2738,7 +4747,7 @@
                         }
                     },
                     "409": {
-                        "description": "Nom déjà existant",
+                        "description": "Nom ou slug déjà existant, ou version périmée (code stale_update)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3062,6 +5071,12 @@
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "name": "X-Becounted-Client-Id",
+                        "in": "header"
+                    },
+                    {
                         "description": "Métadonnées de l'événement",
                         "name": "request",
                         "in": "body",
@@ -3101,6 +5116,12 @@
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "429": {
+                        "description": "Quota public dépassé (trigger public d'un tiers)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Erreur interne",
                         "schema": {
@@ -3108,7 +5129,7 @@
                         }
                     },
                     "503": {
-                        "description": "Buffer plein",
+                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3144,6 +5165,12 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "name": "X-Becounted-Client-Id",
+                        "in": "header"
                     },
                     {
                         "description": "Batch of events",
@@ -3186,6 +5213,12 @@
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "429": {
+                        "description": "Public quota exceeded (third-party public trigger)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal error",
                         "schema": {
@@ -3193,7 +5226,186 @@
                         }
                     },
                     "503": {
-                        "description": "Buffer full",
+                        "description": "Buffer full (buffer_full) or server shutting down (shutting_down)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/triggers/{id}/events/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Streams the events of a trigger as CSV (columns: time, trigger_id, metadata as compact JSON). Same from/to/filter as the events list. Range is capped at 31 days. A failure after streaming started cannot change the 200: the connection is closed without terminating the body so clients see a network error. Cells starting with =, +, -, @, tab or CR are prefixed with ' to neutralize spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Export events as CSV",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End (default: now). Supports relative time",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON filter on metadata",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "CSV stream",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or range wider than 31 days",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Insufficient permissions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trigger not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many concurrent exports",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/triggers/{id}/geo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retourne le nombre d'événements par pays et par ville. Nécessite trigger:stats:{id} ou trigger:stats:*",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Obtenir la répartition géographique",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID du trigger (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Début (défaut: now-24h). Supporte temps relatif: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtre JSON sur les métadonnées",
+                        "name": "filter",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Répartition géographique des événements",
+                        "schema": {
+                            "$ref": "#/definitions/dto.GeoStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Requête ou format de filtre invalide",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Non autorisé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Permissions insuffisantes",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trigger non trouvé",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Erreur interne",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3447,6 +5659,256 @@
                 }
             }
         },
+        "/triggers/{id}/metadata/facets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected \"_\" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get metadata field facets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Metadata key (max 128 characters)",
+                        "name": "field",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End (default: now). Supports relative time",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON filter on metadata",
+                        "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max top values (default: 5, max: 50, 0 skips them)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Facets of the field",
+                        "schema": {
+                            "$ref": "#/definitions/dto.MetadataFacetsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Insufficient permissions",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trigger not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/triggers/{id}/panes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "List trigger panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of panes",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trigger ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/triggers/{id}/panes/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets the display order of the account's panes on a trigger. pane_ids lists the panes in their new order; every id must be a pane of the account on that trigger, without duplicates. Returns the trigger's panes in the new order.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Panes"
+                ],
+                "summary": "Reorder trigger panes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trigger ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pane ids in the new order",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReorderPanesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Panes in the new order",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.PaneResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trigger ID, empty or duplicate ids",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No access to this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "A pane id is unknown or not on this trigger",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/triggers/{id}/stats": {
             "get": {
                 "security": [
@@ -3616,138 +6078,113 @@
                     }
                 }
             }
-        },
-        "/events": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    },
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Events"
-                ],
-                "summary": "Lister les événements d'un ensemble de triggers",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
-                        "name": "owner",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Périmètre: all",
-                        "name": "scope",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
-                        "name": "group_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
-                        "name": "trigger_ids",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
-                        "name": "from",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
-                        "name": "to",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
-                        "name": "filter",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Nombre max d'événements (défaut: 100, max: 200)",
-                        "name": "limit",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente",
-                        "name": "cursor",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Page d'événements",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ScopedEventsListResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Requête invalide",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Non autorisé",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Owner ou groupe introuvable",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "429": {
-                        "description": "Trop de listings simultanés",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Erreur interne",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    },
-                    "503": {
-                        "description": "Délai dépassé",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
+        "domain.PaneConfig": {
+            "type": "object",
+            "properties": {
+                "cross": {
+                    "type": "string",
+                    "example": "metadata.weekday"
+                },
+                "dimension": {
+                    "type": "string",
+                    "example": "metadata.hour"
+                },
+                "filters": {
+                    "type": "object"
+                },
+                "interval": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneInterval"
+                        }
+                    ],
+                    "example": "1h"
+                },
+                "range": {
+                    "description": "Range is an explicit override of the page range; empty means the pane follows the page.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneRange"
+                        }
+                    ],
+                    "example": "24h"
+                },
+                "viz": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.PaneViz"
+                        }
+                    ],
+                    "example": "heatmap"
+                }
+            }
+        },
+        "domain.PaneInterval": {
+            "type": "string",
+            "enum": [
+                "1m",
+                "5m",
+                "30m",
+                "1h",
+                "6h",
+                "1d"
+            ],
+            "x-enum-varnames": [
+                "PaneInterval1m",
+                "PaneInterval5m",
+                "PaneInterval30m",
+                "PaneInterval1h",
+                "PaneInterval6h",
+                "PaneInterval1d"
+            ]
+        },
+        "domain.PaneRange": {
+            "type": "string",
+            "enum": [
+                "",
+                "1h",
+                "6h",
+                "24h",
+                "7d",
+                "30d"
+            ],
+            "x-enum-varnames": [
+                "PaneRangeFollowPage",
+                "PaneRange1h",
+                "PaneRange6h",
+                "PaneRange24h",
+                "PaneRange7d",
+                "PaneRange30d"
+            ]
+        },
+        "domain.PaneViz": {
+            "type": "string",
+            "enum": [
+                "heatmap",
+                "punchcard",
+                "map",
+                "bars",
+                "donut",
+                "cols",
+                "line",
+                "table",
+                "stack"
+            ],
+            "x-enum-varnames": [
+                "PaneVizHeatmap",
+                "PaneVizPunchcard",
+                "PaneVizMap",
+                "PaneVizBars",
+                "PaneVizDonut",
+                "PaneVizCols",
+                "PaneVizLine",
+                "PaneVizTable",
+                "PaneVizStack"
+            ]
+        },
         "dto.APIKeyCreatedResponse": {
             "type": "object",
             "properties": {
@@ -3868,6 +6305,37 @@
                 }
             }
         },
+        "dto.BreakdownBucketResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 1234
+                },
+                "key": {
+                    "type": "string",
+                    "example": "/home"
+                }
+            }
+        },
+        "dto.BreakdownPairResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "cross_key": {
+                    "description": "CrossKey is null for the cross values beyond the limit, gathered together.",
+                    "type": "string",
+                    "example": "/home"
+                },
+                "key": {
+                    "type": "string",
+                    "example": "1"
+                }
+            }
+        },
         "dto.BucketResponse": {
             "type": "object",
             "properties": {
@@ -3920,6 +6388,31 @@
                 }
             }
         },
+        "dto.CreateGroupRequest": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#a855f7"
+                },
+                "icon": {
+                    "type": "string",
+                    "example": "bot"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Claude Code"
+                },
+                "owner": {
+                    "type": "string",
+                    "enum": [
+                        "personal",
+                        "tenant:\u003cid\u003e"
+                    ],
+                    "example": "personal"
+                }
+            }
+        },
         "dto.CreateInvitationRequest": {
             "type": "object",
             "required": [
@@ -3942,6 +6435,26 @@
                 }
             }
         },
+        "dto.CreatePaneRequest": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "scope_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "scope_type": {
+                    "type": "string",
+                    "example": "trigger"
+                }
+            }
+        },
         "dto.CreateTenantInvitationRequest": {
             "type": "object",
             "properties": {
@@ -3959,6 +6472,11 @@
         "dto.CreateTenantRequest": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value, stored as-is and fed straight into\nstyle={{backgroundColor}} by the web. It is data, not a bc-* theme token.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "description": {
                     "type": "string",
                     "example": "My organization description"
@@ -3998,7 +6516,8 @@
                     "example": "both"
                 },
                 "group_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "max_batch_size": {
                     "type": "integer",
@@ -4007,6 +6526,14 @@
                 "name": {
                     "type": "string",
                     "example": "user-signups"
+                },
+                "owner": {
+                    "type": "string",
+                    "enum": [
+                        "personal",
+                        "tenant:\u003cid\u003e"
+                    ],
+                    "example": "personal"
                 },
                 "public_quota": {
                     "$ref": "#/definitions/dto.PublicQuotaRequest"
@@ -4024,6 +6551,23 @@
                         "production",
                         "critical"
                     ]
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "private"
+                }
+            }
+        },
+        "dto.DeleteAccountRequest": {
+            "type": "object",
+            "properties": {
+                "osp": {
+                    "type": "string",
+                    "example": "7a3b9c4d8e2f1a6b"
                 }
             }
         },
@@ -4080,8 +6624,56 @@
                     "example": true
                 },
                 "next_cursor": {
+                    "description": "NextCursor is opaque: pass it back as the cursor query parameter.",
                     "type": "string",
                     "example": "2024-01-15T10:29:00Z|48213"
+                },
+                "trigger_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "dto.GeoCityResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "lat": {
+                    "type": "number",
+                    "example": 48.1173
+                },
+                "lon": {
+                    "type": "number",
+                    "example": -1.6778
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Rennes"
+                }
+            }
+        },
+        "dto.GeoStatsResponse": {
+            "type": "object",
+            "properties": {
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GeoCityResponse"
+                    }
+                },
+                "countries": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "example": {
+                        "FR": 120,
+                        "US": 45
+                    }
                 },
                 "trigger_id": {
                     "type": "string",
@@ -4106,6 +6698,95 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "dto.GroupGeoStatsResponse": {
+            "type": "object",
+            "properties": {
+                "cities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GeoCityResponse"
+                    }
+                },
+                "countries": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "example": {
+                        "FR": 120,
+                        "US": 45
+                    }
+                },
+                "group_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "dto.GroupResponse": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "icon": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner_id": {
+                    "type": "string"
+                },
+                "owner_name": {
+                    "description": "organization name, only set by owner=all",
+                    "type": "string",
+                    "example": "Acme"
+                },
+                "owner_type": {
+                    "type": "string"
+                },
+                "total_events": {
+                    "type": "integer"
+                },
+                "trigger_count": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GroupStatsResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/port.StatsBucket"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -4206,6 +6887,54 @@
                 }
             }
         },
+        "dto.LoginEventResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-15T10:30:00Z"
+                },
+                "device": {
+                    "type": "string",
+                    "example": "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"
+                },
+                "event_type": {
+                    "type": "string",
+                    "example": "login"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "ip": {
+                    "type": "string",
+                    "example": "203.0.113.7"
+                },
+                "success": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "dto.LoginHistoryResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.LoginEventResponse"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "next_cursor": {
+                    "type": "string",
+                    "example": "2026-11-14T09:12:00Z|3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                }
+            }
+        },
         "dto.LoginRequest": {
             "type": "object",
             "properties": {
@@ -4241,6 +6970,62 @@
                 }
             }
         },
+        "dto.MetadataFacetItem": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 420
+                },
+                "value": {
+                    "type": "string",
+                    "example": "FR"
+                }
+            }
+        },
+        "dto.MetadataFacetsResponse": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "example": "country"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "max": {
+                    "type": "number",
+                    "example": 99
+                },
+                "min": {
+                    "type": "number",
+                    "example": 1
+                },
+                "present": {
+                    "type": "integer",
+                    "example": 14000
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "top": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.MetadataFacetItem"
+                    }
+                },
+                "total_events": {
+                    "type": "integer",
+                    "example": 15234
+                },
+                "trigger_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
         "dto.MetadataSchemaResponse": {
             "type": "object",
             "properties": {
@@ -4250,8 +7035,8 @@
                         "type": "string"
                     },
                     "example": {
-                        "_source_ip": "string",
                         "count": "number",
+                        "page": "string",
                         "userId": "string"
                     }
                 },
@@ -4262,6 +7047,69 @@
                 "trigger_id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "dto.MigrationStatusResponse": {
+            "type": "object",
+            "properties": {
+                "applied": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "dirty": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "expected": {
+                    "type": "integer",
+                    "example": 42
+                }
+            }
+        },
+        "dto.PaneResponse": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "scope_id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "scope_type": {
+                    "type": "string",
+                    "example": "trigger"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "string",
+                    "enum": [
+                        "half",
+                        "full"
+                    ],
+                    "example": "half"
                 }
             }
         },
@@ -4353,9 +7201,27 @@
                     "type": "string",
                     "example": "user-signups"
                 },
+                "owner": {
+                    "type": "string",
+                    "example": "Acme Corp"
+                },
+                "owner_type": {
+                    "type": "string",
+                    "example": "tenant"
+                },
                 "slug": {
                     "type": "string",
                     "example": "user-signups"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "analytics",
+                        "signup"
+                    ]
                 },
                 "total_events": {
                     "type": "integer",
@@ -4385,6 +7251,17 @@
                 }
             }
         },
+        "dto.ReorderPanesRequest": {
+            "type": "object",
+            "properties": {
+                "pane_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "dto.RotateResponse": {
             "type": "object",
             "properties": {
@@ -4395,6 +7272,247 @@
                 "osp": {
                     "type": "string",
                     "example": "9x8y7z6w5v4u3t2s"
+                }
+            }
+        },
+        "dto.ScopedBreakdownResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "description": "Buckets is empty with cross.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BreakdownBucketResponse"
+                    }
+                },
+                "cross": {
+                    "type": "string",
+                    "example": "weekday"
+                },
+                "dimension": {
+                    "type": "string",
+                    "example": "hour"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "pairs": {
+                    "description": "Pairs is empty without cross.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BreakdownPairResponse"
+                    }
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "total": {
+                    "description": "Total is the number of events carrying the dimension, over the whole scope and\nwindow; Total minus the sum of Buckets is what the limit cut. Zero with cross.",
+                    "type": "integer",
+                    "example": 15234
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedEventsListResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "description": "Events carry their trigger_id, in global (time, id) order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.EventResponse"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "next_cursor": {
+                    "description": "NextCursor is opaque: pass it back as the cursor query parameter.",
+                    "type": "string",
+                    "example": "2024-01-15T10:29:00Z|48213"
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedFacetsResponse": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "example": "country"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "max": {
+                    "type": "number",
+                    "example": 99
+                },
+                "min": {
+                    "type": "number",
+                    "example": 1
+                },
+                "present": {
+                    "type": "integer",
+                    "example": 14000
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-01-16T10:30:00Z"
+                },
+                "top": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.MetadataFacetItem"
+                    }
+                },
+                "total_events": {
+                    "type": "integer",
+                    "example": 15234
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedSchemaResponse": {
+            "type": "object",
+            "properties": {
+                "fields": {
+                    "description": "Fields maps each key found in the sampled events to its type; a key seen\nwith several types keeps the smallest one in alphabetical order.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "example": {
+                        "count": "number",
+                        "page": "string"
+                    }
+                },
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "total_events_analyzed": {
+                    "description": "TotalEventsAnalyzed is the number of events sampled (at most 1000 per trigger,\nlast 30 days), not the number of events of the triggers.",
+                    "type": "integer",
+                    "example": 15234
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.ScopedStatsResponse": {
+            "type": "object",
+            "properties": {
+                "skipped_trigger_ids": {
+                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "550e8400-e29b-41d4-a716-446655440000"
+                    ]
+                },
+                "triggers": {
+                    "description": "Triggers is keyed by trigger ID. A readable trigger without events has empty buckets.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/dto.TriggerBucketsResponse"
+                    }
+                },
+                "truncated": {
+                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "dto.SessionResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-15T10:30:00Z"
+                },
+                "current": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "device": {
+                    "type": "string",
+                    "example": "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"
+                },
+                "expires_at": {
+                    "type": "string",
+                    "example": "2026-11-22T10:30:00Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                },
+                "ip": {
+                    "type": "string",
+                    "example": "203.0.113.7"
+                },
+                "last_seen_at": {
+                    "type": "string",
+                    "example": "2026-11-15T11:02:00Z"
                 }
             }
         },
@@ -4435,6 +7553,34 @@
                 "success": {
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "dto.SystemInfoResponse": {
+            "type": "object",
+            "properties": {
+                "build_date": {
+                    "type": "string",
+                    "example": "2026-11-18T10:30:00Z"
+                },
+                "commit": {
+                    "type": "string",
+                    "example": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c"
+                },
+                "environment": {
+                    "type": "string",
+                    "example": "prod"
+                },
+                "migration": {
+                    "$ref": "#/definitions/dto.MigrationStatusResponse"
+                },
+                "timescaledb_version": {
+                    "type": "string",
+                    "example": "2.24.0"
+                },
+                "version": {
+                    "type": "string",
+                    "example": "v0.6.1"
                 }
             }
         },
@@ -4515,6 +7661,11 @@
         "dto.TenantResponse": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -4543,6 +7694,10 @@
                     "type": "string",
                     "example": "my-org"
                 },
+                "trigger_count": {
+                    "type": "integer",
+                    "example": 3
+                },
                 "updated_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -4552,6 +7707,11 @@
         "dto.TenantWithRoleResponse": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -4583,6 +7743,10 @@
                 "slug": {
                     "type": "string",
                     "example": "my-org"
+                },
+                "trigger_count": {
+                    "type": "integer",
+                    "example": 3
                 },
                 "updated_at": {
                     "type": "string",
@@ -4627,6 +7791,18 @@
                 },
                 "trigger_id": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.TriggerBucketsResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "description": "Buckets holds only the time buckets that contain events, in time order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BucketResponse"
+                    }
                 }
             }
         },
@@ -4695,6 +7871,24 @@
                     "type": "string",
                     "example": "user-signups"
                 },
+                "owner_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_name": {
+                    "description": "organization name, only set by owner=all",
+                    "type": "string",
+                    "example": "Acme"
+                },
+                "owner_type": {
+                    "type": "string",
+                    "enum": [
+                        "account",
+                        "tenant",
+                        "system"
+                    ],
+                    "example": "account"
+                },
                 "public_quota": {
                     "$ref": "#/definitions/dto.PublicQuotaResponse"
                 },
@@ -4715,6 +7909,33 @@
                 "total_events": {
                     "type": "integer",
                     "example": 15234
+                },
+                "updated_at": {
+                    "description": "version for optimistic locking on PATCH",
+                    "type": "string",
+                    "example": "2024-01-15T10:30:00.123456Z"
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "private"
+                }
+            }
+        },
+        "dto.UpdateGroupRequest": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string"
+                },
+                "icon": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -4727,9 +7948,34 @@
                 }
             }
         },
+        "dto.UpdatePaneRequest": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "$ref": "#/definitions/domain.PaneConfig"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Hourly activity"
+                },
+                "width": {
+                    "type": "string",
+                    "enum": [
+                        "half",
+                        "full"
+                    ],
+                    "example": "full"
+                }
+            }
+        },
         "dto.UpdateTenantRequest": {
             "type": "object",
             "properties": {
+                "color": {
+                    "description": "Color follows the same hex rule as CreateTenantRequest. An empty string\nclears the colour; nil leaves it untouched.",
+                    "type": "string",
+                    "example": "#6366f1"
+                },
                 "description": {
                     "type": "string",
                     "example": "Updated description"
@@ -4791,6 +8037,19 @@
                         "production",
                         "critical"
                     ]
+                },
+                "version": {
+                    "description": "Version is the updated_at last read for this trigger; when set, the update is\nrefused with 409 stale_update if the trigger changed since. Omit to overwrite.",
+                    "type": "string",
+                    "example": "2024-01-15T10:30:00.123456Z"
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "public"
                 }
             }
         },
@@ -4825,39 +8084,14 @@
                 }
             }
         },
-        "dto.ScopedEventsListResponse": {
+        "port.StatsBucket": {
             "type": "object",
             "properties": {
-                "events": {
-                    "description": "Events carry their trigger_id, in global (time, id) order.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.EventResponse"
-                    }
+                "count": {
+                    "type": "integer"
                 },
-                "has_more": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "next_cursor": {
-                    "description": "NextCursor is opaque: pass it back as the cursor query parameter.",
-                    "type": "string",
-                    "example": "2024-01-15T10:29:00Z|48213"
-                },
-                "skipped_trigger_ids": {
-                    "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "550e8400-e29b-41d4-a716-446655440000"
-                    ]
-                },
-                "truncated": {
-                    "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
-                    "type": "boolean",
-                    "example": false
+                "time": {
+                    "type": "string"
                 }
             }
         }
@@ -4896,6 +8130,42 @@
         {
             "description": "Health check et métriques",
             "name": "System"
+        },
+        {
+            "description": "Trigger groups management",
+            "name": "Groups"
+        },
+        {
+            "description": "Explore chart pane configurations",
+            "name": "Panes"
+        },
+        {
+            "description": "Account information and settings",
+            "name": "Account"
+        },
+        {
+            "description": "Public endpoints (no authentication)",
+            "name": "Public"
+        },
+        {
+            "description": "Trigger sharing and permissions",
+            "name": "Sharing"
+        },
+        {
+            "description": "Server-Sent Events for real-time updates",
+            "name": "SSE"
+        },
+        {
+            "description": "Tenant (organization) management",
+            "name": "Tenants"
+        },
+        {
+            "description": "Tenant member management",
+            "name": "Tenant Members"
+        },
+        {
+            "description": "Tenant invitation management",
+            "name": "Tenant Invitations"
         }
     ]
 }

@@ -1,0 +1,41 @@
+name: OpenAPI check
+
+# Fails when the committed Swagger output (api/docs/*) or the web API reference input
+# (docs/openapi.json) differs from a fresh generation (BEC-274). Fix: `make openapi`
+# and commit. swag is pinned in api/Makefile, so the output cannot flap on a new release.
+# Kept out of ci.yml: release.yml reads the job names of ci.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  openapi-fresh:
+    name: OpenAPI up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - name: Regenerate
+        run: make openapi
+
+      - name: Fail on drift
+        run: |
+          git status --short -- api/docs docs/openapi.json
+          if ! git diff --exit-code --stat -- api/docs docs/openapi.json; then
+            echo "::error::Swagger output is stale. Run 'make openapi' and commit api/docs and docs/openapi.json."
+            exit 1
+          fi

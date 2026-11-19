@@ -1,7 +1,7 @@
 import {
   Rocket, Lock, KeyRound, Zap, Waves,
   LogIn, Building2, Users, Mail, Share2, Globe, Settings,
-  Activity, Layers, HelpCircle, Terminal,
+  Activity, Layers, HelpCircle, Terminal, LayoutDashboard, UserCog,
 } from 'lucide-react';
 import React from 'react';
 
@@ -33,6 +33,9 @@ export const API_SECTIONS: ApiSection[] = [
   { tag: 'API Keys', title: 'API Keys', icon: React.createElement(KeyRound, { className: 'w-5 h-5' }) },
   { tag: 'Triggers', title: 'Triggers', icon: React.createElement(Zap, { className: 'w-5 h-5' }) },
   { tag: 'Events', title: 'Events', icon: React.createElement(Activity, { className: 'w-5 h-5' }) },
+  { tag: 'Groups', title: 'Groups', icon: React.createElement(Layers, { className: 'w-5 h-5' }) },
+  { tag: 'Panes', title: 'Explore panes', icon: React.createElement(LayoutDashboard, { className: 'w-5 h-5' }) },
+  { tag: 'Account', title: 'Account', icon: React.createElement(UserCog, { className: 'w-5 h-5' }) },
   { tag: 'Tenants', title: 'Organizations', icon: React.createElement(Building2, { className: 'w-5 h-5' }) },
   { tag: 'Tenant Members', title: 'Team Members', icon: React.createElement(Users, { className: 'w-5 h-5' }) },
   { tag: 'Tenant Invitations', title: 'Invitations', icon: React.createElement(Mail, { className: 'w-5 h-5' }) },

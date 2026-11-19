@@ -1,5 +1,5 @@
 .PHONY: help dev dev-logs dev-down dev-clean seed-geo \
-        build build-api build-web test test-api test-web clean
+        build build-api build-web test test-api test-web openapi clean
 
 .DEFAULT_GOAL := help
 
@@ -20,6 +20,7 @@ help: ## Show this help
 	@echo "  test           Run all tests"
 	@echo "  test-api       Run API tests"
 	@echo "  test-web       Run web tests"
+	@echo "  openapi        Regenerate api/docs + docs/openapi.json"
 	@echo ""
 	@echo "  clean          Clean everything"
 
@@ -54,6 +55,9 @@ test-api: ## Run API tests
 
 test-web: ## Run web tests
 	@$(MAKE) -C web test
+
+openapi: ## Regenerate Swagger docs and docs/openapi.json (web API reference)
+	@$(MAKE) -C api openapi
 
 clean: ## Clean everything
 	$(COMPOSE_DEV) down -v 2>/dev/null || true
