@@ -94,7 +94,6 @@
         "title": "Révoquer la session",
         "message": "Cet appareil sera déconnecté. Il devra se reconnecter."
       }
-
     },
     "loginHistory": {
       "title": "Historique de connexion",
@@ -121,7 +120,6 @@
       },
       "success": "Réussie",
       "failure": "Échouée"
-
     },
     "confirmRegenerate": {
       "title": "Régénérer le mot de passe",
@@ -346,7 +344,13 @@
     "documentation": "Documentation",
     "license": "Licence",
     "copy": "Copier",
-    "copied": "Infos de version copiées"
+    "copied": "Infos de version copiées",
+    "cliTitle": "CLI",
+    "cliDescription": "Installez bctl, le client en ligne de commande de BeCounted, en une commande (Linux et macOS).",
+    "cliCopyLabel": "Copier la commande d'installation",
+    "cliCopied": "Commande d'installation copiée",
+    "cliReleases": "Télécharger les binaires",
+    "cliGuide": "Guide du CLI"
   },
   "dateFormat": {
     "title": "Format des dates",

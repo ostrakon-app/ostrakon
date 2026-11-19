@@ -94,7 +94,6 @@
         "title": "Revoke session",
         "message": "This device will be signed out. It will need to sign in again."
       }
-
     },
     "loginHistory": {
       "title": "Login history",
@@ -121,7 +120,6 @@
       },
       "success": "Success",
       "failure": "Failed"
-
     },
     "confirmRegenerate": {
       "title": "Regenerate password",
@@ -346,7 +344,13 @@
     "documentation": "Documentation",
     "license": "License",
     "copy": "Copy",
-    "copied": "Version info copied"
+    "copied": "Version info copied",
+    "cliTitle": "CLI",
+    "cliDescription": "Install bctl, the BeCounted command line client, with one command (Linux and macOS).",
+    "cliCopyLabel": "Copy install command",
+    "cliCopied": "Install command copied",
+    "cliReleases": "Download release assets",
+    "cliGuide": "CLI guide"
   },
   "dateFormat": {
     "title": "Date format",

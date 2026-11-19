@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { Button, toastSuccess } from '@/presentation/components/ui';
 import { useSystemInfo } from '@/presentation/hooks/useSystemInfo';
 import { WEB_BUILD } from '@/shared/buildInfo';
-import { LICENSE_URL, REPO_URL } from '@/shared/constants/project';
+import { CLI_DOCS_URL, DEFAULT_ORIGIN, LICENSE_URL, RELEASES_URL, REPO_URL } from '@/shared/constants/project';
 import {
   commitsMismatch,
   formatVersionInfo,
@@ -61,6 +61,14 @@ export const AboutPage: React.FC = () => {
   const handleCopy = async () => {
     await copyText(formatVersionInfo(WEB_BUILD, api));
     toastSuccess(t('about.copied'));
+  };
+
+  const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : DEFAULT_ORIGIN;
+  const installCommand = `curl -fsSL ${origin}/install.sh | sh`;
+
+  const handleCopyInstall = async () => {
+    await copyText(installCommand);
+    toastSuccess(t('about.cliCopied'));
   };
 
   return (
@@ -132,6 +140,39 @@ export const AboutPage: React.FC = () => {
             {migrationWarning}
           </p>
         )}
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <h2 className="text-xs font-medium uppercase tracking-widest text-text-muted">{t('about.cliTitle')}</h2>
+        <p className="mt-2 text-text-secondary">{t('about.cliDescription')}</p>
+        <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface-elevated p-2">
+          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-text-primary">
+            {installCommand}
+          </code>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Copy className="size-4" />}
+            aria-label={t('about.cliCopyLabel')}
+            onClick={() => void handleCopyInstall()}
+          >
+            {t('about.copy')}
+          </Button>
+        </div>
+        <ul className="mt-3 flex flex-col gap-2">
+          <li>
+            <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {t('about.cliReleases')}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          </li>
+          <li>
+            <a href={CLI_DOCS_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {t('about.cliGuide')}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          </li>
+        </ul>
       </section>
 
       <section className="rounded-lg border border-border bg-surface p-4">

@@ -13,8 +13,14 @@ import (
 	"github.com/hokanosekai/becounted/api/internal/cli/output"
 )
 
-// Version is set at build time via -ldflags.
-var Version = "dev"
+// Version, Commit and BuildDate are set at build time via -ldflags. When Version
+// is left at "dev" (go install, go build), buildInfo falls back to the Go build
+// info embedded in the binary.
+var (
+	Version   = "dev"
+	Commit    = ""
+	BuildDate = ""
+)
 
 func main() {
 	os.Exit(run(os.Args[1:]))

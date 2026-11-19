@@ -105,6 +105,31 @@ describe('AboutPage', () => {
     mocks.web.version = 'v0.6.1';
   });
 
+  it('shows the CLI install command, release and guide links', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'CLI' })).toBeInTheDocument();
+    expect(screen.getByText(`curl -fsSL ${window.location.origin}/install.sh | sh`)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Download release assets/ })).toHaveAttribute(
+      'href',
+      'https://github.com/hokanosekai/becounted/releases/latest',
+    );
+    expect(screen.getByRole('link', { name: /CLI guide/ })).toHaveAttribute(
+      'href',
+      'https://github.com/hokanosekai/becounted/blob/main/docs/cli/bctl.md',
+    );
+  });
+
+  it('copies the install command and confirms with a toast', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy install command' }));
+
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('Install command copied'));
+    expect(writeText).toHaveBeenCalledWith(`curl -fsSL ${window.location.origin}/install.sh | sh`);
+  });
+
   it('copies the info as plain text and confirms with a toast', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
