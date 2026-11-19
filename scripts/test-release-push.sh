@@ -85,6 +85,8 @@ release s2
 check "exit 0" [ "$rc" -eq 0 ]
 tagged=$(remote_tag s2)
 check "tag parent is the released commit (not the new main)" [ "$(git -C "$tmp/s2/origin.git" rev-parse "${tagged}^")" = "$released" ]
+# The single quotes are intended: $1 and $2 belong to the inner bash -c, they are passed as arguments below.
+# shellcheck disable=SC2016
 check "tagged tree has no file from the new commit" bash -c '! git -C "$1" ls-tree -r --name-only "$2" | grep -qx g' _ "$tmp/s2/origin.git" "$tagged"
 check "main contains the other commit" git -C "$tmp/s2/origin.git" merge-base --is-ancestor "$other" main
 check "main contains the tagged commit" git -C "$tmp/s2/origin.git" merge-base --is-ancestor "$tagged" main
