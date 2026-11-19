@@ -89,6 +89,28 @@ OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars  # prod compose: ${OSP_PEPPE
 DOMAIN=example.com
 ```
 
+## Web image (Caddy)
+
+The web image ships `docker/Caddyfile` as `/etc/caddy/Caddyfile` (copied by `web/Dockerfile`, no mount needed).
+Variables read by it:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HTTPS_ENABLED` | `off` | `auto_https` mode |
+| `TRUSTED_PROXIES` | empty | Peers allowed to set the client IP through `X-Forwarded-For`: CIDRs or IPs separated by spaces |
+
+`TRUSTED_PROXIES` (the Caddy end of the client IP chain):
+
+- Empty (default, self-host): Caddy trusts nobody. The client IP is the TCP peer and any `X-Forwarded-For` sent by a client is ignored.
+- Behind another proxy (Traefik, a load balancer): list its address, e.g. `TRUSTED_PROXIES=192.0.2.20/32`, several entries as `TRUSTED_PROXIES="192.0.2.20/32 10.0.0.0/8"`. Caddy then takes the client IP from the `X-Forwarded-For` that proxy sends. Never list a range you do not control.
+- Caddy always overwrites `X-Real-IP` and `X-Forwarded-For` towards the API with that client IP and strips `Cf-Connecting-Ip`.
+- The API end is separate: it honours `X-Forwarded-For` only from the peers in `BECOUNTED_SERVER_TRUSTED_PROXIES` (above), which must contain Caddy (the `becounted-internal` subnet). Both ends must be set for the real client IP to reach the API.
+- Without the Caddy end, behind a proxy every request looks like it comes from that proxy: per-IP rate limits and public quotas share one bucket, GeoIP resolves the proxy, and `_source_ip` is the proxy (INFRA-23, BEC-218).
+
+Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it. The prod compose does not.
+
+The prod compose passes `TRUSTED_PROXIES` through (`${TRUSTED_PROXIES:-}`). The official deployment is not switched to the image's Caddyfile by this change.
+
 ## Dev config
 
 Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.

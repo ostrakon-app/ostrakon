@@ -60,7 +60,10 @@ COPY web/bctl-default.txt /README.txt
 # ==============================================================================
 # Stage 2: Production
 # ==============================================================================
-FROM caddy:2-alpine AS production
+FROM caddy:2.11.2-alpine@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d AS production
+
+# The image's Caddyfile is the source of truth (docker/Caddyfile)
+COPY docker/Caddyfile /etc/caddy/Caddyfile
 
 # Copy built static files
 COPY --from=builder /app/dist /srv

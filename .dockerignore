@@ -6,7 +6,8 @@
 .codex
 .audit
 api
-docker
+docker/*
+!docker/Caddyfile
 dogfood-output
 node_modules
 **/node_modules

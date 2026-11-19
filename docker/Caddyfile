@@ -10,6 +10,21 @@
 	# For local/dev: leave HTTPS_ENABLED unset or empty
 	# For production with real domain: set HTTPS_ENABLED=true
 	auto_https {$HTTPS_ENABLED:off}
+
+	# Request metrics, served by the :9180 site below
+	metrics
+
+	# Peers allowed to set the client IP through X-Forwarded-For (CIDRs or IPs, separated by
+	# spaces). Empty (the default) trusts nobody: {client_ip} is the TCP peer. Set it when
+	# another proxy sits in front of this one (docs/configuration.md).
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES}
+	}
+}
+
+# Prometheus scrape endpoint. Reachable only if the deployment publishes port 9180.
+:9180 {
+	metrics
 }
 
 # Main site configuration
@@ -21,8 +36,9 @@
 
 	# Proxy API requests to backend
 	handle /api/* {
-		# Caddy is the edge: it OVERWRITES (header_up sets, never appends) the client IP headers
-		# with the TCP peer address, so nothing a client sends in X-Forwarded-For survives.
+		# Caddy OVERWRITES (header_up sets, never appends) the client IP headers with
+		# {client_ip}: the TCP peer, or the address forwarded by a peer listed in TRUSTED_PROXIES.
+		# Nothing a client sends in X-Forwarded-For survives from an untrusted peer.
 		# The API honours X-Forwarded-For only from BECOUNTED_SERVER_TRUSTED_PROXIES.
 		# Cf-Connecting-Ip is no longer trusted (no Cloudflare in front, header is forgeable).
 		reverse_proxy api:3000 {

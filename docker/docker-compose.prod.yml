@@ -43,12 +43,13 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data                # Certificate storage
       - caddy_config:/config            # Caddy configuration
     environment:
       - DOMAIN=${DOMAIN:-localhost}
       - HTTPS_ENABLED=${HTTPS_ENABLED:-off}
+      # Proxies in front of Caddy allowed to set the client IP (space-separated CIDRs); empty = none
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
     depends_on:
       - api
     restart: unless-stopped
