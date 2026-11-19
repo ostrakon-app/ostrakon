@@ -12,24 +12,7 @@ COMPOSE_DEV := docker compose -f ../docker/docker-compose.yml -f ../docker/docke
 help: ## Show this help
 	@echo "API"
 	@echo ""
-	@echo "  build            Build binary"
-	@echo "  build-cli        Build bctl CLI"
-	@echo "  run              Run server locally"
-	@echo "  test             Run all tests"
-	@echo "  test-integration Run integration tests (requires Docker)"
-	@echo "  test-coverage    Tests + coverage HTML"
-	@echo "  clean            Remove build artifacts"
-	@echo ""
-	@echo "  migrate-up       Apply pending migrations"
-	@echo "  migrate-down     Rollback last migration"
-	@echo "  migrate-status   Show migration state"
-	@echo "  migrate-create   Create new migration"
-	@echo "  migrate-up-dev   Apply pending migrations on the dev DB (requires make dev)"
-	@echo "  migrate-down-dev Rollback last migration on the dev DB"
-	@echo "  migrate-status-dev Show migration state of the dev DB"
-	@echo ""
-	@echo "  swagger          Generate Swagger docs"
-	@echo "  openapi          Generate Swagger docs + sync docs/openapi.json (web API reference)"
+	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-20s %s\n", $$1, $$2}'
 
 build: swagger ## Build the application binary
 	@go build -o $(BINDIR)/$(BINARY_NAME) ./cmd/api
@@ -98,5 +81,5 @@ swagger: ## Generate Swagger documentation
 
 # docs/openapi.json is the web API reference input (web/Dockerfile): a plain copy of the
 # swag output, never edited by hand. CI (openapi-check.yml) fails when it drifts.
-openapi: swagger ## Generate Swagger docs and sync docs/openapi.json
+openapi: swagger ## Generate Swagger docs and sync docs/openapi.json (web API reference)
 	@cp docs/swagger.json ../docs/openapi.json

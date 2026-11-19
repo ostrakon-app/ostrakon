@@ -5,6 +5,10 @@
 
 COMPOSE_DEV := docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml
 
+# Host ports published by docker/docker-compose.dev.yml (web, api); keep in sync with it.
+DEV_WEB_PORT := 5173
+DEV_API_PORT := 3001
+
 help: ## Show this help
 	@echo "BeCounted"
 	@echo ""
@@ -26,7 +30,7 @@ help: ## Show this help
 
 dev: ## Start development environment with hot reload
 	$(COMPOSE_DEV) up -d --build
-	@echo "Dev: http://localhost:5173 | API: http://localhost:3000"
+	@echo "Dev: http://localhost:$(DEV_WEB_PORT) | API: http://localhost:$(DEV_API_PORT)"
 
 dev-logs: ## Follow development logs
 	$(COMPOSE_DEV) logs -f

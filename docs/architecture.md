@@ -84,6 +84,7 @@ External App ──POST /events──→ API (Fiber) ──buffer worker──�
 
 ## Infrastructure
 
+- **Go 1.25** (`api/go.mod`: `go 1.25.3`)
 - **PostgreSQL 16 + TimescaleDB** (`timescale/timescaledb:2.24.0-pg16`, pinned in `docker/docker-compose.yml`) — time-series event storage
 - **Redis 7** — rate limiting, SSE pub/sub, session cache
 - **Caddy** — production entry point: serves the web bundle and proxies the API (TLS + CloudFlare). Runs in the web image with `docker/Caddyfile`
