@@ -7,7 +7,8 @@
 # Checks: the file is in the image, `caddy validate` with TRUSTED_PROXIES unset and
 # set (space-separated CIDRs), the SPA and /bctl/ are served, :9180/metrics answers,
 # and the client IP seen by Caddy (access log) honours X-Forwarded-For only from a
-# peer listed in TRUSTED_PROXIES. Needs docker, curl and jq. Used by bctl-site-check.yml.
+# peer listed in TRUSTED_PROXIES, and credentials (headers, query, invitation path) never
+# appear in clear in the logs (canary values). Needs docker, curl and jq. Used by bctl-site-check.yml.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -102,6 +103,38 @@ got=$(logged_client_ip "${prefix}-untrusted")
 echo "client_ip without TRUSTED_PROXIES: ${got}"
 [ "$got" != "$spoofed" ] || fail "X-Forwarded-For was honoured without TRUSTED_PROXIES"
 [ "$got" = "$gateway" ] || fail "client_ip '${got}', want the bridge gateway ${gateway}"
+
+echo "== redaction: no credential in clear in the access log (BEC-290)"
+curl -sS -o /dev/null \
+  -H "X-Api-Key: canary-apikey" \
+  -H "Authorization: Bearer canary-bearer" \
+  -H "Cookie: x=canary-cookie" \
+  "http://127.0.0.1:${http_port}/api/redact?token=canary-token&access_token=canary-access&api_key=canary-qkey&keep=1" || true
+curl -sS -o /dev/null -X POST "http://127.0.0.1:${http_port}/api/v1/invitations/canary-invite/accept" || true
+line=""
+for _ in $(seq 1 10); do
+  line=$(docker logs "${prefix}-untrusted" 2>&1 |
+    jq -c -R 'fromjson? | select(.request.uri? != null and (.request.uri | startswith("/api/redact")))' |
+    tail -n 1)
+  if [ -n "$line" ]; then
+    break
+  fi
+  sleep 1
+done
+[ -n "$line" ] || fail "no access log line for /api/redact"
+for field in method client_ip; do
+  [ "$(printf '%s' "$line" | jq -r ".request.${field} // empty")" != "" ] || fail "access log lost request.${field}"
+done
+[ "$(printf '%s' "$line" | jq -r '.status // empty')" != "" ] || fail "access log lost status"
+printf '%s' "$line" | jq -e '.request.uri | contains("keep=1")' >/dev/null || fail "access log lost the non-secret query"
+logs=$(docker logs "${prefix}-untrusted" 2>&1)
+case "$logs" in
+  *canary*) fail "a canary credential is in clear in the container logs" ;;
+esac
+case "$logs" in
+  *invitations/REDACTED*) ;;
+  *) fail "the invitation token was not redacted from the path" ;;
+esac
 
 echo "== trusted: TRUSTED_PROXIES=${gateway}/32, the forwarded IP is used"
 start "${prefix}-trusted" -e "TRUSTED_PROXIES=${gateway}/32"

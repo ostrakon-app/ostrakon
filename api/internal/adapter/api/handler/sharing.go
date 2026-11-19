@@ -396,7 +396,7 @@ func (h *SharingHandler) AcceptInvitation(c *fiber.Ctx) error {
 				Message: "cannot accept your own invitation",
 			})
 		}
-		slog.Error("accept invitation failed", "error", err, "token", token)
+		slog.Error("accept invitation failed", "error", err, "account_id", auth.AccountID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "accept_failed",
 			Message: "failed to accept invitation",

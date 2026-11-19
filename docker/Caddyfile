@@ -1,6 +1,22 @@
 # BeCounted Production Caddyfile
 # Caddy serves static web files and proxies API requests
 
+# Credentials never reach a log line in clear (BEC-290), access log and runtime logs alike.
+# Headers: X-Api-Key, Authorization, Proxy-Authorization, Cookie (request), Set-Cookie
+# (response). Query: token (SSE stream JWT), access_token, api_key. Path: the invitation
+# token of /invitations/<token>. Method, path, status, duration and client_ip are kept.
+# Keep this list in sync with docs/features/log-redaction.md and scripts/check-web-caddy.sh.
+(redact_log) {
+	request>headers>X-Api-Key replace REDACTED
+	request>headers>Authorization replace REDACTED
+	request>headers>Proxy-Authorization replace REDACTED
+	request>headers>Cookie replace REDACTED
+	resp_headers>Set-Cookie replace REDACTED
+	# One filter per field in Caddy (a second `request>uri` line would replace the first),
+	# so a single regexp covers the invitation token and the query credentials.
+	request>uri regexp (/invitations/)[^/?]+|([?&](?:token|access_token|api_key)=)[^&]* ${1}${2}REDACTED
+}
+
 {
 	# Global options
 	# email admin@example.com  # Uncomment and set for Let's Encrypt notifications
@@ -19,6 +35,17 @@
 	# another proxy sits in front of this one (docs/configuration.md).
 	servers {
 		trusted_proxies static {$TRUSTED_PROXIES}
+	}
+
+	# Runtime logs (reverse_proxy errors dump the request, headers included): same
+	# redaction as the access log. docs/features/log-redaction.md
+	log {
+		format filter {
+			wrap json
+			fields {
+				import redact_log
+			}
+		}
 	}
 }
 
@@ -84,9 +111,14 @@
 	@compressible not path *.tar.gz
 	encode @compressible gzip zstd
 
-	# Logging
+	# Logging (credentials redacted, see redact_log)
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				import redact_log
+			}
+		}
 	}
 }

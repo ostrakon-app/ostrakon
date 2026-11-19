@@ -2,6 +2,9 @@ package api
 
 import (
 	"crypto/subtle"
+	"io"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -158,9 +161,7 @@ func (r *Router) setupMiddleware() {
 	})
 
 	// 3. Logger
-	r.app.Use(logger.New(logger.Config{
-		Format: "${time} | ${status} | ${latency} | ${method} | ${path} | ${error}\n",
-	}))
+	r.app.Use(requestLogger(os.Stdout))
 
 	// 4. Security headers
 	r.app.Use(func(c *fiber.Ctx) error {
@@ -563,4 +564,23 @@ func (r *Router) failsafePublicLimiter() fiber.Handler {
 		}
 		return c.Next()
 	}
+}
+
+// invitationTokenRe matches the invitation token carried in the path
+// (/invitations/<token>[/accept]): it grants access, so it never reaches a log.
+var invitationTokenRe = regexp.MustCompile(`/invitations/[^/?]+`)
+
+// requestLogger writes one access line per request: time, status, latency, method, path, error.
+// Headers (X-API-Key, Authorization, Cookie), the query string (SSE ?token=) and the body are
+// never part of the format, and the invitation token is masked in the path (BEC-290).
+func requestLogger(out io.Writer) fiber.Handler {
+	return logger.New(logger.Config{
+		Format: "${time} | ${status} | ${latency} | ${method} | ${redactedPath} | ${error}\n",
+		Output: out,
+		CustomTags: map[string]logger.LogFunc{
+			"redactedPath": func(output logger.Buffer, c *fiber.Ctx, _ *logger.Data, _ string) (int, error) {
+				return output.WriteString(invitationTokenRe.ReplaceAllString(c.Path(), "/invitations/REDACTED"))
+			},
+		},
+	})
 }

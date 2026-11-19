@@ -38,6 +38,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Build info](./features/build-info.md) — version, commit and build date injected into both images, `GET /system/info` (BEC-259)
 - [Metrics](./features/metrics.md) — every Prometheus metric: name, type, labels and their values, collection interval, cardinality rule (BEC-257)
 - [Orphan audit](./features/orphan-audit.md) — `api audit orphans`: list and delete triggers and groups of deleted organizations (BEC-178)
+- [Log redaction](./features/log-redaction.md) — credentials never in clear in the Caddy and API logs: headers, query tokens, invitation token, canary tests (BEC-290)
 
 - [CI runners](./ci.md) — self-hosted runners, `CI_RUNS_ON` switch and hosted fallback, shared-daemon rules, runner requirements (BEC-282)
 
