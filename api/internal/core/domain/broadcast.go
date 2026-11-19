@@ -79,23 +79,3 @@ func NewBatchBroadcastMessage(triggerID uuid.UUID, count int, latestTime time.Ti
 		Source:     source,
 	}
 }
-
-// SSEHeartbeat represents a keepalive message
-type SSEHeartbeat struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-}
-
-// NewSSEHeartbeat creates a new heartbeat message
-func NewSSEHeartbeat() *SSEHeartbeat {
-	return &SSEHeartbeat{
-		Type:      "heartbeat",
-		Timestamp: time.Now(),
-	}
-}
-
-// SSEConnected represents the connection confirmation message
-type SSEConnected struct {
-	ClientID      string   `json:"client_id"`
-	Subscriptions []string `json:"subscriptions"`
-}

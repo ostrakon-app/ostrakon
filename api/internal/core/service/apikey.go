@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -54,10 +55,11 @@ func (s *APIKeyService) WithAuthorizationService(authz *AuthorizationService) *A
 
 // CreateResult contains the result of creating an API key
 type CreateAPIKeyResult struct {
-	ID      string   `json:"id"`
-	FullKey string   `json:"key"` // Full key, only shown once
-	Name    string   `json:"name"`
-	Scopes  []string `json:"scopes"`
+	ID        string    `json:"id"`
+	FullKey   string    `json:"key"` // Full key, only shown once
+	Name      string    `json:"name"`
+	Scopes    []string  `json:"scopes"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Create creates a new API key for an account
@@ -133,10 +135,11 @@ func (s *APIKeyService) Create(ctx context.Context, accountID uuid.UUID, name st
 	}
 
 	return &CreateAPIKeyResult{
-		ID:      keyID,
-		FullKey: fullKey,
-		Name:    name,
-		Scopes:  scopes,
+		ID:        keyID,
+		FullKey:   fullKey,
+		Name:      name,
+		Scopes:    scopes,
+		CreatedAt: apiKey.CreatedAt,
 	}, nil
 }
 

@@ -215,7 +215,7 @@ bctl config list
 | `bctl register` | Crée un compte, affiche l'OSP |
 | `bctl login [--osp <osp>]` | Auth via OSP (prompt si pas en flag) |
 | `bctl logout` | Supprime les tokens locaux |
-| `bctl logout --all` | Invalide toutes les sessions (POST /auth/logout-all) |
+| `bctl logout --all` | Invalide toutes les sessions (POST /auth/logout-all, JWT uniquement : échoue en local avec une clé API) |
 | `bctl auth status` | Affiche account ID, plan, limites, méthode auth |
 | `bctl auth rotate` | Rotate l'OSP (JWT-only), affiche le nouvel OSP |
 

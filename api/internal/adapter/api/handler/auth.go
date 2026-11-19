@@ -234,13 +234,14 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 
 // LogoutAll handles POST /api/v1/auth/logout-all
 // @Summary      Logout all sessions
-// @Description  Invalidates all refresh tokens for the authenticated account
+// @Description  Invalidates all refresh tokens for the authenticated account. JWT only: API keys are rejected with 403.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Success      200  {object}  dto.SuccessResponse  "All sessions logged out"
 // @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      403  {object}  dto.ErrorResponse    "API keys are not allowed"
 // @Failure      500  {object}  dto.ErrorResponse    "Internal error"
 // @Router       /auth/logout-all [post]
 func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {

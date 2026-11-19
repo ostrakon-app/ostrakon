@@ -271,3 +271,45 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		assert.True(t, stored.IsPendingDeletion(), "a JWT-authenticated caller should be able to delete the account")
 	})
 }
+
+func TestLogoutAllRoute_JWTOnly(t *testing.T) {
+	post := func(t *testing.T, f *accountRouterFixture, setAuth func(*http.Request)) *http.Response {
+		t.Helper()
+		req := testutil.NewRequest(http.MethodPost, "/api/v1/auth/logout-all", nil)
+		setAuth(req)
+		resp, err := f.router.App().Test(req, -1)
+		require.NoError(t, err)
+		return resp
+	}
+
+	t.Run("rejects API key authentication", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(r *http.Request) { r.Header.Set("X-API-Key", f.rawKey) })
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+		testutil.AssertErrorResponse(t, resp, "forbidden")
+	})
+
+	t.Run("rejects requests without auth", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(*http.Request) {})
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+
+	t.Run("allows JWT authentication", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+f.jwtToken) })
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+	})
+}

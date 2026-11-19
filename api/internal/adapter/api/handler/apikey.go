@@ -115,10 +115,11 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(dto.APIKeyCreatedResponse{
-		ID:     result.ID,
-		Key:    result.FullKey,
-		Name:   result.Name,
-		Scopes: result.Scopes,
+		ID:        result.ID,
+		Key:       result.FullKey,
+		Name:      result.Name,
+		Scopes:    result.Scopes,
+		CreatedAt: result.CreatedAt,
 	})
 }
 

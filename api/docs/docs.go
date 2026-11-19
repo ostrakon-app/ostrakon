@@ -311,7 +311,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Invalidates all refresh tokens for the authenticated account",
+                "description": "Invalidates all refresh tokens for the authenticated account. JWT only: API keys are rejected with 403.",
                 "consumes": [
                     "application/json"
                 ],
@@ -331,6 +331,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "API keys are not allowed",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

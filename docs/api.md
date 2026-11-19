@@ -206,8 +206,8 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 | Routes | Auth | Scope |
 |--------|------|-------|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | none | none (per-IP limit, registration 5 per hour) |
-| `GET /auth/me`, `POST /auth/logout`, `/auth/logout-all`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
-| `POST /auth/rotate`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
+| `GET /auth/me`, `POST /auth/logout`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
+| `POST /auth/rotate`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |
 | `GET /triggers` | JWT or key | `trigger:read:*` |
 | `POST /triggers` | JWT or key | `trigger:manage:*` |

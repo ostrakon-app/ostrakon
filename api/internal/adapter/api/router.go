@@ -231,11 +231,13 @@ func (r *Router) setupRoutes() {
 	authProtected := auth.Group("", r.authMiddleware.Required())
 	authProtected.Get("/me", r.authHandler.Me)
 	authProtected.Post("/logout", r.authHandler.Logout)
-	authProtected.Post("/logout-all", r.authHandler.LogoutAll)
 
 	// OSP Rotation (JWT only - API Keys cannot rotate account passphrase to prevent account lockout)
 	authJWTOnly := auth.Group("", r.authMiddleware.RequireJWTOnly())
 	authJWTOnly.Post("/rotate", r.authHandler.Rotate)
+
+	// Logout of every session (JWT only - a leaked API key must not be able to end all sessions)
+	authJWTOnly.Post("/logout-all", r.authHandler.LogoutAll)
 
 	// Account deletion (JWT only - irreversible, confirmed by the OSP in the body)
 	authJWTOnly.Delete("/account", r.authHandler.DeleteAccount)

@@ -1677,7 +1677,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Invalidates all refresh tokens for the authenticated account
+      description: 'Invalidates all refresh tokens for the authenticated account.
+        JWT only: API keys are rejected with 403.'
       produces:
       - application/json
       responses:
@@ -1687,6 +1688,10 @@ paths:
             $ref: '#/definitions/dto.SuccessResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: API keys are not allowed
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":

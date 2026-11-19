@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -90,6 +91,13 @@ func TestAPIKeyHandler_Create(t *testing.T) {
 		assert.NotEmpty(t, result.Key, "Full key should be returned on creation")
 		assert.Equal(t, "Test Key", result.Name)
 		assert.Contains(t, result.Scopes, "trigger:write:*")
+
+		stored, err := apiKeyRepo.GetByID(context.Background(), result.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored)
+		assert.False(t, result.CreatedAt.IsZero(), "created_at must be the real creation time")
+		assert.WithinDuration(t, time.Now(), result.CreatedAt, time.Minute)
+		assert.True(t, stored.CreatedAt.Equal(result.CreatedAt), "response created_at must equal the stored value")
 	})
 
 	t.Run("returns 400 when scopes are empty", func(t *testing.T) {

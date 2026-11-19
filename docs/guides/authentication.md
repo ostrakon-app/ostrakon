@@ -115,7 +115,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/logout \
 
 ### Déconnexion de toutes les sessions
 
-Invalide tous les refresh tokens de votre compte :
+Invalide tous les refresh tokens de votre compte. Cette route exige un JWT : une clé API reçoit un `403` :
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/logout-all \
