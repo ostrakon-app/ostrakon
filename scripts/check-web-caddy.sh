@@ -34,8 +34,7 @@ start() {
   docker run -d --name "$name" -p 127.0.0.1::80 -p 127.0.0.1::9180 "$@" "$image" >/dev/null
   http_port=$(docker port "$name" 80/tcp | head -n 1 | sed 's/.*://')
   metrics_port=$(docker port "$name" 9180/tcp | head -n 1 | sed 's/.*://')
-  local i
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     if curl -fsS -o /dev/null "http://127.0.0.1:${http_port}/"; then
       return 0
     fi
@@ -48,8 +47,8 @@ start() {
 # logged_client_ip <name>: client_ip of the last access log line for /api/ping, polled
 # for a few seconds (the log is written after the response).
 logged_client_ip() {
-  local name=$1 ip="" i
-  for i in $(seq 1 10); do
+  local name=$1 ip=""
+  for _ in $(seq 1 10); do
     ip=$(docker logs "$name" 2>&1 |
       jq -R -r 'fromjson? | select(.request.uri? == "/api/ping") | .request.client_ip' |
       tail -n 1)
