@@ -20,6 +20,12 @@ The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` image
 
 A release needs a finished green CI run: the API image job ends about 15 min after the push. Start the release once the run is green; it fails before building if not.
 
+## Known limit: second release right after a release
+
+`release.yml` releases the HEAD of the dispatched ref, then pushes a `chore(release)` changelog commit to `main`. That commit has no `ci.yml` run, so the gate (`gh run list --workflow ci.yml --commit <sha>`) finds nothing on the new HEAD and a second release dispatched right after the first fails before building.
+
+Workaround: land a real commit and wait for its green CI run, or trigger a `ci.yml` run on the new HEAD (workflow dispatch on `main`) and wait for it to go green, then start the release.
+
 ## Flaky test
 
 A failed `api-unit` or `api-integration` means no green run for that SHA. Re-run the failed jobs from the Actions run (same SHA, no new commit), then start the release.
