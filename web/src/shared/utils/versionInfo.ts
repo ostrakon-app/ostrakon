@@ -19,6 +19,22 @@ export const migrationNeedsAttention = (migration: SystemInfo['migration']): boo
 export const releaseUrl = (version: string): string | null =>
   RELEASE_TAG.test(version) ? `${REPO_URL}/releases/tag/${version}` : null;
 
+const BCTL_TARGETS = ['linux/amd64', 'linux/arm64', 'darwin/amd64', 'darwin/arm64'];
+
+// bctl archives served by this site (/bctl/<version>/, same release as the running
+// build). Only tagged builds ship them: dev and main-* builds have none.
+export const bctlDownloads = (version: string, origin: string): { label: string; url: string }[] | null => {
+  if (!RELEASE_TAG.test(version)) return null;
+  const base = `${origin}/bctl/${version}`;
+  return [
+    ...BCTL_TARGETS.map((target) => ({
+      label: target,
+      url: `${base}/bctl_${version}_${target.replace('/', '_')}.tar.gz`,
+    })),
+    { label: 'SHA256SUMS', url: `${base}/SHA256SUMS` },
+  ];
+};
+
 export const versionLabel = (build: WebBuildInfo): string =>
   build.version === 'dev' ? `dev · ${shortCommit(build.commit)}` : build.version;
 

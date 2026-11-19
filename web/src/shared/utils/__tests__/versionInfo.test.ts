@@ -1,5 +1,6 @@
 import type { SystemInfo } from '@/domain/entities/SystemInfo';
 import {
+  bctlDownloads,
   commitsMismatch,
   formatVersionInfo,
   migrationNeedsAttention,
@@ -34,6 +35,18 @@ describe('versionInfo', () => {
     expect(migrationNeedsAttention({ applied: 13, expected: 13, dirty: false })).toBe(false);
     expect(migrationNeedsAttention({ applied: 12, expected: 13, dirty: false })).toBe(true);
     expect(migrationNeedsAttention({ applied: 13, expected: 13, dirty: true })).toBe(true);
+  });
+
+  it('lists the bctl downloads of the site for tags only', () => {
+    expect(bctlDownloads('v0.7.0', 'https://x.test')).toEqual([
+      { label: 'linux/amd64', url: 'https://x.test/bctl/v0.7.0/bctl_v0.7.0_linux_amd64.tar.gz' },
+      { label: 'linux/arm64', url: 'https://x.test/bctl/v0.7.0/bctl_v0.7.0_linux_arm64.tar.gz' },
+      { label: 'darwin/amd64', url: 'https://x.test/bctl/v0.7.0/bctl_v0.7.0_darwin_amd64.tar.gz' },
+      { label: 'darwin/arm64', url: 'https://x.test/bctl/v0.7.0/bctl_v0.7.0_darwin_arm64.tar.gz' },
+      { label: 'SHA256SUMS', url: 'https://x.test/bctl/v0.7.0/SHA256SUMS' },
+    ]);
+    expect(bctlDownloads('dev', 'https://x.test')).toBeNull();
+    expect(bctlDownloads('main-abc1234', 'https://x.test')).toBeNull();
   });
 
   it('builds a release url for tags only', () => {

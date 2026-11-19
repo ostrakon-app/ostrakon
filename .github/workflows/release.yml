@@ -3,7 +3,7 @@ name: Release & Deploy
 # Single, manually-gated release (becounted Option A — no PAT).
 # One run does everything, so nothing has to trigger another workflow:
 #   bump version -> check CI is green on this commit -> build both images with
-#   APP_VERSION=vX.Y.Z (no push) -> git-cliff CHANGELOG -> commit + tag + push
+#   APP_VERSION=vX.Y.Z (no push; the web image carries the bctl downloads) -> git-cliff CHANGELOG -> commit + tag + push
 #   (scripts/release-push.sh) -> push :vX.Y.Z -> promote :prod -> GitHub release
 #   (with the bctl archives) -> Komodo webhook.
 # Nothing reaches the registry before the tag and the changelog are on the
@@ -113,6 +113,13 @@ jobs:
           set -euo pipefail
           scripts/build-bctl.sh "${{ steps.ver.outputs.new }}" "${{ github.sha }}" \
             "${{ steps.meta.outputs.date }}" dist
+
+      # Same files as dist/ (copied, checksum-verified), laid out as the web
+      # image serves them under /bctl/. Passed to the web builds below as the
+      # `bctl` named context (web/Dockerfile).
+      - name: Stage bctl downloads for the web image
+        run: scripts/stage-bctl-site.sh "${{ steps.ver.outputs.new }}" dist dist-site
+
       # Phase 1: build both images WITHOUT pushing. A failed build stops here and
       # nothing is published. The layers go to the gha cache, so the push in
       # phase 2 is a cache hit (same build args, same APP_BUILD_DATE).
@@ -133,6 +140,7 @@ jobs:
         with:
           context: .
           file: web/Dockerfile
+          build-contexts: bctl=./dist-site
           push: false
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
@@ -181,6 +189,7 @@ jobs:
         with:
           context: .
           file: web/Dockerfile
+          build-contexts: bctl=./dist-site
           push: true
           tags: ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
           build-args: |

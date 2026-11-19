@@ -349,7 +349,7 @@
     "cliDescription": "Install bctl, the BeCounted command line client, with one command (Linux and macOS).",
     "cliCopyLabel": "Copy install command",
     "cliCopied": "Install command copied",
-    "cliReleases": "Download release assets",
+    "cliDownloads": "Direct downloads, {{version}}",
     "cliGuide": "CLI guide"
   },
   "dateFormat": {

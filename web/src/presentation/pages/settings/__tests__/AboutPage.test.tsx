@@ -105,17 +105,35 @@ describe('AboutPage', () => {
     mocks.web.version = 'v0.6.1';
   });
 
-  it('shows the CLI install command, release and guide links', () => {
+  it('shows the CLI install command and guide link', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'CLI' })).toBeInTheDocument();
     expect(screen.getByText(`curl -fsSL ${window.location.origin}/install.sh | sh`)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Download release assets/ })).toHaveAttribute(
-      'href',
-      'https://github.com/hokanosekai/becounted/releases/latest',
-    );
+    expect(screen.queryByRole('link', { name: /Download release assets/ })).not.toBeInTheDocument();
     const guideLink = screen.getByRole('link', { name: /CLI guide/ });
     expect(guideLink).toHaveAttribute('href', '/docs/guides/cli');
     expect(guideLink).not.toHaveAttribute('target');
+  });
+
+  it('links the bctl downloads of this site for tagged builds only', () => {
+    const { unmount } = renderPage();
+    const origin = window.location.origin;
+    expect(screen.getByText('Direct downloads, v0.6.1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'linux/amd64' })).toHaveAttribute(
+      'href',
+      `${origin}/bctl/v0.6.1/bctl_v0.6.1_linux_amd64.tar.gz`,
+    );
+    expect(screen.getByRole('link', { name: 'darwin/arm64' })).toHaveAttribute(
+      'href',
+      `${origin}/bctl/v0.6.1/bctl_v0.6.1_darwin_arm64.tar.gz`,
+    );
+    expect(screen.getByRole('link', { name: 'SHA256SUMS' })).toHaveAttribute('href', `${origin}/bctl/v0.6.1/SHA256SUMS`);
+    unmount();
+    mocks.web.version = 'dev';
+    renderPage();
+    expect(screen.queryByRole('link', { name: 'linux/amd64' })).not.toBeInTheDocument();
+    expect(screen.getByText(`curl -fsSL ${origin}/install.sh | sh`)).toBeInTheDocument();
+    mocks.web.version = 'v0.6.1';
   });
 
   it('copies the install command and confirms with a toast', async () => {

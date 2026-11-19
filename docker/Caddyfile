@@ -33,6 +33,22 @@
 		}
 	}
 
+	# bctl downloads (docs/features/bctl-release.md): static files only. No try_files,
+	# so a missing path is a real 404 and never the SPA's index.html, which
+	# install.sh would take for an archive. `latest` is a symlink to the deployed
+	# version, so nothing is cached without revalidation (file_server answers
+	# conditional requests with 304).
+	handle /bctl/* {
+		@archive path *.tar.gz
+		@text path */SHA256SUMS */VERSION
+
+		header @archive Content-Type application/gzip
+		header @text Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "no-cache"
+
+		file_server
+	}
+
 	# SPA fallback - serve index.html for client-side routing
 	handle {
 		try_files {path} /index.html
@@ -48,7 +64,9 @@
 	}
 
 	# Compression
-	encode gzip zstd
+	# (archives are already gzipped: skip them)
+	@compressible not path *.tar.gz
+	encode @compressible gzip zstd
 
 	# Logging
 	log {
