@@ -66,3 +66,7 @@ Workaround: land a real commit and wait for its green CI run, or trigger a `ci.y
 A failed `api-unit` or `api-integration` means no green run for that SHA. Re-run the failed jobs from the Actions run (same SHA, no new commit), then start the release.
 
 Rollback to a released version does not go through CI: use `deploy.yml`.
+
+## Known gap: `v0.0.2` has no changelog section
+
+`CHANGELOG.md` is regenerated from the whole history at every release (`git-cliff --tag vX.Y.Z --output CHANGELOG.md`), so a hand-written entry would be overwritten. `v0.0.2` and `v0.1.0` were both created on the same commit (`040acbc`). git-cliff groups commits by the last tag that contains them, so the single fix of that range (`b80b44a`, migration 022 `CONCURRENTLY`) is listed under `0.1.0`. The fix did ship in `v0.0.2`. `cliff.toml` cannot express this, and the tags are not rewritten, so the gap stays.

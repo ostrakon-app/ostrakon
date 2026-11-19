@@ -17,14 +17,15 @@ becounted/
 |-----------|------|
 | Backend | Go, Fiber, PostgreSQL 16 + TimescaleDB, Redis 7 |
 | Frontend | React/TypeScript, Vite, React Query (TanStack), Zustand |
-| Proxy (prod) | Caddy (TLS + CloudFlare) |
+| Web server + proxy (prod) | Caddy (TLS + CloudFlare), in the web image |
 | Dev hot-reload | Air (Go), Vite HMR (web) |
 | Docs | Swaggo (OpenAPI 2.0), served at `/swagger/` |
 
 ## API — Hexagonal Architecture
 
 ```
-api/cmd/          → CLI (Cobra): serve, migrate subcommands
+api/cmd/api/      → CLI (Cobra): serve, migrate, db, seed (dev only), audit subcommands
+api/cmd/bctl/     → bctl, the terminal client of the API (logic in internal/cli)
 internal/
   core/
     domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)
@@ -36,7 +37,7 @@ internal/
     storage/
       postgres/   → Repository implementations
       redis/      → Cache + rate limiting
-    worker/       → Background: ingest.go (event buffering), retention.go (cleanup)
+    worker/       → Background: ingest.go (event buffering), retention.go (cleanup), account_purge.go (erases accounts whose deletion was requested), metrics_collector.go (business gauges)
   config/         → Koanf loader (YAML + BECOUNTED_* env vars)
   telemetry/      → Prometheus metrics (/metrics endpoint)
 migrations/       → golang-migrate SQL files (up/down pairs)
@@ -83,7 +84,7 @@ External App ──POST /events──→ API (Fiber) ──buffer worker──�
 
 ## Infrastructure
 
-- **PostgreSQL 16 + TimescaleDB** — time-series event storage
+- **PostgreSQL 16 + TimescaleDB** (`timescale/timescaledb:2.24.0-pg16`, pinned in `docker/docker-compose.yml`) — time-series event storage
 - **Redis 7** — rate limiting, SSE pub/sub, session cache
-- **Caddy** — production reverse proxy (TLS + CloudFlare)
+- **Caddy** — production entry point: serves the web bundle and proxies the API (TLS + CloudFlare). Runs in the web image with `docker/Caddyfile`
 - **Docker registry** — `registry.example.com` (GitHub CI pushes, Komodo deploys)
