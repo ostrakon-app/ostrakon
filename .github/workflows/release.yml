@@ -2,9 +2,12 @@ name: Release & Deploy
 
 # Single, manually-gated release (becounted Option A — no PAT).
 # One run does everything, so nothing has to trigger another workflow:
-#   bump version -> check CI is green on this commit -> rebuild both images with
-#   APP_VERSION=vX.Y.Z and push :vX.Y.Z + :prod -> git-cliff CHANGELOG
-#   -> commit + tag -> GitHub release (with the bctl archives) -> Komodo webhook.
+#   bump version -> check CI is green on this commit -> build both images with
+#   APP_VERSION=vX.Y.Z (no push) -> git-cliff CHANGELOG -> commit + tag + push
+#   (scripts/release-push.sh) -> push :vX.Y.Z -> promote :prod -> GitHub release
+#   (with the bctl archives) -> Komodo webhook.
+# Nothing reaches the registry before the tag and the changelog are on the
+# remote, and :prod moves last (docs/features/release-image-gating.md).
 #
 # The images are rebuilt (not retagged from ci.yml's :<sha>) so the binary and
 # the bundle carry the release tag (docs/features/build-info.md). Gating: the
@@ -110,15 +113,14 @@ jobs:
           set -euo pipefail
           scripts/build-bctl.sh "${{ steps.ver.outputs.new }}" "${{ github.sha }}" \
             "${{ steps.meta.outputs.date }}" dist
-
-      - name: Build and push API image
+      # Phase 1: build both images WITHOUT pushing. A failed build stops here and
+      # nothing is published. The layers go to the gha cache, so the push in
+      # phase 2 is a cache hit (same build args, same APP_BUILD_DATE).
+      - name: Build API image (no push)
         uses: docker/build-push-action@v6
         with:
           context: ./api
-          push: true
-          tags: |
-            ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
-            ${{ env.API_IMAGE }}:prod
+          push: false
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -126,15 +128,12 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
-      - name: Build and push web image
+      - name: Build web image (no push)
         uses: docker/build-push-action@v6
         with:
           context: .
           file: web/Dockerfile
-          push: true
-          tags: |
-            ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
-            ${{ env.WEB_IMAGE }}:prod
+          push: false
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -148,19 +147,54 @@ jobs:
           config: cliff.toml
           args: --tag ${{ steps.ver.outputs.new }} --output CHANGELOG.md
 
-      - name: Commit changelog & tag
+      # Changelog commit + tag + push, one atomic `git push`, resilient to main
+      # moving during the build (merge, bounded retries). Tag = released commit +
+      # changelog. See docs/features/release-image-gating.md.
+      - name: Commit changelog, tag and push
+        env:
+          RELEASE_BRANCH: ${{ github.ref_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          # GITHUB_TOKEN can push commit + tag; it just won't trigger other
+          # workflows, which is fine, this run already does the release.
+          scripts/release-push.sh "${{ steps.ver.outputs.new }}"
+
+      # Phase 2: the tag and the changelog are on the remote, publish the images.
+      # :vX.Y.Z first, :prod last and only once both :vX.Y.Z are in the registry.
+      - name: Push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api
+          push: true
+          tags: ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.new }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=gha,scope=api
+
+      - name: Push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          push: true
+          tags: ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.new }}
+            APP_COMMIT=${{ github.sha }}
+            APP_BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=gha,scope=web
+
+      - name: Promote :prod
         run: |
           set -euo pipefail
           new="${{ steps.ver.outputs.new }}"
-          git config user.name 'github-actions[bot]'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add CHANGELOG.md
-          git diff --cached --quiet || git commit -m "chore(release): ${new}"
-          git tag -a "${new}" -m "release: ${new}"
-          # GITHUB_TOKEN can push commit + tag; it just won't trigger other
-          # workflows — which is fine, this run already does the release.
-          git push origin HEAD:${{ github.ref_name }}
-          git push origin "refs/tags/${new}"
+          docker buildx imagetools create -t "${API_IMAGE}:prod" "${API_IMAGE}:${new}"
+          docker buildx imagetools create -t "${WEB_IMAGE}:prod" "${WEB_IMAGE}:${new}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

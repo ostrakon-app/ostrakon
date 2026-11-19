@@ -1,0 +1,28 @@
+name: release script check
+
+# Tests scripts/release-push.sh (BEC-275) against local bare git repos and
+# shellchecks it. No registry, no network, nothing published.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-push:
+    name: release-push test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Shellcheck
+        run: shellcheck scripts/release-push.sh scripts/test-release-push.sh
+
+      - name: Test release-push.sh
+        run: scripts/test-release-push.sh
