@@ -1,26 +1,26 @@
 # Trigger Groups
 
-Les groupes permettent d'organiser vos triggers en catégories logiques.
+Groups let you organize your triggers into logical categories.
 
-## Pourquoi utiliser des groupes
+## Why use groups
 
-- **Organisation** — regrouper des triggers par projet, équipe, ou environnement
-- **Visibilité** — filtrer le dashboard par groupe
-- **Vue d'ensemble** — statistiques et répartition géographique cumulées sur tout le groupe
+- **Organization** — group triggers by project, team, or environment
+- **Visibility** — filter the dashboard by group
+- **Overview** — statistics and geographic breakdown aggregated across the whole group
 
-Un groupe n'a pas d'accès propre : le partage se fait trigger par trigger (voir [Triggers & Events](/docs/guides/triggers)).
+A group has no access of its own: sharing is done trigger by trigger (see [Triggers & Events](/docs/guides/triggers)).
 
-## Créer un groupe
+## Create a group
 
-### Via l'interface web
+### From the web interface
 
-1. Dans le sélecteur de groupe, choisissez **Créer un nouveau groupe...**
-2. Donnez un nom, une couleur et une icône
-3. Validez avec **Créer le groupe**, puis ajoutez les triggers depuis les paramètres du groupe
+1. In the group selector, choose **Create new group...**
+2. Give it a name, a color and an icon
+3. Confirm with **Create Group**, then add triggers from the group settings
 
-### Via l'API
+### From the API
 
-Un groupe a un `name`, une `color` (hex, ex. `#3B82F6`) et une `icon` (nom d'icône), tous trois requis. Il n'y a pas de champ `description`.
+A group has a `name`, a `color` (hex, e.g. `#3B82F6`) and an `icon` (icon name), all three required. There is no `description` field.
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/groups \
@@ -33,11 +33,11 @@ curl -X POST https://ostrakon.dev/api/v1/groups \
   }'
 ```
 
-La réponse contient l'`id` du groupe, avec `trigger_count` et `total_events`. Avec une clé API, créer demande le scope `group:manage`, lire `group:read` (voir [API Keys](/docs/guides/api-keys)).
+The response contains the group `id`, with `trigger_count` and `total_events`. With an API key, creating requires the `group:manage` scope and reading requires `group:read` (see [API Keys](/docs/guides/api-keys)).
 
-## Ajouter des triggers à un groupe
+## Add triggers to a group
 
-Pour ajouter un trigger a un groupe, editez les parametres du trigger et selectionnez le groupe depuis la liste deroulante.
+To add a trigger to a group, edit the trigger settings and select the group from the dropdown.
 
 ```bash
 curl -X PATCH https://ostrakon.dev/api/v1/triggers/{triggerId} \
@@ -48,14 +48,14 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{triggerId} \
   }'
 ```
 
-`GET /groups/{id}/triggers` liste les triggers du groupe, `GET /groups/{id}/stats` leurs statistiques cumulées et `GET /groups/{id}/geo` leur répartition géographique.
+`GET /groups/{id}/triggers` lists the group's triggers, `GET /groups/{id}/stats` their aggregated statistics and `GET /groups/{id}/geo` their geographic breakdown.
 
-## Filtrer par groupe
+## Filter by group
 
-Dans le dashboard, utilisez le sélecteur de groupe en haut à gauche pour filtrer les triggers affichés.
+In the dashboard, use the group selector at the top left to filter the triggers shown.
 
-## Bonnes pratiques
+## Best practices
 
-- Un trigger appartient à un seul groupe à la fois
-- Créez des groupes par environnement (`dev`, `staging`, `production`)
-- Utilisez des noms courts et descriptifs
+- A trigger belongs to only one group at a time
+- Create groups per environment (`dev`, `staging`, `production`)
+- Use short, descriptive names

@@ -1,23 +1,23 @@
 # Getting Started
 
-BeCounted est un service de tracking d'événements avec authentification OSP (One-Shot Password). Ce guide vous aidera à démarrer rapidement.
+BeCounted is an event tracking service with OSP (One-Shot Password) authentication. This guide gets you up and running quickly.
 
-## Prérequis
+## Prerequisites
 
-- Un compte BeCounted
-- Une clé API ou vos credentials OSP
+- A BeCounted account
+- An API key or your OSP credentials
 
 ## Quick Start
 
-### 1. Créer un compte
+### 1. Create an account
 
-L'inscription ne nécessite aucun paramètre. Vous obtenez directement votre premier OSP :
+Registration takes no parameters. You get your first OSP right away:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/register
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -26,11 +26,11 @@ Réponse :
 }
 ```
 
-> **Important** : Sauvegardez l'`osp` ! C'est votre unique moyen de vous connecter. Il n'est affiché qu'une fois.
+> **Important**: Save the `osp`! It is your only way to log in. It is shown only once.
 
-### 2. Se connecter
+### 2. Log in
 
-Utilisez votre OSP pour obtenir un token d'accès :
+Use your OSP to get an access token:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/login \
@@ -38,7 +38,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/login \
   -d '{"osp": "votre-osp"}'
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -48,11 +48,11 @@ Réponse :
 }
 ```
 
-Le refresh token est aussi stocké dans un cookie HttpOnly pour plus de sécurité.
+The refresh token is also stored in an HttpOnly cookie for extra safety.
 
-### 3. Créer une clé API
+### 3. Create an API key
 
-Pour l'accès programmatique, créez une clé API :
+For programmatic access, create an API key:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/keys \
@@ -64,13 +64,13 @@ curl -X POST https://ostrakon.dev/api/v1/keys \
   }'
 ```
 
-La réponse contient la clé complète (`key`, de la forme `sk_...`), affichée une seule fois : copiez-la.
+The response contains the full key (`key`, shaped like `sk_...`), shown only once: copy it.
 
-Créer un trigger demande `trigger:manage` (`trigger:read` et `trigger:hit` ne suffisent pas : `403`). `trigger:manage` couvre aussi l'envoi d'événements et la lecture des statistiques utilisés plus bas. Pour un usage en production, créez plutôt une clé aux scopes réduits (voir [API Keys](/docs/guides/api-keys)).
+Creating a trigger requires `trigger:manage` (`trigger:read` and `trigger:hit` are not enough: `403`). `trigger:manage` also covers sending events and reading the statistics used below. For production, create a key with narrower scopes instead (see [API Keys](/docs/guides/api-keys)).
 
-### 4. Créer un Trigger
+### 4. Create a Trigger
 
-Les triggers sont des conteneurs pour vos événements :
+Triggers are containers for your events:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers \
@@ -84,11 +84,11 @@ curl -X POST https://ostrakon.dev/api/v1/triggers \
   }'
 ```
 
-La réponse contient l'`id` du trigger (un UUID) : c'est le `{triggerId}` des étapes suivantes.
+The response contains the trigger `id` (a UUID): it is the `{triggerId}` in the next steps.
 
-### 5. Envoyer un événement
+### 5. Send an event
 
-Trackez vos premiers événements :
+Track your first events:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{triggerId}/events \
@@ -103,22 +103,22 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{triggerId}/events \
   }'
 ```
 
-Réponse `202` : l'événement est accepté, il sera écrit en base dans la seconde qui suit.
+`202` response: the event is accepted and will be written to the database within a second.
 
 ```json
 { "success": true, "message": "event accepted" }
 ```
 
-### 6. Voir les statistiques
+### 6. View the statistics
 
-Récupérez les stats de votre trigger (la dernière heure par défaut, `from`, `to` et `interval` ajustent la fenêtre) :
+Fetch your trigger's stats (the last hour by default; `from`, `to` and `interval` adjust the window):
 
 ```bash
 curl https://ostrakon.dev/api/v1/triggers/{triggerId}/stats \
   -H "X-API-Key: sk_votre_cle_api"
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -130,26 +130,26 @@ Réponse :
 }
 ```
 
-## Concepts clés
+## Key concepts
 
 ### Triggers
 
-Un **trigger** est un conteneur logique pour regrouper des événements similaires. Par exemple :
-- "Page Views" pour les vues de pages
-- "User Signups" pour les inscriptions
-- "API Calls" pour les appels API
+A **trigger** is a logical container that groups similar events. For example:
+- "Page Views" for page views
+- "User Signups" for sign-ups
+- "API Calls" for API calls
 
 ### Events
 
-Un **event** est une occurrence unique associée à un trigger. Chaque événement peut contenir des métadonnées personnalisées.
+An **event** is a single occurrence tied to a trigger. Each event can carry custom metadata.
 
 ### Tenants
 
-Les **tenants** permettent d'organiser vos triggers en équipes ou organisations avec des membres et des rôles.
+**Tenants** let you organize your triggers into teams or organizations with members and roles.
 
-## Prochaines étapes
+## Next steps
 
-- [Authentication](/docs/guides/authentication) - Comprendre le système OSP
-- [API Keys](/docs/guides/api-keys) - Gérer vos clés API
-- [Triggers & Events](/docs/guides/triggers) - Approfondir les triggers
-- [Real-time Events](/docs/guides/events) - Streaming avec SSE
+- [Authentication](/docs/guides/authentication) - Understand the OSP system
+- [API Keys](/docs/guides/api-keys) - Manage your API keys
+- [Triggers & Events](/docs/guides/triggers) - Dive deeper into triggers
+- [Real-time Events](/docs/guides/events) - Streaming with SSE

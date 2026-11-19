@@ -1,24 +1,24 @@
 # API Keys
 
-Les clés API permettent un accès programmatique à BeCounted sans avoir à gérer des sessions utilisateur.
+API keys give programmatic access to BeCounted without having to manage user sessions.
 
-## Quand utiliser une API Key
+## When to use an API Key
 
-- Applications serveur (Node.js, Python, Go, etc.)
-- Scripts d'automatisation
-- Intégrations CI/CD
-- IoT et systèmes embarqués
+- Server applications (Node.js, Python, Go, etc.)
+- Automation scripts
+- CI/CD integrations
+- IoT and embedded systems
 
-## Créer une clé API
+## Create an API key
 
-### Via l'interface web
+### From the web interface
 
-1. Connectez-vous à votre compte
-2. Allez dans **Paramètres** > **Développeur** > **Clés API**
-3. Cliquez sur **Nouvelle clé**
-4. Donnez un nom descriptif et sélectionnez les permissions (scopes)
+1. Log in to your account
+2. Go to **Settings** > **Developer** > **API keys**
+3. Click **New key**
+4. Give it a descriptive name and select the permissions (scopes)
 
-### Via l'API
+### From the API
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/keys \
@@ -30,7 +30,7 @@ curl -X POST https://ostrakon.dev/api/v1/keys \
   }'
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -42,37 +42,37 @@ Réponse :
 }
 ```
 
-> **Important** : La clé complète (`sk_...`) n'est affichée qu'une seule fois. Sauvegardez-la !
+> **Important**: The full key (`sk_...`) is shown only once. Save it!
 
-## Utiliser une API Key
+## Use an API Key
 
-Ajoutez la clé dans le header `X-API-Key` :
+Add the key to the `X-API-Key` header:
 
 ```bash
 curl https://ostrakon.dev/api/v1/triggers \
   -H "X-API-Key: sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 ```
 
-## Scopes disponibles
+## Available scopes
 
 | Scope | Description |
 |-------|-------------|
-| `trigger:hit:*` | Envoyer des événements à tous les triggers (`trigger:hit:<id>` pour un seul) |
-| `trigger:read:*` | Lister et lire les triggers |
-| `trigger:stats:*` | Lire les événements, statistiques, métadonnées et streams SSE (inclut `read`) |
-| `trigger:manage:*` | Créer, modifier, supprimer et partager les triggers (inclut tous les droits `trigger:*`, `hit` compris) |
-| `group:read:*` | Lire les groupes et leurs triggers |
-| `group:stats:*` | Lire les statistiques des groupes (inclut `read`) |
-| `group:manage:*` | Créer, modifier et supprimer les groupes |
-| `tenant:read:*` | Lire les organisations |
+| `trigger:hit:*` | Send events to all triggers (`trigger:hit:<id>` for a single one) |
+| `trigger:read:*` | List and read triggers |
+| `trigger:stats:*` | Read events, statistics, metadata and SSE streams (includes `read`) |
+| `trigger:manage:*` | Create, edit, delete and share triggers (includes all `trigger:*` rights, `hit` included) |
+| `group:read:*` | Read groups and their triggers |
+| `group:stats:*` | Read group statistics (includes `read`) |
+| `group:manage:*` | Create, edit and delete groups |
+| `tenant:read:*` | Read organizations |
 
-Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur le trigger visé : `trigger:read` et `trigger:stats` ne suffisent pas (erreur `403`, dont le message nomme le scope manquant). À l'inverse, `trigger:hit` seul ne permet ni de lire ni de créer.
+To send events, you need `trigger:hit` (or `trigger:manage`) on the target trigger: `trigger:read` and `trigger:stats` are not enough (`403` error, whose message names the missing scope). Conversely, `trigger:hit` alone allows neither reading nor creating.
 
-`trigger:write` et `trigger:delete` existent mais n'ouvrent ni `PATCH` ni `DELETE` : ces routes demandent `trigger:manage`. Le scope `key:manage` n'ouvre rien non plus : créer, lister et révoquer des clés exige un JWT (une clé ne peut pas gérer les clés). Il en va de même pour le transfert de trigger, les sessions et la rotation de l'OSP.
+`trigger:write` and `trigger:delete` exist but open neither `PATCH` nor `DELETE`: those routes require `trigger:manage`. The `key:manage` scope opens nothing either: creating, listing and revoking keys requires a JWT (a key cannot manage keys). The same goes for trigger transfer, sessions and OSP rotation.
 
-## Bonnes pratiques
+## Best practices
 
-### 1. Utilisez des clés séparées par environnement
+### 1. Use separate keys per environment
 
 ```bash
 # Développement
@@ -88,9 +88,9 @@ curl -X POST https://ostrakon.dev/api/v1/keys \
   -d '{"name": "prod-server", "scopes": ["trigger:hit:*"]}'
 ```
 
-### 2. Appliquez le principe du moindre privilège
+### 2. Apply the principle of least privilege
 
-Ne donnez que les scopes nécessaires :
+Grant only the scopes you need:
 
 ```json
 {
@@ -99,7 +99,7 @@ Ne donnez que les scopes nécessaires :
 }
 ```
 
-### 3. Stockez les clés de façon sécurisée
+### 3. Store keys securely
 
 ```bash
 # Variables d'environnement
@@ -109,31 +109,31 @@ export BECOUNTED_API_KEY="sk_xxx"
 const apiKey = process.env.BECOUNTED_API_KEY;
 ```
 
-### 4. Faites une rotation régulière
+### 4. Rotate regularly
 
-Renouvelez vos clés périodiquement :
+Renew your keys periodically:
 
-1. Créez une nouvelle clé
-2. Mettez à jour vos applications
-3. Supprimez l'ancienne clé
+1. Create a new key
+2. Update your applications
+3. Delete the old key
 
-## Lister vos clés
+## List your keys
 
 ```bash
 curl https://ostrakon.dev/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
-## Révoquer une clé
+## Revoke a key
 
 ```bash
 curl -X DELETE https://ostrakon.dev/api/v1/keys/{keyId} \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
-`{keyId}` est l'`id` de la clé (`sk_` suivi de 8 caractères, visible dans la liste), pas la clé complète. Réponse `204`.
+`{keyId}` is the key's `id` (`sk_` followed by 8 characters, visible in the list), not the full key. `204` response.
 
-## Exemples d'intégration
+## Integration examples
 
 ### Node.js
 

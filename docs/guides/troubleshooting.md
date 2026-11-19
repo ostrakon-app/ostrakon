@@ -1,19 +1,19 @@
 # Troubleshooting
 
-Problèmes courants et leurs solutions.
+Common problems and their solutions.
 
-## Authentification
+## Authentication
 
-### "invalid OSP" au login
+### "invalid OSP" on login
 
-Réponse `401`, `invalid_credentials`. L'OSP envoyé ne correspond à aucun compte : faute de frappe, ou OSP remplacé depuis (`/auth/rotate` invalide l'ancien). Solution :
+`401` response, `invalid_credentials`. The OSP sent does not match any account: a typo, or the OSP has been replaced since (`/auth/rotate` invalidates the old one). Solution:
 
-1. Si vous avez un token de session valide, utilisez `/auth/rotate` pour générer un nouvel OSP
-2. Sinon, créez un nouveau compte avec `/auth/register` (l'ancien compte reste inaccessible)
+1. If you have a valid session token, use `/auth/rotate` to generate a new OSP
+2. Otherwise, create a new account with `/auth/register` (the old account stays unreachable)
 
-### "invalid token" (token expiré)
+### "invalid token" (expired token)
 
-L'API répond `401` `invalid token` pour un access token JWT invalide ou expiré (durée de vie : 15 minutes). Utilisez le refresh token :
+The API answers `401` `invalid token` for an invalid or expired JWT access token (lifetime: 15 minutes). Use the refresh token:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
@@ -25,56 +25,56 @@ curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
 
 ### HTTP 429 "Too Many Requests"
 
-Vous avez dépassé la limite de requêtes. La réponse porte `error: "rate_limit_exceeded"`, et les headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (timestamp Unix de la prochaine remise à zéro, la limite se compte par minute) et `X-RateLimit-Type`. Il n'y a pas de header `Retry-After` : attendez `X-RateLimit-Reset`.
+You exceeded the request limit. The response carries `error: "rate_limit_exceeded"`, and the headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp of the next reset, the limit is counted per minute) and `X-RateLimit-Type`. There is no `Retry-After` header: wait for `X-RateLimit-Reset`.
 
-Les limites des requêtes authentifiées (JWT ou clé API) sont **par compte** et dépendent du plan, en requêtes par minute :
+The limits for authenticated requests (JWT or API key) are **per account** and depend on the plan, in requests per minute:
 
 | Type | Free | Premium | Enterprise |
 |------|------|---------|------------|
-| Lecture (`GET`) | 120 | 6 000 | 30 000 |
-| Écriture (`POST`, `PATCH`, `DELETE`) | 60 | 3 000 | 15 000 |
-| Envoi d'événements (`/events`, `/events/batch`) | 300 | 10 000 | 50 000 |
-| Statistiques et lecture d'événements | 600 | 12 000 | 60 000 |
+| Read (`GET`) | 120 | 6 000 | 30 000 |
+| Write (`POST`, `PATCH`, `DELETE`) | 60 | 3 000 | 15 000 |
+| Sending events (`/events`, `/events/batch`) | 300 | 10 000 | 50 000 |
+| Statistics and reading events | 600 | 12 000 | 60 000 |
 
-Les endpoints publics (`/public/*`) sont limités **par IP** : 30 req/min en général, 120 req/min pour les statistiques. L'inscription est limitée à 5 par heure et par IP. Un trigger public a en plus un quota d'événements par heure et par jour (`quota_exceeded`, `429`).
+Public endpoints (`/public/*`) are limited **per IP**: 30 req/min in general, 120 req/min for statistics. Registration is limited to 5 per hour per IP. A public trigger also has an event quota per hour and per day (`quota_exceeded`, `429`).
 
-**Solutions :**
-- Implémentez un backoff exponentiel
-- Batchez les événements avec `/events/batch`
-- Un JWT et une clé API du même compte partagent les mêmes compteurs : plusieurs clés n'augmentent pas la limite
+**Solutions:**
+- Implement exponential backoff
+- Batch events with `/events/batch`
+- A JWT and an API key of the same account share the same counters: several keys do not raise the limit
 
 ## SSE (Server-Sent Events)
 
-### Connexion qui se ferme immédiatement
+### Connection closes immediately
 
-1. Vérifiez que le token est valide (pas expiré) et qu'il part dans un header (`Authorization` ou `X-API-Key`), pas dans l'URL
-2. Vérifiez que vous avez le scope `trigger:stats` sur le trigger (`trigger:stats:<id>`, ou `trigger:stats:*` pour `/events/stream`) : `trigger:read` ne suffit pas
-3. Pour les triggers publics, utilisez l'endpoint `/public/events/stream/{id}`
-4. Un `503` `too_many_connections` signifie que la limite de streams ouverts est atteinte : fermez ceux que vous n'utilisez plus
+1. Check that the token is valid (not expired) and that it is sent in a header (`Authorization` or `X-API-Key`), not in the URL
+2. Check that you have the `trigger:stats` scope on the trigger (`trigger:stats:<id>`, or `trigger:stats:*` for `/events/stream`): `trigger:read` is not enough
+3. For public triggers, use the `/public/events/stream/{id}` endpoint
+4. A `503` `too_many_connections` means the limit of open streams is reached: close the ones you no longer use
 
-### Pas de données reçues
+### No data received
 
-1. Vérifiez que des événements sont bien émis sur le trigger
-2. La connexion SSE peut prendre quelques secondes pour s'établir
-3. Vérifiez que votre client supporte `text/event-stream`
-4. Les messages sont nommés (`connected`, `event`, `heartbeat`) : avec `EventSource`, `onmessage` ne reçoit rien, utilisez `addEventListener` (voir [Real-time Events](/docs/guides/events))
+1. Check that events are actually being emitted on the trigger
+2. The SSE connection can take a few seconds to establish
+3. Check that your client supports `text/event-stream`
+4. Messages are named (`connected`, `event`, `heartbeat`): with `EventSource`, `onmessage` receives nothing, use `addEventListener` (see [Real-time Events](/docs/guides/events))
 
 ## API Keys
 
 ### "invalid API key"
 
-1. La clé a peut-être été révoquée — vérifiez dans **Paramètres > Développeur > Clés API**
-2. Vérifiez le header : `X-API-Key: sk_...`
-3. Les scopes de la clé couvrent-ils l'opération demandée ? Un `403` nomme le scope manquant (`required scope: ...`)
+1. The key may have been revoked — check in **Settings > Developer > API keys**
+2. Check the header: `X-API-Key: sk_...`
+3. Do the key's scopes cover the requested operation? A `403` names the missing scope (`required scope: ...`)
 
-## Performances
+## Performance
 
-### Événements lents à apparaître
+### Events slow to appear
 
-Les événements sont bufferisés avant écriture en base. Délai typique : environ 1 seconde.
-Pour du temps réel, utilisez SSE.
+Events are buffered before being written to the database. Typical delay: about 1 second.
+For real time, use SSE.
 
-### Dashboard lent
+### Slow dashboard
 
-- Réduisez la plage de temps du sélecteur
-- Filtrez par groupe pour limiter les données affichées
+- Reduce the time range of the selector
+- Filter by group to limit the data shown

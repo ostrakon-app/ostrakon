@@ -1,22 +1,22 @@
 # Real-time Events
 
-BeCounted supporte le streaming d'événements en temps réel via Server-Sent Events (SSE).
+BeCounted supports real-time event streaming through Server-Sent Events (SSE).
 
-## Qu'est-ce que SSE ?
+## What is SSE?
 
-**Server-Sent Events** est une technologie qui permet au serveur d'envoyer des mises à jour au client via une connexion HTTP persistante. C'est plus simple que WebSockets et parfait pour les flux unidirectionnels.
+**Server-Sent Events** is a technology that lets the server push updates to the client over a persistent HTTP connection. It is simpler than WebSockets and perfect for one-way flows.
 
-## Messages nommés
+## Named messages
 
-Le serveur envoie des messages **nommés** (`event: <nom>`), pas des messages anonymes. Côté navigateur, `onmessage` ne se déclenche donc jamais : écoutez chaque nom avec `addEventListener`.
+The server sends **named** messages (`event: <name>`), not anonymous ones. In the browser, `onmessage` therefore never fires: listen to each name with `addEventListener`.
 
-| Nom | Quand |
-|-----|-------|
-| `connected` | Une fois, à l'ouverture du stream |
-| `event` | Des événements ont été enregistrés sur un trigger suivi |
-| `heartbeat` | Toutes les 30 secondes, pour garder la connexion ouverte |
+| Name | When |
+|------|------|
+| `connected` | Once, when the stream opens |
+| `event` | Events were recorded on a followed trigger |
+| `heartbeat` | Every 30 seconds, to keep the connection open |
 
-Vous pouvez le voir à la main avec `curl -N` :
+You can see it by hand with `curl -N`:
 
 ```bash
 curl -N https://ostrakon.dev/api/v1/events/stream/{triggerId} \
@@ -34,11 +34,11 @@ event: heartbeat
 data: {"type":"heartbeat","timestamp":"2024-01-15T10:30:30Z"}
 ```
 
-## Se connecter au stream
+## Connect to the stream
 
-### Stream public (sans auth)
+### Public stream (no auth)
 
-Pour un trigger public, le `EventSource` natif suffit (par ID, ou par slug avec `/public/events/stream/trigger/{slug}`) :
+For a public trigger, the native `EventSource` is enough (by ID, or by slug with `/public/events/stream/trigger/{slug}`):
 
 ```javascript
 const eventSource = new EventSource(
@@ -59,9 +59,9 @@ eventSource.addEventListener('heartbeat', () => {
 });
 ```
 
-### Streams authentifiés
+### Authenticated streams
 
-`EventSource` ne peut pas envoyer de header, or les streams privés attendent `Authorization: Bearer <JWT>` ou `X-API-Key: <clé>`. Utilisez un client qui envoie des headers, par exemple [`@microsoft/fetch-event-source`](https://github.com/Azure/fetch-event-source) (celui de l'application web). Le nom du message arrive dans `msg.event` :
+`EventSource` cannot send a header, yet private streams expect `Authorization: Bearer <JWT>` or `X-API-Key: <key>`. Use a client that sends headers, for example [`@microsoft/fetch-event-source`](https://github.com/Azure/fetch-event-source) (the one used by the web app). The message name arrives in `msg.event`:
 
 ```javascript
 import { fetchEventSource } from '@microsoft/fetch-event-source';
@@ -82,17 +82,17 @@ fetchEventSource('https://ostrakon.dev/api/v1/events/stream', {
 // Plus tard : controller.abort();
 ```
 
-Les routes :
+The routes:
 
-| Route | Scope requis |
-|-------|--------------|
-| `GET /events/stream` : tous les triggers que vous pouvez lire | `trigger:stats:*` |
-| `GET /events/stream/{triggerId}` : un trigger | `trigger:stats:<id>` |
-| `GET /public/events/stream/{triggerId}` ou `/public/events/stream/trigger/{slug}` : trigger public | aucun |
+| Route | Required scope |
+|-------|----------------|
+| `GET /events/stream`: all the triggers you can read | `trigger:stats:*` |
+| `GET /events/stream/{triggerId}`: one trigger | `trigger:stats:<id>` |
+| `GET /public/events/stream/{triggerId}` or `/public/events/stream/trigger/{slug}`: public trigger | none |
 
-Le scope est `trigger:stats` (et non `trigger:read`). Un JWT l'a d'office sur vos triggers.
+The scope is `trigger:stats` (not `trigger:read`). A JWT has it by default on your triggers.
 
-## Contenu des messages
+## Message contents
 
 ### connected
 
@@ -104,11 +104,11 @@ Le scope est `trigger:stats` (et non `trigger:read`). Un JWT l'a d'office sur vo
 }
 ```
 
-`subscriptions` liste les triggers suivis par ce stream.
+`subscriptions` lists the triggers followed by this stream.
 
 ### event
 
-Des événements ont été enregistrés. Les événements acceptés sont regroupés à l'écriture en base, par trigger et par source : le message courant est un `batch_event`, qui compte les événements sans les contenir.
+Events were recorded. Accepted events are grouped when written to the database, per trigger and per source: the current message is a `batch_event`, which counts the events without containing them.
 
 ```json
 {
@@ -125,14 +125,14 @@ Des événements ont été enregistrés. Les événements acceptés sont regroup
 }
 ```
 
-- `event_count` : nombre d'événements du lot, `event_time` : date du plus récent.
-- `source.type` vaut `authenticated` ou `public`. `auth_type` (`jwt` ou `api_key`) et `account_id` ne sont présents que pour une source authentifiée.
-- Pour lire les événements eux-mêmes, appelez `GET /triggers/{id}/events` après le message.
-- Le protocole prévoit aussi un message `type: "event"` (un seul événement, avec son champ `metadata`, sans `event_count`) : traitez les deux types.
+- `event_count`: number of events in the batch, `event_time`: date of the most recent one.
+- `source.type` is `authenticated` or `public`. `auth_type` (`jwt` or `api_key`) and `account_id` are present only for an authenticated source.
+- To read the events themselves, call `GET /triggers/{id}/events` after the message.
+- The protocol also provides a `type: "event"` message (a single event, with its `metadata` field, without `event_count`): handle both types.
 
 ### heartbeat
 
-Signal de maintien de connexion (toutes les 30 secondes) :
+Keep-alive signal (every 30 seconds):
 
 ```json
 {
@@ -141,13 +141,13 @@ Signal de maintien de connexion (toutes les 30 secondes) :
 }
 ```
 
-Il n'existe pas de message `stats` : pour un total à jour, comptez les `event_count` reçus ou rappelez `GET /triggers/{id}/stats`.
+There is no `stats` message: for an up-to-date total, count the `event_count` values received or call `GET /triggers/{id}/stats` again.
 
-## Gestion de la connexion
+## Connection handling
 
-### Reconnexion automatique
+### Automatic reconnection
 
-`EventSource` se reconnecte tout seul. Vous pouvez personnaliser le comportement :
+`EventSource` reconnects on its own. You can customize the behavior:
 
 ```javascript
 eventSource.addEventListener('error', () => {
@@ -161,9 +161,9 @@ eventSource.addEventListener('error', () => {
 });
 ```
 
-`fetchEventSource` réessaie aussi par défaut (`onerror` pour ajuster ou arrêter).
+`fetchEventSource` also retries by default (`onerror` to adjust or stop).
 
-### Fermer proprement
+### Close cleanly
 
 ```javascript
 // Fermer la connexion quand elle n'est plus nécessaire
@@ -171,7 +171,7 @@ eventSource.close();   // EventSource
 controller.abort();    // fetchEventSource
 ```
 
-## Utilisation avec React
+## Using it with React
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -204,41 +204,41 @@ function useEventStream(triggerId: string, accessToken: string) {
 }
 ```
 
-## Onglet émetteur (écho)
+## Sender tab (echo)
 
-L'application web compte un événement qu'elle vient d'envoyer avant même de le recevoir par le stream. Pour ne pas le compter deux fois, elle ignore son propre écho, et seulement le sien.
+The web app counts an event it has just sent before even receiving it through the stream. To avoid counting it twice, it ignores its own echo, and only its own.
 
-- **Header** : `X-Becounted-Client-Id` sur `POST /triggers/:id/events` et `/events/batch`. Le web l'envoie sur ses requêtes authentifiées, avec un ID aléatoire par chargement de page (`[A-Za-z0-9_-]`, 8 à 64 caractères).
-- **Valeur invalide** : un header absent ou hors du motif `^[A-Za-z0-9_-]{8,64}$` est ignoré, jamais rejeté (l'événement est accepté).
-- **Stream** : pour un événement envoyé avec un JWT et un ID valide, le `source` du message `event` (de type `event` ou `batch_event`) porte `client_id`. Un onglet saute l'événement uniquement si `source.auth_type` vaut `jwt` et `source.client_id` est le sien. Un autre onglet, ou un autre appareil du même compte, le compte normalement.
-- **Sans `client_id`** : un événement envoyé avec un JWT mais sans ID valide est compté par tous les onglets.
-- **Clé d'API** : le header est ignoré, ces événements ne portent jamais de `client_id` et sont comptés partout.
-- **Streams publics** : `client_id` n'est jamais exposé. Les lecteurs anonymes, et ceux dont l'accès vient de la seule visibilité publique du trigger, reçoivent un `source` public réduit à son type.
+- **Header**: `X-Becounted-Client-Id` on `POST /triggers/:id/events` and `/events/batch`. The web app sends it on its authenticated requests, with a random ID per page load (`[A-Za-z0-9_-]`, 8 to 64 characters).
+- **Invalid value**: a header that is absent or outside the `^[A-Za-z0-9_-]{8,64}$` pattern is ignored, never rejected (the event is accepted).
+- **Stream**: for an event sent with a JWT and a valid ID, the `source` of the `event` message (of type `event` or `batch_event`) carries `client_id`. A tab skips the event only if `source.auth_type` is `jwt` and `source.client_id` is its own. Another tab, or another device on the same account, counts it normally.
+- **Without `client_id`**: an event sent with a JWT but without a valid ID is counted by all tabs.
+- **API key**: the header is ignored, these events never carry a `client_id` and are counted everywhere.
+- **Public streams**: `client_id` is never exposed. Anonymous readers, and those whose access comes only from the trigger's public visibility, receive a public `source` reduced to its type.
 
-L'ID n'est pas stocké et ne sert pas de clé d'idempotence.
+The ID is not stored and is not used as an idempotency key.
 
-## Authentification avec SSE
+## Authentication with SSE
 
-Les streams privés s'authentifient par header, comme le reste de l'API :
+Private streams authenticate by header, like the rest of the API:
 
-- `Authorization: Bearer <access_token>` (JWT) ;
-- `X-API-Key: <clé>` avec le scope `trigger:stats` (voir [API Keys](/docs/guides/api-keys)).
+- `Authorization: Bearer <access_token>` (JWT);
+- `X-API-Key: <key>` with the `trigger:stats` scope (see [API Keys](/docs/guides/api-keys)).
 
-Pour une connexion qui se rouvre (réseau, redémarrage), repartez d'un access token à jour (15 minutes de validité, voir [Authentication](/docs/guides/authentication)).
+For a connection that reopens (network, restart), start again from a fresh access token (valid for 15 minutes, see [Authentication](/docs/guides/authentication)).
 
-## Bonnes pratiques
+## Best practices
 
-1. **Gérez les reconnexions** - Gérez les erreurs et rouvrez le stream avec un token à jour
+1. **Handle reconnections** - Handle errors and reopen the stream with a fresh token
 
-2. **Fermez les connexions inutilisées** - Évitez les fuites de ressources
+2. **Close unused connections** - Avoid resource leaks
 
-3. **Limitez le buffer** - Ne gardez pas trop d'événements en mémoire
+3. **Limit the buffer** - Do not keep too many events in memory
 
-4. **Utilisez le heartbeat** - Surveillez les heartbeats pour détecter les déconnexions
+4. **Use the heartbeat** - Watch the heartbeats to detect disconnections
 
-5. **Batch les mises à jour UI** - Évitez de re-render à chaque événement
+5. **Batch UI updates** - Avoid re-rendering on every event
 
-## Exemple complet
+## Full example
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -277,4 +277,4 @@ function LiveCounter({ triggerId, accessToken }: { triggerId: string; accessToke
 }
 ```
 
-Le compteur part de zéro à la connexion : il compte les événements reçus, pas le total du trigger (`GET /triggers/{id}/stats`).
+The counter starts at zero on connection: it counts the events received, not the trigger's total (`GET /triggers/{id}/stats`).

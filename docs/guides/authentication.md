@@ -1,17 +1,17 @@
 # Authentication
 
-BeCounted utilise un système d'authentification unique appelé **OSP (One-Shot Password)**.
+BeCounted uses a single authentication system called **OSP (One-Shot Password)**.
 
-## Comment fonctionne OSP
+## How OSP works
 
-Contrairement aux mots de passe traditionnels, vous ne choisissez pas votre OSP : le serveur le génère à l'inscription. Il reste valable pour chaque connexion jusqu'à ce que vous le régénériez avec `/auth/rotate`.
+Unlike traditional passwords, you do not choose your OSP: the server generates it at registration. It stays valid for every login until you regenerate it with `/auth/rotate`.
 
-### Flux d'authentification
+### Authentication flow
 
-1. L'utilisateur s'inscrit (sans email) — le système retourne un OSP initial directement
-2. L'utilisateur sauvegarde cet OSP et se connecte avec (autant de fois que nécessaire)
-3. Le système génère de nouveaux tokens JWT et un refresh token (cookie HttpOnly)
-4. Pour obtenir un nouvel OSP, utiliser `/auth/rotate`
+1. The user registers (no email) — the system returns an initial OSP directly
+2. The user saves this OSP and logs in with it (as many times as needed)
+3. The system generates new JWT tokens and a refresh token (HttpOnly cookie)
+4. To get a new OSP, use `/auth/rotate`
 
 ```
 ┌─────────┐              ┌─────────┐
@@ -32,27 +32,27 @@ Contrairement aux mots de passe traditionnels, vous ne choisissez pas votre OSP 
      │                        │
 ```
 
-## Tokens JWT
+## JWT tokens
 
-Après connexion, vous recevez deux tokens :
+After login, you receive two tokens:
 
-| Token | Durée de vie | Usage |
-|-------|--------------|-------|
-| Access Token | 15 minutes | Authentifier les requêtes API |
-| Refresh Token | 7 jours | Obtenir un nouveau access token |
+| Token | Lifetime | Usage |
+|-------|----------|-------|
+| Access Token | 15 minutes | Authenticate API requests |
+| Refresh Token | 7 days | Get a new access token |
 
-### Utiliser l'Access Token
+### Using the Access Token
 
-Ajoutez-le dans le header `Authorization` :
+Add it to the `Authorization` header:
 
 ```bash
 curl https://ostrakon.dev/api/v1/triggers \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
 ```
 
-### Rafraîchir le token
+### Refreshing the token
 
-Quand l'access token expire, utilisez le refresh token :
+When the access token expires, use the refresh token:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
@@ -62,7 +62,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
   }'
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -72,20 +72,20 @@ Réponse :
 }
 ```
 
-Le refresh token est à usage unique : chaque refresh le remplace par un nouveau, et le rejeu d'un ancien token révoque toute la session (détection de réutilisation).
+The refresh token is single-use: each refresh replaces it with a new one, and replaying an old token revokes the whole session (reuse detection).
 
-**Fenêtre de grâce** : deux refresh concurrents (deux onglets, un retry) portent le même token. Si l'ancien token est rejoué dans les 10 secondes (`auth.refresh_reuse_grace`) suivant sa rotation, que son successeur direct est encore valide et que la session n'est pas révoquée, l'API renvoie uniquement un nouvel `access_token` : pas de `refresh_token` ni de cookie, le client garde le successeur reçu par la première réponse. Hors fenêtre, ou si le successeur a déjà été utilisé, c'est une réutilisation et la session est révoquée. `0` désactive la grâce.
+**Grace window**: two concurrent refreshes (two tabs, a retry) carry the same token. If the old token is replayed within 10 seconds (`auth.refresh_reuse_grace`) of its rotation, its direct successor is still valid and the session is not revoked, the API returns only a new `access_token`: no `refresh_token` and no cookie, and the client keeps the successor received in the first response. Outside the window, or if the successor has already been used, it counts as reuse and the session is revoked. `0` disables the grace window.
 
-## Rotation de l'OSP
+## OSP rotation
 
-Si vous avez perdu votre OSP, vous pouvez le régénérer (connecté) :
+If you lost your OSP, you can regenerate it (while logged in):
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/rotate \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -94,15 +94,15 @@ Réponse :
 }
 ```
 
-La rotation exige un JWT : une clé API ne peut pas la faire.
+Rotation requires a JWT: an API key cannot do it.
 
-> **Attention** : Cela révoque tous vos refresh tokens et l'ancien OSP ne permet plus de se connecter. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).
+> **Warning**: This revokes all your refresh tokens and the old OSP can no longer be used to log in. Access tokens already issued remain valid until they expire (15 minutes at most).
 
-## Déconnexion
+## Logout
 
-### Déconnexion simple
+### Simple logout
 
-Invalide uniquement le refresh token fourni (le serveur lit d'abord le cookie `bc_refresh`, puis le champ `refresh_token` du corps) :
+Invalidates only the refresh token provided (the server reads the `bc_refresh` cookie first, then the `refresh_token` field of the body):
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/logout \
@@ -113,27 +113,27 @@ curl -X POST https://ostrakon.dev/api/v1/auth/logout \
   }'
 ```
 
-### Déconnexion de toutes les sessions
+### Logout of all sessions
 
-Invalide tous les refresh tokens de votre compte. Cette route exige un JWT : une clé API reçoit un `403` :
+Invalidates all the refresh tokens of your account. This route requires a JWT: an API key gets a `403`:
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/auth/logout-all \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
-## Sessions, historique et suppression du compte
+## Sessions, history and account deletion
 
-Ces routes exigent un JWT (pas de clé API) :
+These routes require a JWT (no API key):
 
-- `GET /auth/sessions` liste les sessions actives (`id`, `device`, `ip`, `created_at`, `last_seen_at`, `expires_at`, `current`), `DELETE /auth/sessions/{id}` en révoque une.
-- `GET /auth/login-history` donne l'historique des connexions, déconnexions et rotations (`event_type`, `success`, `ip`, `device`, `created_at`).
-- `DELETE /auth/account` supprime le compte et toutes ses données, de façon irréversible. Le corps doit contenir votre OSP : `{"osp": "votre-osp"}`. Réponse `202` : l'accès est coupé tout de suite, l'effacement se termine en arrière-plan.
+- `GET /auth/sessions` lists the active sessions (`id`, `device`, `ip`, `created_at`, `last_seen_at`, `expires_at`, `current`), `DELETE /auth/sessions/{id}` revokes one.
+- `GET /auth/login-history` returns the history of logins, logouts and rotations (`event_type`, `success`, `ip`, `device`, `created_at`).
+- `DELETE /auth/account` deletes the account and all its data, irreversibly. The body must contain your OSP: `{"osp": "votre-osp"}`. `202` response: access is cut off immediately, the erasure finishes in the background.
 
-## Bonnes pratiques de sécurité
+## Security best practices
 
-1. **Ne partagez jamais votre OSP** - C'est votre mot de passe unique
-2. **Stockez les tokens de façon sécurisée** - Utilisez des cookies httpOnly ou un stockage sécurisé
-3. **Utilisez des API Keys pour les serveurs** - Pas de tokens utilisateur côté serveur
-4. **Implémentez le refresh automatique** - Rafraîchissez avant expiration
-5. **Déconnectez-vous proprement** - Invalidez les tokens non utilisés
+1. **Never share your OSP** - It is your only password
+2. **Store tokens securely** - Use httpOnly cookies or secure storage
+3. **Use API Keys for servers** - No user tokens server-side
+4. **Implement automatic refresh** - Refresh before expiry
+5. **Log out properly** - Invalidate unused tokens

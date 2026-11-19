@@ -1,5 +1,15 @@
 import openApiRaw from '@docs/openapi.json?raw';
-import { getApiOverviewMarkdown, getGuideMarkdown } from '../docsContent';
+import {
+  buildGuideBundle,
+  FALLBACK_GUIDE_LANG,
+  getApiOverviewMarkdown,
+  getGuide,
+  getGuideBundle,
+  GUIDE_LANGS,
+  lookupGuide,
+  parseGuideFile,
+  type GuideLang,
+} from '../docsContent';
 
 const GUIDE_SLUGS = [
   'api-keys',
@@ -30,11 +40,11 @@ const DEPRECATED: { name: string; pattern: RegExp; allowed?: Record<string, stri
   {
     name: 'Retry-After',
     pattern: /Retry-After/,
-    allowed: { troubleshooting: ['pas de header `Retry-After`'] },
+    allowed: { troubleshooting: ['pas de header `Retry-After`', 'no `Retry-After` header'] },
   },
 ];
 
-const guide = (slug: string): string => getGuideMarkdown(slug) ?? '';
+const guide = (slug: string, lang: GuideLang): string => getGuide(slug, lang) ?? '';
 
 const openApiRoutes = (): Set<string> => {
   const spec = JSON.parse(openApiRaw) as { paths: Record<string, Record<string, unknown>> };
@@ -56,45 +66,57 @@ const apiMdRoutes = (): Set<string> => {
   return found;
 };
 
-describe('docs freshness guard (BEC-279)', () => {
+describe.each(GUIDE_LANGS)('docs freshness guard (BEC-279), %s', (lang) => {
   it.each(GUIDE_SLUGS)('guide %s has no deprecated token', (slug) => {
     for (const { name, pattern, allowed } of DEPRECATED) {
-      let text = guide(slug);
+      let text = guide(slug, lang);
       for (const phrase of allowed?.[slug] ?? []) text = text.split(phrase).join('');
       expect({ slug, name, hit: pattern.test(text) }).toEqual({ slug, name, hit: false });
     }
   });
 
   it.each(GUIDE_SLUGS)('guide %s only links the canonical host', (slug) => {
-    const hosts = (guide(slug).match(/https?:\/\/[^/\s"'`)]+/g) ?? ([] as string[])).filter(
+    const text = guide(slug, lang);
+    const hosts = (text.match(/https?:\/\/[^/\s"'`)]+/g) ?? ([] as string[])).filter(
       (h) => !h.includes('github.com')
     );
     expect(hosts.filter((h) => h !== 'https://ostrakon.dev')).toEqual([]);
-    expect(guide(slug)).toContain(CANONICAL_HOST);
+    expect(text).toContain(CANONICAL_HOST);
   });
 
   it('uses the real field names', () => {
-    expect(guide('getting-started')).toContain('account_id');
-    expect(guide('authentication')).toContain('account_id');
-    expect(guide('authentication')).toContain('"refresh_token"');
-    expect(guide('troubleshooting')).toContain('"refresh_token"');
-    expect(guide('triggers')).toContain('event_mode');
-    expect(guide('triggers')).toContain('"visibility": "public"');
-    expect(guide('triggers')).toContain('target_type');
+    expect(guide('getting-started', lang)).toContain('account_id');
+    expect(guide('authentication', lang)).toContain('account_id');
+    expect(guide('authentication', lang)).toContain('"refresh_token"');
+    expect(guide('troubleshooting', lang)).toContain('"refresh_token"');
+    expect(guide('triggers', lang)).toContain('event_mode');
+    expect(guide('triggers', lang)).toContain('"visibility": "public"');
+    expect(guide('triggers', lang)).toContain('target_type');
   });
 
   it('creates triggers with a manage key, not a read/hit one', () => {
-    expect(guide('getting-started')).toContain('"scopes": ["trigger:manage:*"]');
+    expect(guide('getting-started', lang)).toContain('"scopes": ["trigger:manage:*"]');
   });
 
   it('shows SSE with named messages', () => {
-    const events = guide('events');
+    const events = guide('events', lang);
     expect(events).toContain("addEventListener('event'");
-    expect(events).toContain('addEventListener(\'heartbeat\'');
+    expect(events).toContain("addEventListener('heartbeat'");
     expect(events).toContain('connected');
   });
 
-  it('api.md lists every route of the OpenAPI spec and no other', () => {
+  it('tells API key users that sending events needs trigger:hit, not trigger:write', () => {
+    for (const slug of ['api-keys', 'getting-started']) {
+      expect(guide(slug, lang)).not.toContain('events:write');
+    }
+    const apiKeys = guide('api-keys', lang);
+    expect(apiKeys).toContain('trigger:hit:*');
+    expect(apiKeys).not.toMatch(/trigger:write:\*`\s*\|\s*(Créer des événements|Create events)/);
+  });
+});
+
+describe('docs freshness guard (BEC-279), api.md', () => {
+  it('lists every route of the OpenAPI spec and no other', () => {
     const spec = openApiRoutes();
     const doc = apiMdRoutes();
     const rootOnly = new Set(['GET /metrics', 'GET /swagger/*']);
@@ -104,30 +126,78 @@ describe('docs freshness guard (BEC-279)', () => {
   });
 });
 
-describe('docsContent', () => {
-  it('bundles the repo guides markdown', () => {
-    const markdown = getGuideMarkdown('getting-started');
+// Fenced code blocks, in order, with their info string.
+const codeBlocks = (markdown: string): string[] =>
+  [...markdown.matchAll(/^```[^\n]*\n[\s\S]*?^```$/gm)].map((m) => m[0]);
 
-    expect(markdown).toContain('# Getting Started');
-    expect(markdown).toContain('## Prérequis');
+const headings = (markdown: string): string[] => {
+  // Skip fenced blocks (shell comments start with #).
+  const prose = markdown.replace(/^```[^\n]*\n[\s\S]*?^```$/gm, '');
+  return [...prose.matchAll(/^(#{1,6}) /gm)].map((m) => m[1]);
+};
+
+const tableRows = (markdown: string): number => (markdown.match(/^\|/gm) ?? []).length;
+
+describe('guide translations (BEC-285)', () => {
+  it('every guide slug has every language, and no orphan file exists', () => {
+    const bundle = getGuideBundle();
+    expect(Object.keys(bundle).sort()).toEqual([...GUIDE_SLUGS].sort());
+    for (const slug of GUIDE_SLUGS) {
+      expect({ slug, langs: Object.keys(bundle[slug]).sort() }).toEqual({
+        slug,
+        langs: [...GUIDE_LANGS].sort(),
+      });
+    }
+  });
+
+  it.each(GUIDE_SLUGS)('guide %s keeps the same structure in both languages', (slug) => {
+    const en = guide(slug, 'en');
+    const fr = guide(slug, 'fr');
+    expect(en).not.toBe(fr);
+    expect(headings(fr)).toEqual(headings(en));
+    expect(tableRows(fr)).toBe(tableRows(en));
+  });
+
+  it.each(GUIDE_SLUGS)('guide %s has identical code blocks in both languages', (slug) => {
+    expect(codeBlocks(guide(slug, 'fr'))).toEqual(codeBlocks(guide(slug, 'en')));
+  });
+
+  it('serves the guide matching the language', () => {
+    expect(getGuide('getting-started', 'en')).toContain('## Prerequisites');
+    expect(getGuide('getting-started', 'fr')).toContain('## Prérequis');
+    expect(getGuide('getting-started', 'fr-FR')).toContain('## Prérequis');
+  });
+});
+
+describe('docsContent', () => {
+  it('parses guide file names', () => {
+    expect(parseGuideFile('/docs/guides/cli.md')).toEqual({ slug: 'cli', lang: 'en' });
+    expect(parseGuideFile('/docs/guides/api-keys.fr.md')).toEqual({ slug: 'api-keys', lang: 'fr' });
   });
 
   it('bundles the CLI guide', () => {
-    expect(getGuideMarkdown('cli')).toContain('bctl');
-  });
-
-  it('tells API key users that sending events needs trigger:hit, not trigger:write', () => {
-    for (const slug of ['api-keys', 'getting-started']) {
-      const markdown = getGuideMarkdown(slug) ?? '';
-      expect(markdown).not.toContain('events:write');
-    }
-    const apiKeys = getGuideMarkdown('api-keys') ?? '';
-    expect(apiKeys).toContain('trigger:hit:*');
-    expect(apiKeys).not.toMatch(/trigger:write:\*`\s*\|\s*Créer des événements/);
+    expect(getGuide('cli', 'en')).toContain('bctl');
   });
 
   it('returns null for an unknown guide', () => {
-    expect(getGuideMarkdown('does-not-exist')).toBeNull();
+    expect(getGuide('does-not-exist', 'en')).toBeNull();
+  });
+
+  it('falls back to English for an unsupported language', () => {
+    expect(getGuide('getting-started', 'xx')).toBe(getGuide('getting-started', 'en'));
+  });
+
+  it('falls back to English when a translation is missing', () => {
+    const bundle = buildGuideBundle({
+      '/docs/guides/a.md': 'english a',
+      '/docs/guides/a.fr.md': 'francais a',
+      '/docs/guides/b.md': 'english b',
+    });
+    expect(lookupGuide(bundle, 'a', 'fr')).toBe('francais a');
+    expect(lookupGuide(bundle, 'b', 'fr')).toBe('english b');
+    expect(lookupGuide(bundle, 'b', 'xx')).toBe('english b');
+    expect(lookupGuide(bundle, 'c', 'fr')).toBeNull();
+    expect(FALLBACK_GUIDE_LANG).toBe('en');
   });
 
   it('bundles the repo API overview markdown', () => {

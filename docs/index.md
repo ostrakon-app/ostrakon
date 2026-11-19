@@ -2,20 +2,20 @@
 
 ## Getting started
 
-- [Getting Started](./guides/getting-started.md) — onboarding & quickstart
+- [Getting Started](./guides/getting-started.md) ([fr](./guides/getting-started.fr.md)) — onboarding & quickstart
 - [Architecture](./architecture.md) — system design, hex archi, data flow
 - [Configuration](./configuration.md) — env vars, config files, deployment
 - [Design system](./design.md) — Austere Indigo: `bc-*` tokens, components, dark and light themes
 
 ## Guides
 
-- [Authentication](./guides/authentication.md) — OSP, JWT, refresh tokens
-- [API Keys](./guides/api-keys.md) — create, manage, scope permissions
-- [Triggers & Events](./guides/triggers.md) — create triggers, send events
-- [Trigger Groups](./guides/groups.md) — organize triggers by project, team, environment
-- [CLI (bctl)](./guides/cli.md) — curl and bctl side by side: install, API key, send events, hooks
-- [Real-time Events](./guides/events.md) — SSE streaming
-- [Troubleshooting](./guides/troubleshooting.md) — common errors and solutions
+- [Authentication](./guides/authentication.md) ([fr](./guides/authentication.fr.md)) — OSP, JWT, refresh tokens
+- [API Keys](./guides/api-keys.md) ([fr](./guides/api-keys.fr.md)) — create, manage, scope permissions
+- [Triggers & Events](./guides/triggers.md) ([fr](./guides/triggers.fr.md)) — create triggers, send events
+- [Trigger Groups](./guides/groups.md) ([fr](./guides/groups.fr.md)) — organize triggers by project, team, environment
+- [CLI (bctl)](./guides/cli.md) ([fr](./guides/cli.fr.md)) — curl and bctl side by side: install, API key, send events, hooks
+- [Real-time Events](./guides/events.md) ([fr](./guides/events.fr.md)) — SSE streaming
+- [Troubleshooting](./guides/troubleshooting.md) ([fr](./guides/troubleshooting.fr.md)) — common errors and solutions
 
 ## API
 

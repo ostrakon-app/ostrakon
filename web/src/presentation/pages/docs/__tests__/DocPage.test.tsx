@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import '@/shared/i18n';
+import i18n from '@/shared/i18n';
 import { DocPage } from '../DocPage';
 
 const renderGuide = (slug: string) =>
@@ -14,11 +14,35 @@ const renderGuide = (slug: string) =>
   );
 
 describe('DocPage', () => {
-  it('renders the bundled markdown from the repo docs folder', () => {
+  afterEach(async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+  });
+
+  it('renders the bundled markdown in the UI language', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
     renderGuide('getting-started');
 
     expect(screen.getByRole('heading', { name: 'Getting Started' })).toBeInTheDocument();
+    expect(screen.getByText('Prerequisites')).toBeInTheDocument();
+  });
+
+  it('switches the guide without a reload when the language changes', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    renderGuide('getting-started');
+    expect(screen.getByText('Prerequisites')).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage('fr');
+    });
+
     expect(screen.getByText('Prérequis')).toBeInTheDocument();
+    expect(screen.queryByText('Prerequisites')).not.toBeInTheDocument();
   });
 
   it('renders the not found state for an unknown slug', () => {

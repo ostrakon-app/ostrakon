@@ -5,7 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
 import { NotFound } from '@/presentation/components/ui';
 import { GUIDES, type GuideItem } from '@/shared/constants/docsNavigation';
-import { getApiOverviewMarkdown, getGuideMarkdown } from '@/shared/utils/docsContent';
+import { getApiOverviewMarkdown, getGuide } from '@/shared/utils/docsContent';
 
 type DocKind = 'guide' | 'api';
 
@@ -16,13 +16,13 @@ interface DocPageProps {
 export const DocPage: React.FC<DocPageProps> = ({ kind = 'guide' }) => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation('docs');
+  const { t, i18n } = useTranslation('docs');
 
   const content =
     kind === 'api'
       ? getApiOverviewMarkdown()
       : slug
-        ? getGuideMarkdown(slug)
+        ? getGuide(slug, i18n.language)
         : null;
 
   if (!content) {

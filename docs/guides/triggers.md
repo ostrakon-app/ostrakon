@@ -1,18 +1,18 @@
 # Triggers & Events
 
-Les triggers sont le cœur de BeCounted. Ils permettent d'organiser et de tracker vos événements.
+Triggers are the heart of BeCounted. They let you organize and track your events.
 
-## Qu'est-ce qu'un Trigger ?
+## What is a Trigger?
 
-Un **trigger** est un conteneur logique qui regroupe des événements similaires. Pensez-y comme une catégorie ou un compteur nommé.
+A **trigger** is a logical container that groups similar events. Think of it as a category or a named counter.
 
-Exemples de triggers :
-- "Page Views" - Vues de pages sur votre site
-- "User Signups" - Inscriptions utilisateur
-- "API Requests" - Appels à votre API
-- "Button Clicks" - Clics sur un bouton spécifique
+Examples of triggers:
+- "Page Views" - Page views on your site
+- "User Signups" - User sign-ups
+- "API Requests" - Calls to your API
+- "Button Clicks" - Clicks on a specific button
 
-## Créer un Trigger
+## Create a Trigger
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers \
@@ -26,28 +26,28 @@ curl -X POST https://ostrakon.dev/api/v1/triggers \
   }'
 ```
 
-Créer un trigger demande le scope `trigger:manage` (un JWT l'a d'office). La réponse contient l'`id` du trigger. Le nom doit être unique dans votre compte (`409` `name_exists` sinon).
+Creating a trigger requires the `trigger:manage` scope (a JWT has it by default). The response contains the trigger `id`. The name must be unique within your account (`409` `name_exists` otherwise).
 
-### Propriétés
+### Properties
 
-| Propriété | Type | Description |
+| Property | Type | Description |
 |-----------|------|-------------|
-| `name` | string | Nom du trigger (requis) |
-| `slug` | string | Identifiant lisible pour les accès publics par slug |
-| `description` | string | Description optionnelle |
-| `tags` | string[] | Tags pour organiser |
-| `color` | string | Couleur hex pour l'UI |
-| `visibility` | string | `private` (défaut) ou `public` |
-| `allow_public_events` | boolean | Autorise les visiteurs anonymes à envoyer des événements (trigger public) |
-| `event_mode` | string | `click` (événements unitaires seulement), `batch` ou `both` (défaut) : ces deux derniers acceptent aussi `/events/batch` |
-| `max_batch_size` | integer | Taille maximale d'un batch pour ce trigger (1 à 100) |
-| `group_id` | string | UUID du [groupe](/docs/guides/groups) du trigger |
+| `name` | string | Trigger name (required) |
+| `slug` | string | Readable identifier for public access by slug |
+| `description` | string | Optional description |
+| `tags` | string[] | Tags for organizing |
+| `color` | string | Hex color for the UI |
+| `visibility` | string | `private` (default) or `public` |
+| `allow_public_events` | boolean | Lets anonymous visitors send events (public trigger) |
+| `event_mode` | string | `click` (single events only), `batch` or `both` (default): the last two also accept `/events/batch` |
+| `max_batch_size` | integer | Maximum batch size for this trigger (1 to 100) |
+| `group_id` | string | UUID of the trigger's [group](/docs/guides/groups) |
 
-Les noms de champs sont en snake_case. Un champ inconnu est ignoré sans erreur : une faute de frappe ne change rien.
+Field names are snake_case. An unknown field is ignored without error: a typo changes nothing.
 
-## Envoyer des événements
+## Send events
 
-### Événement simple
+### Single event
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
@@ -56,7 +56,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
   -d '{}'
 ```
 
-### Événement avec métadonnées
+### Event with metadata
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
@@ -72,9 +72,9 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
   }'
 ```
 
-### Événements en batch
+### Batch events
 
-Pour de meilleures performances, envoyez plusieurs événements à la fois (100 au maximum par requête). Un trigger en `event_mode: "click"` refuse le batch (`403`, `batch_not_allowed`) :
+For better performance, send several events at once (100 at most per request). A trigger with `event_mode: "click"` refuses batches (`403`, `batch_not_allowed`):
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events/batch \
@@ -89,23 +89,23 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events/batch \
   }'
 ```
 
-Une réponse `202` signifie que l'événement est accepté en mémoire, pas encore écrit en base. Il est enregistré quelques instants plus tard (environ 1 s par défaut). Si le serveur s'arrête brutalement, l'événement peut être perdu (un tampon plein, ou un arrêt du serveur en cours, renvoient `503`) : voir la page "Ingest durability" de la documentation du dépôt (`docs/features/ingest-durability.md`).
+A `202` response means the event is accepted in memory, not yet written to the database. It is recorded a few moments later (about 1 s by default). If the server stops abruptly, the event can be lost (a full buffer, or a server shutdown in progress, return `503`): see the "Ingest durability" page of the repository documentation (`docs/features/ingest-durability.md`).
 
-## Récupérer les statistiques
+## Get statistics
 
 ```bash
 curl https://ostrakon.dev/api/v1/triggers/{id}/stats \
   -H "X-API-Key: sk_votre_cle"
 ```
 
-Lire les statistiques demande le scope `trigger:stats` sur le trigger. Par défaut, la fenêtre est la dernière heure ; `from`, `to` (ex. `now-24h`), `interval` (ex. `1h`) et `filter` (JSON sur les métadonnées) la changent :
+Reading statistics requires the `trigger:stats` scope on the trigger. By default, the window is the last hour; `from`, `to` (e.g. `now-24h`), `interval` (e.g. `1h`) and `filter` (JSON on the metadata) change it:
 
 ```bash
 curl "https://ostrakon.dev/api/v1/triggers/{id}/stats?from=now-24h&interval=1h" \
   -H "X-API-Key: sk_votre_cle"
 ```
 
-Réponse :
+Response:
 
 ```json
 {
@@ -120,11 +120,11 @@ Réponse :
 }
 ```
 
-Seuls les intervalles qui contiennent des événements figurent dans `buckets`.
+Only the intervals that contain events appear in `buckets`.
 
-## Triggers publics
+## Public triggers
 
-Rendez un trigger accessible publiquement (sans authentification) :
+Make a trigger publicly accessible (without authentication):
 
 ```bash
 curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
@@ -136,9 +136,9 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
   }'
 ```
 
-### Accéder à un trigger public
+### Access a public trigger
 
-`GET` lit le trigger, sans authentification :
+`GET` reads the trigger, without authentication:
 
 ```bash
 # Par ID
@@ -148,7 +148,7 @@ curl https://ostrakon.dev/api/v1/public/triggers/{id}
 curl https://ostrakon.dev/api/v1/public/trigger/mon-compteur-public
 ```
 
-Les statistiques publiques sont sur `/public/triggers/{id}/stats`. Un `POST` ne lit rien : il enregistre un événement, et seulement si le trigger a `allow_public_events: true` (à activer avec un `PATCH`, sinon `403`) :
+Public statistics are at `/public/triggers/{id}/stats`. A `POST` reads nothing: it records an event, and only if the trigger has `allow_public_events: true` (to enable with a `PATCH`, otherwise `403`):
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/public/trigger/mon-compteur-public \
@@ -156,9 +156,9 @@ curl -X POST https://ostrakon.dev/api/v1/public/trigger/mon-compteur-public \
   -d '{"metadata": {"source": "widget"}}'
 ```
 
-## Partager l'accès
+## Share access
 
-Donnez à un autre compte un accès à un trigger, par son `account_id` (JWT ou clé `trigger:manage`) :
+Give another account access to a trigger, by its `account_id` (JWT or `trigger:manage` key):
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
@@ -170,18 +170,18 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
   }'
 ```
 
-| Permission | Donne accès à |
-|------------|---------------|
-| `read` | Le trigger et ses métadonnées |
-| `stats` | Les données : statistiques et événements |
-| `hit` | L'envoi d'événements |
-| `manage` | Tout, y compris le partage |
+| Permission | Grants access to |
+|------------|------------------|
+| `read` | The trigger and its metadata |
+| `stats` | The data: statistics and events |
+| `hit` | Sending events |
+| `manage` | Everything, including sharing |
 
-`GET /triggers/{id}/access` liste les accès (`id`, `account_id`, `permissions`, `granted_by`, `granted_at`), `DELETE /triggers/{id}/access/{accessId}` en révoque un. Sans connaître l'`account_id` de la personne, créez une invitation (`POST /triggers/{id}/invitations`, avec `permissions` et `expires_in_hours`) : elle l'accepte avec `POST /invitations/{token}/accept`.
+`GET /triggers/{id}/access` lists the accesses (`id`, `account_id`, `permissions`, `granted_by`, `granted_at`), `DELETE /triggers/{id}/access/{accessId}` revokes one. If you do not know the person's `account_id`, create an invitation (`POST /triggers/{id}/invitations`, with `permissions` and `expires_in_hours`): they accept it with `POST /invitations/{token}/accept`.
 
-## Transférer un trigger
+## Transfer a trigger
 
-Un trigger passe de votre compte personnel à une organisation (tenant) dont vous êtes owner ou admin, ou d'une organisation à un compte. Un trigger personnel ne se transfère pas directement à un autre compte. Il faut un JWT (une clé API ne peut pas transférer).
+A trigger moves from your personal account to an organization (tenant) where you are owner or admin, or from an organization to an account. A personal trigger cannot be transferred directly to another account. A JWT is required (an API key cannot transfer).
 
 ```bash
 curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
@@ -193,25 +193,25 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
   }'
 ```
 
-`target_type` vaut `tenant` (`target_id` est l'organisation) ou `account` (`target_id` est le compte qui reçoit le trigger, depuis une organisation). Le trigger devient privé et quitte son groupe.
+`target_type` is `tenant` (`target_id` is the organization) or `account` (`target_id` is the account receiving the trigger, from an organization). The trigger becomes private and leaves its group.
 
-## Supprimer un trigger
+## Delete a trigger
 
 ```bash
 curl -X DELETE https://ostrakon.dev/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle"
 ```
 
-Modifier (`PATCH`) et supprimer un trigger demandent `trigger:manage`. La réponse est `204`.
+Editing (`PATCH`) and deleting a trigger require `trigger:manage`. The response is `204`.
 
-> **Attention** : La suppression d'un trigger efface également tous ses événements.
+> **Warning**: Deleting a trigger also erases all its events.
 
-## Bonnes pratiques
+## Best practices
 
-1. **Nommage cohérent** - Utilisez une convention : `category_action` (ex: `user_signup`, `page_view`)
+1. **Consistent naming** - Use a convention: `category_action` (e.g. `user_signup`, `page_view`)
 
-2. **Tags pertinents** - Facilitez la recherche avec des tags utiles
+2. **Relevant tags** - Make searching easier with useful tags
 
-3. **Métadonnées structurées** - Gardez une structure cohérente pour vos métadonnées
+3. **Structured metadata** - Keep a consistent structure for your metadata
 
-4. **Batch quand possible** - Groupez les événements pour réduire les appels API
+4. **Batch when possible** - Group events to reduce API calls
