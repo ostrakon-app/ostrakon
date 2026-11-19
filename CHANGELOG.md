@@ -3,6 +3,11 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.1] - 2026-11-19
+
+### Bug Fixes
+- Redact credentials in Caddy and API logs (0444095)
+
 ## [0.8.0] - 2026-11-19
 
 ### Bug Fixes
