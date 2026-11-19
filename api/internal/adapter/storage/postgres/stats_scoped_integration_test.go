@@ -13,11 +13,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/storage/postgres"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/core/service"
-	"github.com/hoka/becounted/internal/testing/testhelpers"
+	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
+	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
 )
 
 // Multi-trigger stats (BEC-203): the buckets of one grouped query equal, trigger

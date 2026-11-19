@@ -14,13 +14,13 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"github.com/gofiber/swagger"
 
-	"github.com/hoka/becounted/docs"
-	"github.com/hoka/becounted/internal/adapter/api/dto"
-	"github.com/hoka/becounted/internal/adapter/api/handler"
-	"github.com/hoka/becounted/internal/adapter/api/middleware"
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/telemetry"
+	"github.com/hokanosekai/becounted/api/docs"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/handler"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
 
 // Router configures all API routes

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hoka/becounted/internal/buildinfo"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/buildinfo"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // timescaleVersionTTL bounds how often the extension version is read: it only

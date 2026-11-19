@@ -6,7 +6,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 type Client struct {

@@ -16,10 +16,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/valyala/fasthttp/fasthttputil"
 
-	"github.com/hoka/becounted/internal/adapter/api/dto"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/testing/factory"
-	"github.com/hoka/becounted/internal/testing/testutil"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
 )
 
 // withStreamTrigger opens a real SSE connection to StreamTrigger and runs fn

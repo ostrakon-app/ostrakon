@@ -2,7 +2,7 @@ package handler
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 // SetRefreshCookie sets an HttpOnly refresh token cookie

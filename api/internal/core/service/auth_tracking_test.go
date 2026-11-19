@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
 )
 
 // setupAuthTrackingService wires the auth service with session tracking and

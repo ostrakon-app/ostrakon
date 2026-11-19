@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 // LocalPublisher publishes events directly to the local SSE Manager

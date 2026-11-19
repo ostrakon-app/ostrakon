@@ -1,4 +1,4 @@
-module github.com/hoka/becounted
+module github.com/hokanosekai/becounted/api
 
 go 1.25.3
 

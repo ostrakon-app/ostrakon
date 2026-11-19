@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // RetentionWorker handles cleanup of expired data

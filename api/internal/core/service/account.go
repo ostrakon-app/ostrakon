@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/telemetry"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
 
 // revocationTimeout bounds the best-effort credential revocation that follows

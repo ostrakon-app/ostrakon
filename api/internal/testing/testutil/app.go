@@ -6,10 +6,10 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/adapter/api/dto"
-	"github.com/hoka/becounted/internal/adapter/api/middleware"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
 )
 
 // TestApp wraps a Fiber app with all test dependencies

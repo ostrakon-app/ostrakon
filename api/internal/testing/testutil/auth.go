@@ -6,9 +6,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/adapter/api/middleware"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
 )
 
 // AuthorizedRequest adds a Bearer token to the Authorization header

@@ -22,9 +22,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/storage/postgres"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/testing/testhelpers"
+	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
 )
 
 func TestEventIDRolloutBench(t *testing.T) {

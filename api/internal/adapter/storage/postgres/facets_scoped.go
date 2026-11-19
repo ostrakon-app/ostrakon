@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // GetScopedMetadataFacets is GetMetadataFacets over `trigger_id = ANY(...)`: the

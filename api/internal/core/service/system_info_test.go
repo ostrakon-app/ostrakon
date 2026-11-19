@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/buildinfo"
-	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/buildinfo"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
 )
 
 func newSystemInfoTestService(repo *mock.MockSystemInfoRepository) (*SystemInfoService, *time.Time) {

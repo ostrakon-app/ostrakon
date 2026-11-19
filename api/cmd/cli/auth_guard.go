@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/cli/client"
+	"github.com/hokanosekai/becounted/api/internal/cli/client"
 )
 
 const (

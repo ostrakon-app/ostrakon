@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/telemetry"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
 
 var (

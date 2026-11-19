@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/telemetry"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
 
 // consumesPublicQuota reports whether an authenticated hit must go through the

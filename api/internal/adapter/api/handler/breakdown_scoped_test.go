@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/api/dto"
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/testing/testutil"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
 )
 
 // GET /events/breakdown (BEC-229): the exact figures behind the group panes, with

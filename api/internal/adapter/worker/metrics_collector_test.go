@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/worker"
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/adapter/worker"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 type fakeMetricsRepo struct {

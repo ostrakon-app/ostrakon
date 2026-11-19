@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // scopedSchemaSQL samples the most recent events of each trigger (one index probe

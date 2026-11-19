@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // Caps on the number of triggers one resolved scope may hold, applied after the

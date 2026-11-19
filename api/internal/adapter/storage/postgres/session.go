@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 // sessionColumns selects the inet column as text so it scans into a Go string,

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 // AllTriggers is the result of a GET /triggers?owner=all list.

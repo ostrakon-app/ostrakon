@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/cli/config"
-	"github.com/hoka/becounted/internal/cli/output"
+	"github.com/hokanosekai/becounted/api/internal/cli/config"
+	"github.com/hokanosekai/becounted/api/internal/cli/output"
 )
 
 // isConfigWrite reports whether cmd is `config set` or `config unset`.

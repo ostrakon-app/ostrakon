@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/api/handler"
-	"github.com/hoka/becounted/internal/adapter/sse"
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/service"
-	"github.com/hoka/becounted/internal/testing/factory"
-	"github.com/hoka/becounted/internal/testing/mock"
-	"github.com/hoka/becounted/internal/testing/testutil"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/handler"
+	"github.com/hokanosekai/becounted/api/internal/adapter/sse"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
 )
 
 // newFailClosedHandler builds an SSE handler whose trigger service resolves

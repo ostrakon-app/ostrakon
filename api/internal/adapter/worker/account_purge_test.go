@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/worker"
-	"github.com/hoka/becounted/internal/testing/factory"
-	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/adapter/worker"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
 )
 
 func TestAccountPurgeWorker_PurgesOnlyPendingAccounts(t *testing.T) {

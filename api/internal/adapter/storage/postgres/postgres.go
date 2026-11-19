@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 type DB struct {

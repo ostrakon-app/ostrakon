@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	redisadapter "github.com/hoka/becounted/internal/adapter/storage/redis"
-	"github.com/hoka/becounted/internal/core/domain"
+	redisadapter "github.com/hokanosekai/becounted/api/internal/adapter/storage/redis"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 func newTestCache(t *testing.T) *redisadapter.Cache {

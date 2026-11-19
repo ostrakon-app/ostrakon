@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/hoka/becounted/internal/adapter/api/dto"
-	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
 )
 
 // SystemInfoHandler handles the build and deployment info endpoint.

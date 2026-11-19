@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 func received(c *Client) bool {

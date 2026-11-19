@@ -8,8 +8,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 )
 
 var (

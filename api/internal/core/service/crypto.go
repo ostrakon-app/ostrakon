@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 const (

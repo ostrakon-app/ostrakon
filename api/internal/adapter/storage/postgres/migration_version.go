@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hoka/becounted/migrations"
+	"github.com/hokanosekai/becounted/api/migrations"
 )
 
 // LatestMigrationVersion returns the highest version among the embedded up

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
 // MockScopedStatsRepository is an in-memory port.ScopedStatsRepository.

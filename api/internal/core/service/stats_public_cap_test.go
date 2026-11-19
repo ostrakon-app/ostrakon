@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/testing/factory"
-	"github.com/hoka/becounted/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
 )
 
 // gatedStats blocks every query until released, to hold concurrency slots.

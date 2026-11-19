@@ -27,9 +27,9 @@ ARG APP_COMMIT=unknown
 ARG APP_BUILD_DATE=unknown
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -ldflags="-w -s \
-    -X github.com/hoka/becounted/internal/buildinfo.Version=${APP_VERSION} \
-    -X github.com/hoka/becounted/internal/buildinfo.Commit=${APP_COMMIT} \
-    -X github.com/hoka/becounted/internal/buildinfo.BuildDate=${APP_BUILD_DATE}" \
+    -X github.com/hokanosekai/becounted/api/internal/buildinfo.Version=${APP_VERSION} \
+    -X github.com/hokanosekai/becounted/api/internal/buildinfo.Commit=${APP_COMMIT} \
+    -X github.com/hokanosekai/becounted/api/internal/buildinfo.BuildDate=${APP_BUILD_DATE}" \
     -o /app/bin/api ./cmd/api
 
 # Runtime stage

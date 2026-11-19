@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/cli/client"
-	"github.com/hoka/becounted/internal/cli/config"
-	"github.com/hoka/becounted/internal/cli/output"
+	"github.com/hokanosekai/becounted/api/internal/cli/client"
+	"github.com/hokanosekai/becounted/api/internal/cli/config"
+	"github.com/hokanosekai/becounted/api/internal/cli/output"
 )
 
 var (

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/telemetry"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
 
 // metricsCollectTimeout bounds one collection so a stuck database cannot pile

@@ -57,4 +57,4 @@ docker build -f web/Dockerfile \
   -t becounted-web:local .
 ```
 
-Without Docker: `cd api && go build -ldflags "-X github.com/hoka/becounted/internal/buildinfo.Version=v9.9.9" ./cmd/api`.
+Without Docker: `cd api && go build -ldflags "-X github.com/hokanosekai/becounted/api/internal/buildinfo.Version=v9.9.9" ./cmd/api`.

@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 func newInternalTestManager() *Manager {

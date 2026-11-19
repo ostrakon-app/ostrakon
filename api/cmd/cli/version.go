@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/cli/output"
+	"github.com/hokanosekai/becounted/api/internal/cli/output"
 )
 
 var versionCmd = &cobra.Command{

@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hoka/becounted/internal/core/service"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
 )
 
 // ScopedBreakdownRequest represents the query parameters of GET /events/breakdown.

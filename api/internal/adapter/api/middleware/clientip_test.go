@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/valyala/fasthttp"
 
-	"github.com/hoka/becounted/internal/adapter/api/middleware"
-	"github.com/hoka/becounted/internal/adapter/geoip"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
+	"github.com/hokanosekai/becounted/api/internal/adapter/geoip"
 )
 
 // do runs one request through app with the given TCP peer address and

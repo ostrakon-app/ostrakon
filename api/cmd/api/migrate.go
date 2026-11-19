@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/adapter/storage/postgres"
-	"github.com/hoka/becounted/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/hokanosekai/becounted/api/internal/config"
 )
 
 var migrateCmd = &cobra.Command{

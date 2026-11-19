@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/hoka/becounted/internal/adapter/api/dto"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
 )
 
 func TestNewSSEConnectedEvent_EmptyTriggersReportsNoSubscriptions(t *testing.T) {

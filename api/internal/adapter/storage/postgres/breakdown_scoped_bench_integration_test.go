@@ -24,9 +24,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/storage/postgres"
-	"github.com/hoka/becounted/internal/core/port"
-	"github.com/hoka/becounted/internal/testing/testhelpers"
+	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
 )
 
 type lastStatement struct {

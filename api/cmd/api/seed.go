@@ -10,10 +10,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
-	"github.com/hoka/becounted/internal/adapter/storage/postgres"
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/devseed"
+	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/devseed"
 )
 
 const seedTriggerName = "geo-seed"

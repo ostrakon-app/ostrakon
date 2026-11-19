@@ -12,14 +12,14 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hoka/becounted/internal/adapter/api/middleware"
-	redisadapter "github.com/hoka/becounted/internal/adapter/storage/redis"
-	"github.com/hoka/becounted/internal/config"
-	"github.com/hoka/becounted/internal/core/domain"
-	"github.com/hoka/becounted/internal/core/service"
-	"github.com/hoka/becounted/internal/testing/factory"
-	"github.com/hoka/becounted/internal/testing/mock"
-	"github.com/hoka/becounted/internal/testing/testutil"
+	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
+	redisadapter "github.com/hokanosekai/becounted/api/internal/adapter/storage/redis"
+	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
+	"github.com/hokanosekai/becounted/api/internal/testing/factory"
+	"github.com/hokanosekai/becounted/api/internal/testing/mock"
+	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
 )
 
 func okHandler(c *fiber.Ctx) error {
