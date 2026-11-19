@@ -67,6 +67,18 @@ Les endpoints publics (`/public/*`) sont limités **par IP** : 30 req/min en gé
 2. Vérifiez le header : `X-API-Key: sk_...`
 3. Les scopes de la clé couvrent-ils l'opération demandée ? Un `403` nomme le scope manquant (`required scope: ...`)
 
+## Erreurs de requête
+
+### HTTP 400 `unknown_field`
+
+L'API rejette un corps JSON qui contient un champ que l'endpoint ne connaît pas, et le nomme :
+
+```json
+{"error": "unknown_field", "message": "unknown field \"descripton\""}
+```
+
+C'est le plus souvent une faute de frappe (`descripton` pour `description`) ou un champ copié depuis un autre endpoint. Supprimez-le ou renommez-le : la référence de l'API liste les champs de chaque endpoint. Seule la structure du corps est stricte ; l'objet `metadata` d'un événement reste libre et accepte n'importe quelle clé.
+
 ## Performances
 
 ### Événements lents à apparaître
