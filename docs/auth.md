@@ -208,7 +208,7 @@ Authorization: Bearer <access_token>
 ```json
 {
   "name": "Production Integration",
-  "scopes": ["trigger:write:*", "trigger:read:*"]
+  "scopes": ["trigger:hit:*", "trigger:read:*"]
 }
 ```
 
@@ -218,7 +218,7 @@ Authorization: Bearer <access_token>
   "id": "sk_a1b2c3d4",
   "key": "sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6",
   "name": "Production Integration",
-  "scopes": ["trigger:write:*", "trigger:read:*"]
+  "scopes": ["trigger:hit:*", "trigger:read:*"]
 }
 ```
 
@@ -248,7 +248,7 @@ Authorization: Bearer <access_token>
   {
     "id": "sk_a1b2c3d4",
     "name": "Production Integration",
-    "scopes": ["trigger:write:*", "trigger:read:*"],
+    "scopes": ["trigger:hit:*", "trigger:read:*"],
     "last_used_at": "2024-01-15T10:30:00Z",
     "created_at": "2024-01-01T00:00:00Z"
   }
@@ -277,7 +277,7 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 | Component | Description | Examples |
 |-----------|-------------|----------|
 | `resource` | The type of resource | `trigger`, `group`, `key`, `tenant` |
-| `action` | The operation to perform | `read`, `write`, `manage` |
+| `action` | The operation to perform | `read`, `hit`, `write`, `manage` |
 | `target` | Specific resource ID or `*` for all | `*`, `uuid-123` |
 
 ### Available Scopes
@@ -288,8 +288,9 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 |-------|-------------|
 | `trigger:read:*` | Read all triggers and their stats |
 | `trigger:read:<id>` | Read a specific trigger and its stats |
-| `trigger:write:*` | Write events to all triggers |
-| `trigger:write:<id>` | Write events to a specific trigger |
+| `trigger:hit:*` | Send events to all triggers |
+| `trigger:hit:<id>` | Send events to a specific trigger |
+| `trigger:write:*` | Edit trigger settings (does not allow sending events) |
 | `trigger:manage:*` | Create, update, and delete triggers |
 
 #### Group Scopes
@@ -324,24 +325,25 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 
 Scopes support wildcard matching:
 
-- `trigger:write:*` matches `trigger:write:abc123` (wildcard matches any ID)
-- `trigger:write:abc123` only matches that specific trigger
+- `trigger:hit:*` matches `trigger:hit:abc123` (wildcard matches any ID)
+- `trigger:hit:abc123` only matches that specific trigger
+- `trigger:write` does not imply `trigger:hit`; only `trigger:manage` implies it
 
 ### Access Comparison
 
-| Operation | JWT | API Key with `trigger:write:*` | API Key with `trigger:write:abc123` |
+| Operation | JWT | API Key with `trigger:hit:*` | API Key with `trigger:hit:abc123` |
 |-----------|-----|-------------------------------|-------------------------------------|
 | Create trigger | Yes | No (needs `trigger:manage:*`) | No |
-| Write to any trigger | Yes | Yes | No |
-| Write to `abc123` | Yes | Yes | Yes |
+| Send events to any trigger | Yes | Yes | No |
+| Send events to `abc123` | Yes | Yes | Yes |
 | Read trigger stats | Yes | No (needs `trigger:read:*`) | No |
 
 ### Minimum Scopes for Common Use Cases
 
 | Use Case | Required Scopes |
 |----------|-----------------|
-| Send events to all triggers | `trigger:write:*` |
-| Send events to one trigger | `trigger:write:<id>` |
+| Send events to all triggers | `trigger:hit:*` |
+| Send events to one trigger | `trigger:hit:<id>` |
 | Read stats for all triggers | `trigger:read:*` |
 | Full trigger management | `trigger:manage:*` |
 | Manage groups | `group:manage:*` |
@@ -495,7 +497,8 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 | `GET` | `/api/v1/triggers/:id` | Any auth | Get trigger |
 | `PATCH` | `/api/v1/triggers/:id` | `trigger:manage:*` | Update trigger |
 | `DELETE` | `/api/v1/triggers/:id` | `trigger:manage:*` | Delete trigger |
-| `POST` | `/api/v1/triggers/:id/events` | `trigger:write:{id}` | Create event |
+| `POST` | `/api/v1/triggers/:id/events` | `trigger:hit:{id}` | Create event |
+| `POST` | `/api/v1/triggers/:id/events/batch` | `trigger:hit:{id}` | Create events in batch |
 | `GET` | `/api/v1/triggers/:id/stats` | `trigger:read:{id}` | Get statistics |
 
 ### Error Responses
@@ -538,7 +541,7 @@ curl -s https://api.example.com/api/v1/auth/me \
 KEY_RESPONSE=$(curl -s -X POST https://api.example.com/api/v1/keys \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name": "My Integration", "scopes": ["trigger:write:*"]}')
+  -d '{"name": "My Integration", "scopes": ["trigger:hit:*"]}')
 API_KEY=$(echo $KEY_RESPONSE | jq -r '.key')
 
 # 2. Use API key

@@ -26,7 +26,7 @@ curl -X POST https://api.becounted.io/api/v1/keys \
   -H "Content-Type: application/json" \
   -d '{
     "name": "production-server",
-    "scopes": ["trigger:read:*", "trigger:write:*", "events:write:*"]
+    "scopes": ["trigger:read:*", "trigger:hit:*"]
   }'
 ```
 
@@ -37,7 +37,7 @@ Réponse :
   "id": "key_abc123",
   "name": "production-server",
   "key": "sk_live_xxxxxxxxxxxxxxxxxxxx",
-  "scopes": ["triggers:read", "triggers:write", "events:write"],
+  "scopes": ["trigger:read:*", "trigger:hit:*"],
   "createdAt": "2024-01-15T10:30:00Z"
 }
 ```
@@ -57,14 +57,16 @@ curl https://api.becounted.io/api/v1/triggers \
 
 | Scope | Description |
 |-------|-------------|
+| `trigger:hit:*` | Envoyer des événements à tous les triggers (`trigger:hit:<id>` pour un seul) |
 | `trigger:read:*` | Lire les triggers |
-| `trigger:write:*` | Créer, modifier, supprimer des triggers |
-| `events:read:*` | Lire les événements et statistiques |
-| `events:write:*` | Créer des événements |
-| `keys:read:*` | Lister les clés API |
-| `keys:write:*` | Créer, supprimer des clés API |
-| `tenants:read:*` | Lire les tenants |
-| `tenants:write:*` | Gérer les tenants |
+| `trigger:stats:*` | Lire les événements et statistiques |
+| `trigger:write:*` | Modifier les paramètres des triggers (n'autorise pas l'envoi d'événements) |
+| `trigger:delete:*` | Supprimer des triggers |
+| `trigger:manage:*` | Gérer les triggers (inclut tous les droits ci-dessus) |
+| `key:manage:*` | Créer et révoquer des clés API |
+| `tenant:read:*` | Lire les organisations |
+
+Pour envoyer des événements, il faut `trigger:hit` sur le trigger visé : `trigger:write` ne suffit pas (erreur `403`).
 
 ## Bonnes pratiques
 
@@ -85,7 +87,7 @@ Ne donnez que les scopes nécessaires :
 ```json
 {
   "name": "event-collector",
-  "scopes": ["events:write:*"]  // Pas besoin de read
+  "scopes": ["trigger:hit:*"]  // Pas besoin de read
 }
 ```
 

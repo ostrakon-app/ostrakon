@@ -60,7 +60,7 @@ curl -X POST https://api.becounted.io/api/v1/keys \
   -H "Content-Type: application/json" \
   -d '{
     "name": "ma-premiere-cle",
-    "scopes": ["trigger:read:*", "trigger:write:*", "events:write:*"]
+    "scopes": ["trigger:read:*", "trigger:hit:*"]
   }'
 ```
 
