@@ -3,6 +3,13 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.2] - 2026-11-19
+
+### Bug Fixes
+- Decide the release CI gate with jq on completed/success runs (9bb69f2)
+- Silence SC2016 in the ci-green-gate test (44dd3a3)
+- Default cookie.secure to true (90ce319)
+
 ## [0.8.1] - 2026-11-19
 
 ### Bug Fixes
