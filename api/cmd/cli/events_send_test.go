@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -376,4 +377,107 @@ func mustMeta(t *testing.T, payload []byte, key string) []byte {
 		assert.Contains(t, body.Metadata, k)
 	}
 	return []byte(`{"` + key + `":` + string(body.Metadata[key]) + `}`)
+}
+
+// runMain drives main's run() so pre-run and cobra failures are covered too.
+func runMain(t *testing.T, args ...string) int {
+	t.Helper()
+	var code int
+	captureStdout(t, func() { code = run(append([]string{"events", "send"}, args...)) })
+	return code
+}
+
+func TestRun_HookAlwaysExitsZeroAndLogs(t *testing.T) {
+	missingKey := filepath.Join(t.TempDir(), "nope")
+	tests := []struct {
+		name string
+		env  map[string]string
+		args []string
+	}{
+		{"missing api key file", nil, []string{testTrigger, "--hook", "--api-key-file", missingKey}},
+		{"bad timeout flag", nil, []string{testTrigger, "--hook", "--timeout=abc"}},
+		{"negative timeout", nil, []string{testTrigger, "--hook", "--timeout=-1s"}},
+		{"missing argument", nil, []string{"--hook"}},
+		{"bad timeout env", map[string]string{"BCTL_TIMEOUT": "zz"}, []string{testTrigger, "--hook"}},
+		{"unknown flag", nil, []string{testTrigger, "--hook", "--nope"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name+"/hook", func(t *testing.T) {
+			_, logPath := newSendEnv(t, 201, 0)
+			detachFn = func(detachSpec) error { return nil }
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			assert.Equal(t, 0, runMain(t, tt.args...))
+			assert.NotEmpty(t, readLog(t, logPath))
+		})
+		t.Run(tt.name+"/strict", func(t *testing.T) {
+			_, logPath := newSendEnv(t, 201, 0)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			assert.NotEqual(t, 0, runMain(t, append(tt.args, "--strict")...))
+			_ = logPath
+		})
+	}
+}
+
+func TestRun_HookRecoversFromPanic(t *testing.T) {
+	_, logPath := newSendEnv(t, 201, 0)
+	detachFn = func(detachSpec) error { panic("boom") }
+	assert.Equal(t, 0, runMain(t, testTrigger, "--hook"))
+	assert.Contains(t, readLog(t, logPath), "panic: boom")
+}
+
+func TestRun_NonHookKeepsRealExitCode(t *testing.T) {
+	newSendEnv(t, 404, 0)
+	assert.Equal(t, 4, runMain(t, testTrigger))
+}
+
+func TestHookDetach_APIKeyNeverOnArgvAndParentReturnsFast(t *testing.T) {
+	rec, _ := newSendEnv(t, 201, 0)
+	t.Setenv("BCTL_API_KEY", "")
+	var got detachSpec
+	detachFn = func(s detachSpec) error { got = s; return nil }
+
+	start := time.Now()
+	require.Equal(t, 0, runMain(t, testTrigger, "--hook", "--api-key", "sk_secret_value",
+		"--api-key-file", "/dev/null", "--endpoint", "http://x.test/api/v1"))
+	assert.Less(t, time.Since(start), time.Second)
+
+	assert.Zero(t, rec.count())
+	for _, a := range got.Args {
+		assert.NotContains(t, a, "sk_secret_value")
+	}
+	assert.NotContains(t, got.Args, "--api-key")
+	assert.Contains(t, got.Env, "BCTL_API_KEY=sk_secret_value")
+}
+
+// TestHelperProcess is the child of TestSpawnDetached_LargePayload: it drains
+// stdin and records how many bytes it got.
+func TestHelperProcess(t *testing.T) {
+	out := os.Getenv("BCTL_TEST_HELPER_OUT")
+	if out == "" {
+		t.Skip("helper process only")
+	}
+	data, _ := io.ReadAll(os.Stdin)
+	_ = os.WriteFile(out, []byte(strings.TrimSpace(strconv.Itoa(len(data)))), 0600)
+}
+
+func TestSpawnDetached_LargePayload(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "n")
+	payload := []byte(strings.Repeat("x", 1<<20)) // well above the 64 KB pipe buffer
+
+	start := time.Now()
+	require.NoError(t, spawnDetached(detachSpec{
+		Args:    []string{"-test.run=^TestHelperProcess$"},
+		Env:     []string{"BCTL_TEST_HELPER_OUT=" + out},
+		Payload: payload,
+	}))
+	assert.Less(t, time.Since(start), 2*time.Second)
+
+	require.Eventually(t, func() bool {
+		b, err := os.ReadFile(out)
+		return err == nil && string(b) == strconv.Itoa(len(payload))
+	}, 5*time.Second, 20*time.Millisecond)
 }
