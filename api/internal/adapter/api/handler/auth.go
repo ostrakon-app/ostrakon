@@ -40,12 +40,12 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 }
 
 // Register handles POST /api/v1/auth/register
-// @Summary      Créer un nouveau compte
-// @Description  Crée un compte et retourne un OSP (One-Shot Password) pour le login
+// @Summary      Create a new account
+// @Description  Creates an account and returns an OSP (One-Shot Password) for login
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Success      201  {object}  dto.RegisterResponse  "Compte créé avec succès"
+// @Success      201  {object}  dto.RegisterResponse  "Account created successfully"
 // @Failure      500  {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
@@ -65,14 +65,14 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 }
 
 // Login handles POST /api/v1/auth/login
-// @Summary      Connexion avec OSP
-// @Description  Authentifie avec un One-Shot Password et retourne des tokens JWT
+// @Summary      Log in with OSP
+// @Description  Authenticates with a One-Shot Password and returns JWT tokens
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Param        request  body      dto.LoginRequest   true  "Credentials"
-// @Success      200      {object}  dto.LoginResponse  "Connexion réussie"
-// @Failure      400      {object}  dto.ErrorResponse  "Requête invalide"
+// @Success      200      {object}  dto.LoginResponse  "Login successful"
+// @Failure      400      {object}  dto.ErrorResponse  "Invalid request"
 // @Failure      401      {object}  dto.ErrorResponse  "Credentials invalides"
 // @Failure      500      {object}  dto.ErrorResponse  "Erreur interne"
 // @Router       /auth/login [post]
@@ -119,15 +119,15 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 }
 
 // Refresh handles POST /api/v1/auth/refresh
-// @Summary      Rafraîchir le token d'accès
-// @Description  Échange un refresh token contre de nouveaux tokens. Un rejeu du refresh token précédent dans la fenêtre de grâce (refresh_reuse_grace) ne renvoie qu'un access token, sans refresh_token ni cookie
+// @Summary      Refresh the access token
+// @Description  Exchanges a refresh token for new tokens. Replaying the previous refresh token within the grace window (refresh_reuse_grace) only returns an access token, without refresh_token or cookie
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Param        request  body      dto.RefreshRequest  true  "Refresh token"
-// @Success      200      {object}  dto.LoginResponse   "Tokens rafraîchis"
-// @Failure      400      {object}  dto.ErrorResponse   "Requête invalide"
-// @Failure      401      {object}  dto.ErrorResponse   "Refresh token invalide ou expiré"
+// @Success      200      {object}  dto.LoginResponse   "Tokens refreshed"
+// @Failure      400      {object}  dto.ErrorResponse   "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse   "Invalid or expired refresh token"
 // @Failure      500      {object}  dto.ErrorResponse   "Erreur interne"
 // @Router       /auth/refresh [post]
 func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
@@ -182,16 +182,16 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 }
 
 // Logout handles POST /api/v1/auth/logout
-// @Summary      Déconnexion
-// @Description  Invalide le refresh token fourni
+// @Summary      Log out
+// @Description  Invalidates the given refresh token
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Param        request  body      dto.LogoutRequest     true  "Refresh token à invalider"
-// @Success      200      {object}  dto.SuccessResponse   "Déconnexion réussie"
-// @Failure      400      {object}  dto.ErrorResponse     "Requête invalide"
-// @Failure      401      {object}  dto.ErrorResponse     "Non autorisé"
+// @Param        request  body      dto.LogoutRequest     true  "Refresh token to invalidate"
+// @Success      200      {object}  dto.SuccessResponse   "Logout successful"
+// @Failure      400      {object}  dto.ErrorResponse     "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse     "Unauthorized"
 // @Failure      500      {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /auth/logout [post]
 func (h *AuthHandler) Logout(c *fiber.Ctx) error {
@@ -269,19 +269,19 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 }
 
 // DeleteAccount handles DELETE /api/v1/auth/account
-// @Summary      Supprimer le compte authentifié
-// @Description  Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). L'accès est coupé immédiatement (sessions, clés API et JWT révoqués), l'effacement des données se poursuit en arrière-plan. Exige l'OSP du compte comme confirmation d'identité. Irréversible.
+// @Summary      Delete the authenticated account
+// @Description  Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the account OSP as identity confirmation. Irreversible.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        request  body      dto.DeleteAccountRequest  true  "Confirmation OSP"
-// @Success      202      {object}  dto.SuccessResponse       "Suppression acceptée, effacement en cours"
+// @Success      202      {object}  dto.SuccessResponse       "Deletion accepted, erasure in progress"
 // @Failure      400      {object}  dto.ErrorResponse         "OSP manquant"
-// @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
+// @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse         "OSP invalide"
 // @Failure      404      {object}  dto.ErrorResponse         "Compte introuvable"
-// @Failure      409      {object}  dto.ErrorResponse         "Le compte possède un tenant partagé"
+// @Failure      409      {object}  dto.ErrorResponse         "The account owns a shared tenant"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /auth/account [delete]
 func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
@@ -345,14 +345,14 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 }
 
 // Me handles GET /api/v1/auth/me
-// @Summary      Informations du compte
-// @Description  Retourne le profil et les limites du plan de l'utilisateur authentifié
+// @Summary      Account information
+// @Description  Returns the profile and plan limits of the authenticated user
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {object}  dto.AccountResponse  "Informations du compte"
-// @Failure      401  {object}  dto.ErrorResponse    "Non autorisé"
+// @Success      200  {object}  dto.AccountResponse  "Account information"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
 // @Failure      500  {object}  dto.ErrorResponse    "Erreur interne"
 // @Router       /auth/me [get]
 func (h *AuthHandler) Me(c *fiber.Ctx) error {
@@ -376,14 +376,14 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 }
 
 // Rotate handles POST /api/v1/auth/rotate
-// @Summary      Rotation de l'OSP
-// @Description  Génère un nouvel OSP et révoque tous les refresh tokens. L'ancien OSP ne permet plus de se connecter ; les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).
+// @Summary      Rotate the OSP
+// @Description  Generates a new OSP and revokes all refresh tokens. The old OSP can no longer log in; access tokens already issued stay valid until they expire (15 minutes max).
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {object}  dto.RotateResponse  "Nouvel OSP généré"
-// @Failure      401  {object}  dto.ErrorResponse   "Non autorisé"
+// @Success      200  {object}  dto.RotateResponse  "New OSP generated"
+// @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
 // @Failure      500  {object}  dto.ErrorResponse   "Erreur interne"
 // @Router       /auth/rotate [post]
 func (h *AuthHandler) Rotate(c *fiber.Ctx) error {

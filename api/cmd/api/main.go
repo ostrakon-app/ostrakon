@@ -1,6 +1,6 @@
 // @title           Becounted API
 // @version         1.0
-// @description     Service de tracking d'événements avec authentification OSP (One Single Password)
+// @description     Event tracking service with OSP (One Single Password) authentication
 // @termsOfService  https://becounted.io/terms
 
 // @contact.name   Becounted Support
@@ -23,19 +23,19 @@
 // @description API Key authentication. Format: "sk_..."
 
 // @tag.name Auth
-// @tag.description Authentification (register, login, refresh, logout)
+// @tag.description Authentication (register, login, refresh, logout)
 
 // @tag.name API Keys
-// @tag.description Gestion des clés API pour accès programmatique
+// @tag.description API key management for programmatic access
 
 // @tag.name Triggers
-// @tag.description Gestion des triggers d'événements
+// @tag.description Event trigger management
 
 // @tag.name Events
-// @tag.description Ingestion d'événements et statistiques
+// @tag.description Event ingestion and statistics
 
 // @tag.name System
-// @tag.description Health check et métriques
+// @tag.description Health check and metrics
 
 // @tag.name Groups
 // @tag.description Trigger groups management

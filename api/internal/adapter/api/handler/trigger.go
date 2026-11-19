@@ -74,19 +74,19 @@ func (h *TriggerHandler) unsubscribeStreams(accountID, triggerID uuid.UUID) {
 }
 
 // List handles GET /api/v1/triggers
-// @Summary      Lister les triggers
-// @Description  Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit (personnel, organisations dont il est membre, triggers partagés par accès), sans les triggers publics de tiers, trié par (created_at, id) et plafonné à 10000 : la réponse porte alors l'en-tête X-Truncated: true si le plafond est atteint, et owner_name nomme l'organisation. Les tags s'appliquent aussi à owner=all.
+// @Summary      List triggers
+// @Description  Returns all triggers of the authenticated account. Optionally filter by tags or by owner. owner=all returns everything the account sees (personal, organizations it belongs to, triggers shared through access), without third-party public triggers, sorted by (created_at, id) and capped at 10000: the response then carries the X-Truncated: true header if the cap is reached, and owner_name names the organization. Tags also apply to owner=all.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        tags   query     string               false  "Filtrer par tags (comma-separated)"
+// @Param        tags   query     string               false  "Filter by tags (comma-separated)"
 // @Param        owner  query     string               false  "Scope the list to an owner workspace: 'personal', 'tenant:<id>' or 'all'. personal and tenant take precedence over tags when both are set; all applies tags."
-// @Success      200    {array}   dto.TriggerResponse  "Liste des triggers"
+// @Success      200    {array}   dto.TriggerResponse  "List of triggers"
 // @Failure      400    {object}  dto.ErrorResponse    "Filtre owner invalide"
-// @Failure      401    {object}  dto.ErrorResponse    "Non autorisé"
-// @Failure      403    {object}  dto.ErrorResponse    "Non membre du tenant"
+// @Failure      401    {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      403    {object}  dto.ErrorResponse    "Not a tenant member"
 // @Failure      500    {object}  dto.ErrorResponse    "Erreur interne"
 // @Router       /triggers [get]
 func (h *TriggerHandler) List(c *fiber.Ctx) error {
@@ -233,19 +233,19 @@ func (h *TriggerHandler) listAll(c *fiber.Ctx, auth *domain.AuthContext) error {
 }
 
 // Create handles POST /api/v1/triggers
-// @Summary      Créer un trigger
-// @Description  Crée un nouveau trigger. L'owner optionnel ("personal" ou "tenant:<id>") rattache le trigger à un tenant, ce qui exige la scope tenant:write:<id>. La visibilité (private par défaut, ou public) est un champ explicite, le tag public n'a aucun sens particulier ; allow_public_events exige un trigger public. Nécessite trigger:manage:* pour les clés API.
+// @Summary      Create a trigger
+// @Description  Creates a new trigger. The optional owner ("personal" or "tenant:<id>") attaches the trigger to a tenant, which requires the tenant:write:<id> scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:manage:* for API keys.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        request  body      dto.CreateTriggerRequest  true  "Détails du trigger"
-// @Success      201      {object}  dto.TriggerResponse       "Trigger créé"
-// @Failure      400      {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
-// @Failure      403      {object}  dto.ErrorResponse         "Limite atteinte, non membre du tenant ou permissions insuffisantes"
-// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug de trigger déjà existant"
+// @Param        request  body      dto.CreateTriggerRequest  true  "Trigger details"
+// @Success      201      {object}  dto.TriggerResponse       "Trigger created"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse         "Limit reached, not a tenant member or insufficient permissions"
+// @Failure      409      {object}  dto.ErrorResponse         "Trigger name or slug already exists"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers [post]
 func (h *TriggerHandler) Create(c *fiber.Ctx) error {
@@ -401,18 +401,18 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 }
 
 // Get handles GET /api/v1/triggers/:id
-// @Summary      Obtenir un trigger
-// @Description  Retourne les détails d'un trigger spécifique
+// @Summary      Get a trigger
+// @Description  Returns the details of a specific trigger
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id   path      string               true  "ID du trigger (UUID)"
-// @Success      200  {object}  dto.TriggerResponse  "Détails du trigger"
+// @Param        id   path      string               true  "Trigger ID (UUID)"
+// @Success      200  {object}  dto.TriggerResponse  "Trigger details"
 // @Failure      400  {object}  dto.ErrorResponse    "ID invalide"
-// @Failure      401  {object}  dto.ErrorResponse    "Non autorisé"
-// @Failure      404  {object}  dto.ErrorResponse    "Trigger non trouvé"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
+// @Failure      404  {object}  dto.ErrorResponse    "Trigger not found"
 // @Failure      500  {object}  dto.ErrorResponse    "Erreur interne"
 // @Router       /triggers/{id} [get]
 func (h *TriggerHandler) Get(c *fiber.Ctx) error {
@@ -457,21 +457,21 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 }
 
 // Update handles PATCH /api/v1/triggers/:id
-// @Summary      Modifier un trigger
-// @Description  Met à jour un trigger. Si version (updated_at lu précédemment) est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*
+// @Summary      Update a trigger
+// @Description  Updates a trigger. If version (the updated_at previously read) is provided and stale, responds 409 stale_update without writing anything. Switching to private cuts the public SSE streams and resets allow_public_events to false. Requires the trigger:manage:* scope
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id       path      string                    true  "ID du trigger (UUID)"
-// @Param        request  body      dto.UpdateTriggerRequest  true  "Nouvelles données"
-// @Success      200      {object}  dto.TriggerResponse       "Trigger mis à jour"
-// @Failure      400      {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      401      {object}  dto.ErrorResponse         "Non autorisé"
+// @Param        id       path      string                    true  "Trigger ID (UUID)"
+// @Param        request  body      dto.UpdateTriggerRequest  true  "New data"
+// @Success      200      {object}  dto.TriggerResponse       "Trigger updated"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse         "Permissions insuffisantes"
-// @Failure      404      {object}  dto.ErrorResponse         "Trigger non trouvé"
-// @Failure      409      {object}  dto.ErrorResponse         "Nom ou slug déjà existant, ou version périmée (code stale_update)"
+// @Failure      404      {object}  dto.ErrorResponse         "Trigger not found"
+// @Failure      409      {object}  dto.ErrorResponse         "Name or slug already exists, or stale version (code stale_update)"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers/{id} [patch]
 func (h *TriggerHandler) Update(c *fiber.Ctx) error {
@@ -632,19 +632,19 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 }
 
 // Delete handles DELETE /api/v1/triggers/:id
-// @Summary      Supprimer un trigger
-// @Description  Supprime définitivement un trigger et tous ses événements. Nécessite trigger:manage:*
+// @Summary      Delete a trigger
+// @Description  Permanently deletes a trigger and all its events. Requires trigger:manage:*
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id   path      string               true  "ID du trigger (UUID)"
+// @Param        id   path      string               true  "Trigger ID (UUID)"
 // @Success      204  "No Content"
 // @Failure      400  {object}  dto.ErrorResponse    "ID invalide"
-// @Failure      401  {object}  dto.ErrorResponse    "Non autorisé"
+// @Failure      401  {object}  dto.ErrorResponse    "Unauthorized"
 // @Failure      403  {object}  dto.ErrorResponse    "Permissions insuffisantes"
-// @Failure      404  {object}  dto.ErrorResponse    "Trigger non trouvé"
+// @Failure      404  {object}  dto.ErrorResponse    "Trigger not found"
 // @Failure      500  {object}  dto.ErrorResponse    "Erreur interne"
 // @Router       /triggers/{id} [delete]
 func (h *TriggerHandler) Delete(c *fiber.Ctx) error {
@@ -686,17 +686,17 @@ func (h *TriggerHandler) Delete(c *fiber.Ctx) error {
 }
 
 // ListPublic handles GET /api/v1/public/triggers
-// @Summary      Lister les triggers publics
-// @Description  Retourne tous les triggers publics avec pagination et filtrage
+// @Summary      List public triggers
+// @Description  Returns all public triggers with pagination and filtering
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        limit                query     int                             false  "Nombre de résultats par page (défaut: 20)"
-// @Param        offset               query     int                             false  "Offset pour la pagination (défaut: 0)"
-// @Param        tags                 query     string                          false  "Filtrer par tags (comma-separated)"
-// @Param        allow_public_events  query     bool                            false  "Filtrer par ceux acceptant events publics"
-// @Param        search               query     string                          false  "Recherche par nom"
-// @Success      200     {object}  dto.PublicTriggerListResponse   "Liste des triggers publics"
+// @Param        limit                query     int                             false  "Number of results per page (default: 20)"
+// @Param        offset               query     int                             false  "Pagination offset (default: 0)"
+// @Param        tags                 query     string                          false  "Filter by tags (comma-separated)"
+// @Param        allow_public_events  query     bool                            false  "Filter by those accepting public events"
+// @Param        search               query     string                          false  "Search by name"
+// @Success      200     {object}  dto.PublicTriggerListResponse   "List of public triggers"
 // @Failure      500     {object}  dto.ErrorResponse               "Erreur interne"
 // @Router       /public/triggers [get]
 func (h *TriggerHandler) ListPublic(c *fiber.Ctx) error {
@@ -774,15 +774,15 @@ func (h *TriggerHandler) ListPublic(c *fiber.Ctx) error {
 }
 
 // GetPublic handles GET /api/v1/public/triggers/:id
-// @Summary      Obtenir un trigger public
-// @Description  Retourne les détails d'un trigger public
+// @Summary      Get a public trigger
+// @Description  Returns the details of a public trigger
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id   path      string                    true  "ID du trigger (UUID)"
-// @Success      200  {object}  dto.PublicTriggerResponse "Détails du trigger public"
+// @Param        id   path      string                    true  "Trigger ID (UUID)"
+// @Success      200  {object}  dto.PublicTriggerResponse "Public trigger details"
 // @Failure      400  {object}  dto.ErrorResponse         "ID invalide"
-// @Failure      404  {object}  dto.ErrorResponse         "Trigger non trouvé ou non public"
+// @Failure      404  {object}  dto.ErrorResponse         "Trigger not found or not public"
 // @Router       /public/triggers/{id} [get]
 func (h *TriggerHandler) GetPublic(c *fiber.Ctx) error {
 	idStr := c.Params("id")

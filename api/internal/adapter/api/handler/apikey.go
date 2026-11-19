@@ -22,14 +22,14 @@ func NewAPIKeyHandler(apiKeyService *service.APIKeyService) *APIKeyHandler {
 }
 
 // List handles GET /api/v1/keys
-// @Summary      Lister les clés API
-// @Description  Retourne toutes les clés API du compte authentifié
+// @Summary      List API keys
+// @Description  Returns all API keys of the authenticated account
 // @Tags         API Keys
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {array}   dto.APIKeyResponse  "Liste des clés API"
-// @Failure      401  {object}  dto.ErrorResponse   "Non autorisé"
+// @Success      200  {array}   dto.APIKeyResponse  "List of API keys"
+// @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
 // @Failure      500  {object}  dto.ErrorResponse   "Erreur interne"
 // @Router       /keys [get]
 func (h *APIKeyHandler) List(c *fiber.Ctx) error {
@@ -58,16 +58,16 @@ func (h *APIKeyHandler) List(c *fiber.Ctx) error {
 }
 
 // Create handles POST /api/v1/keys
-// @Summary      Créer une clé API
-// @Description  Crée une nouvelle clé API avec les scopes spécifiés. La clé complète n'est affichée qu'une seule fois.
+// @Summary      Create an API key
+// @Description  Creates a new API key with the specified scopes. The full key is shown only once.
 // @Tags         API Keys
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Param        request  body      dto.CreateAPIKeyRequest     true  "Détails de la clé"
-// @Success      201      {object}  dto.APIKeyCreatedResponse   "Clé créée (contient la clé complète)"
-// @Failure      400      {object}  dto.ErrorResponse           "Requête ou scopes invalides"
-// @Failure      401      {object}  dto.ErrorResponse           "Non autorisé"
+// @Param        request  body      dto.CreateAPIKeyRequest     true  "Key details"
+// @Success      201      {object}  dto.APIKeyCreatedResponse   "Key created (contains the full key)"
+// @Failure      400      {object}  dto.ErrorResponse           "Invalid request or scopes"
+// @Failure      401      {object}  dto.ErrorResponse           "Unauthorized"
 // @Failure      500      {object}  dto.ErrorResponse           "Erreur interne"
 // @Router       /keys [post]
 func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
@@ -123,17 +123,17 @@ func (h *APIKeyHandler) Create(c *fiber.Ctx) error {
 }
 
 // Delete handles DELETE /api/v1/keys/:id
-// @Summary      Révoquer une clé API
-// @Description  Révoque définitivement une clé API
+// @Summary      Revoke an API key
+// @Description  Permanently revokes an API key
 // @Tags         API Keys
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Param        id   path      string              true  "ID de la clé API"
+// @Param        id   path      string              true  "API key ID"
 // @Success      204  "No Content"
-// @Failure      400  {object}  dto.ErrorResponse   "Requête invalide"
-// @Failure      401  {object}  dto.ErrorResponse   "Non autorisé"
-// @Failure      404  {object}  dto.ErrorResponse   "Clé non trouvée"
+// @Failure      400  {object}  dto.ErrorResponse   "Invalid request"
+// @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
+// @Failure      404  {object}  dto.ErrorResponse   "Key not found"
 // @Failure      500  {object}  dto.ErrorResponse   "Erreur interne"
 // @Router       /keys/{id} [delete]
 func (h *APIKeyHandler) Delete(c *fiber.Ctx) error {

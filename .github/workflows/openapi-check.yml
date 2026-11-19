@@ -29,6 +29,15 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
+      - name: Image uses the Makefile target
+        run: |
+          # The image must not carry its own swag flags: `make swagger` is the only invocation.
+          if grep -nE '^\s*RUN.*(swag init|cmd/swag)' api/Dockerfile; then
+            echo "::error::api/Dockerfile must generate docs with 'make swagger' only."
+            exit 1
+          fi
+          grep -q 'RUN make swagger' api/Dockerfile
+
       - name: Regenerate
         run: make openapi
 

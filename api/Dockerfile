@@ -3,21 +3,19 @@ FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
-# Install git for go mod download
-RUN apk add --no-cache git
+# Install git for go mod download, make for the swagger target
+RUN apk add --no-cache git make
 
 # Download dependencies first (better caching)
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Install swag CLI tool
-RUN go install github.com/swaggo/swag/cmd/swag@v1.16.6
-
 # Copy source code
 COPY . .
 
-# Generate swagger documentation
-RUN swag init -g cmd/api/main.go -o docs --parseDependency --parseInternal
+# Generate swagger documentation: same target as `make openapi`, so the image and
+# api/docs cannot drift (swag version and flags live in the Makefile only)
+RUN make swagger
 
 # Build the binary (compile entire package, not just main.go)
 ARG TARGETARCH=amd64

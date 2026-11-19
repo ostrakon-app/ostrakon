@@ -24,29 +24,29 @@ func NewScopedStatsHandler(statsService *service.ScopedStatsService) *ScopedStat
 }
 
 // GetScopedStats handles GET /api/v1/stats
-// @Summary      Statistiques d'un ensemble de triggers, par trigger
-// @Description  Retourne les buckets de stats de plusieurs triggers en un appel (sparklines de listes). by=trigger est obligatoire (sans lui: 400). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Les buckets sont ceux de GET /triggers/{id}/stats (mêmes intervalles, même alignement, seuls les buckets non vides, 10000 max par trigger); un trigger lisible sans événement a buckets=[]. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Plus de 200000 buckets au total: 400. Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, refusent un filter sur une clé _ (400) pour tout l'appel.
+// @Summary      Statistics of a set of triggers, per trigger
+// @Description  Returns the stats buckets of several triggers in one call (list sparklines). by=trigger is required (without it: 400). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Buckets are those of GET /triggers/{id}/stats (same intervals, same alignment, only non-empty buckets, 10000 max per trigger); a readable trigger without events has buckets=[]. Window bounded to 30 days (an older from is brought back to to - 30 days). More than 200000 buckets in total: 400. Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers. Public triggers of another owner, read only through their public visibility, reject a filter on a _ key (400) for the whole call.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
-// @Param        scope        query     string  false  "Périmètre: all"
-// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
-// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
+// @Param        owner        query     string  false  "Scope: personal or tenant:{id}"
+// @Param        scope        query     string  false  "Scope: all"
+// @Param        group_id     query     string  false  "Scope: group ID (UUID)"
+// @Param        trigger_ids  query     string  false  "Scope: comma-separated trigger IDs (50 max)"
 // @Param        by           query     string  true   "Regroupement: trigger"
-// @Param        from         query     string  false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to           query     string  false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        interval     query     string  false  "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d"
-// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées"
-// @Success      200          {object}  dto.ScopedStatsResponse  "Buckets par trigger"
-// @Failure      400          {object}  dto.ErrorResponse        "Requête invalide"
-// @Failure      401          {object}  dto.ErrorResponse        "Non autorisé"
-// @Failure      404          {object}  dto.ErrorResponse        "Owner ou groupe introuvable"
-// @Failure      429          {object}  dto.ErrorResponse        "Trop d'appels simultanés"
+// @Param        from         query     string  false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to           query     string  false  "End (default: now). Supports relative time"
+// @Param        interval     query     string  false  "Bucket interval (default: 1m). E.g. 1m, 5m, 1h, 1d"
+// @Param        filter       query     string  false  "JSON filter on metadata"
+// @Success      200          {object}  dto.ScopedStatsResponse  "Buckets per trigger"
+// @Failure      400          {object}  dto.ErrorResponse        "Invalid request"
+// @Failure      401          {object}  dto.ErrorResponse        "Unauthorized"
+// @Failure      404          {object}  dto.ErrorResponse        "Owner or group not found"
+// @Failure      429          {object}  dto.ErrorResponse        "Too many concurrent calls"
 // @Failure      500          {object}  dto.ErrorResponse        "Erreur interne"
-// @Failure      503          {object}  dto.ErrorResponse        "Délai dépassé"
+// @Failure      503          {object}  dto.ErrorResponse        "Timeout"
 // @Router       /stats [get]
 func (h *ScopedStatsHandler) GetScopedStats(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -101,21 +101,21 @@ func (h *ScopedStatsHandler) GetScopedStats(c *fiber.Ctx) error {
 }
 
 // GetPublicScopedStats handles GET /api/v1/public/stats
-// @Summary      Statistiques publiques d'un ensemble de triggers
-// @Description  Retourne les buckets de stats des triggers publics parmi trigger_ids (50 max), sans authentification. Tout autre id (trigger privé ou inexistant) est renvoyé dans skipped_trigger_ids sans qu'on puisse les distinguer. Mêmes buckets que GET /public/triggers/{id}/stats; fenêtre bornée à 30 jours; un filter sur une clé réservée _ est refusé (400).
+// @Summary      Public statistics of a set of triggers
+// @Description  Returns the stats buckets of the public triggers among trigger_ids (50 max), without authentication. Any other id (private or nonexistent trigger) is returned in skipped_trigger_ids without being distinguishable. Same buckets as GET /public/triggers/{id}/stats; window bounded to 30 days; a filter on a reserved _ key is rejected (400).
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        trigger_ids  query     string  true   "IDs de triggers séparés par des virgules (50 max)"
-// @Param        from         query     string  false  "Début (défaut: now-1h)"
-// @Param        to           query     string  false  "Fin (défaut: now)"
-// @Param        interval     query     string  false  "Intervalle (défaut: 1m)"
-// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
-// @Success      200          {object}  dto.ScopedStatsResponse  "Buckets par trigger public"
-// @Failure      400          {object}  dto.ErrorResponse        "Requête invalide"
+// @Param        trigger_ids  query     string  true   "Comma-separated trigger IDs (50 max)"
+// @Param        from         query     string  false  "Start (default: now-1h)"
+// @Param        to           query     string  false  "End (default: now)"
+// @Param        interval     query     string  false  "Interval (default: 1m)"
+// @Param        filter       query     string  false  "JSON filter on metadata (reserved _* keys rejected)"
+// @Success      200          {object}  dto.ScopedStatsResponse  "Buckets per public trigger"
+// @Failure      400          {object}  dto.ErrorResponse        "Invalid request"
 // @Failure      500          {object}  dto.ErrorResponse        "Erreur interne"
-// @Failure      429          {object}  dto.ErrorResponse        "Trop de requêtes simultanées"
-// @Failure      503          {object}  dto.ErrorResponse        "Délai dépassé"
+// @Failure      429          {object}  dto.ErrorResponse        "Too many concurrent requests"
+// @Failure      503          {object}  dto.ErrorResponse        "Timeout"
 // @Router       /public/stats [get]
 func (h *ScopedStatsHandler) GetPublicScopedStats(c *fiber.Ctx) error {
 	var req dto.PublicScopedStatsRequest

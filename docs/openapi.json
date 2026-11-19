@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Service de tracking d'événements avec authentification OSP (One Single Password)",
+        "description": "Event tracking service with OSP (One Single Password) authentication",
         "title": "Becounted API",
         "termsOfService": "https://becounted.io/terms",
         "contact": {
@@ -64,7 +64,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Supprime définitivement le compte et toutes ses données (triggers, événements, groupes, clés API, sessions). L'accès est coupé immédiatement (sessions, clés API et JWT révoqués), l'effacement des données se poursuit en arrière-plan. Exige l'OSP du compte comme confirmation d'identité. Irréversible.",
+                "description": "Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the account OSP as identity confirmation. Irreversible.",
                 "consumes": [
                     "application/json"
                 ],
@@ -74,7 +74,7 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Supprimer le compte authentifié",
+                "summary": "Delete the authenticated account",
                 "parameters": [
                     {
                         "description": "Confirmation OSP",
@@ -88,7 +88,7 @@
                 ],
                 "responses": {
                     "202": {
-                        "description": "Suppression acceptée, effacement en cours",
+                        "description": "Deletion accepted, erasure in progress",
                         "schema": {
                             "$ref": "#/definitions/dto.SuccessResponse"
                         }
@@ -100,7 +100,7 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -118,7 +118,7 @@
                         }
                     },
                     "409": {
-                        "description": "Le compte possède un tenant partagé",
+                        "description": "The account owns a shared tenant",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -134,7 +134,7 @@
         },
         "/auth/login": {
             "post": {
-                "description": "Authentifie avec un One-Shot Password et retourne des tokens JWT",
+                "description": "Authenticates with a One-Shot Password and returns JWT tokens",
                 "consumes": [
                     "application/json"
                 ],
@@ -144,7 +144,7 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Connexion avec OSP",
+                "summary": "Log in with OSP",
                 "parameters": [
                     {
                         "description": "Credentials",
@@ -158,13 +158,13 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Connexion réussie",
+                        "description": "Login successful",
                         "schema": {
                             "$ref": "#/definitions/dto.LoginResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -248,7 +248,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Invalide le refresh token fourni",
+                "description": "Invalidates the given refresh token",
                 "consumes": [
                     "application/json"
                 ],
@@ -258,10 +258,10 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Déconnexion",
+                "summary": "Log out",
                 "parameters": [
                     {
-                        "description": "Refresh token à invalider",
+                        "description": "Refresh token to invalidate",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -272,19 +272,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Déconnexion réussie",
+                        "description": "Logout successful",
                         "schema": {
                             "$ref": "#/definitions/dto.SuccessResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -345,7 +345,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retourne le profil et les limites du plan de l'utilisateur authentifié",
+                "description": "Returns the profile and plan limits of the authenticated user",
                 "consumes": [
                     "application/json"
                 ],
@@ -355,16 +355,16 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Informations du compte",
+                "summary": "Account information",
                 "responses": {
                     "200": {
-                        "description": "Informations du compte",
+                        "description": "Account information",
                         "schema": {
                             "$ref": "#/definitions/dto.AccountResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -380,7 +380,7 @@
         },
         "/auth/refresh": {
             "post": {
-                "description": "Échange un refresh token contre de nouveaux tokens. Un rejeu du refresh token précédent dans la fenêtre de grâce (refresh_reuse_grace) ne renvoie qu'un access token, sans refresh_token ni cookie",
+                "description": "Exchanges a refresh token for new tokens. Replaying the previous refresh token within the grace window (refresh_reuse_grace) only returns an access token, without refresh_token or cookie",
                 "consumes": [
                     "application/json"
                 ],
@@ -390,7 +390,7 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Rafraîchir le token d'accès",
+                "summary": "Refresh the access token",
                 "parameters": [
                     {
                         "description": "Refresh token",
@@ -404,19 +404,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Tokens rafraîchis",
+                        "description": "Tokens refreshed",
                         "schema": {
                             "$ref": "#/definitions/dto.LoginResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Refresh token invalide ou expiré",
+                        "description": "Invalid or expired refresh token",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -432,7 +432,7 @@
         },
         "/auth/register": {
             "post": {
-                "description": "Crée un compte et retourne un OSP (One-Shot Password) pour le login",
+                "description": "Creates an account and returns an OSP (One-Shot Password) for login",
                 "consumes": [
                     "application/json"
                 ],
@@ -442,10 +442,10 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Créer un nouveau compte",
+                "summary": "Create a new account",
                 "responses": {
                     "201": {
-                        "description": "Compte créé avec succès",
+                        "description": "Account created successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.RegisterResponse"
                         }
@@ -466,7 +466,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Génère un nouvel OSP et révoque tous les refresh tokens. L'ancien OSP ne permet plus de se connecter ; les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
+                "description": "Generates a new OSP and revokes all refresh tokens. The old OSP can no longer log in; access tokens already issued stay valid until they expire (15 minutes max).",
                 "consumes": [
                     "application/json"
                 ],
@@ -476,16 +476,16 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Rotation de l'OSP",
+                "summary": "Rotate the OSP",
                 "responses": {
                     "200": {
-                        "description": "Nouvel OSP généré",
+                        "description": "New OSP generated",
                         "schema": {
                             "$ref": "#/definitions/dto.RotateResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -604,7 +604,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, sont renvoyés sans les clés de métadonnées générées par le serveur (préfixe _), comme pour un lecteur anonyme; un filter sur une clé _ est alors refusé (400) pour tout l'appel dès que le périmètre en contient un. Avec un cursor, le début de la fenêtre (asc) ou sa fin (desc) est le curseur: un from/to relatif recalculé à chaque page ne fait perdre aucun événement.",
+                "description": "Returns a page of events from several triggers, in a global order (time, id). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Window bounded to 30 days (an older from is brought back to to - 30 days). Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers, stably from one call to the next. Public triggers of another owner, read only through their public visibility, are returned without the server-generated metadata keys (_ prefix), as for an anonymous reader; a filter on a _ key is then rejected (400) for the whole call as soon as the scope contains one. With a cursor, the start of the window (asc) or its end (desc) is the cursor: a relative from/to recomputed on each page does not lose any event.",
                 "consumes": [
                     "application/json"
                 ],
@@ -614,96 +614,96 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Lister les événements d'un ensemble de triggers",
+                "summary": "List the events of a set of triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
+                        "description": "Scope: personal or tenant:{id}",
                         "name": "owner",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: all",
+                        "description": "Scope: all",
                         "name": "scope",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
+                        "description": "Scope: group ID (UUID)",
                         "name": "group_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Scope: comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
+                        "description": "Sort order: asc or desc (default: desc)",
                         "name": "sort",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Nombre max d'événements (défaut: 100, max: 200)",
+                        "description": "Max number of events (default: 100, max: 200)",
                         "name": "limit",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente",
+                        "description": "Opaque pagination cursor: next_cursor value of the previous page",
                         "name": "cursor",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Page d'événements",
+                        "description": "Page of events",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedEventsListResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Owner ou groupe introuvable",
+                        "description": "Owner or group not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop de listings simultanés",
+                        "description": "Too many concurrent listings",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -715,7 +715,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -733,7 +733,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Compte les événements de TOUT le périmètre et de toute la fenêtre par valeur d'un axe (dimension), ou par couple de valeurs de deux axes (cross): c'est ce qu'affichent les panneaux (donut, barres, tableau, heatmap, punchcard, empilé). dimension et cross valent hour (0-23), weekday (1 lundi à 7 dimanche), @country (pays de l'émetteur, clé serveur _geo_country) ou une clé de métadonnée; hour et weekday sont lus dans le fuseau tz (nom IANA, défaut UTC, sinon 400). Sans cross, buckets liste les limit premières valeurs (défaut 20, max 50; ordre naturel pour hour et weekday, sinon par compte décroissant puis valeur) et total compte tous les événements porteurs de la dimension: total moins la somme des buckets est ce que limit a coupé. Avec cross, pairs liste les couples des limit premières valeurs de dimension; un cross_key null regroupe les valeurs de cross au-delà de limit; les événements sans l'une des deux valeurs ne sont pas comptés. Seules les valeurs scalaires (chaîne non vide, nombre, booléen) forment un bucket. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de couper, en une seule requête SQL. Fenêtre bornée aux 30 derniers jours (from défaut now-1h), mêmes règles de périmètre que GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), une dimension, un cross ou un filter sur une clé _ (dont @country) est refusé (400).",
+                "description": "Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400).",
                 "consumes": [
                     "application/json"
                 ],
@@ -743,103 +743,103 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Répartition exacte des événements d'un ensemble de triggers",
+                "summary": "Exact breakdown of the events of a set of triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
+                        "description": "Scope: personal or tenant:{id}",
                         "name": "owner",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: all",
+                        "description": "Scope: all",
                         "name": "scope",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
+                        "description": "Scope: group ID (UUID)",
                         "name": "group_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Scope: comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Axe: hour, weekday, @country ou clé de métadonnée (128 caractères max)",
+                        "description": "Axis: hour, weekday, @country or metadata key (128 characters max)",
                         "name": "dimension",
                         "in": "query",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Second axe (mêmes valeurs que dimension)",
+                        "description": "Second axis (same values as dimension)",
                         "name": "cross",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fuseau IANA pour hour et weekday (défaut: UTC)",
+                        "description": "IANA time zone for hour and weekday (default: UTC)",
                         "name": "tz",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Nombre max de valeurs par axe métadonnée (défaut: 20, max: 50)",
+                        "description": "Max number of values per metadata axis (default: 20, max: 50)",
                         "name": "limit",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Répartition",
+                        "description": "Breakdown",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedBreakdownResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Owner ou groupe introuvable",
+                        "description": "Owner or group not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop d'appels simultanés",
+                        "description": "Too many concurrent calls",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -851,7 +851,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -869,7 +869,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne les valeurs les plus fréquentes, la couverture (present sur total_events) et le min/max numérique d'un champ sur TOUS les événements de la fenêtre et du filtre, pour l'ensemble du périmètre. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de garder les N premières (ce n'est pas une fusion des tops par trigger). Mêmes paramètres et mêmes règles que GET /triggers/{id}/metadata/facets (field obligatoire, limit défaut 5, max 50, 0 sans valeurs, fenêtre bornée aux 30 derniers jours, from défaut now-1h), avec les règles de périmètre de GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), un field ou un filter sur une clé _ est refusé (400). Une clé _ n'est acceptée que si le schéma fusionné l'expose.",
+                "description": "Returns the most frequent values, the coverage (present out of total_events) and the numeric min/max of a field over ALL events of the window and filter, for the whole scope. Counts are exact: values are grouped over the whole scope before keeping the top N (this is not a merge of per-trigger tops). Same parameters and rules as GET /triggers/{id}/metadata/facets (field required, limit default 5, max 50, 0 without values, window bounded to the last 30 days, from defaults to now-1h), with the scope rules of GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a field or a filter on a _ key is rejected (400). A _ key is only accepted if the merged schema exposes it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -879,91 +879,91 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Facettes d'un champ de métadonnées sur un ensemble de triggers",
+                "summary": "Facets of a metadata field over a set of triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
+                        "description": "Scope: personal or tenant:{id}",
                         "name": "owner",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: all",
+                        "description": "Scope: all",
                         "name": "scope",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
+                        "description": "Scope: group ID (UUID)",
                         "name": "group_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Scope: comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Clé de métadonnée (128 caractères max)",
+                        "description": "Metadata key (128 characters max)",
                         "name": "field",
                         "in": "query",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Nombre max de valeurs (défaut: 5, max: 50, 0 les ignore)",
+                        "description": "Max number of values (default: 5, max: 50, 0 skips them)",
                         "name": "limit",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Facettes du champ",
+                        "description": "Field facets",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedFacetsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Owner ou groupe introuvable",
+                        "description": "Owner or group not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop d'appels simultanés",
+                        "description": "Too many concurrent calls",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -975,7 +975,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -993,7 +993,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne le schéma de métadonnées fusionné de plusieurs triggers en un appel. Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max); aucun ou plusieurs: 400. Mêmes règles de périmètre que GET /events: triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids), owner ou groupe inaccessible: 404, clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation, truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres), jamais 400. Pour chaque trigger, mêmes 1000 événements récents que GET /triggers/{id}/metadata, limités aux 30 derniers jours; fields est l'union des champs, et une clé vue avec plusieurs types garde le plus petit par ordre alphabétique (array, boolean, null, number, object, string), comme sur un trigger seul. total_events_analyzed est le nombre d'événements échantillonnés. Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), tous les champs serveur _* sont retirés du schéma.",
+                "description": "Returns the merged metadata schema of several triggers in one call. Exactly one scope parameter: owner (personal or tenant:{id}, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max); none or several: 400. Same scope rules as GET /events: unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids), inaccessible owner or group: 404, API key with trigger:stats per trigger and tenant:read:{id} for an organization, truncated=true beyond 10000 triggers (scope=all) or 500 (others), never 400. For each trigger, the same 1000 recent events as GET /triggers/{id}/metadata, limited to the last 30 days; fields is the union of the fields, and a key seen with several types keeps the smallest in alphabetical order (array, boolean, null, number, object, string), as on a single trigger. total_events_analyzed is the number of sampled events. If a trigger of the scope is only readable through its public visibility (other owner), all _* server fields are removed from the schema.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1003,60 +1003,60 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Schéma des métadonnées d'un ensemble de triggers",
+                "summary": "Metadata schema of a set of triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
+                        "description": "Scope: personal or tenant:{id}",
                         "name": "owner",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: all",
+                        "description": "Scope: all",
                         "name": "scope",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
+                        "description": "Scope: group ID (UUID)",
                         "name": "group_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Scope: comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Schéma fusionné",
+                        "description": "Merged schema",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedSchemaResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Owner ou groupe introuvable",
+                        "description": "Owner or group not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop d'appels simultanés",
+                        "description": "Too many concurrent calls",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1068,7 +1068,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1086,18 +1086,18 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Établit une connexion SSE pour recevoir tous les événements des triggers accessibles. Optionnellement scoper le stream à un owner workspace.",
+                "description": "Opens an SSE connection to receive all events of the accessible triggers. Optionally scope the stream to an owner workspace.",
                 "produces": [
                     "text/event-stream"
                 ],
                 "tags": [
                     "SSE"
                 ],
-                "summary": "Stream tous les événements",
+                "summary": "Stream all events",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "JWT token (fallback pour EventSource)",
+                        "description": "JWT token (fallback for EventSource)",
                         "name": "token",
                         "in": "query"
                     },
@@ -1122,7 +1122,7 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1134,7 +1134,7 @@
                         }
                     },
                     "503": {
-                        "description": "Trop de connexions",
+                        "description": "Too many connections",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1152,25 +1152,25 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Établit une connexion SSE pour recevoir les événements d'un trigger spécifique",
+                "description": "Opens an SSE connection to receive the events of a specific trigger",
                 "produces": [
                     "text/event-stream"
                 ],
                 "tags": [
                     "SSE"
                 ],
-                "summary": "Stream événements d'un trigger",
+                "summary": "Stream a trigger's events",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "JWT token (fallback pour EventSource)",
+                        "description": "JWT token (fallback for EventSource)",
                         "name": "token",
                         "in": "query"
                     }
@@ -1189,25 +1189,25 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
-                        "description": "Accès refusé",
+                        "description": "Access denied",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "503": {
-                        "description": "Trop de connexions",
+                        "description": "Too many connections",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1942,7 +1942,7 @@
         },
         "/health": {
             "get": {
-                "description": "Retourne le statut de santé du service",
+                "description": "Returns the service health status",
                 "produces": [
                     "application/json"
                 ],
@@ -1952,7 +1952,7 @@
                 "summary": "Health check",
                 "responses": {
                     "200": {
-                        "description": "Service opérationnel",
+                        "description": "Service is up",
                         "schema": {
                             "type": "object",
                             "properties": {
@@ -2033,7 +2033,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retourne toutes les clés API du compte authentifié",
+                "description": "Returns all API keys of the authenticated account",
                 "consumes": [
                     "application/json"
                 ],
@@ -2043,10 +2043,10 @@
                 "tags": [
                     "API Keys"
                 ],
-                "summary": "Lister les clés API",
+                "summary": "List API keys",
                 "responses": {
                     "200": {
-                        "description": "Liste des clés API",
+                        "description": "List of API keys",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -2055,7 +2055,7 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2074,7 +2074,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Crée une nouvelle clé API avec les scopes spécifiés. La clé complète n'est affichée qu'une seule fois.",
+                "description": "Creates a new API key with the specified scopes. The full key is shown only once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2084,10 +2084,10 @@
                 "tags": [
                     "API Keys"
                 ],
-                "summary": "Créer une clé API",
+                "summary": "Create an API key",
                 "parameters": [
                     {
-                        "description": "Détails de la clé",
+                        "description": "Key details",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -2098,19 +2098,19 @@
                 ],
                 "responses": {
                     "201": {
-                        "description": "Clé créée (contient la clé complète)",
+                        "description": "Key created (contains the full key)",
                         "schema": {
                             "$ref": "#/definitions/dto.APIKeyCreatedResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête ou scopes invalides",
+                        "description": "Invalid request or scopes",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2131,7 +2131,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Révoque définitivement une clé API",
+                "description": "Permanently revokes an API key",
                 "consumes": [
                     "application/json"
                 ],
@@ -2141,11 +2141,11 @@
                 "tags": [
                     "API Keys"
                 ],
-                "summary": "Révoquer une clé API",
+                "summary": "Revoke an API key",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID de la clé API",
+                        "description": "API key ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2156,19 +2156,19 @@
                         "description": "No Content"
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Clé non trouvée",
+                        "description": "Key not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2411,18 +2411,18 @@
         },
         "/public/events/stream/trigger/{slug}": {
             "get": {
-                "description": "Établit une connexion SSE pour recevoir les événements d'un trigger public via son slug",
+                "description": "Opens an SSE connection to receive the events of a public trigger by its slug",
                 "produces": [
                     "text/event-stream"
                 ],
                 "tags": [
                     "Public"
                 ],
-                "summary": "Stream événements publics par slug",
+                "summary": "Stream public events by slug",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Slug du trigger",
+                        "description": "Trigger slug",
                         "name": "slug",
                         "in": "path",
                         "required": true
@@ -2442,13 +2442,13 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "503": {
-                        "description": "Trop de connexions",
+                        "description": "Too many connections",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2458,18 +2458,18 @@
         },
         "/public/events/stream/{id}": {
             "get": {
-                "description": "Établit une connexion SSE pour recevoir les événements d'un trigger public",
+                "description": "Opens an SSE connection to receive the events of a public trigger",
                 "produces": [
                     "text/event-stream"
                 ],
                 "tags": [
                     "Public"
                 ],
-                "summary": "Stream événements publics",
+                "summary": "Stream public events",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2489,13 +2489,13 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "503": {
-                        "description": "Trop de connexions",
+                        "description": "Too many connections",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2505,7 +2505,7 @@
         },
         "/public/stats": {
             "get": {
-                "description": "Retourne les buckets de stats des triggers publics parmi trigger_ids (50 max), sans authentification. Tout autre id (trigger privé ou inexistant) est renvoyé dans skipped_trigger_ids sans qu'on puisse les distinguer. Mêmes buckets que GET /public/triggers/{id}/stats; fenêtre bornée à 30 jours; un filter sur une clé réservée _ est refusé (400).",
+                "description": "Returns the stats buckets of the public triggers among trigger_ids (50 max), without authentication. Any other id (private or nonexistent trigger) is returned in skipped_trigger_ids without being distinguishable. Same buckets as GET /public/triggers/{id}/stats; window bounded to 30 days; a filter on a reserved _ key is rejected (400).",
                 "consumes": [
                     "application/json"
                 ],
@@ -2515,55 +2515,55 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Statistiques publiques d'un ensemble de triggers",
+                "summary": "Public statistics of a set of triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h)",
+                        "description": "Start (default: now-1h)",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now)",
+                        "description": "End (default: now)",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Intervalle (défaut: 1m)",
+                        "description": "Interval (default: 1m)",
                         "name": "interval",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "description": "JSON filter on metadata (reserved _* keys rejected)",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Buckets par trigger public",
+                        "description": "Buckets per public trigger",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedStatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop de requêtes simultanées",
+                        "description": "Too many concurrent requests",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2575,7 +2575,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2775,7 +2775,7 @@
         },
         "/public/triggers": {
             "get": {
-                "description": "Retourne tous les triggers publics avec pagination et filtrage",
+                "description": "Returns all public triggers with pagination and filtering",
                 "consumes": [
                     "application/json"
                 ],
@@ -2785,42 +2785,42 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Lister les triggers publics",
+                "summary": "List public triggers",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Nombre de résultats par page (défaut: 20)",
+                        "description": "Number of results per page (default: 20)",
                         "name": "limit",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Offset pour la pagination (défaut: 0)",
+                        "description": "Pagination offset (default: 0)",
                         "name": "offset",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtrer par tags (comma-separated)",
+                        "description": "Filter by tags (comma-separated)",
                         "name": "tags",
                         "in": "query"
                     },
                     {
                         "type": "boolean",
-                        "description": "Filtrer par ceux acceptant events publics",
+                        "description": "Filter by those accepting public events",
                         "name": "allow_public_events",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Recherche par nom",
+                        "description": "Search by name",
                         "name": "search",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Liste des triggers publics",
+                        "description": "List of public triggers",
                         "schema": {
                             "$ref": "#/definitions/dto.PublicTriggerListResponse"
                         }
@@ -2836,7 +2836,7 @@
         },
         "/public/triggers/{id}": {
             "get": {
-                "description": "Retourne les détails d'un trigger public",
+                "description": "Returns the details of a public trigger",
                 "consumes": [
                     "application/json"
                 ],
@@ -2846,11 +2846,11 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Obtenir un trigger public",
+                "summary": "Get a public trigger",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2858,7 +2858,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Détails du trigger public",
+                        "description": "Public trigger details",
                         "schema": {
                             "$ref": "#/definitions/dto.PublicTriggerResponse"
                         }
@@ -2870,7 +2870,7 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2880,7 +2880,7 @@
         },
         "/public/triggers/{id}/events": {
             "get": {
-                "description": "Retourne une liste paginée d'événements pour un trigger public (sans authentification)",
+                "description": "Returns a paginated list of events for a public trigger (no authentication)",
                 "consumes": [
                     "application/json"
                 ],
@@ -2890,67 +2890,67 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Lister les événements publics",
+                "summary": "List public events",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h)",
+                        "description": "Start (default: now-1h)",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now)",
+                        "description": "End (default: now)",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "description": "JSON filter on metadata (reserved _* keys rejected)",
                         "name": "filter",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
+                        "description": "Sort order: asc or desc (default: desc)",
                         "name": "sort",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Nombre max d'événements (défaut: 100, max: 1000)",
+                        "description": "Max number of events (default: 100, max: 1000)",
                         "name": "limit",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)",
+                        "description": "Opaque pagination cursor: next_cursor value of the previous page (a bare RFC3339 timestamp is deprecated)",
                         "name": "cursor",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Liste des événements",
+                        "description": "List of events",
                         "schema": {
                             "$ref": "#/definitions/dto.EventsListResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -2958,7 +2958,7 @@
                 }
             },
             "post": {
-                "description": "Ingère un événement sur un trigger public (sans authentification)",
+                "description": "Ingests an event on a public trigger (no authentication)",
                 "consumes": [
                     "application/json"
                 ],
@@ -2968,17 +2968,17 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Créer un événement public",
+                "summary": "Create a public event",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Métadonnées de l'événement",
+                        "description": "Event metadata",
                         "name": "request",
                         "in": "body",
                         "schema": {
@@ -2988,37 +2988,37 @@
                 ],
                 "responses": {
                     "202": {
-                        "description": "Événement accepté",
+                        "description": "Event accepted",
                         "schema": {
                             "$ref": "#/definitions/dto.SuccessResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
-                        "description": "Events publics désactivés",
+                        "description": "Public events disabled",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Quota dépassé",
+                        "description": "Quota exceeded",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "503": {
-                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
+                        "description": "Buffer full (buffer_full) or shutdown in progress (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3099,7 +3099,7 @@
         },
         "/public/triggers/{id}/geo": {
             "get": {
-                "description": "Retourne le nombre d'événements par pays et par ville d'un trigger public (sans authentification)",
+                "description": "Returns the number of events per country and city of a public trigger (no authentication)",
                 "consumes": [
                     "application/json"
                 ],
@@ -3109,49 +3109,49 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Obtenir la répartition géographique publique",
+                "summary": "Get the public geographic breakdown",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-24h)",
+                        "description": "Start (default: now-24h)",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now)",
+                        "description": "End (default: now)",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "description": "JSON filter on metadata (reserved _* keys rejected)",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Répartition géographique des événements",
+                        "description": "Geographic breakdown of events",
                         "schema": {
                             "$ref": "#/definitions/dto.GeoStatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3217,7 +3217,7 @@
         },
         "/public/triggers/{id}/stats": {
             "get": {
-                "description": "Retourne les statistiques d'un trigger public (sans authentification)",
+                "description": "Returns the statistics of a public trigger (no authentication)",
                 "consumes": [
                     "application/json"
                 ],
@@ -3227,55 +3227,55 @@
                 "tags": [
                     "Public"
                 ],
-                "summary": "Obtenir les statistiques publiques",
+                "summary": "Get public statistics",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h)",
+                        "description": "Start (default: now-1h)",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now)",
+                        "description": "End (default: now)",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Intervalle (défaut: 1m)",
+                        "description": "Interval (default: 1m)",
                         "name": "interval",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées (clés réservées _* refusées)",
+                        "description": "JSON filter on metadata (reserved _* keys rejected)",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Statistiques des événements",
+                        "description": "Event statistics",
                         "schema": {
                             "$ref": "#/definitions/dto.StatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé ou non public",
+                        "description": "Trigger not found or not public",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3293,7 +3293,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne les buckets de stats de plusieurs triggers en un appel (sparklines de listes). by=trigger est obligatoire (sans lui: 400). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Les buckets sont ceux de GET /triggers/{id}/stats (mêmes intervalles, même alignement, seuls les buckets non vides, 10000 max par trigger); un trigger lisible sans événement a buckets=[]. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Plus de 200000 buckets au total: 400. Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, refusent un filter sur une clé _ (400) pour tout l'appel.",
+                "description": "Returns the stats buckets of several triggers in one call (list sparklines). by=trigger is required (without it: 400). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Buckets are those of GET /triggers/{id}/stats (same intervals, same alignment, only non-empty buckets, 10000 max per trigger); a readable trigger without events has buckets=[]. Window bounded to 30 days (an older from is brought back to to - 30 days). More than 200000 buckets in total: 400. Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers. Public triggers of another owner, read only through their public visibility, reject a filter on a _ key (400) for the whole call.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3303,29 +3303,29 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Statistiques d'un ensemble de triggers, par trigger",
+                "summary": "Statistics of a set of triggers, per trigger",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Périmètre: personal ou tenant:{id}",
+                        "description": "Scope: personal or tenant:{id}",
                         "name": "owner",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: all",
+                        "description": "Scope: all",
                         "name": "scope",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: ID du groupe (UUID)",
+                        "description": "Scope: group ID (UUID)",
                         "name": "group_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Périmètre: IDs de triggers séparés par des virgules (50 max)",
+                        "description": "Scope: comma-separated trigger IDs (50 max)",
                         "name": "trigger_ids",
                         "in": "query"
                     },
@@ -3338,56 +3338,56 @@
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d",
+                        "description": "Bucket interval (default: 1m). E.g. 1m, 5m, 1h, 1d",
                         "name": "interval",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Buckets par trigger",
+                        "description": "Buckets per trigger",
                         "schema": {
                             "$ref": "#/definitions/dto.ScopedStatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Owner ou groupe introuvable",
+                        "description": "Owner or group not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Trop d'appels simultanés",
+                        "description": "Too many concurrent calls",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -3399,7 +3399,7 @@
                         }
                     },
                     "503": {
-                        "description": "Délai dépassé",
+                        "description": "Timeout",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4417,7 +4417,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne tous les triggers du compte authentifié. Optionnellement filtrer par tags ou par owner. owner=all retourne tout ce que le compte voit (personnel, organisations dont il est membre, triggers partagés par accès), sans les triggers publics de tiers, trié par (created_at, id) et plafonné à 10000 : la réponse porte alors l'en-tête X-Truncated: true si le plafond est atteint, et owner_name nomme l'organisation. Les tags s'appliquent aussi à owner=all.",
+                "description": "Returns all triggers of the authenticated account. Optionally filter by tags or by owner. owner=all returns everything the account sees (personal, organizations it belongs to, triggers shared through access), without third-party public triggers, sorted by (created_at, id) and capped at 10000: the response then carries the X-Truncated: true header if the cap is reached, and owner_name names the organization. Tags also apply to owner=all.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4427,11 +4427,11 @@
                 "tags": [
                     "Triggers"
                 ],
-                "summary": "Lister les triggers",
+                "summary": "List triggers",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Filtrer par tags (comma-separated)",
+                        "description": "Filter by tags (comma-separated)",
                         "name": "tags",
                         "in": "query"
                     },
@@ -4444,7 +4444,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Liste des triggers",
+                        "description": "List of triggers",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -4459,13 +4459,13 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
-                        "description": "Non membre du tenant",
+                        "description": "Not a tenant member",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4487,7 +4487,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Crée un nouveau trigger. L'owner optionnel (\"personal\" ou \"tenant:\u003cid\u003e\") rattache le trigger à un tenant, ce qui exige la scope tenant:write:\u003cid\u003e. La visibilité (private par défaut, ou public) est un champ explicite, le tag public n'a aucun sens particulier ; allow_public_events exige un trigger public. Nécessite trigger:manage:* pour les clés API.",
+                "description": "Creates a new trigger. The optional owner (\"personal\" or \"tenant:\u003cid\u003e\") attaches the trigger to a tenant, which requires the tenant:write:\u003cid\u003e scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:manage:* for API keys.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4497,10 +4497,10 @@
                 "tags": [
                     "Triggers"
                 ],
-                "summary": "Créer un trigger",
+                "summary": "Create a trigger",
                 "parameters": [
                     {
-                        "description": "Détails du trigger",
+                        "description": "Trigger details",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -4511,31 +4511,31 @@
                 ],
                 "responses": {
                     "201": {
-                        "description": "Trigger créé",
+                        "description": "Trigger created",
                         "schema": {
                             "$ref": "#/definitions/dto.TriggerResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
-                        "description": "Limite atteinte, non membre du tenant ou permissions insuffisantes",
+                        "description": "Limit reached, not a tenant member or insufficient permissions",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Nom ou slug de trigger déjà existant",
+                        "description": "Trigger name or slug already exists",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4559,7 +4559,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne les détails d'un trigger spécifique",
+                "description": "Returns the details of a specific trigger",
                 "consumes": [
                     "application/json"
                 ],
@@ -4569,11 +4569,11 @@
                 "tags": [
                     "Triggers"
                 ],
-                "summary": "Obtenir un trigger",
+                "summary": "Get a trigger",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -4581,7 +4581,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Détails du trigger",
+                        "description": "Trigger details",
                         "schema": {
                             "$ref": "#/definitions/dto.TriggerResponse"
                         }
@@ -4593,13 +4593,13 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4621,7 +4621,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Supprime définitivement un trigger et tous ses événements. Nécessite trigger:manage:*",
+                "description": "Permanently deletes a trigger and all its events. Requires trigger:manage:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -4631,11 +4631,11 @@
                 "tags": [
                     "Triggers"
                 ],
-                "summary": "Supprimer un trigger",
+                "summary": "Delete a trigger",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -4652,7 +4652,7 @@
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4664,7 +4664,7 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4686,7 +4686,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Met à jour un trigger. Si version (updated_at lu précédemment) est fourni et périmée, répond 409 stale_update sans rien écrire. Passer en private coupe les flux SSE publics et remet allow_public_events à false. Nécessite le scope trigger:manage:*",
+                "description": "Updates a trigger. If version (the updated_at previously read) is provided and stale, responds 409 stale_update without writing anything. Switching to private cuts the public SSE streams and resets allow_public_events to false. Requires the trigger:manage:* scope",
                 "consumes": [
                     "application/json"
                 ],
@@ -4696,17 +4696,17 @@
                 "tags": [
                     "Triggers"
                 ],
-                "summary": "Modifier un trigger",
+                "summary": "Update a trigger",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Nouvelles données",
+                        "description": "New data",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -4717,19 +4717,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Trigger mis à jour",
+                        "description": "Trigger updated",
                         "schema": {
                             "$ref": "#/definitions/dto.TriggerResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4741,13 +4741,13 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Nom ou slug déjà existant, ou version périmée (code stale_update)",
+                        "description": "Name or slug already exists, or stale version (code stale_update)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -4947,7 +4947,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne une liste paginée d'événements pour un trigger. Nécessite trigger:read:{id} ou trigger:read:*",
+                "description": "Returns a paginated list of events for a trigger. Requires trigger:read:{id} or trigger:read:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -4957,67 +4957,67 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Lister les événements",
+                "summary": "List events",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Ordre de tri: asc ou desc (défaut: desc)",
+                        "description": "Sort order: asc or desc (default: desc)",
                         "name": "sort",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "Nombre max d'événements (défaut: 100, max: 1000)",
+                        "description": "Max number of events (default: 100, max: 1000)",
                         "name": "limit",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)",
+                        "description": "Opaque pagination cursor: next_cursor value of the previous page (a bare RFC3339 timestamp is deprecated)",
                         "name": "cursor",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Liste des événements",
+                        "description": "List of events",
                         "schema": {
                             "$ref": "#/definitions/dto.EventsListResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5029,7 +5029,7 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5051,7 +5051,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Ingère un nouvel événement pour le trigger spécifié. Nécessite trigger:hit:{id} ou trigger:hit:*",
+                "description": "Ingests a new event for the specified trigger. Requires trigger:hit:{id} or trigger:hit:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -5061,23 +5061,23 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Créer un événement",
+                "summary": "Create an event",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "description": "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id",
                         "name": "X-Becounted-Client-Id",
                         "in": "header"
                     },
                     {
-                        "description": "Métadonnées de l'événement",
+                        "description": "Event metadata",
                         "name": "request",
                         "in": "body",
                         "schema": {
@@ -5087,19 +5087,19 @@
                 ],
                 "responses": {
                     "202": {
-                        "description": "Événement accepté pour traitement",
+                        "description": "Event accepted for processing",
                         "schema": {
                             "$ref": "#/definitions/dto.SuccessResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête invalide",
+                        "description": "Invalid request",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5111,13 +5111,13 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "429": {
-                        "description": "Quota public dépassé (trigger public d'un tiers)",
+                        "description": "Public quota exceeded (third-party public trigger)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5129,7 +5129,7 @@
                         }
                     },
                     "503": {
-                        "description": "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)",
+                        "description": "Buffer full (buffer_full) or shutdown in progress (shutting_down)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5168,7 +5168,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE",
+                        "description": "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id",
                         "name": "X-Becounted-Client-Id",
                         "in": "header"
                     },
@@ -5335,7 +5335,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne le nombre d'événements par pays et par ville. Nécessite trigger:stats:{id} ou trigger:stats:*",
+                "description": "Returns the number of events per country and city. Requires trigger:stats:{id} or trigger:stats:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -5345,49 +5345,49 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Obtenir la répartition géographique",
+                "summary": "Get the geographic breakdown",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-24h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-24h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Répartition géographique des événements",
+                        "description": "Geographic breakdown of events",
                         "schema": {
                             "$ref": "#/definitions/dto.GeoStatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête ou format de filtre invalide",
+                        "description": "Invalid request or filter format",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5399,7 +5399,7 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5919,7 +5919,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retourne les statistiques agrégées des événements. Nécessite trigger:read:{id} ou trigger:read:*",
+                "description": "Returns the aggregated event statistics. Requires trigger:read:{id} or trigger:read:*",
                 "consumes": [
                     "application/json"
                 ],
@@ -5929,55 +5929,55 @@
                 "tags": [
                     "Events"
                 ],
-                "summary": "Obtenir les statistiques",
+                "summary": "Get statistics",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "ID du trigger (UUID)",
+                        "description": "Trigger ID (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h",
+                        "description": "Start (default: now-1h). Supports relative time: now-1h, now-24h",
                         "name": "from",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Fin (défaut: now). Supporte temps relatif",
+                        "description": "End (default: now). Supports relative time",
                         "name": "to",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d",
+                        "description": "Bucket interval (default: 1m). E.g. 1m, 5m, 1h, 1d",
                         "name": "interval",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filtre JSON sur les métadonnées",
+                        "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Statistiques des événements",
+                        "description": "Event statistics",
                         "schema": {
                             "$ref": "#/definitions/dto.StatsResponse"
                         }
                     },
                     "400": {
-                        "description": "Requête ou format de filtre invalide",
+                        "description": "Invalid request or filter format",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Non autorisé",
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -5989,7 +5989,7 @@
                         }
                     },
                     "404": {
-                        "description": "Trigger non trouvé",
+                        "description": "Trigger not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -8112,23 +8112,23 @@
     },
     "tags": [
         {
-            "description": "Authentification (register, login, refresh, logout)",
+            "description": "Authentication (register, login, refresh, logout)",
             "name": "Auth"
         },
         {
-            "description": "Gestion des clés API pour accès programmatique",
+            "description": "API key management for programmatic access",
             "name": "API Keys"
         },
         {
-            "description": "Gestion des triggers d'événements",
+            "description": "Event trigger management",
             "name": "Triggers"
         },
         {
-            "description": "Ingestion d'événements et statistiques",
+            "description": "Event ingestion and statistics",
             "name": "Events"
         },
         {
-            "description": "Health check et métriques",
+            "description": "Health check and metrics",
             "name": "System"
         },
         {

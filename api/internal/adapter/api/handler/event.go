@@ -65,23 +65,23 @@ func validClientID(v string) string {
 }
 
 // Create handles POST /api/v1/triggers/:id/events
-// @Summary      Créer un événement
-// @Description  Ingère un nouvel événement pour le trigger spécifié. Nécessite trigger:hit:{id} ou trigger:hit:*
+// @Summary      Create an event
+// @Description  Ingests a new event for the specified trigger. Requires trigger:hit:{id} or trigger:hit:*
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id       path      string                  true  "ID du trigger (UUID)"
-// @Param        X-Becounted-Client-Id  header  string  false  "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE"
-// @Param        request  body      dto.CreateEventRequest  false "Métadonnées de l'événement"
-// @Success      202      {object}  dto.SuccessResponse     "Événement accepté pour traitement"
-// @Failure      400      {object}  dto.ErrorResponse       "Requête invalide"
-// @Failure      401      {object}  dto.ErrorResponse       "Non autorisé"
+// @Param        id       path      string                  true  "Trigger ID (UUID)"
+// @Param        X-Becounted-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
+// @Param        request  body      dto.CreateEventRequest  false "Event metadata"
+// @Success      202      {object}  dto.SuccessResponse     "Event accepted for processing"
+// @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
+// @Failure      401      {object}  dto.ErrorResponse       "Unauthorized"
 // @Failure      403      {object}  dto.ErrorResponse       "Permissions insuffisantes"
-// @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
-// @Failure      429      {object}  dto.ErrorResponse       "Quota public dépassé (trigger public d'un tiers)"
-// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)"
+// @Failure      404      {object}  dto.ErrorResponse       "Trigger not found"
+// @Failure      429      {object}  dto.ErrorResponse       "Public quota exceeded (third-party public trigger)"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer full (buffer_full) or shutdown in progress (shutting_down)"
 // @Failure      500      {object}  dto.ErrorResponse       "Erreur interne"
 // @Router       /triggers/{id}/events [post]
 func (h *EventHandler) Create(c *fiber.Ctx) error {
@@ -183,7 +183,7 @@ const MaxBatchSize = 100
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id       path      string                       true  "Trigger ID (UUID)"
-// @Param        X-Becounted-Client-Id  header  string  false  "ID de l'onglet web (8-64 car. [A-Za-z0-9_-]), JWT uniquement, relayé dans source.client_id du SSE"
+// @Param        X-Becounted-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
 // @Param        request  body      dto.CreateBatchEventRequest  true  "Batch of events"
 // @Success      202      {object}  dto.BatchEventResponse       "Events accepted for processing"
 // @Failure      400      {object}  dto.ErrorResponse            "Invalid request"
@@ -306,23 +306,23 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 }
 
 // GetStats handles GET /api/v1/triggers/:id/stats
-// @Summary      Obtenir les statistiques
-// @Description  Retourne les statistiques agrégées des événements. Nécessite trigger:read:{id} ou trigger:read:*
+// @Summary      Get statistics
+// @Description  Returns the aggregated event statistics. Requires trigger:read:{id} or trigger:read:*
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id        path      string             true   "ID du trigger (UUID)"
-// @Param        from      query     string             false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to        query     string             false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        interval  query     string             false  "Intervalle des buckets (défaut: 1m). Ex: 1m, 5m, 1h, 1d"
-// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées"
-// @Success      200       {object}  dto.StatsResponse  "Statistiques des événements"
-// @Failure      400       {object}  dto.ErrorResponse  "Requête ou format de filtre invalide"
-// @Failure      401       {object}  dto.ErrorResponse  "Non autorisé"
+// @Param        id        path      string             true   "Trigger ID (UUID)"
+// @Param        from      query     string             false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to        query     string             false  "End (default: now). Supports relative time"
+// @Param        interval  query     string             false  "Bucket interval (default: 1m). E.g. 1m, 5m, 1h, 1d"
+// @Param        filter    query     string             false  "JSON filter on metadata"
+// @Success      200       {object}  dto.StatsResponse  "Event statistics"
+// @Failure      400       {object}  dto.ErrorResponse  "Invalid request or filter format"
+// @Failure      401       {object}  dto.ErrorResponse  "Unauthorized"
 // @Failure      403       {object}  dto.ErrorResponse  "Permissions insuffisantes"
-// @Failure      404       {object}  dto.ErrorResponse  "Trigger non trouvé"
+// @Failure      404       {object}  dto.ErrorResponse  "Trigger not found"
 // @Failure      500       {object}  dto.ErrorResponse  "Erreur interne"
 // @Router       /triggers/{id}/stats [get]
 func (h *EventHandler) GetStats(c *fiber.Ctx) error {
@@ -421,19 +421,19 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 }
 
 // CreatePublic handles POST /api/v1/public/triggers/:id/events
-// @Summary      Créer un événement public
-// @Description  Ingère un événement sur un trigger public (sans authentification)
+// @Summary      Create a public event
+// @Description  Ingests an event on a public trigger (no authentication)
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id       path      string                  true  "ID du trigger (UUID)"
-// @Param        request  body      dto.CreateEventRequest  false "Métadonnées de l'événement"
-// @Success      202      {object}  dto.SuccessResponse     "Événement accepté"
-// @Failure      400      {object}  dto.ErrorResponse       "Requête invalide"
-// @Failure      403      {object}  dto.ErrorResponse       "Events publics désactivés"
-// @Failure      404      {object}  dto.ErrorResponse       "Trigger non trouvé"
-// @Failure      429      {object}  dto.ErrorResponse       "Quota dépassé"
-// @Failure      503      {object}  dto.ErrorResponse       "Buffer plein (buffer_full) ou arrêt en cours (shutting_down)"
+// @Param        id       path      string                  true  "Trigger ID (UUID)"
+// @Param        request  body      dto.CreateEventRequest  false "Event metadata"
+// @Success      202      {object}  dto.SuccessResponse     "Event accepted"
+// @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
+// @Failure      403      {object}  dto.ErrorResponse       "Public events disabled"
+// @Failure      404      {object}  dto.ErrorResponse       "Trigger not found"
+// @Failure      429      {object}  dto.ErrorResponse       "Quota exceeded"
+// @Failure      503      {object}  dto.ErrorResponse       "Buffer full (buffer_full) or shutdown in progress (shutting_down)"
 // @Router       /public/triggers/{id}/events [post]
 func (h *EventHandler) CreatePublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -634,19 +634,19 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 }
 
 // GetStatsPublic handles GET /api/v1/public/triggers/:id/stats
-// @Summary      Obtenir les statistiques publiques
-// @Description  Retourne les statistiques d'un trigger public (sans authentification)
+// @Summary      Get public statistics
+// @Description  Returns the statistics of a public trigger (no authentication)
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id        path      string             true   "ID du trigger (UUID)"
-// @Param        from      query     string             false  "Début (défaut: now-1h)"
-// @Param        to        query     string             false  "Fin (défaut: now)"
-// @Param        interval  query     string             false  "Intervalle (défaut: 1m)"
-// @Param        filter    query     string             false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
-// @Success      200       {object}  dto.StatsResponse  "Statistiques des événements"
-// @Failure      400       {object}  dto.ErrorResponse  "Requête invalide"
-// @Failure      404       {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
+// @Param        id        path      string             true   "Trigger ID (UUID)"
+// @Param        from      query     string             false  "Start (default: now-1h)"
+// @Param        to        query     string             false  "End (default: now)"
+// @Param        interval  query     string             false  "Interval (default: 1m)"
+// @Param        filter    query     string             false  "JSON filter on metadata (reserved _* keys rejected)"
+// @Success      200       {object}  dto.StatsResponse  "Event statistics"
+// @Failure      400       {object}  dto.ErrorResponse  "Invalid request"
+// @Failure      404       {object}  dto.ErrorResponse  "Trigger not found or not public"
 // @Router       /public/triggers/{id}/stats [get]
 func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -731,22 +731,22 @@ func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 }
 
 // GetGeo handles GET /api/v1/triggers/:id/geo
-// @Summary      Obtenir la répartition géographique
-// @Description  Retourne le nombre d'événements par pays et par ville. Nécessite trigger:stats:{id} ou trigger:stats:*
+// @Summary      Get the geographic breakdown
+// @Description  Returns the number of events per country and city. Requires trigger:stats:{id} or trigger:stats:*
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id      path      string             true   "ID du trigger (UUID)"
-// @Param        from    query     string             false  "Début (défaut: now-24h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to      query     string             false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        filter  query     string             false  "Filtre JSON sur les métadonnées"
-// @Success      200     {object}  dto.GeoStatsResponse  "Répartition géographique des événements"
-// @Failure      400     {object}  dto.ErrorResponse     "Requête ou format de filtre invalide"
-// @Failure      401     {object}  dto.ErrorResponse     "Non autorisé"
+// @Param        id      path      string             true   "Trigger ID (UUID)"
+// @Param        from    query     string             false  "Start (default: now-24h). Supports relative time: now-1h, now-24h"
+// @Param        to      query     string             false  "End (default: now). Supports relative time"
+// @Param        filter  query     string             false  "JSON filter on metadata"
+// @Success      200     {object}  dto.GeoStatsResponse  "Geographic breakdown of events"
+// @Failure      400     {object}  dto.ErrorResponse     "Invalid request or filter format"
+// @Failure      401     {object}  dto.ErrorResponse     "Unauthorized"
 // @Failure      403     {object}  dto.ErrorResponse     "Permissions insuffisantes"
-// @Failure      404     {object}  dto.ErrorResponse     "Trigger non trouvé"
+// @Failure      404     {object}  dto.ErrorResponse     "Trigger not found"
 // @Failure      500     {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /triggers/{id}/geo [get]
 func (h *EventHandler) GetGeo(c *fiber.Ctx) error {
@@ -831,18 +831,18 @@ func (h *EventHandler) GetGeo(c *fiber.Ctx) error {
 }
 
 // GetGeoPublic handles GET /api/v1/public/triggers/:id/geo
-// @Summary      Obtenir la répartition géographique publique
-// @Description  Retourne le nombre d'événements par pays et par ville d'un trigger public (sans authentification)
+// @Summary      Get the public geographic breakdown
+// @Description  Returns the number of events per country and city of a public trigger (no authentication)
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id      path      string                true   "ID du trigger (UUID)"
-// @Param        from    query     string                false  "Début (défaut: now-24h)"
-// @Param        to      query     string                false  "Fin (défaut: now)"
-// @Param        filter  query     string                false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
-// @Success      200     {object}  dto.GeoStatsResponse  "Répartition géographique des événements"
-// @Failure      400     {object}  dto.ErrorResponse     "Requête invalide"
-// @Failure      404     {object}  dto.ErrorResponse     "Trigger non trouvé ou non public"
+// @Param        id      path      string                true   "Trigger ID (UUID)"
+// @Param        from    query     string                false  "Start (default: now-24h)"
+// @Param        to      query     string                false  "End (default: now)"
+// @Param        filter  query     string                false  "JSON filter on metadata (reserved _* keys rejected)"
+// @Success      200     {object}  dto.GeoStatsResponse  "Geographic breakdown of events"
+// @Failure      400     {object}  dto.ErrorResponse     "Invalid request"
+// @Failure      404     {object}  dto.ErrorResponse     "Trigger not found or not public"
 // @Failure      500     {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /public/triggers/{id}/geo [get]
 func (h *EventHandler) GetGeoPublic(c *fiber.Ctx) error {
@@ -1118,25 +1118,25 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 }
 
 // GetEvents handles GET /api/v1/triggers/:id/events
-// @Summary      Lister les événements
-// @Description  Retourne une liste paginée d'événements pour un trigger. Nécessite trigger:read:{id} ou trigger:read:*
+// @Summary      List events
+// @Description  Returns a paginated list of events for a trigger. Requires trigger:read:{id} or trigger:read:*
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id      path      string                    true   "ID du trigger (UUID)"
-// @Param        from    query     string                    false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to      query     string                    false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées"
-// @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
-// @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
-// @Param        cursor  query     string                    false  "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)"
-// @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
-// @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      401     {object}  dto.ErrorResponse         "Non autorisé"
+// @Param        id      path      string                    true   "Trigger ID (UUID)"
+// @Param        from    query     string                    false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to      query     string                    false  "End (default: now). Supports relative time"
+// @Param        filter  query     string                    false  "JSON filter on metadata"
+// @Param        sort    query     string                    false  "Sort order: asc or desc (default: desc)"
+// @Param        limit   query     int                       false  "Max number of events (default: 100, max: 1000)"
+// @Param        cursor  query     string                    false  "Opaque pagination cursor: next_cursor value of the previous page (a bare RFC3339 timestamp is deprecated)"
+// @Success      200     {object}  dto.EventsListResponse    "List of events"
+// @Failure      400     {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401     {object}  dto.ErrorResponse         "Unauthorized"
 // @Failure      403     {object}  dto.ErrorResponse         "Permissions insuffisantes"
-// @Failure      404     {object}  dto.ErrorResponse         "Trigger non trouvé"
+// @Failure      404     {object}  dto.ErrorResponse         "Trigger not found"
 // @Failure      500     {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers/{id}/events [get]
 func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
@@ -1247,30 +1247,30 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 }
 
 // ListEvents handles GET /api/v1/events
-// @Summary      Lister les événements d'un ensemble de triggers
-// @Description  Retourne une page d'événements de plusieurs triggers, dans un ordre global (time, id). Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, mêmes triggers que GET /triggers?owner=, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max). Aucun paramètre de périmètre, ou plusieurs: 400. Les triggers que l'appelant ne peut pas lire sont ignorés; trigger_ids renvoie skipped_trigger_ids (inexistant et interdit ne se distinguent pas). Un owner ou un groupe inaccessible: 404. Une clé API doit porter trigger:stats sur chaque trigger, et tenant:read:{id} pour les triggers d'une organisation. Fenêtre bornée à 30 jours (un from plus ancien est ramené à to - 30 jours). Au-delà de 10000 triggers (scope=all) ou 500 (autres périmètres) la réponse porte truncated=true et couvre les triggers les plus anciens, de façon stable d'un appel à l'autre. Les triggers publics d'un autre propriétaire, lus uniquement grâce à leur visibilité publique, sont renvoyés sans les clés de métadonnées générées par le serveur (préfixe _), comme pour un lecteur anonyme; un filter sur une clé _ est alors refusé (400) pour tout l'appel dès que le périmètre en contient un. Avec un cursor, le début de la fenêtre (asc) ou sa fin (desc) est le curseur: un from/to relatif recalculé à chaque page ne fait perdre aucun événement.
+// @Summary      List the events of a set of triggers
+// @Description  Returns a page of events from several triggers, in a global order (time, id). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Window bounded to 30 days (an older from is brought back to to - 30 days). Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers, stably from one call to the next. Public triggers of another owner, read only through their public visibility, are returned without the server-generated metadata keys (_ prefix), as for an anonymous reader; a filter on a _ key is then rejected (400) for the whole call as soon as the scope contains one. With a cursor, the start of the window (asc) or its end (desc) is the cursor: a relative from/to recomputed on each page does not lose any event.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner       query     string  false  "Périmètre: personal ou tenant:{id}"
-// @Param        scope        query     string  false  "Périmètre: all"
-// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
-// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
-// @Param        from         query     string  false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to           query     string  false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées"
-// @Param        sort         query     string  false  "Ordre de tri: asc ou desc (défaut: desc)"
-// @Param        limit        query     int     false  "Nombre max d'événements (défaut: 100, max: 200)"
-// @Param        cursor       query     string  false  "Curseur opaque de pagination: valeur next_cursor de la page précédente"
-// @Success      200          {object}  dto.ScopedEventsListResponse  "Page d'événements"
-// @Failure      400          {object}  dto.ErrorResponse             "Requête invalide"
-// @Failure      401          {object}  dto.ErrorResponse             "Non autorisé"
-// @Failure      404          {object}  dto.ErrorResponse             "Owner ou groupe introuvable"
-// @Failure      429          {object}  dto.ErrorResponse             "Trop de listings simultanés"
+// @Param        owner       query     string  false  "Scope: personal or tenant:{id}"
+// @Param        scope        query     string  false  "Scope: all"
+// @Param        group_id     query     string  false  "Scope: group ID (UUID)"
+// @Param        trigger_ids  query     string  false  "Scope: comma-separated trigger IDs (50 max)"
+// @Param        from         query     string  false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to           query     string  false  "End (default: now). Supports relative time"
+// @Param        filter       query     string  false  "JSON filter on metadata"
+// @Param        sort         query     string  false  "Sort order: asc or desc (default: desc)"
+// @Param        limit        query     int     false  "Max number of events (default: 100, max: 200)"
+// @Param        cursor       query     string  false  "Opaque pagination cursor: next_cursor value of the previous page"
+// @Success      200          {object}  dto.ScopedEventsListResponse  "Page of events"
+// @Failure      400          {object}  dto.ErrorResponse             "Invalid request"
+// @Failure      401          {object}  dto.ErrorResponse             "Unauthorized"
+// @Failure      404          {object}  dto.ErrorResponse             "Owner or group not found"
+// @Failure      429          {object}  dto.ErrorResponse             "Too many concurrent listings"
 // @Failure      500          {object}  dto.ErrorResponse             "Erreur interne"
-// @Failure      503          {object}  dto.ErrorResponse             "Délai dépassé"
+// @Failure      503          {object}  dto.ErrorResponse             "Timeout"
 // @Router       /events [get]
 func (h *EventHandler) ListEvents(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -1431,21 +1431,21 @@ func parseScopeSpec(c *fiber.Ctx, req *dto.ScopedEventsRequest, callerID uuid.UU
 }
 
 // GetEventsPublic handles GET /api/v1/public/triggers/:id/events
-// @Summary      Lister les événements publics
-// @Description  Retourne une liste paginée d'événements pour un trigger public (sans authentification)
+// @Summary      List public events
+// @Description  Returns a paginated list of events for a public trigger (no authentication)
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id      path      string                    true   "ID du trigger (UUID)"
-// @Param        from    query     string                    false  "Début (défaut: now-1h)"
-// @Param        to      query     string                    false  "Fin (défaut: now)"
-// @Param        filter  query     string                    false  "Filtre JSON sur les métadonnées (clés réservées _* refusées)"
-// @Param        sort    query     string                    false  "Ordre de tri: asc ou desc (défaut: desc)"
-// @Param        limit   query     int                       false  "Nombre max d'événements (défaut: 100, max: 1000)"
-// @Param        cursor  query     string                    false  "Curseur opaque de pagination: valeur next_cursor de la page précédente (un timestamp RFC3339 seul est déprécié)"
-// @Success      200     {object}  dto.EventsListResponse    "Liste des événements"
-// @Failure      400     {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      404     {object}  dto.ErrorResponse         "Trigger non trouvé ou non public"
+// @Param        id      path      string                    true   "Trigger ID (UUID)"
+// @Param        from    query     string                    false  "Start (default: now-1h)"
+// @Param        to      query     string                    false  "End (default: now)"
+// @Param        filter  query     string                    false  "JSON filter on metadata (reserved _* keys rejected)"
+// @Param        sort    query     string                    false  "Sort order: asc or desc (default: desc)"
+// @Param        limit   query     int                       false  "Max number of events (default: 100, max: 1000)"
+// @Param        cursor  query     string                    false  "Opaque pagination cursor: next_cursor value of the previous page (a bare RFC3339 timestamp is deprecated)"
+// @Success      200     {object}  dto.EventsListResponse    "List of events"
+// @Failure      400     {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      404     {object}  dto.ErrorResponse         "Trigger not found or not public"
 // @Router       /public/triggers/{id}/events [get]
 func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 	// Parse trigger ID

@@ -86,7 +86,6 @@ export const ApiReferencePage: React.FC = () => {
             key={endpoint.id}
             endpoint={endpoint}
             schemas={spec.schemas}
-            basePath={spec.basePath}
           />
         ))}
       </div>

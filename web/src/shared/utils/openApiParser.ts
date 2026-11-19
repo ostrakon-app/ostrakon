@@ -79,6 +79,8 @@ export interface SecurityDefinition {
 export interface ParsedEndpoint {
   id: string;
   path: string;
+  /** Real URL path: basePath + path, except for ROOT_PATHS. */
+  fullPath: string;
   method: 'get' | 'post' | 'put' | 'delete' | 'patch';
   summary: string;
   description: string;
@@ -121,6 +123,10 @@ export interface ParsedSpec {
   schemas: Map<string, ParsedSchema>;
   tags: string[];
 }
+
+// Swagger 2.0 has a single global basePath (/api/v1), but these routes are served at
+// the host root. The spec lists them under their root path, so they skip the basePath.
+export const ROOT_PATHS: readonly string[] = ['/health'];
 
 // Helper to generate unique endpoint ID
 function generateEndpointId(method: string, path: string): string {
@@ -184,6 +190,7 @@ export function parseOpenAPISpec(spec: SwaggerSpec): ParsedSpec {
       const endpoint: ParsedEndpoint = {
         id: generateEndpointId(method, path),
         path,
+        fullPath: ROOT_PATHS.includes(path) ? path : `${spec.basePath}${path}`,
         method,
         summary: operation.summary,
         description: operation.description,

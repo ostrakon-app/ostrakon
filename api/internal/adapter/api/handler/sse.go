@@ -40,19 +40,19 @@ func NewSSEHandler(
 }
 
 // StreamAll handles GET /api/v1/events/stream
-// @Summary      Stream tous les événements
-// @Description  Établit une connexion SSE pour recevoir tous les événements des triggers accessibles. Optionnellement scoper le stream à un owner workspace.
+// @Summary      Stream all events
+// @Description  Opens an SSE connection to receive all events of the accessible triggers. Optionally scope the stream to an owner workspace.
 // @Tags         SSE
 // @Produce      text/event-stream
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        token  query     string  false  "JWT token (fallback pour EventSource)"
+// @Param        token  query     string  false  "JWT token (fallback for EventSource)"
 // @Param        owner  query     string  false  "Scope the stream to an owner workspace: 'personal' or 'tenant:<id>'"
 // @Success      200    {string}  string  "SSE stream"
 // @Failure      400    {object}  dto.ErrorResponse  "Invalid owner filter"
-// @Failure      401    {object}  dto.ErrorResponse  "Non autorisé"
+// @Failure      401    {object}  dto.ErrorResponse  "Unauthorized"
 // @Failure      403    {object}  dto.ErrorResponse  "Not a member of this tenant"
-// @Failure      503    {object}  dto.ErrorResponse  "Trop de connexions"
+// @Failure      503    {object}  dto.ErrorResponse  "Too many connections"
 // @Router       /events/stream [get]
 func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 	// Get auth context (set by middleware)
@@ -133,20 +133,20 @@ func (h *SSEHandler) StreamAll(c *fiber.Ctx) error {
 }
 
 // StreamTrigger handles GET /api/v1/events/stream/:id
-// @Summary      Stream événements d'un trigger
-// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger spécifique
+// @Summary      Stream a trigger's events
+// @Description  Opens an SSE connection to receive the events of a specific trigger
 // @Tags         SSE
 // @Produce      text/event-stream
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        id     path      string  true   "ID du trigger (UUID)"
-// @Param        token  query     string  false  "JWT token (fallback pour EventSource)"
+// @Param        id     path      string  true   "Trigger ID (UUID)"
+// @Param        token  query     string  false  "JWT token (fallback for EventSource)"
 // @Success      200    {string}  string  "SSE stream"
 // @Failure      400    {object}  dto.ErrorResponse  "ID invalide"
-// @Failure      401    {object}  dto.ErrorResponse  "Non autorisé"
-// @Failure      403    {object}  dto.ErrorResponse  "Accès refusé"
-// @Failure      404    {object}  dto.ErrorResponse  "Trigger non trouvé"
-// @Failure      503    {object}  dto.ErrorResponse  "Trop de connexions"
+// @Failure      401    {object}  dto.ErrorResponse  "Unauthorized"
+// @Failure      403    {object}  dto.ErrorResponse  "Access denied"
+// @Failure      404    {object}  dto.ErrorResponse  "Trigger not found"
+// @Failure      503    {object}  dto.ErrorResponse  "Too many connections"
 // @Router       /events/stream/{id} [get]
 func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 	// Get auth context (set by middleware)
@@ -199,15 +199,15 @@ func (h *SSEHandler) StreamTrigger(c *fiber.Ctx) error {
 }
 
 // StreamPublic handles GET /api/v1/public/events/stream/:id
-// @Summary      Stream événements publics
-// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger public
+// @Summary      Stream public events
+// @Description  Opens an SSE connection to receive the events of a public trigger
 // @Tags         Public
 // @Produce      text/event-stream
-// @Param        id  path      string  true  "ID du trigger (UUID)"
+// @Param        id  path      string  true  "Trigger ID (UUID)"
 // @Success      200 {string}  string  "SSE stream"
 // @Failure      400 {object}  dto.ErrorResponse  "ID invalide"
-// @Failure      404 {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
-// @Failure      503 {object}  dto.ErrorResponse  "Trop de connexions"
+// @Failure      404 {object}  dto.ErrorResponse  "Trigger not found or not public"
+// @Failure      503 {object}  dto.ErrorResponse  "Too many connections"
 // @Router       /public/events/stream/{id} [get]
 func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -240,15 +240,15 @@ func (h *SSEHandler) StreamPublic(c *fiber.Ctx) error {
 }
 
 // StreamPublicBySlug handles GET /api/v1/public/events/stream/trigger/:slug
-// @Summary      Stream événements publics par slug
-// @Description  Établit une connexion SSE pour recevoir les événements d'un trigger public via son slug
+// @Summary      Stream public events by slug
+// @Description  Opens an SSE connection to receive the events of a public trigger by its slug
 // @Tags         Public
 // @Produce      text/event-stream
-// @Param        slug  path      string  true  "Slug du trigger"
+// @Param        slug  path      string  true  "Trigger slug"
 // @Success      200   {string}  string  "SSE stream"
 // @Failure      400   {object}  dto.ErrorResponse  "Slug invalide"
-// @Failure      404   {object}  dto.ErrorResponse  "Trigger non trouvé ou non public"
-// @Failure      503   {object}  dto.ErrorResponse  "Trop de connexions"
+// @Failure      404   {object}  dto.ErrorResponse  "Trigger not found or not public"
+// @Failure      503   {object}  dto.ErrorResponse  "Too many connections"
 // @Router       /public/events/stream/trigger/{slug} [get]
 func (h *SSEHandler) StreamPublicBySlug(c *fiber.Ctx) error {
 	slug := c.Params("slug")

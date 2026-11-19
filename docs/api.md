@@ -2,7 +2,7 @@
 
 Swagger/OpenAPI docs served at `/swagger/` when the API is running.
 
-`docs/openapi.json` (input of the in-app API reference) is a copy of the swag output, never edited by hand. After changing handler annotations run `make openapi`, then commit `api/docs/` and `docs/openapi.json`. CI (`openapi-check.yml`) fails on drift.
+`docs/openapi.json` (input of the in-app API reference) is a copy of the swag output, never edited by hand. After changing handler annotations run `make openapi`, then commit `api/docs/` and `docs/openapi.json`. CI (`openapi-check.yml`) fails on drift. The API image runs the same `make swagger` target, so it serves the same spec. Swagger 2.0 has one global `basePath` (`/api/v1`): `/health` is served at the host root, so the in-app reference lists it in `ROOT_PATHS` (`web/src/shared/utils/openApiParser.ts`) to skip the prefix in its curl example.
 
 ## Base URL
 

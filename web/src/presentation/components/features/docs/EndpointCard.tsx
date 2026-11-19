@@ -9,7 +9,6 @@ import { SchemaViewer } from './SchemaViewer';
 interface EndpointCardProps {
   endpoint: ParsedEndpoint;
   schemas: Map<string, ParsedSchema>;
-  basePath: string;
 }
 
 const methodColors: Record<string, string> = {
@@ -23,7 +22,6 @@ const methodColors: Record<string, string> = {
 export const EndpointCard: React.FC<EndpointCardProps> = ({
   endpoint,
   schemas,
-  basePath,
 }) => {
   const { t } = useTranslation('docs');
   const [isExpanded, setIsExpanded] = useState(false);
@@ -37,7 +35,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
 
   // Generate curl example
   const generateCurlExample = (): string => {
-    let curl = `curl -X ${endpoint.method.toUpperCase()} "${basePath}${endpoint.path}"`;
+    let curl = `curl -X ${endpoint.method.toUpperCase()} "${endpoint.fullPath}"`;
 
     if (endpoint.security.length > 0) {
       if (endpoint.security.includes('BearerAuth')) {

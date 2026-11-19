@@ -22,24 +22,24 @@ func NewScopedMetadataHandler(metadataService *service.ScopedMetadataService) *S
 }
 
 // GetScopedSchema handles GET /api/v1/events/schema
-// @Summary      Schéma des métadonnées d'un ensemble de triggers
-// @Description  Retourne le schéma de métadonnées fusionné de plusieurs triggers en un appel. Exactement un paramètre de périmètre: owner (personal ou tenant:{id}, sans les triggers partagés par accès), scope=all (personnel, organisations et triggers partagés), group_id, ou trigger_ids (50 max); aucun ou plusieurs: 400. Mêmes règles de périmètre que GET /events: triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids), owner ou groupe inaccessible: 404, clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation, truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres), jamais 400. Pour chaque trigger, mêmes 1000 événements récents que GET /triggers/{id}/metadata, limités aux 30 derniers jours; fields est l'union des champs, et une clé vue avec plusieurs types garde le plus petit par ordre alphabétique (array, boolean, null, number, object, string), comme sur un trigger seul. total_events_analyzed est le nombre d'événements échantillonnés. Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), tous les champs serveur _* sont retirés du schéma.
+// @Summary      Metadata schema of a set of triggers
+// @Description  Returns the merged metadata schema of several triggers in one call. Exactly one scope parameter: owner (personal or tenant:{id}, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max); none or several: 400. Same scope rules as GET /events: unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids), inaccessible owner or group: 404, API key with trigger:stats per trigger and tenant:read:{id} for an organization, truncated=true beyond 10000 triggers (scope=all) or 500 (others), never 400. For each trigger, the same 1000 recent events as GET /triggers/{id}/metadata, limited to the last 30 days; fields is the union of the fields, and a key seen with several types keeps the smallest in alphabetical order (array, boolean, null, number, object, string), as on a single trigger. total_events_analyzed is the number of sampled events. If a trigger of the scope is only readable through its public visibility (other owner), all _* server fields are removed from the schema.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
-// @Param        scope        query     string  false  "Périmètre: all"
-// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
-// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
-// @Success      200          {object}  dto.ScopedSchemaResponse  "Schéma fusionné"
-// @Failure      400          {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      401          {object}  dto.ErrorResponse         "Non autorisé"
-// @Failure      404          {object}  dto.ErrorResponse         "Owner ou groupe introuvable"
-// @Failure      429          {object}  dto.ErrorResponse         "Trop d'appels simultanés"
+// @Param        owner        query     string  false  "Scope: personal or tenant:{id}"
+// @Param        scope        query     string  false  "Scope: all"
+// @Param        group_id     query     string  false  "Scope: group ID (UUID)"
+// @Param        trigger_ids  query     string  false  "Scope: comma-separated trigger IDs (50 max)"
+// @Success      200          {object}  dto.ScopedSchemaResponse  "Merged schema"
+// @Failure      400          {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401          {object}  dto.ErrorResponse         "Unauthorized"
+// @Failure      404          {object}  dto.ErrorResponse         "Owner or group not found"
+// @Failure      429          {object}  dto.ErrorResponse         "Too many concurrent calls"
 // @Failure      500          {object}  dto.ErrorResponse         "Erreur interne"
-// @Failure      503          {object}  dto.ErrorResponse         "Délai dépassé"
+// @Failure      503          {object}  dto.ErrorResponse         "Timeout"
 // @Router       /events/schema [get]
 func (h *ScopedMetadataHandler) GetScopedSchema(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -81,29 +81,29 @@ func (h *ScopedMetadataHandler) GetScopedSchema(c *fiber.Ctx) error {
 }
 
 // GetScopedFacets handles GET /api/v1/events/facets
-// @Summary      Facettes d'un champ de métadonnées sur un ensemble de triggers
-// @Description  Retourne les valeurs les plus fréquentes, la couverture (present sur total_events) et le min/max numérique d'un champ sur TOUS les événements de la fenêtre et du filtre, pour l'ensemble du périmètre. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de garder les N premières (ce n'est pas une fusion des tops par trigger). Mêmes paramètres et mêmes règles que GET /triggers/{id}/metadata/facets (field obligatoire, limit défaut 5, max 50, 0 sans valeurs, fenêtre bornée aux 30 derniers jours, from défaut now-1h), avec les règles de périmètre de GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), un field ou un filter sur une clé _ est refusé (400). Une clé _ n'est acceptée que si le schéma fusionné l'expose.
+// @Summary      Facets of a metadata field over a set of triggers
+// @Description  Returns the most frequent values, the coverage (present out of total_events) and the numeric min/max of a field over ALL events of the window and filter, for the whole scope. Counts are exact: values are grouped over the whole scope before keeping the top N (this is not a merge of per-trigger tops). Same parameters and rules as GET /triggers/{id}/metadata/facets (field required, limit default 5, max 50, 0 without values, window bounded to the last 30 days, from defaults to now-1h), with the scope rules of GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a field or a filter on a _ key is rejected (400). A _ key is only accepted if the merged schema exposes it.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
-// @Param        scope        query     string  false  "Périmètre: all"
-// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
-// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
-// @Param        field        query     string  true   "Clé de métadonnée (128 caractères max)"
-// @Param        from         query     string  false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to           query     string  false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées"
-// @Param        limit        query     int     false  "Nombre max de valeurs (défaut: 5, max: 50, 0 les ignore)"
-// @Success      200          {object}  dto.ScopedFacetsResponse  "Facettes du champ"
-// @Failure      400          {object}  dto.ErrorResponse         "Requête invalide"
-// @Failure      401          {object}  dto.ErrorResponse         "Non autorisé"
-// @Failure      404          {object}  dto.ErrorResponse         "Owner ou groupe introuvable"
-// @Failure      429          {object}  dto.ErrorResponse         "Trop d'appels simultanés"
+// @Param        owner        query     string  false  "Scope: personal or tenant:{id}"
+// @Param        scope        query     string  false  "Scope: all"
+// @Param        group_id     query     string  false  "Scope: group ID (UUID)"
+// @Param        trigger_ids  query     string  false  "Scope: comma-separated trigger IDs (50 max)"
+// @Param        field        query     string  true   "Metadata key (128 characters max)"
+// @Param        from         query     string  false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to           query     string  false  "End (default: now). Supports relative time"
+// @Param        filter       query     string  false  "JSON filter on metadata"
+// @Param        limit        query     int     false  "Max number of values (default: 5, max: 50, 0 skips them)"
+// @Success      200          {object}  dto.ScopedFacetsResponse  "Field facets"
+// @Failure      400          {object}  dto.ErrorResponse         "Invalid request"
+// @Failure      401          {object}  dto.ErrorResponse         "Unauthorized"
+// @Failure      404          {object}  dto.ErrorResponse         "Owner or group not found"
+// @Failure      429          {object}  dto.ErrorResponse         "Too many concurrent calls"
 // @Failure      500          {object}  dto.ErrorResponse         "Erreur interne"
-// @Failure      503          {object}  dto.ErrorResponse         "Délai dépassé"
+// @Failure      503          {object}  dto.ErrorResponse         "Timeout"
 // @Router       /events/facets [get]
 func (h *ScopedMetadataHandler) GetScopedFacets(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -186,31 +186,31 @@ func scopedMetadataError(c *fiber.Ctx, err error) (resp error, handled bool) {
 }
 
 // GetScopedBreakdown handles GET /api/v1/events/breakdown
-// @Summary      Répartition exacte des événements d'un ensemble de triggers
-// @Description  Compte les événements de TOUT le périmètre et de toute la fenêtre par valeur d'un axe (dimension), ou par couple de valeurs de deux axes (cross): c'est ce qu'affichent les panneaux (donut, barres, tableau, heatmap, punchcard, empilé). dimension et cross valent hour (0-23), weekday (1 lundi à 7 dimanche), @country (pays de l'émetteur, clé serveur _geo_country) ou une clé de métadonnée; hour et weekday sont lus dans le fuseau tz (nom IANA, défaut UTC, sinon 400). Sans cross, buckets liste les limit premières valeurs (défaut 20, max 50; ordre naturel pour hour et weekday, sinon par compte décroissant puis valeur) et total compte tous les événements porteurs de la dimension: total moins la somme des buckets est ce que limit a coupé. Avec cross, pairs liste les couples des limit premières valeurs de dimension; un cross_key null regroupe les valeurs de cross au-delà de limit; les événements sans l'une des deux valeurs ne sont pas comptés. Seules les valeurs scalaires (chaîne non vide, nombre, booléen) forment un bucket. Les comptes sont exacts: les valeurs sont regroupées sur tout le périmètre avant de couper, en une seule requête SQL. Fenêtre bornée aux 30 derniers jours (from défaut now-1h), mêmes règles de périmètre que GET /events: exactement un paramètre owner, scope=all, group_id ou trigger_ids (50 max); triggers illisibles ignorés (trigger_ids renvoie skipped_trigger_ids); owner ou groupe inaccessible: 404; clé API avec trigger:stats par trigger et tenant:read:{id} pour une organisation; truncated=true au-delà de 10000 triggers (scope=all) ou 500 (autres). Si un trigger du périmètre n'est lu que grâce à sa visibilité publique (autre propriétaire), une dimension, un cross ou un filter sur une clé _ (dont @country) est refusé (400).
+// @Summary      Exact breakdown of the events of a set of triggers
+// @Description  Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400).
 // @Tags         Events
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
-// @Param        owner        query     string  false  "Périmètre: personal ou tenant:{id}"
-// @Param        scope        query     string  false  "Périmètre: all"
-// @Param        group_id     query     string  false  "Périmètre: ID du groupe (UUID)"
-// @Param        trigger_ids  query     string  false  "Périmètre: IDs de triggers séparés par des virgules (50 max)"
-// @Param        dimension    query     string  true   "Axe: hour, weekday, @country ou clé de métadonnée (128 caractères max)"
-// @Param        cross        query     string  false  "Second axe (mêmes valeurs que dimension)"
-// @Param        tz           query     string  false  "Fuseau IANA pour hour et weekday (défaut: UTC)"
-// @Param        from         query     string  false  "Début (défaut: now-1h). Supporte temps relatif: now-1h, now-24h"
-// @Param        to           query     string  false  "Fin (défaut: now). Supporte temps relatif"
-// @Param        filter       query     string  false  "Filtre JSON sur les métadonnées"
-// @Param        limit        query     int     false  "Nombre max de valeurs par axe métadonnée (défaut: 20, max: 50)"
-// @Success      200          {object}  dto.ScopedBreakdownResponse  "Répartition"
-// @Failure      400          {object}  dto.ErrorResponse            "Requête invalide"
-// @Failure      401          {object}  dto.ErrorResponse            "Non autorisé"
-// @Failure      404          {object}  dto.ErrorResponse            "Owner ou groupe introuvable"
-// @Failure      429          {object}  dto.ErrorResponse            "Trop d'appels simultanés"
+// @Param        owner        query     string  false  "Scope: personal or tenant:{id}"
+// @Param        scope        query     string  false  "Scope: all"
+// @Param        group_id     query     string  false  "Scope: group ID (UUID)"
+// @Param        trigger_ids  query     string  false  "Scope: comma-separated trigger IDs (50 max)"
+// @Param        dimension    query     string  true   "Axis: hour, weekday, @country or metadata key (128 characters max)"
+// @Param        cross        query     string  false  "Second axis (same values as dimension)"
+// @Param        tz           query     string  false  "IANA time zone for hour and weekday (default: UTC)"
+// @Param        from         query     string  false  "Start (default: now-1h). Supports relative time: now-1h, now-24h"
+// @Param        to           query     string  false  "End (default: now). Supports relative time"
+// @Param        filter       query     string  false  "JSON filter on metadata"
+// @Param        limit        query     int     false  "Max number of values per metadata axis (default: 20, max: 50)"
+// @Success      200          {object}  dto.ScopedBreakdownResponse  "Breakdown"
+// @Failure      400          {object}  dto.ErrorResponse            "Invalid request"
+// @Failure      401          {object}  dto.ErrorResponse            "Unauthorized"
+// @Failure      404          {object}  dto.ErrorResponse            "Owner or group not found"
+// @Failure      429          {object}  dto.ErrorResponse            "Too many concurrent calls"
 // @Failure      500          {object}  dto.ErrorResponse            "Erreur interne"
-// @Failure      503          {object}  dto.ErrorResponse            "Délai dépassé"
+// @Failure      503          {object}  dto.ErrorResponse            "Timeout"
 // @Router       /events/breakdown [get]
 func (h *ScopedMetadataHandler) GetScopedBreakdown(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)

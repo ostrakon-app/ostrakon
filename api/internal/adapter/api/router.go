@@ -415,10 +415,10 @@ func (r *Router) setupRoutes() {
 
 // healthCheck returns service health status
 // @Summary      Health check
-// @Description  Retourne le statut de santé du service
+// @Description  Returns the service health status
 // @Tags         System
 // @Produce      json
-// @Success      200  {object}  object{status=string,service=string}  "Service opérationnel"
+// @Success      200  {object}  object{status=string,service=string}  "Service is up"
 // @Router       /health [get]
 func (r *Router) healthCheck(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{

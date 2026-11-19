@@ -28,6 +28,15 @@ describe('parseOpenAPISpec on the real docs/openapi.json', () => {
     expect(new Set(parsed.endpoints.map((e) => e.id)).size).toBe(parsed.endpoints.length);
   });
 
+  it('shows /health at the host root and keeps the basePath on every other path', () => {
+    const health = parsed.endpoints.find((e) => e.path === '/health');
+    expect(health?.fullPath).toBe('/health');
+
+    for (const endpoint of parsed.endpoints.filter((e) => e.path !== '/health')) {
+      expect(endpoint.fullPath).toBe(`${spec.basePath}${endpoint.path}`);
+    }
+  });
+
   it('parses every definition', () => {
     expect(parsed.schemas.size).toBe(Object.keys(spec.definitions).length);
   });
