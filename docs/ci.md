@@ -45,6 +45,7 @@ Both instances run as the same OS user against one Docker daemon. So:
 
 - Names, tags and ports a job creates carry the run id (`${{ github.run_id }}-${{ github.run_attempt }}`) or are random: container and image of `bctl-site-check.yml`, loopback port picked by Docker (`-p 127.0.0.1::80`), `scripts/check-web-caddy.sh` (`$$` names, random ports), `scripts/test-install.sh` (python `http.server` on port 0).
 - Integration tests use testcontainers: random container names and ports, one Ryuk reaper per test session, no fixed network. Do not add a global cleanup (`docker rm $(docker ps -aq)`, `docker system prune`): it would kill the other job's containers.
+- Integration tests are never served from the Go test cache (`-count=1` in `make -C api test-integration`): the self-hosted runner keeps the cache, and Go does not track Docker, the testcontainers image or the daemon, so a cached pass would hide an infrastructure change without starting a container. Unit tests (`make test`, `-race`, pure Go) stay cacheable.
 - A job removes only what it created, in an `if: always()` step.
 - Registry credentials: both instances share `~/.docker/config.json`, and `docker/login-action` logs out at the end of the job. Self-hosted jobs point `DOCKER_CONFIG` at `${{ runner.temp }}/docker-config` first, so one job's logout cannot break the other's push.
 - CI image tags are `:<sha>`. Two jobs of the same commit build the same bits (api and web are different repositories); two commits differ by tag.
