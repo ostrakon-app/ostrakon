@@ -3,6 +3,18 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.7.1] - 2026-11-19
+
+### Bug Fixes
+- Generate docs/openapi.json from swag and show every endpoint (574509d)
+- Publish release images only after the tag and changelog are pushed (57e9cdb)
+- Silence shellcheck SC2016 in the release push test (ac75007)
+- English swagger annotations, one swag invocation, /health root path (e7150b9)
+
+### Features
+- Serve the bctl downloads from the web image (bd8530c)
+- Add bctl update to self-upgrade from the download site (c5ec0ad)
+
 ## [0.7.0] - 2026-11-19
 
 ### Bug Fixes
