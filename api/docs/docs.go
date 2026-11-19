@@ -6217,7 +6217,7 @@ const docTemplate = `{
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }
@@ -6248,7 +6248,7 @@ const docTemplate = `{
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }
@@ -6368,7 +6368,7 @@ const docTemplate = `{
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }

@@ -72,7 +72,7 @@ type PublicQuotaRequest struct {
 // CreateAPIKeyRequest represents the create API key request body
 type CreateAPIKeyRequest struct {
 	Name   string   `json:"name" example:"Production Key"`
-	Scopes []string `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+	Scopes []string `json:"scopes" example:"trigger:hit:*,trigger:read:*"`
 }
 
 // CreateEventRequest represents the create event request body

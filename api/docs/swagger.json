@@ -6211,7 +6211,7 @@
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }
@@ -6242,7 +6242,7 @@
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }
@@ -6362,7 +6362,7 @@
                         "type": "string"
                     },
                     "example": [
-                        "trigger:write:*",
+                        "trigger:hit:*",
                         "trigger:read:*"
                     ]
                 }

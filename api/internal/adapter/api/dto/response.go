@@ -177,7 +177,7 @@ type PublicTriggerListResponse struct {
 type APIKeyResponse struct {
 	ID         string     `json:"id" example:"sk_abc123"`
 	Name       string     `json:"name" example:"Production Key"`
-	Scopes     []string   `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+	Scopes     []string   `json:"scopes" example:"trigger:hit:*,trigger:read:*"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty" example:"2024-01-15T10:30:00Z"`
 	CreatedAt  time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z"`
 }
@@ -187,7 +187,7 @@ type APIKeyCreatedResponse struct {
 	ID        string    `json:"id" example:"sk_abc123"`
 	Key       string    `json:"key" example:"sk_live_abc123xyz789def456..."` // Full key, only shown once
 	Name      string    `json:"name" example:"Production Key"`
-	Scopes    []string  `json:"scopes" example:"trigger:write:*,trigger:read:*"`
+	Scopes    []string  `json:"scopes" example:"trigger:hit:*,trigger:read:*"`
 	CreatedAt time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
 }
 

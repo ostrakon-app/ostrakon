@@ -96,7 +96,7 @@ definitions:
         type: string
       scopes:
         example:
-        - trigger:write:*
+        - trigger:hit:*
         - trigger:read:*
         items:
           type: string
@@ -118,7 +118,7 @@ definitions:
         type: string
       scopes:
         example:
-        - trigger:write:*
+        - trigger:hit:*
         - trigger:read:*
         items:
           type: string
@@ -202,7 +202,7 @@ definitions:
         type: string
       scopes:
         example:
-        - trigger:write:*
+        - trigger:hit:*
         - trigger:read:*
         items:
           type: string
