@@ -3,6 +3,30 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.0] - 2026-11-19
+
+### Bug Fixes
+- Ship the Caddyfile in the web image and pin Caddy (6192094)
+- Silence shellcheck SC2034 in the web Caddy check (5b0b40a)
+- JWT-only logout-all, real created_at on keys, SSE wire format (6427108)
+- English-only code blocks in the guides, route internal doc links (7cf301f)
+
+### CI/CD
+- Run the workflows on the self-hosted runners (674ae28)
+- Always run integration tests, move the actions to Node 24 (0134786)
+
+### Chores
+- Fix the dev ports, generate the api help, state the Go version (3718ced)
+
+### Documentation
+- Align the in-app guides, api.md and auth.md with the API (6f0f6a1)
+- Add a root README and fix the stale developer docs (619aa4d)
+- Explain the unknown_field error in the troubleshooting guide (6f5e868)
+
+### Features
+- Bilingual in-app guides (en/fr) (7e9ceac)
+- Reject unknown fields in JSON request bodies (cca1f1d)
+
 ## [0.7.1] - 2026-11-19
 
 ### Bug Fixes
