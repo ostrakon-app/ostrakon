@@ -142,3 +142,4 @@ Les clés serveur (commençant par `_`, et `@country`) ne s'utilisent pas sur un
 - Un pane de groupe agrège ses triggers : ajoutez ou retirez des triggers dans le groupe (voir [Groups](/docs/guides/groups)) et le pane suit
 - Un pane sur un trigger d'une organisation fonctionne pareil, avec votre propre copie par membre (voir [Organisations (Tenants)](/docs/guides/tenants))
 - Les events viennent des mêmes données que les autres vues (voir [Triggers & Events](/docs/guides/triggers))
+- Supprimer un trigger ou un groupe supprime les panes qui le ciblent, pour tous les membres qui en avaient un, dans la même opération (valable aussi pour les triggers et groupes d'une organisation)

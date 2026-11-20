@@ -11,13 +11,23 @@ interface GeoStatsMapProps {
   params: GeoParams;
 }
 
+// A trigger or group that is gone (or no longer readable) answers 404/403: that is
+// an empty map, not a failure to report.
+const isScopeGone = (error: unknown): boolean => {
+  const status = (error as { status?: number } | null)?.status;
+  return status === 403 || status === 404;
+};
+
 /** Loads the geo breakdown of a trigger or group and renders it as a map. */
 export const GeoStatsMap: React.FC<GeoStatsMapProps> = ({ scopeType, scopeId, params }) => {
   const { t } = useTranslation('triggers');
-  const { data, isLoading, isError } = useGeoStats(scopeType, scopeId, params);
+  const { data, error, isLoading, isError } = useGeoStats(scopeType, scopeId, params);
 
   if (isLoading) {
     return <p className="py-10 text-center text-sm text-text-muted">{t('geo.loading')}</p>;
+  }
+  if (isError && isScopeGone(error)) {
+    return <p className="py-10 text-center text-sm text-text-muted">{t('geo.empty')}</p>;
   }
   if (isError || !data) {
     return <p className="py-10 text-center text-sm text-text-muted">{t('geo.error')}</p>;

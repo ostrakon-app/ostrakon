@@ -142,3 +142,4 @@ Server keys (starting with `_`, and `@country`) cannot be used on a trigger you 
 - A group pane aggregates its triggers: add or remove triggers in the group (see [Groups](/docs/guides/groups)) and the pane follows
 - A pane on a trigger of an organization works the same way, with your own copy per member (see [Organizations (Tenants)](/docs/guides/tenants))
 - The events come from the same data as the other views (see [Triggers & Events](/docs/guides/triggers))
+- Deleting a trigger or a group deletes the panes that target it, for every member who had one, in the same operation (this also holds for the triggers and groups of an organization)
