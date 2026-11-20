@@ -24,6 +24,8 @@ export const GUIDES: GuideItem[] = [
   { slug: 'triggers', title: 'Triggers & Events', icon: React.createElement(Zap, { className: 'w-5 h-5' }) },
   { slug: 'events', title: 'Real-time Events', icon: React.createElement(Waves, { className: 'w-5 h-5' }) },
   { slug: 'groups', title: 'Groups', icon: React.createElement(Layers, { className: 'w-5 h-5' }) },
+  { slug: 'tenants', title: 'Teams & organizations', icon: React.createElement(Building2, { className: 'w-5 h-5' }) },
+  { slug: 'panes', title: 'Panes', icon: React.createElement(LayoutDashboard, { className: 'w-5 h-5' }) },
   { slug: 'cli', title: 'CLI (bctl)', icon: React.createElement(Terminal, { className: 'w-5 h-5' }) },
   { slug: 'troubleshooting', title: 'Troubleshooting', icon: React.createElement(HelpCircle, { className: 'w-5 h-5' }) },
 ];

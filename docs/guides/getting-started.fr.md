@@ -147,9 +147,17 @@ Un **event** est une occurrence unique associée à un trigger. Chaque événeme
 
 Les **tenants** permettent d'organiser vos triggers en équipes ou organisations avec des membres et des rôles.
 
+Voir [Organisations (Tenants)](/docs/guides/tenants).
+
+### Panes
+
+Un **pane** est un graphique enregistré sur l'Aperçu d'un trigger ou d'un groupe. Voir [Panes](/docs/guides/panes).
+
 ## Prochaines étapes
 
 - [Authentication](/docs/guides/authentication) - Comprendre le système OSP
 - [API Keys](/docs/guides/api-keys) - Gérer vos clés API
 - [Triggers & Events](/docs/guides/triggers) - Approfondir les triggers
+- [Organisations (Tenants)](/docs/guides/tenants) - Équipes, rôles et invitations
+- [Panes](/docs/guides/panes) - Graphiques enregistrés sur les triggers et groupes
 - [Real-time Events](/docs/guides/events) - Streaming avec SSE

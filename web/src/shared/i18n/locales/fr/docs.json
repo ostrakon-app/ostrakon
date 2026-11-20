@@ -15,6 +15,8 @@
       "triggers": "Triggers et événements",
       "events": "Événements en temps réel",
       "groups": "Groupes",
+      "tenants": "Équipes et organisations",
+      "panes": "Panes",
       "cli": "CLI (bctl)",
       "troubleshooting": "Dépannage"
     },
@@ -68,6 +70,8 @@
       "triggers": "Créer des triggers, envoyer des événements",
       "events": "Streaming avec SSE",
       "groups": "Organiser les triggers en dossiers",
+      "tenants": "Partager des triggers en équipe, rôles et invitations",
+      "panes": "Graphiques enregistrés sur les triggers et groupes",
       "cli": "curl et bctl, côte à côte",
       "troubleshooting": "Résoudre les problèmes courants"
     }

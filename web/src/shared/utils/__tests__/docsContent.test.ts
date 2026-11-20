@@ -18,6 +18,8 @@ const GUIDE_SLUGS = [
   'events',
   'getting-started',
   'groups',
+  'panes',
+  'tenants',
   'triggers',
   'troubleshooting',
 ];

@@ -193,7 +193,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
   }'
 ```
 
-`target_type` is `tenant` (`target_id` is the organization) or `account` (`target_id` is the account receiving the trigger, from an organization). The trigger becomes private and leaves its group.
+`target_type` is `tenant` (`target_id` is the organization) or `account` (`target_id` is the account receiving the trigger, from an organization). The trigger becomes private and leaves its group. See [Organizations (Tenants)](/docs/guides/tenants) for roles and limits.
 
 ## Delete a trigger
 

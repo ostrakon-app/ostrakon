@@ -10,6 +10,8 @@ Groups let you organize your triggers into logical categories.
 
 A group has no access of its own: sharing is done trigger by trigger (see [Triggers & Events](/docs/guides/triggers)).
 
+A group can also belong to an organization (see [Organizations (Tenants)](/docs/guides/tenants)): pick the **Workspace** when you create it, or send `"owner": "tenant:<id>"` through the API. Each group has an **Overview** tab where you pin saved charts (see [Panes](/docs/guides/panes)).
+
 ## Create a group
 
 ### From the web interface

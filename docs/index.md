@@ -13,6 +13,8 @@
 - [API Keys](./guides/api-keys.md) ([fr](./guides/api-keys.fr.md)) — create, manage, scope permissions
 - [Triggers & Events](./guides/triggers.md) ([fr](./guides/triggers.fr.md)) — create triggers, send events
 - [Trigger Groups](./guides/groups.md) ([fr](./guides/groups.fr.md)) — organize triggers by project, team, environment
+- [Teams & organizations](./guides/tenants.md) ([fr](./guides/tenants.fr.md)) — tenants: members, roles, invite links, scopes, limits
+- [Panes](./guides/panes.md) ([fr](./guides/panes.fr.md)) — saved charts on triggers and groups: create, layout, breakdown
 - [CLI (bctl)](./guides/cli.md) ([fr](./guides/cli.fr.md)) — curl and bctl side by side: install, API key, send events, hooks
 - [Real-time Events](./guides/events.md) ([fr](./guides/events.fr.md)) — SSE streaming
 - [Troubleshooting](./guides/troubleshooting.md) ([fr](./guides/troubleshooting.fr.md)) — common errors and solutions

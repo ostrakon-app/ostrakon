@@ -10,6 +10,8 @@ Les groupes permettent d'organiser vos triggers en catégories logiques.
 
 Un groupe n'a pas d'accès propre : le partage se fait trigger par trigger (voir [Triggers & Events](/docs/guides/triggers)).
 
+Un groupe peut aussi appartenir à une organisation (voir [Organisations (Tenants)](/docs/guides/tenants)) : choisissez l'**Espace de travail** à la création, ou envoyez `"owner": "tenant:<id>"` via l'API. Chaque groupe a un onglet **Aperçu** où vous épinglez des graphiques enregistrés (voir [Panes](/docs/guides/panes)).
+
 ## Créer un groupe
 
 ### Via l'interface web
