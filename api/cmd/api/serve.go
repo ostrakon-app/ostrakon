@@ -292,7 +292,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	ingestWorker.Start()
 
 	// Initialize retention worker
-	retentionWorker := worker.NewRetentionWorker(eventRepo, refreshTokenRepo, 1*time.Hour)
+	retentionWorker := worker.NewRetentionWorker(eventRepo, refreshTokenRepo, cfg.Retention.CleanupInterval)
 	retentionWorker.WithTenantInvitationRepo(tenantInvitationRepo)
 	retentionWorker.WithTriggerInvitationRepo(triggerInvitationRepo)
 	retentionWorker.WithSessionRepo(sessionRepo)

@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/hokanosekai/becounted/api/internal/core/port"
@@ -16,6 +17,7 @@ type RetentionWorker struct {
 	tenantInvitationRepo  port.TenantInvitationRepository
 	triggerInvitationRepo port.TriggerInvitationRepository
 	interval              time.Duration
+	wg                    sync.WaitGroup
 	ctx                   context.Context
 	cancel                context.CancelFunc
 }
@@ -56,46 +58,60 @@ func (w *RetentionWorker) WithSessionRepo(repo port.SessionRepository) *Retentio
 
 // Start starts the retention worker
 func (w *RetentionWorker) Start() {
+	w.wg.Add(1)
 	go w.run()
 	slog.Info("retention worker started", "interval", w.interval)
 }
 
-// Stop stops the retention worker
+// Stop stops the retention worker and waits for the run in flight to give up:
+// its queries share the worker context, so they abort on cancel. The deletes
+// are idempotent, the next start resumes.
 func (w *RetentionWorker) Stop() {
 	w.cancel()
+	w.wg.Wait()
 	slog.Info("retention worker stopped")
 }
 
-// runWithBackoff wraps run with panic recovery and exponential backoff
-func (w *RetentionWorker) runWithBackoff(restartCount int) {
+// run restarts the loop after a panic with exponential backoff, up to
+// maxRestarts, and returns when the worker is stopped.
+func (w *RetentionWorker) run() {
+	defer w.wg.Done()
+
 	const maxRestarts = 5
 	const baseBackoff = 1 * time.Second
 
+	for restartCount := 0; ; restartCount++ {
+		if !w.runProtected(restartCount) {
+			return
+		}
+		if restartCount >= maxRestarts {
+			slog.Error("retention worker exceeded max restarts, not restarting",
+				"max_restarts", maxRestarts)
+			return
+		}
+
+		backoff := baseBackoff * time.Duration(1<<restartCount) // 1s, 2s, 4s, 8s, 16s
+		slog.Info("restarting retention worker after backoff",
+			"backoff", backoff, "restart_count", restartCount+1)
+		select {
+		case <-time.After(backoff):
+		case <-w.ctx.Done():
+			return
+		}
+	}
+}
+
+// runProtected runs the loop and reports whether it panicked.
+func (w *RetentionWorker) runProtected(restartCount int) (panicked bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			slog.Error("retention worker panicked", "panic", r, "restart_count", restartCount)
-
-			if restartCount >= maxRestarts {
-				slog.Error("retention worker exceeded max restarts, not restarting",
-					"max_restarts", maxRestarts)
-				return
-			}
-
-			// Exponential backoff before restart
-			backoff := baseBackoff * time.Duration(1<<restartCount) // 1s, 2s, 4s, 8s, 16s
-			slog.Info("restarting retention worker after backoff",
-				"backoff", backoff, "restart_count", restartCount+1)
-			time.Sleep(backoff)
-
-			go w.runWithBackoff(restartCount + 1)
+			panicked = true
 		}
 	}()
 
 	w.runLoop()
-}
-
-func (w *RetentionWorker) run() {
-	w.runWithBackoff(0)
+	return false
 }
 
 func (w *RetentionWorker) runLoop() {
@@ -116,7 +132,7 @@ func (w *RetentionWorker) runLoop() {
 }
 
 func (w *RetentionWorker) cleanup() {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(w.ctx, 5*time.Minute)
 	defer cancel()
 
 	// Delete expired events
@@ -148,7 +164,7 @@ func (w *RetentionWorker) cleanup() {
 		tenantInvitationsDeleted, err := w.tenantInvitationRepo.DeleteExpired(ctx)
 		if err != nil {
 			slog.Error("failed to delete expired tenant invitations", "error", err)
-		} else if tenantInvitationsDeleted > 0 {
+		} else {
 			slog.Info("deleted expired tenant invitations", "count", tenantInvitationsDeleted)
 		}
 	}

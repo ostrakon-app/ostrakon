@@ -93,6 +93,12 @@ cookie:
 metrics:
   collect_interval: 5m
 
+# Retention worker (purges expired events, tokens, sessions and invitations)
+# cleanup_interval: time between two purges (minimum 1m). Safe with several replicas:
+#   the deletes are idempotent. Not settable via env (multi-word key).
+retention:
+  cleanup_interval: 1h
+
 # Logging configuration
 # Level: debug, info, warn, error
 # Env: BECOUNTED_LOG_LEVEL

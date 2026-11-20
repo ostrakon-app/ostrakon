@@ -14,17 +14,18 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig   `koanf:"server"`
-	Database DatabaseConfig `koanf:"database"`
-	Redis    RedisConfig    `koanf:"redis"`
-	Auth     AuthConfig     `koanf:"auth"`
-	Buffer   BufferConfig   `koanf:"buffer"`
-	GeoIP    GeoIPConfig    `koanf:"geoip"`
-	SSE      SSEConfig      `koanf:"sse"`
-	CORS     CORSConfig     `koanf:"cors"`
-	Cookie   CookieConfig   `koanf:"cookie"`
-	Log      LogConfig      `koanf:"log"`
-	Metrics  MetricsConfig  `koanf:"metrics"`
+	Server    ServerConfig    `koanf:"server"`
+	Database  DatabaseConfig  `koanf:"database"`
+	Redis     RedisConfig     `koanf:"redis"`
+	Auth      AuthConfig      `koanf:"auth"`
+	Buffer    BufferConfig    `koanf:"buffer"`
+	GeoIP     GeoIPConfig     `koanf:"geoip"`
+	SSE       SSEConfig       `koanf:"sse"`
+	CORS      CORSConfig      `koanf:"cors"`
+	Cookie    CookieConfig    `koanf:"cookie"`
+	Log       LogConfig       `koanf:"log"`
+	Metrics   MetricsConfig   `koanf:"metrics"`
+	Retention RetentionConfig `koanf:"retention"`
 }
 
 type ServerConfig struct {
@@ -113,6 +114,13 @@ type MetricsConfig struct {
 	// sessions, events_hourly lag...) are refreshed. Scrapes never query the
 	// database: they serve the last collected values.
 	CollectInterval time.Duration `koanf:"collect_interval"`
+}
+
+type RetentionConfig struct {
+	// CleanupInterval is how often the retention worker purges expired data
+	// (events, tokens, sessions, invitations). Concurrent replicas are safe:
+	// the deletes are idempotent.
+	CleanupInterval time.Duration `koanf:"cleanup_interval"`
 }
 
 type CORSConfig struct {
@@ -206,6 +214,9 @@ func defaultConfig() *Config {
 		},
 		Metrics: MetricsConfig{
 			CollectInterval: 5 * time.Minute,
+		},
+		Retention: RetentionConfig{
+			CleanupInterval: time.Hour,
 		},
 	}
 }
@@ -359,6 +370,10 @@ func (c *Config) Validate() error {
 
 	if c.Metrics.CollectInterval < 10*time.Second {
 		errs = append(errs, errors.New("metrics.collect_interval must be at least 10 seconds"))
+	}
+
+	if c.Retention.CleanupInterval < time.Minute {
+		errs = append(errs, errors.New("retention.cleanup_interval must be at least 1 minute"))
 	}
 
 	// Cookie validation

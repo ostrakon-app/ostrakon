@@ -28,9 +28,10 @@ func validConfig() *config.Config {
 			OSPPepper: "test-osp-pepper-at-least-32-characters",
 			OSPLength: 16,
 		},
-		Buffer:  config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
-		Cookie:  config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
-		Metrics: config.MetricsConfig{CollectInterval: 5 * time.Minute},
+		Buffer:    config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
+		Cookie:    config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
+		Metrics:   config.MetricsConfig{CollectInterval: 5 * time.Minute},
+		Retention: config.RetentionConfig{CleanupInterval: time.Hour},
 	}
 }
 
@@ -92,6 +93,22 @@ func TestConfigMetricsCollectIntervalDefaultsToFiveMinutes(t *testing.T) {
 	cfg := loadWithProxyEnv(t, false, "")
 
 	assert.Equal(t, 5*time.Minute, cfg.Metrics.CollectInterval)
+}
+
+func TestConfigValidateRejectsTooShortRetentionInterval(t *testing.T) {
+	cfg := validConfig()
+	cfg.Retention.CleanupInterval = time.Second
+
+	err := cfg.Validate()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "retention.cleanup_interval must be at least 1 minute")
+}
+
+func TestConfigRetentionCleanupIntervalDefaultsToOneHour(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.Equal(t, time.Hour, cfg.Retention.CleanupInterval)
 }
 
 func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {
