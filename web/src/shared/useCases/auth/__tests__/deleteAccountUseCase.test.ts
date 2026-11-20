@@ -11,6 +11,7 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   rotate: vi.fn(),
   getMe: vi.fn(),
   deleteAccount: vi.fn(),
+  updateDisplayName: vi.fn(),
   ...overrides,
 });
 

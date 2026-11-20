@@ -388,6 +388,67 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets or clears the optional display name shown to the members of the tenants the account shares and to the people it invites. display_name: an empty string clears it; absent or null is refused. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Update the account display name",
+                "parameters": [
+                    {
+                        "description": "Display name",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated account",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AccountResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or display name",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Account not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
             }
         },
         "/auth/refresh": {
@@ -6303,6 +6364,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
                 },
+                "display_name": {
+                    "description": "DisplayName is the optional name shown to tenant members; absent when unset.",
+                    "type": "string",
+                    "example": "Alice"
+                },
                 "id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
@@ -6831,6 +6897,11 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string",
                     "example": "2024-01-22T10:30:00Z"
+                },
+                "inviter_display_name": {
+                    "description": "InviterDisplayName is the inviter display name; absent when the inviter set none.",
+                    "type": "string",
+                    "example": "Alice"
                 },
                 "role": {
                     "type": "string",
@@ -7660,6 +7731,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
+                "display_name": {
+                    "description": "DisplayName is the optional account display name; absent when unset.",
+                    "type": "string",
+                    "example": "Alice"
+                },
                 "id": {
                     "type": "string",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
@@ -7946,6 +8022,15 @@ const docTemplate = `{
                         "public"
                     ],
                     "example": "private"
+                }
+            }
+        },
+        "dto.UpdateAccountRequest": {
+            "type": "object",
+            "properties": {
+                "display_name": {
+                    "type": "string",
+                    "example": "Alice"
                 }
             }
         },

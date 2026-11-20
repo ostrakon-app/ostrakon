@@ -18,13 +18,14 @@ https://ostrakon.dev/api/v1
 
 ## Endpoints
 
-Every route registered in `api/internal/adapter/api/router.go` is listed below (88 under `/api/v1`, plus `/health`, `/metrics` and `/swagger/*` at the host root). `docs/openapi.json` is the machine-readable index of the same routes. Auth and scope per route family are summarised in the "Auth by route" section below.
+Every route registered in `api/internal/adapter/api/router.go` is listed below (89 under `/api/v1`, plus `/health`, `/metrics` and `/swagger/*` at the host root). `docs/openapi.json` is the machine-readable index of the same routes. Auth and scope per route family are summarised in the "Auth by route" section below.
 
 ### Authentication
 - `POST /api/v1/auth/register` — Register new account
 - `POST /api/v1/auth/login` — Login
 - `POST /api/v1/auth/refresh` — Refresh access token
 - `GET /api/v1/auth/me` — Get current account info
+- `PATCH /api/v1/auth/me` — Set or clear the display name. Body `{"display_name": "Alice"}`, `""` clears it, absent or `null` is refused with `400`; at most 20 characters (letters, digits, space, `-`, `_`, `.`), trimmed, not unique (JWT only)
 - `POST /api/v1/auth/logout` — Logout current session
 - `POST /api/v1/auth/logout-all` — Logout all sessions
 - `POST /api/v1/auth/rotate` — Rotate the OSP (JWT only)
@@ -99,14 +100,14 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/tenants/:id` — Get tenant
 - `PATCH /api/v1/tenants/:id` — Update tenant
 - `DELETE /api/v1/tenants/:id` — Delete tenant
-- `GET /api/v1/tenants/:id/members` — List members
+- `GET /api/v1/tenants/:id/members` — List members (each carries `display_name` when the account set one; members of the tenant only)
 - `PATCH /api/v1/tenants/:id/members/:mid` — Update member role
 - `DELETE /api/v1/tenants/:id/members/:mid` — Remove member
 - `POST /api/v1/tenants/:id/leave` — Leave tenant
 - `GET /api/v1/tenants/:id/invitations` — List tenant invitations
 - `POST /api/v1/tenants/:id/invitations` — Create tenant invitation
 - `DELETE /api/v1/tenants/:id/invitations/:iid` — Revoke tenant invitation
-- `GET /api/v1/tenants/invitations/:token` — Preview invitation (no auth)
+- `GET /api/v1/tenants/invitations/:token` — Preview invitation (no auth; carries `inviter_display_name` when the inviter set one)
 - `POST /api/v1/tenants/invitations/:token/accept` — Accept tenant invitation
 
 ### Groups
@@ -211,7 +212,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 |--------|------|-------|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | none | none (per-IP limit, registration 5 per hour) |
 | `GET /auth/me`, `POST /auth/logout`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
-| `POST /auth/rotate`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
+| `PATCH /auth/me`, `POST /auth/rotate`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |
 | `GET /triggers` | JWT or key | `trigger:read:*` |
 | `POST /triggers` | JWT or key | `trigger:manage:*` |

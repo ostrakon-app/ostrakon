@@ -69,7 +69,8 @@ Ouvrez la page de l'organisation, onglet **Membres**.
 - Tout le monde voit la liste : membre, rôle et date d'arrivée
 - Les propriétaires et les admins changent un rôle avec le sélecteur de la ligne, et retirent un membre avec l'icône de retrait
 - Vous ne pouvez pas changer votre propre rôle ni vous retirer ici : utilisez **Quitter l'organisation** (plus bas)
-- La liste identifie les membres par un identifiant de compte court : l'API renvoie l'`account_id`, pas un nom ni un email
+- Chaque membre affiche son nom d'affichage quand il en a défini un (paramètres du compte, ou `bctl account set-name`), avec l'identifiant de compte complet et un bouton de copie en dessous. Sans nom, l'identifiant complet est tout ce que vous avez
+- L'API renvoie `display_name` à côté de l'`account_id`, uniquement aux membres de l'organisation, jamais un email. Les noms ne sont pas uniques : deux membres peuvent partager le même, l'identifiant les distingue
 
 ```bash
 curl https://ostrakon.dev/api/v1/tenants/{tenantId}/members \
@@ -94,7 +95,7 @@ BeCounted n'envoie pas d'emails. Une invitation est un **lien** que vous transme
 
 Le lien complet n'est affiché qu'une fois, à la création. Ensuite la liste n'affiche qu'un aperçu du token, et le bouton de copie reste désactivé.
 
-Le lien ouvre `/#/invitations/<token>` dans l'app. La personne se connecte (ou s'inscrit), vérifie l'organisation, le rôle et l'expiration, puis clique sur **Accepter l'invitation**.
+Le lien ouvre `/#/invitations/<token>` dans l'app. La personne se connecte (ou s'inscrit), vérifie l'organisation, le rôle et l'expiration, et voit qui l'a invitée si vous avez défini un nom d'affichage (`inviter_display_name` dans l'aperçu, rien d'autre sur votre compte), puis clique sur **Accepter l'invitation**.
 
 - Un lien ne sert qu'à une seule personne, et jusqu'à son expiration (7 jours par défaut)
 - Quiconque détient le lien peut l'accepter : transmettez-le par un canal de confiance

@@ -29,6 +29,8 @@ type AccountResponse struct {
 	Plan      string         `json:"plan" example:"free"`
 	Limits    LimitsResponse `json:"limits"`
 	CreatedAt time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	// DisplayName is the optional name shown to tenant members; absent when unset.
+	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
 }
 
 // LimitsResponse represents plan limits
@@ -51,7 +53,8 @@ func NewAccountResponse(account *domain.Account) *AccountResponse {
 			MaxTriggers: limits.MaxTriggers,
 			IsUnlimited: limits.IsUnlimited,
 		},
-		CreatedAt: account.CreatedAt,
+		CreatedAt:   account.CreatedAt,
+		DisplayName: account.DisplayName,
 	}
 }
 

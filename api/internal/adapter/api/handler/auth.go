@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/gofiber/fiber/v2"
@@ -358,6 +359,69 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
 			Error:   "fetch_failed",
 			Message: "failed to get account info",
+		})
+	}
+
+	return c.JSON(dto.NewAccountResponse(account))
+}
+
+// UpdateMe handles PATCH /api/v1/auth/me
+// @Summary      Update the account display name
+// @Description  Sets or clears the optional display name shown to the members of the tenants the account shares and to the people it invites. display_name: an empty string clears it; absent or null is refused. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT only.
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request  body      dto.UpdateAccountRequest  true  "Display name"
+// @Success      200      {object}  dto.AccountResponse       "Updated account"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request or display name"
+// @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
+// @Failure      404      {object}  dto.ErrorResponse         "Account not found"
+// @Failure      500      {object}  dto.ErrorResponse         "Internal error"
+// @Router       /auth/me [patch]
+func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
+	auth := middleware.GetAuthContext(c)
+	if auth == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error: "unauthorized",
+		})
+	}
+
+	var req dto.UpdateAccountRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
+	}
+
+	if req.DisplayName == nil {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "display_name is required",
+		})
+	}
+
+	// "" clears the name.
+	name := *req.DisplayName
+	if name != nil && *name == "" {
+		name = nil
+	}
+
+	account, err := h.authService.UpdateDisplayName(c.Context(), auth.AccountID, name)
+	switch {
+	case errors.Is(err, domain.ErrInvalidDisplayName):
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_display_name",
+			Message: fmt.Sprintf("display_name must be 1 to %d characters: letters, digits, space, - _ and .", domain.MaxDisplayNameLength),
+		})
+	case errors.Is(err, service.ErrAccountNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	case err != nil:
+		slog.Error("update display name failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "update_failed",
+			Message: "failed to update account",
 		})
 	}
 

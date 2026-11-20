@@ -5,6 +5,9 @@ export interface Account {
   plan: string;
   limits: LimitsResponse;
   createdAt: string;
+  // Optional display name shown to the members of the tenants the account
+  // shares; absent when unset.
+  displayName?: string;
 }
 
 export interface LimitsResponse {
@@ -48,6 +51,7 @@ export interface AccountResponse {
   plan: string;
   limits: LimitsResponse;
   createdAt: string;
+  displayName?: string;
 }
 
 export interface SuccessResponse {

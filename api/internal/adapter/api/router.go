@@ -237,6 +237,9 @@ func (r *Router) setupRoutes() {
 	authJWTOnly := auth.Group("", r.authMiddleware.RequireJWTOnly())
 	authJWTOnly.Post("/rotate", r.authHandler.Rotate)
 
+	// Display name (JWT only - account settings, like rotation and deletion)
+	authJWTOnly.Patch("/me", r.authHandler.UpdateMe)
+
 	// Logout of every session (JWT only - a leaked API key must not be able to end all sessions)
 	authJWTOnly.Post("/logout-all", r.authHandler.LogoutAll)
 

@@ -21,6 +21,34 @@ interface MembersTabProps {
   onInvite: () => void;
 }
 
+interface AccountIdProps {
+  accountId: string;
+  onCopy: (accountId: string) => Promise<void>;
+  label: string;
+  secondary?: boolean;
+}
+
+// The full account id in monospace, wrapped on narrow screens, with a button to
+// copy it.
+const AccountId: React.FC<AccountIdProps> = ({ accountId, onCopy, label, secondary = false }) => (
+  <span className="flex min-w-0 items-center gap-1.5">
+    <span
+      className={`break-all font-mono text-xs ${secondary ? 'text-text-muted' : 'text-text-primary'}`}
+    >
+      {accountId}
+    </span>
+    <button
+      type="button"
+      onClick={() => void onCopy(accountId)}
+      aria-label={label}
+      title={label}
+      className="flex-none rounded-sm p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <Copy className="h-3.5 w-3.5" />
+    </button>
+  </span>
+);
+
 export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite }) => {
   const { t } = useTranslation('organizations');
   const { format: formatDate } = useDateFormatter();
@@ -99,27 +127,21 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
               ) : member.email ? (
                 <span className="truncate font-mono text-xs text-text-primary">{member.email}</span>
               ) : (
-                // No name or email resolved: the full id, wrapped on narrow
-                // screens, with a button to copy it.
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="break-all font-mono text-xs text-text-primary">
-                    {member.accountId}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyId(member.accountId)}
-                    aria-label={t('members.copyId')}
-                    title={t('members.copyId')}
-                    className="flex-none rounded-sm p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </button>
-                </span>
+                <AccountId accountId={member.accountId} onCopy={handleCopyId} label={t('members.copyId')} />
               )}
               {isSelf && <Badge variant="primary">{t('members.you')}</Badge>}
             </div>
             {member.name && member.email && (
               <div className="truncate font-mono text-xs text-text-muted">{member.email}</div>
+            )}
+            {/* With a name, the id stays as secondary info, still copyable. */}
+            {member.name && (
+              <AccountId
+                accountId={member.accountId}
+                onCopy={handleCopyId}
+                label={t('members.copyId')}
+                secondary
+              />
             )}
           </div>
         </div>

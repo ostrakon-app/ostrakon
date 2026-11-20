@@ -152,6 +152,7 @@
     "errorNotLoggedIn": "You need to log in to accept this invitation.",
     "errorGeneric": "Failed to accept this invitation. Please try again.",
     "logIn": "Log in",
-    "goBack": "Go back"
+    "goBack": "Go back",
+    "invitedBy": "Invited by"
   }
 }

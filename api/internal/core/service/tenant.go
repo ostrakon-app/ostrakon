@@ -378,6 +378,20 @@ func (s *TenantService) ListMembers(ctx context.Context, accountID uuid.UUID, te
 		return nil, fmt.Errorf("failed to list members: %w", err)
 	}
 
+	ids := make([]uuid.UUID, len(members))
+	for i, m := range members {
+		ids[i] = m.AccountID
+	}
+	names, err := s.accountRepo.GetDisplayNames(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load display names: %w", err)
+	}
+	for _, m := range members {
+		if name, ok := names[m.AccountID]; ok {
+			m.DisplayName = &name
+		}
+	}
+
 	return members, nil
 }
 
@@ -598,6 +612,16 @@ func (s *TenantService) GetInvitationByToken(ctx context.Context, token string) 
 	tenant, err := s.tenantRepo.GetByID(ctx, invitation.TenantID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get tenant: %w", err)
+	}
+
+	// Public preview: the inviter's display name is the only thing exposed about
+	// the account.
+	inviter, err := s.accountRepo.GetByID(ctx, invitation.CreatedBy)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get inviter: %w", err)
+	}
+	if inviter != nil && !inviter.IsPendingDeletion() {
+		invitation.InviterDisplayName = inviter.DisplayName
 	}
 
 	return invitation, tenant, nil

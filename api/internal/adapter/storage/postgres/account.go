@@ -44,7 +44,7 @@ func (r *AccountRepository) Create(ctx context.Context, account *domain.Account)
 
 func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
 	query := `
-		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at
+		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at, display_name
 		FROM accounts
 		WHERE id = $1
 	`
@@ -57,6 +57,7 @@ func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		&account.Plan,
 		&account.CreatedAt,
 		&account.DeletionRequestedAt,
+		&account.DisplayName,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -246,4 +247,39 @@ func deleteEventsInChunks(ctx context.Context, tx pgx.Tx, triggerIDs []uuid.UUID
 		}
 	}
 	return nil
+}
+
+func (r *AccountRepository) UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error {
+	_, err := r.db.Pool.Exec(ctx, `UPDATE accounts SET display_name = $2 WHERE id = $1`, id, name)
+	if err != nil {
+		return fmt.Errorf("failed to update account display name: %w", err)
+	}
+	return nil
+}
+
+func (r *AccountRepository) GetDisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	names := make(map[uuid.UUID]string)
+	if len(ids) == 0 {
+		return names, nil
+	}
+
+	rows, err := r.db.Pool.Query(ctx,
+		`SELECT id, display_name FROM accounts WHERE id = ANY($1) AND display_name IS NOT NULL`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query display names: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id uuid.UUID
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("failed to scan display name: %w", err)
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating display names: %w", err)
+	}
+	return names, nil
 }

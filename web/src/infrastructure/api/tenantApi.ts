@@ -36,7 +36,7 @@ interface APITenantMemberResponse {
   id: string;
   tenant_id: string;
   account_id: string;
-  name?: string;
+  display_name?: string;
   email?: string;
   role: TenantRole;
   joined_at: string;
@@ -62,6 +62,7 @@ interface APIInvitationPreviewResponse {
   tenant_slug: string;
   role: TenantRole;
   expires_at: string;
+  inviter_display_name?: string;
 }
 
 // Mappers
@@ -88,7 +89,7 @@ const mapMemberToDomain = (api: APITenantMemberResponse): TenantMember => ({
   id: api.id,
   tenantId: api.tenant_id,
   accountId: api.account_id,
-  name: api.name,
+  name: api.display_name,
   email: api.email,
   role: api.role,
   joinedAt: api.joined_at,
@@ -114,6 +115,7 @@ const mapInvitationPreviewToDomain = (api: APIInvitationPreviewResponse): Tenant
   tenantSlug: api.tenant_slug,
   role: api.role,
   expiresAt: api.expires_at,
+  inviterDisplayName: api.inviter_display_name,
 });
 
 export const tenantApi = {

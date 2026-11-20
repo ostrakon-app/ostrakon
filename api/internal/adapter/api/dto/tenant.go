@@ -119,17 +119,20 @@ type TenantMemberResponse struct {
 	Role      string     `json:"role" example:"member"`
 	InvitedBy *uuid.UUID `json:"invited_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
 	JoinedAt  time.Time  `json:"joined_at" example:"2024-01-15T10:30:00Z"`
+	// DisplayName is the optional account display name; absent when unset.
+	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
 }
 
 // NewTenantMemberResponse creates a tenant member response from domain
 func NewTenantMemberResponse(member *domain.TenantMember) *TenantMemberResponse {
 	return &TenantMemberResponse{
-		ID:        member.ID,
-		TenantID:  member.TenantID,
-		AccountID: member.AccountID,
-		Role:      string(member.Role),
-		InvitedBy: member.InvitedBy,
-		JoinedAt:  member.JoinedAt,
+		ID:          member.ID,
+		TenantID:    member.TenantID,
+		AccountID:   member.AccountID,
+		Role:        string(member.Role),
+		InvitedBy:   member.InvitedBy,
+		JoinedAt:    member.JoinedAt,
+		DisplayName: member.DisplayName,
 	}
 }
 
@@ -169,15 +172,18 @@ type InvitationPreviewResponse struct {
 	TenantSlug string    `json:"tenant_slug" example:"my-org"`
 	Role       string    `json:"role" example:"member"`
 	ExpiresAt  time.Time `json:"expires_at" example:"2024-01-22T10:30:00Z"`
+	// InviterDisplayName is the inviter display name; absent when the inviter set none.
+	InviterDisplayName *string `json:"inviter_display_name,omitempty" example:"Alice"`
 }
 
 // NewInvitationPreviewResponse creates an invitation preview response
 func NewInvitationPreviewResponse(invitation *domain.TenantInvitation, tenant *domain.Tenant) *InvitationPreviewResponse {
 	return &InvitationPreviewResponse{
-		TenantID:   tenant.ID,
-		TenantName: tenant.Name,
-		TenantSlug: tenant.Slug,
-		Role:       string(invitation.Role),
-		ExpiresAt:  invitation.ExpiresAt,
+		TenantID:           tenant.ID,
+		TenantName:         tenant.Name,
+		TenantSlug:         tenant.Slug,
+		Role:               string(invitation.Role),
+		ExpiresAt:          invitation.ExpiresAt,
+		InviterDisplayName: invitation.InviterDisplayName,
 	}
 }

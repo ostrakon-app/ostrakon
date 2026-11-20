@@ -69,7 +69,8 @@ Open the organization page, **Members** tab.
 - Everyone sees the list: member, role and join date
 - Owners and admins change a role with the selector in the row, and remove a member with the remove icon
 - You cannot change your own role or remove yourself here: use **Leave organization** (below)
-- The list identifies members by a short account id: the API returns the `account_id`, not a name or an email
+- Each member shows their display name when they set one (account settings, or `bctl account set-name`), with the full account id and a copy button underneath. Without a name, the full id is all you get
+- The API returns `display_name` next to the `account_id`, only to members of the organization, never an email. Names are not unique: two members can share one, the id is what tells them apart
 
 ```bash
 curl https://ostrakon.dev/api/v1/tenants/{tenantId}/members \
@@ -94,7 +95,7 @@ BeCounted does not send emails. An invitation is a **link** you hand to the pers
 
 The full link is shown once, at creation. Afterwards the list only shows a preview of the token, and the copy button stays disabled.
 
-The link opens `/#/invitations/<token>` in the app. The person logs in (or registers), checks the organization, the role and the expiry, then clicks **Accept invitation**.
+The link opens `/#/invitations/<token>` in the app. The person logs in (or registers), checks the organization, the role and the expiry, and sees who invited them when you set a display name (`inviter_display_name` in the preview, nothing else about your account), then clicks **Accept invitation**.
 
 - A link works for one person only, and until it expires (7 days by default)
 - Anyone holding the link can accept it, so send it through a channel you trust

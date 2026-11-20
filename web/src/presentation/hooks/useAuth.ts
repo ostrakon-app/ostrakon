@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +12,7 @@ import {
   rotateOspUseCase,
   deleteAccountUseCase,
   getMeUseCase,
+  updateDisplayNameUseCase,
 } from '../../shared/useCases/auth';
 import { endSession, getSessionGeneration, useAuthStore } from '../stores/authStore';
 
@@ -81,6 +82,22 @@ export function useDeleteAccount() {
 
   return useMutation({
     mutationFn: (osp: string) => deleteAccount(osp),
+  });
+}
+
+export function useUpdateDisplayName() {
+  const queryClient = useQueryClient();
+  const setAccount = useAuthStore((state) => state.setAccount);
+  const updateDisplayName = updateDisplayNameUseCase(authRepository);
+
+  return useMutation({
+    mutationFn: (displayName: string) => updateDisplayName(displayName),
+    onSuccess: (account) => {
+      setAccount(account);
+      queryClient.invalidateQueries({ queryKey: ['me'] });
+      // The members lists of the organizations show this name.
+      queryClient.invalidateQueries({ queryKey: ['tenantMembers'] });
+    },
   });
 }
 

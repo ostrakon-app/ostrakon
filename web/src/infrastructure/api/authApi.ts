@@ -34,6 +34,7 @@ interface APIAccountResponse {
     is_unlimited: boolean;
   };
   created_at: string;
+  display_name?: string;
 }
 
 // Mappers
@@ -63,6 +64,7 @@ const mapAccountResponse = (api: APIAccountResponse): AccountResponse => ({
     isUnlimited: api.limits.is_unlimited,
   },
   createdAt: api.created_at,
+  displayName: api.display_name,
 });
 
 export const authApi = {
@@ -89,6 +91,12 @@ export const authApi = {
   // purge continues in the background. The session is already gone server-side.
   deleteAccount: async (osp: string): Promise<SuccessResponse> => {
     return httpClient.delete<SuccessResponse>('/auth/account', { body: { osp } });
+  },
+
+  // JWT only. An empty string clears the name; the API trims and validates it.
+  updateDisplayName: async (displayName: string): Promise<AccountResponse> => {
+    const response = await httpClient.patch<APIAccountResponse>('/auth/me', { display_name: displayName });
+    return mapAccountResponse(response);
   },
 
   getMe: async (): Promise<AccountResponse> => {

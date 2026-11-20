@@ -12,4 +12,6 @@ export interface AuthRepository {
   rotate(): Promise<RotateResponse>;
   getMe(): Promise<AccountResponse>;
   deleteAccount(osp: string): Promise<void>;
+  // An empty string clears the display name.
+  updateDisplayName(displayName: string): Promise<AccountResponse>;
 }

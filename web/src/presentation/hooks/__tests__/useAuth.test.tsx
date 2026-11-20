@@ -25,6 +25,7 @@ vi.mock('@/infrastructure/repositories', () => ({
     rotate: vi.fn(),
     getMe: vi.fn(),
     deleteAccount: vi.fn(),
+    updateDisplayName: vi.fn(),
   },
   triggerRepository: {},
   eventRepository: {},

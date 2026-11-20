@@ -21,6 +21,7 @@ export {
   useLogout,
   useRotateOsp,
   useMe,
+  useUpdateDisplayName,
   useAuthListener,
 } from './useAuth';
 export { useConfirm } from './useConfirm';

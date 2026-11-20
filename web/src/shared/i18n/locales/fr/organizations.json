@@ -152,6 +152,7 @@
     "errorNotLoggedIn": "Vous devez vous connecter pour accepter cette invitation.",
     "errorGeneric": "Échec de l'acceptation de cette invitation. Réessayez.",
     "logIn": "Se connecter",
-    "goBack": "Retour"
+    "goBack": "Retour",
+    "invitedBy": "Invité par"
   }
 }

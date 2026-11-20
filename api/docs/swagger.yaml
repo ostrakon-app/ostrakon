@@ -145,6 +145,11 @@ definitions:
       created_at:
         example: "2024-01-15T10:30:00Z"
         type: string
+      display_name:
+        description: DisplayName is the optional name shown to tenant members; absent
+          when unset.
+        example: Alice
+        type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
@@ -520,6 +525,11 @@ definitions:
     properties:
       expires_at:
         example: "2024-01-22T10:30:00Z"
+        type: string
+      inviter_display_name:
+        description: InviterDisplayName is the inviter display name; absent when the
+          inviter set none.
+        example: Alice
         type: string
       role:
         example: member
@@ -1139,6 +1149,11 @@ definitions:
       account_id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
+      display_name:
+        description: DisplayName is the optional account display name; absent when
+          unset.
+        example: Alice
+        type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
@@ -1351,6 +1366,12 @@ definitions:
         - private
         - public
         example: private
+        type: string
+    type: object
+  dto.UpdateAccountRequest:
+    properties:
+      display_name:
+        example: Alice
         type: string
     type: object
   dto.UpdateGroupRequest:
@@ -1726,6 +1747,49 @@ paths:
       security:
       - BearerAuth: []
       summary: Account information
+      tags:
+      - Auth
+    patch:
+      consumes:
+      - application/json
+      description: 'Sets or clears the optional display name shown to the members
+        of the tenants the account shares and to the people it invites. display_name:
+        an empty string clears it; absent or null is refused. A name is trimmed, at
+        most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT
+        only.'
+      parameters:
+      - description: Display name
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Updated account
+          schema:
+            $ref: '#/definitions/dto.AccountResponse'
+        "400":
+          description: Invalid request or display name
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update the account display name
       tags:
       - Auth
   /auth/refresh:

@@ -19,6 +19,9 @@ type TenantInvitation struct {
 	UsedBy    *uuid.UUID `json:"used_by,omitempty"`
 	UsedAt    *time.Time `json:"used_at,omitempty"`
 	CreatedAt time.Time  `json:"created_at"`
+	// InviterDisplayName is the display name of CreatedBy, filled for the public
+	// preview only. Never persisted.
+	InviterDisplayName *string `json:"-"`
 }
 
 // NewTenantInvitation creates a new tenant invitation

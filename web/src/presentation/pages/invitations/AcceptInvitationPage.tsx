@@ -299,6 +299,14 @@ export const AcceptInvitationPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-2 border-t border-border px-6 py-3.5">
+            {invitation?.inviterDisplayName && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-text-secondary">{t('invite.invitedBy')}</span>
+                <span className="break-all text-right font-mono text-xs text-text-primary">
+                  {invitation.inviterDisplayName}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <span className="text-text-secondary">{t('invite.organization')}</span>
               <span className="font-mono text-xs text-text-primary">{invitation?.tenantName}</span>

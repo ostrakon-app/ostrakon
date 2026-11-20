@@ -28,8 +28,8 @@ export interface TenantMember {
   id: string;
   tenantId: string;
   accountId: string;
-  // Display identity, when the API resolves it. The member list currently only
-  // returns account ids, so the UI falls back to `accountId`.
+  // Display name the account chose (`display_name`), absent when unset: the UI
+  // then falls back to `accountId`.
   name?: string;
   email?: string;
   role: TenantRole;
@@ -56,6 +56,8 @@ export interface TenantInvitationPreview {
   tenantSlug: string;
   role: TenantRole;
   expiresAt: string;
+  // Display name of whoever created the invitation, when they set one.
+  inviterDisplayName?: string;
 }
 
 // Request types

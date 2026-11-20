@@ -1,11 +1,15 @@
 import { LogOut } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { Button } from '@/presentation/components/ui/Button';
-import { useLogout } from '@/presentation/hooks/useAuth';
+import { useLogout, useUpdateDisplayName } from '@/presentation/hooks/useAuth';
 import { useAuthStore } from '@/presentation/stores/authStore';
+
+// Mirrors the API limit (domain.MaxDisplayNameLength); the server stays the judge.
+const DISPLAY_NAME_MAX_LENGTH = 20;
 
 export const AccountPage: React.FC = () => {
   const { t } = useTranslation('settings');
@@ -13,6 +17,28 @@ export const AccountPage: React.FC = () => {
   const logout = useLogout();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const account = useAuthStore((state) => state.account);
+  const updateDisplayName = useUpdateDisplayName();
+  const savedName = account?.displayName ?? '';
+  const [displayName, setDisplayName] = useState(savedName);
+  const [nameInvalid, setNameInvalid] = useState(false);
+
+  useEffect(() => {
+    setDisplayName(savedName);
+  }, [savedName]);
+
+  const saveDisplayName = async (next: string) => {
+    setNameInvalid(false);
+    try {
+      await updateDisplayName.mutateAsync(next);
+      toast.success(next.trim() === '' ? t('account.displayName.cleared') : t('account.displayName.saved'));
+    } catch (error) {
+      if ((error as { status?: number }).status === 400) {
+        setNameInvalid(true);
+        return;
+      }
+      toast.error(t('account.displayName.error'));
+    }
+  };
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -55,13 +81,60 @@ export const AccountPage: React.FC = () => {
       </SettingsSection>
 
       <SettingsSection title={t('account.personalInfo.title')}>
-        <div className="flex flex-col gap-2.5">
+        <form
+          className="flex flex-col gap-2.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveDisplayName(displayName);
+          }}
+        >
           <div>
-            <p className="text-sm font-semibold text-text-primary">{t('account.personalInfo.subtitle')}</p>
-            <p className="text-text-secondary">{t('account.personalInfo.description')}</p>
+            <p className="text-sm font-semibold text-text-primary">{t('account.displayName.title')}</p>
+            <p className="text-text-secondary">
+              {t('account.displayName.description', { max: DISPLAY_NAME_MAX_LENGTH })}
+            </p>
           </div>
-          <p className="text-xs text-text-muted">{t('account.personalInfo.comingSoon')}</p>
-        </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-text-primary">{t('account.displayName.label')}</span>
+            <input
+              value={displayName}
+              onChange={(event) => {
+                setDisplayName(event.target.value);
+                setNameInvalid(false);
+              }}
+              maxLength={DISPLAY_NAME_MAX_LENGTH}
+              autoComplete="off"
+              aria-invalid={nameInvalid}
+              placeholder={t('account.displayName.placeholder')}
+              className="w-full max-w-sm rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </label>
+          {nameInvalid && (
+            <p role="alert" className="text-sm text-error">
+              {t('account.displayName.invalid', { max: DISPLAY_NAME_MAX_LENGTH })}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={updateDisplayName.isPending}
+              disabled={displayName.trim() === savedName}
+            >
+              {t('account.displayName.save')}
+            </Button>
+            {savedName !== '' && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={updateDisplayName.isPending}
+                onClick={() => void saveDisplayName('')}
+              >
+                {t('account.displayName.clear')}
+              </Button>
+            )}
+          </div>
+        </form>
       </SettingsSection>
     </div>
   );

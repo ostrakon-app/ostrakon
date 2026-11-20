@@ -18,16 +18,18 @@ type MockAccountRepository struct {
 	byBlindIndex map[string]*domain.Account
 
 	// Error injection
-	CreateErr           error
-	GetByIDErr          error
-	GetByBlindIndexErr  error
-	GetAllErr           error
-	UpdatePlanErr       error
-	UpdatePassphraseErr error
-	RotatePassphraseErr error
-	DeleteErr           error
-	RequestDeletionErr  error
-	PurgeErr            error
+	CreateErr            error
+	GetByIDErr           error
+	GetByBlindIndexErr   error
+	GetAllErr            error
+	UpdatePlanErr        error
+	UpdatePassphraseErr  error
+	UpdateDisplayNameErr error
+	GetDisplayNamesErr   error
+	RotatePassphraseErr  error
+	DeleteErr            error
+	RequestDeletionErr   error
+	PurgeErr             error
 
 	// LinkedRefreshTokens, when set, lets RotatePassphrase delete the account's
 	// refresh tokens atomically, like the postgres transaction.
@@ -135,6 +137,33 @@ func (m *MockAccountRepository) UpdatePassphraseHash(ctx context.Context, id uui
 
 // RotatePassphrase mimics the postgres transaction: when the token deletion
 // fails, the passphrase is left untouched.
+func (m *MockAccountRepository) UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error {
+	if m.UpdateDisplayNameErr != nil {
+		return m.UpdateDisplayNameErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if account, ok := m.accounts[id]; ok {
+		account.DisplayName = name
+	}
+	return nil
+}
+
+func (m *MockAccountRepository) GetDisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if m.GetDisplayNamesErr != nil {
+		return nil, m.GetDisplayNamesErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	names := make(map[uuid.UUID]string)
+	for _, id := range ids {
+		if account, ok := m.accounts[id]; ok && account.DisplayName != nil {
+			names[id] = *account.DisplayName
+		}
+	}
+	return names, nil
+}
+
 func (m *MockAccountRepository) RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error {
 	if m.RotatePassphraseErr != nil {
 		return m.RotatePassphraseErr

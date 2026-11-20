@@ -141,3 +141,10 @@ type MetadataFacetsRequest struct {
 	Filter string `query:"filter" example:"{\"page\":\"/home\"}"` // JSON string
 	Limit  *int   `query:"limit" example:"5"`                     // nil: default, 0: no top values
 }
+
+// UpdateAccountRequest represents the update account request body.
+// DisplayName: an empty string clears it; absent or null is refused (same
+// convention as the other update DTOs).
+type UpdateAccountRequest struct {
+	DisplayName **string `json:"display_name,omitempty" example:"Alice"`
+}

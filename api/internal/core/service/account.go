@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/hokanosekai/becounted/api/internal/core/domain"
 	"github.com/hokanosekai/becounted/api/internal/core/port"
 	"github.com/hokanosekai/becounted/api/internal/telemetry"
 )
@@ -94,4 +95,28 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, os
 	}
 
 	return nil
+}
+
+// UpdateDisplayName sets the display name of the account, or clears it when
+// name is nil. A name is trimmed and validated (domain.NormalizeDisplayName).
+// It returns the updated account.
+func (s *AuthService) UpdateDisplayName(ctx context.Context, accountID uuid.UUID, name *string) (*domain.Account, error) {
+	if name != nil {
+		normalized, err := domain.NormalizeDisplayName(*name)
+		if err != nil {
+			return nil, err
+		}
+		name = &normalized
+	}
+
+	account, err := s.GetAccount(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.accountRepo.UpdateDisplayName(ctx, accountID, name); err != nil {
+		return nil, fmt.Errorf("service.UpdateDisplayName: %w", err)
+	}
+	account.DisplayName = name
+	return account, nil
 }

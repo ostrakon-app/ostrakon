@@ -61,6 +61,11 @@ type AccountRepository interface {
 	GetAll(ctx context.Context) ([]*domain.Account, error)
 	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
 	UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error
+	// UpdateDisplayName sets the display name of an account, nil clears it.
+	UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error
+	// GetDisplayNames returns the display name of each given account that has
+	// one. Accounts without a name are absent from the map.
+	GetDisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	// RotatePassphrase replaces the passphrase hash and blind index and deletes
 	// every refresh token of the account in one transaction: either all of it
 	// applies, or nothing changes and the old passphrase still works.

@@ -24,6 +24,9 @@ type TenantMember struct {
 	Role      TenantRole `json:"role"`
 	InvitedBy *uuid.UUID `json:"invited_by,omitempty"`
 	JoinedAt  time.Time  `json:"joined_at"`
+	// DisplayName is the account display name, filled when listing the members of
+	// a tenant. Never persisted here.
+	DisplayName *string `json:"-"`
 }
 
 // NewTenantMember creates a new tenant member

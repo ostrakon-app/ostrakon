@@ -54,10 +54,19 @@
     },
     "logout": "Log out",
     "personalInfo": {
-      "title": "Personal information",
-      "subtitle": "Profile data",
-      "description": "This information is used to personalize your experience.",
-      "comingSoon": "Profile management will be available in a future update."
+      "title": "Personal information"
+    },
+    "displayName": {
+      "title": "Display name",
+      "description": "Optional. Members of your organizations and the people you invite see it instead of your account ID. Up to {{max}} characters: letters, digits, spaces, - _ and .",
+      "label": "Display name",
+      "placeholder": "Not set",
+      "save": "Save",
+      "clear": "Remove name",
+      "saved": "Display name saved",
+      "cleared": "Display name removed",
+      "invalid": "Use 1 to {{max}} characters: letters, digits, spaces, - _ and .",
+      "error": "Failed to save the display name"
     }
   },
   "security": {

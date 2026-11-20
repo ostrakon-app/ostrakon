@@ -54,10 +54,19 @@
     },
     "logout": "Se déconnecter",
     "personalInfo": {
-      "title": "Informations personnelles",
-      "subtitle": "Données du profil",
-      "description": "Ces informations sont utilisées pour personnaliser votre expérience.",
-      "comingSoon": "La gestion du profil sera disponible dans une prochaine mise à jour."
+      "title": "Informations personnelles"
+    },
+    "displayName": {
+      "title": "Nom d'affichage",
+      "description": "Optionnel. Les membres de vos organisations et les personnes que vous invitez le voient à la place de votre identifiant de compte. Jusqu'à {{max}} caractères : lettres, chiffres, espaces, - _ et .",
+      "label": "Nom d'affichage",
+      "placeholder": "Non défini",
+      "save": "Enregistrer",
+      "clear": "Retirer le nom",
+      "saved": "Nom d'affichage enregistré",
+      "cleared": "Nom d'affichage retiré",
+      "invalid": "Utilisez de 1 à {{max}} caractères : lettres, chiffres, espaces, - _ et .",
+      "error": "Échec de l'enregistrement du nom d'affichage"
     }
   },
   "security": {
