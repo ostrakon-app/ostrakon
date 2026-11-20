@@ -83,4 +83,35 @@ describe('MarkdownRenderer', () => {
       }
     });
   });
+
+  describe('code (BEC-292)', () => {
+    const diagram = '┌───┐\n│ A │\n└───┘';
+
+    it('renders a fence without a language as a block that keeps its lines', () => {
+      const { container } = renderInRouter('```\n' + diagram + '\n```');
+
+      const pre = container.querySelector('pre');
+      expect(pre).not.toBeNull();
+      expect(pre?.className).toContain('overflow-x-auto');
+      expect(pre?.className).toContain('font-mono');
+      expect(pre?.textContent).toBe(diagram.replace(/\n/g, ''));
+      expect(pre?.querySelectorAll('.table-row')).toHaveLength(3);
+    });
+
+    it('renders a fence with a language as a block', () => {
+      const { container } = renderInRouter('```bash\necho hi\n```');
+
+      expect(container.querySelector('pre')).not.toBeNull();
+      expect(container.querySelector('pre')?.textContent).toBe('echo hi');
+    });
+
+    it('keeps inline code inline', () => {
+      const { container } = renderInRouter('Use `/auth/rotate` now.');
+
+      expect(container.querySelector('pre')).toBeNull();
+      const code = container.querySelector('p > code');
+      expect(code).not.toBeNull();
+      expect(code?.textContent).toBe('/auth/rotate');
+    });
+  });
 });

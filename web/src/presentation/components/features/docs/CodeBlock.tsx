@@ -91,7 +91,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       >
         {({ className, style, tokens, getLineProps, getTokenProps }) => (
           <pre
-            className={`${className} overflow-x-auto ${isPlain ? 'px-3.5 py-3 pr-10 text-xs' : 'p-4 text-sm'}`}
+            className={`${className} overflow-x-auto font-mono ${isPlain ? 'px-3.5 py-3 pr-10 text-xs' : 'p-4 text-sm'}`}
             style={{ ...style, background: 'transparent', margin: 0 }}
           >
             {tokens.map((line, i) => (

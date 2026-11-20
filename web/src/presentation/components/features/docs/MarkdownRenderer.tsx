@@ -98,37 +98,35 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
             </a>
           ),
 
-        // Code
-        code: ({ className, children, ...props }) => {
-          const match = /language-(\w+)/.exec(className || '');
-          const isInline = !match;
+        // Inline code only. react-markdown v10 has no `inline` flag and a bare fence
+        // (no language) reaches here without a language- class, so fenced blocks are
+        // handled by `pre` below.
+        code: ({ children, ...props }) => (
+          <code
+            className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs text-primary"
+            {...props}
+          >
+            {children}
+          </code>
+        ),
 
-          if (isInline) {
-            return (
-              <code
-                className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs text-primary"
-                {...props}
-              >
-                {children}
-              </code>
-            );
-          }
-
+        // Fenced blocks, with or without a language
+        pre: ({ children }) => {
+          const codeEl = React.Children.toArray(children).find(
+            (child): child is React.ReactElement<{ className?: string; children?: React.ReactNode }> =>
+              React.isValidElement(child),
+          );
+          const language = /language-(\S+)/.exec(codeEl?.props.className ?? '')?.[1];
           return (
-            <CodeBlock
-              code={String(children)}
-              language={match[1]}
-              variant="plain"
-            />
+            <div className="mb-3">
+              <CodeBlock
+                code={String(codeEl?.props.children ?? '')}
+                language={language ?? 'text'}
+                variant="plain"
+              />
+            </div>
           );
         },
-
-        // Block elements
-        pre: ({ children }) => (
-          <div className="mb-3">
-            {children}
-          </div>
-        ),
 
         blockquote: ({ children }) => (
           <blockquote className="mb-3 flex items-start gap-2.5 rounded-lg border border-warning px-3 py-2.5 text-warning">
