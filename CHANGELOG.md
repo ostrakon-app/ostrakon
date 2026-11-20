@@ -3,6 +3,17 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.3] - 2026-11-20
+
+### Bug Fixes
+- Render fenced code without a language as a block (1be05e2)
+
+### Documentation
+- Add tenants and panes guides (EN/FR) (9655a9b)
+
+### Features
+- Add bctl events stream command (SSE) (4adddfc)
+
 ## [0.8.2] - 2026-11-19
 
 ### Bug Fixes
