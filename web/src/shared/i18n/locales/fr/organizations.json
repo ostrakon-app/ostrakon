@@ -44,6 +44,9 @@
       "role": "Rôle",
       "joined": "Rejoint"
     },
+    "copyId": "Copier l'identifiant du compte",
+    "idCopied": "Identifiant du compte copié",
+    "idCopyError": "Échec de la copie de l'identifiant",
     "you": "Vous",
     "removeTitle": "Retirer le membre",
     "removeConsequence": "Ce membre perdra l'accès à l'organisation et à ses triggers.",
@@ -92,6 +95,7 @@
     "name": "Nom",
     "description": "Description",
     "color": "Couleur",
+    "clearColor": "Aucune couleur",
     "colors": {
       "red": "Rouge",
       "blue": "Bleu",

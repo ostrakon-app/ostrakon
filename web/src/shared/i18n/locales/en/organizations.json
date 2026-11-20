@@ -44,6 +44,9 @@
       "role": "Role",
       "joined": "Joined"
     },
+    "copyId": "Copy account ID",
+    "idCopied": "Account ID copied",
+    "idCopyError": "Failed to copy account ID",
     "you": "You",
     "removeTitle": "Remove member",
     "removeConsequence": "This member will lose access to the organization and its triggers.",
@@ -92,6 +95,7 @@
     "name": "Name",
     "description": "Description",
     "color": "Color",
+    "clearColor": "No color",
     "colors": {
       "red": "Red",
       "blue": "Blue",

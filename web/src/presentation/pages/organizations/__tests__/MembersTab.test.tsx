@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import '@/shared/i18n';
 import type { TenantMember } from '@/domain/entities/Tenant';
@@ -45,7 +45,7 @@ describe('MembersTab', () => {
     expect(screen.queryByText('account-1')).not.toBeInTheDocument();
   });
 
-  it('shows a short id with the full id as tooltip when the payload has no name or email', () => {
+  it('shows the full account id in monospace and copies it when the payload has no name or email', async () => {
     const accountId = '0b9f2c1e-7d34-4a5b-8c6d-1e2f3a4b5c6d';
     const member: TenantMember = {
       id: 'member-1',
@@ -55,12 +55,16 @@ describe('MembersTab', () => {
       joinedAt: '2026-01-01T00:00:00Z',
     };
     mocks.useTenantMembers.mockReturnValue({ data: [member], isLoading: false });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
 
     renderTab();
 
-    const short = screen.getByText('0b9f2c1e');
-    expect(short).toHaveAttribute('title', accountId);
-    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+    expect(screen.getByText(accountId)).toHaveClass('font-mono');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy account ID' }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(accountId));
   });
 
   it('falls back to the email when the payload has no name', () => {
@@ -77,6 +81,6 @@ describe('MembersTab', () => {
     renderTab();
 
     expect(screen.getByText('ada@example.com')).toBeInTheDocument();
-    expect(screen.queryByText('0b9f2c1e')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy account ID' })).not.toBeInTheDocument();
   });
 });

@@ -71,8 +71,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
   const handleSave = async () => {
     if (!name.trim()) return;
     const data: UpdateTenantRequest = { name: name.trim(), description };
-    // Omitting the colour leaves it untouched; only send a picked value.
-    if (color) data.color = color;
+    // Omitting the colour leaves it untouched; an empty string clears it.
+    if (color !== (tenant.color ?? '')) data.color = color;
     try {
       await updateTenant.mutateAsync({ tenantId, data });
       toast.success(t('settings.saveSuccess'));
@@ -167,7 +167,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
               <span className="text-sm font-medium text-text-primary">{t('settings.color')}</span>
               {/* A disabled fieldset disables the picker's buttons for read-only roles. */}
               <fieldset disabled={!canManage} className="m-0 min-w-0 border-0 p-0">
-                <ColorPicker colors={colorOptions} value={color} onChange={setColor} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <ColorPicker colors={colorOptions} value={color} onChange={setColor} />
+                  {color && (
+                    <Button variant="outline" onClick={() => setColor('')}>
+                      {t('settings.clearColor')}
+                    </Button>
+                  )}
+                </div>
               </fieldset>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">

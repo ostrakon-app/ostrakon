@@ -1,4 +1,4 @@
-import { Link2, Lock, UserMinus } from 'lucide-react';
+import { Copy, Link2, Lock, UserMinus } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -32,6 +32,15 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
   const [memberToRemove, setMemberToRemove] = useState<TenantMember | null>(null);
 
   const canManage = isAdmin(role);
+
+  const handleCopyId = async (accountId: string) => {
+    try {
+      await navigator.clipboard.writeText(accountId);
+      toast.success(t('members.idCopied'));
+    } catch {
+      toast.error(t('members.idCopyError'));
+    }
+  };
 
   const roleOptions = (member: TenantMember): TenantRole[] => {
     const base = assignableRoles(role);
@@ -90,12 +99,21 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
               ) : member.email ? (
                 <span className="truncate font-mono text-xs text-text-primary">{member.email}</span>
               ) : (
-                // No name or email resolved: show a short id, full id on hover.
-                <span
-                  className="truncate font-mono text-xs text-text-primary"
-                  title={member.accountId}
-                >
-                  {member.accountId.slice(0, 8)}
+                // No name or email resolved: the full id, wrapped on narrow
+                // screens, with a button to copy it.
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="break-all font-mono text-xs text-text-primary">
+                    {member.accountId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyId(member.accountId)}
+                    aria-label={t('members.copyId')}
+                    title={t('members.copyId')}
+                    className="flex-none rounded-sm p-1 text-text-secondary outline-none transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
                 </span>
               )}
               {isSelf && <Badge variant="primary">{t('members.you')}</Badge>}

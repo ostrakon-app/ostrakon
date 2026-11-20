@@ -85,6 +85,34 @@ describe('SettingsTab', () => {
     );
   });
 
+  it('clears the colour with an empty string', async () => {
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'No color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(mocks.updateTenant).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        data: { name: 'Acme', description: 'Acme org', color: '' },
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'No color' })).not.toBeInTheDocument();
+  });
+
+  it('does not send the colour when it is unchanged', async () => {
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(mocks.updateTenant).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        data: { name: 'Acme', description: 'Acme org' },
+      }),
+    );
+  });
+
   it('keeps the delete dialog open and names the conflicting triggers on a 409', async () => {
     mocks.deleteTenant.mockRejectedValue(
       Object.assign(new Error('Trigger name conflict'), {

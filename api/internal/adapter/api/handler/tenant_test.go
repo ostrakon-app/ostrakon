@@ -168,7 +168,7 @@ func TestTenantRoutes_ListEmpty(t *testing.T) {
 
 // TestTenantRoutes_ColorWritePath covers the write side of the colour: it is
 // accepted on create and update, persisted, and rejected with 400 when it is
-// not a #rrggbb hex value.
+// not a #rrggbb hex value. An empty string clears it (BEC-298).
 func TestTenantRoutes_ColorWritePath(t *testing.T) {
 	const (
 		validColor = "#22c55e"
@@ -179,6 +179,7 @@ func TestTenantRoutes_ColorWritePath(t *testing.T) {
 
 	valid := validColor
 	bad := badColor
+	empty := ""
 
 	cases := []struct {
 		name       string
@@ -210,6 +211,14 @@ func TestTenantRoutes_ColorWritePath(t *testing.T) {
 			body:       dto.UpdateTenantRequest{Color: &valid},
 			wantStatus: http.StatusOK,
 			wantColor:  validColor,
+		},
+		{
+			name:       "update clears the color with an empty string",
+			method:     http.MethodPatch,
+			path:       "/tenants/" + tenant.ID.String(),
+			body:       dto.UpdateTenantRequest{Color: &empty},
+			wantStatus: http.StatusOK,
+			wantColor:  "",
 		},
 		{
 			name:       "update rejects a malformed color",
