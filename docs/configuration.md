@@ -22,6 +22,14 @@ BECOUNTED_DATABASE_PORT=5432
 BECOUNTED_DATABASE_USER=becounted
 BECOUNTED_DATABASE_PASSWORD=becounted
 BECOUNTED_DATABASE_DATABASE=becounted
+# Pool and identity: multi-word keys, set them in config.yaml (not via env)
+#   database.max_open_conns (default 10)  pool max. Keep it <= Postgres max_connections - 5: the margin
+#     is left free for psql, pg_dump and the metrics scraper. At startup the API reads
+#     `SHOW max_connections` and logs a warning (never fatal) when the pool max is above that
+#     limit; if it cannot read it, it logs that and starts anyway.
+#   database.max_idle_conns (default 10)  pool min (connections kept open), must be <= max_open_conns
+#   database.application_name (default becounted-api)  shown in pg_stat_activity. Falls back to the
+#     PGAPPNAME env var when unset in config; an application_name already in the DSN is left alone.
 
 # Redis (optional, falls back to in-memory)
 BECOUNTED_REDIS_HOST=localhost

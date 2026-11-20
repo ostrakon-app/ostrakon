@@ -97,6 +97,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	}
 	defer db.Close()
 	slog.Info("database connected")
+	db.WarnIfPoolExceedsServer(ctx, cfg.Database.MaxOpenConns)
 	telemetry.RegisterDBPool(db.Pool)
 
 	// Warn (never fail) when the applied schema is behind the latest embedded

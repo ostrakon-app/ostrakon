@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,4 +173,37 @@ func TestLoadReadsEventStreamMaxRateFromYAML(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 25, cfg.SSE.EventStreamMaxRate)
+}
+
+func TestDSNDefaultsApplicationName(t *testing.T) {
+	t.Setenv("PGAPPNAME", "")
+	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d", SSLMode: "disable"}
+	assert.Contains(t, d.DSN(), "application_name=becounted-api")
+}
+
+func TestDSNApplicationNameFromConfig(t *testing.T) {
+	t.Setenv("PGAPPNAME", "fromenv")
+	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d", SSLMode: "disable", ApplicationName: "custom"}
+	assert.Contains(t, d.DSN(), "application_name=custom")
+	assert.NotContains(t, d.DSN(), "fromenv")
+}
+
+func TestDSNApplicationNameFromPGAPPNAME(t *testing.T) {
+	t.Setenv("PGAPPNAME", "fromenv")
+	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d", SSLMode: "disable"}
+	assert.Contains(t, d.DSN(), "application_name=fromenv")
+	assert.NotContains(t, d.DSN(), "becounted-api")
+}
+
+func TestDSNApplicationNameNotDuplicated(t *testing.T) {
+	t.Setenv("PGAPPNAME", "")
+	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d?application_name=mine", SSLMode: "disable"}
+	assert.Equal(t, 1, strings.Count(d.DSN(), "application_name="))
+	assert.Contains(t, d.DSN(), "application_name=mine")
+}
+
+func TestConfigDefaultPoolMaxIsTen(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+	assert.Equal(t, 10, cfg.Database.MaxOpenConns)
+	assert.LessOrEqual(t, cfg.Database.MaxIdleConns, cfg.Database.MaxOpenConns)
 }

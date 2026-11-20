@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -40,6 +41,9 @@ type ServerConfig struct {
 	ProxyHeader     string        `koanf:"proxy_header"`    // Header carrying the client IP, honoured only from trusted proxies. Empty = disabled. Env: BECOUNTED_SERVER_PROXY_HEADER
 }
 
+// defaultApplicationName identifies the API connections in pg_stat_activity.
+const defaultApplicationName = "becounted-api"
+
 type DatabaseConfig struct {
 	Host            string        `koanf:"host"`
 	Port            int           `koanf:"port"`
@@ -50,13 +54,26 @@ type DatabaseConfig struct {
 	MaxOpenConns    int           `koanf:"max_open_conns"`
 	MaxIdleConns    int           `koanf:"max_idle_conns"`
 	ConnMaxLifetime time.Duration `koanf:"conn_max_lifetime"`
+	// ApplicationName is sent to Postgres as application_name. Empty = PGAPPNAME, then "becounted-api".
+	ApplicationName string `koanf:"application_name"`
 }
 
 func (d DatabaseConfig) DSN() string {
-	return fmt.Sprintf(
+	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%d/%s?sslmode=%s",
 		d.User, d.Password, d.Host, d.Port, d.Database, d.SSLMode,
 	)
+	if strings.Contains(dsn, "application_name=") {
+		return dsn
+	}
+	name := d.ApplicationName
+	if name == "" {
+		name = os.Getenv("PGAPPNAME")
+	}
+	if name == "" {
+		name = defaultApplicationName
+	}
+	return dsn + "&application_name=" + url.QueryEscape(name)
 }
 
 type RedisConfig struct {
@@ -162,7 +179,7 @@ func defaultConfig() *Config {
 			Password:        "",
 			Database:        "becounted",
 			SSLMode:         "disable", // SECURITY: Override to "require" in production via env
-			MaxOpenConns:    50,        // Increased for production workloads
+			MaxOpenConns:    10,        // Stay well under Postgres max_connections; raise explicitly
 			MaxIdleConns:    10,
 			ConnMaxLifetime: 5 * time.Minute,
 		},
