@@ -24,8 +24,8 @@ database:
   database: "becounted"
   # SECURITY: Use "require" or "verify-full" in production with SSL
   ssl_mode: "${BECOUNTED_DATABASE_SSL_MODE:-disable}"
-  max_open_conns: 50
-  max_idle_conns: 10
+  max_open_conns: 15
+  max_idle_conns: 5
   conn_max_lifetime: 5m
 
 redis:
