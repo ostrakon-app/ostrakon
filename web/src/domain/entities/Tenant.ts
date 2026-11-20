@@ -29,7 +29,7 @@ export interface TenantMember {
   tenantId: string;
   accountId: string;
   // Display name the account chose (`display_name`), absent when unset: the UI
-  // then falls back to `accountId`.
+  // then shows `email`, or the full `accountId` when there is none.
   name?: string;
   email?: string;
   role: TenantRole;

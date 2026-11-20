@@ -706,15 +706,6 @@ func (s *TenantService) RevokeInvitation(ctx context.Context, accountID uuid.UUI
 	return nil
 }
 
-// CleanupExpiredInvitations removes expired invitations
-func (s *TenantService) CleanupExpiredInvitations(ctx context.Context) (int64, error) {
-	count, err := s.invitationRepo.DeleteExpired(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("failed to cleanup invitations: %w", err)
-	}
-	return count, nil
-}
-
 // --- Trigger Transfer ---
 
 // TransferTriggerToTenant transfers a trigger from an account to a tenant
