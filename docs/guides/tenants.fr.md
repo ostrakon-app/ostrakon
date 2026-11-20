@@ -95,7 +95,7 @@ BeCounted n'envoie pas d'emails. Une invitation est un **lien** que vous transme
 
 Le lien complet n'est affiché qu'une fois, à la création. Ensuite la liste n'affiche qu'un aperçu du token, et le bouton de copie reste désactivé.
 
-Le lien ouvre `/#/invitations/<token>` dans l'app. La personne se connecte (ou s'inscrit), vérifie l'organisation, le rôle et l'expiration, et voit qui l'a invitée si vous avez défini un nom d'affichage (`inviter_display_name` dans l'aperçu, rien d'autre sur votre compte), puis clique sur **Accepter l'invitation**.
+Le lien ouvre `/#/invitations/<token>` dans l'app. La personne se connecte d'abord (s'inscrire tient en une étape : `POST /auth/register` crée un compte et renvoie le mot de passe pour se connecter), puis vérifie l'organisation, le rôle et l'expiration, et voit qui l'a invitée si vous avez défini un nom d'affichage (`inviter_display_name` dans l'aperçu, rien d'autre sur votre compte), puis clique sur **Accepter l'invitation**.
 
 - Un lien ne sert qu'à une seule personne, et jusqu'à son expiration (7 jours par défaut)
 - Quiconque détient le lien peut l'accepter : transmettez-le par un canal de confiance
@@ -113,8 +113,9 @@ curl -X POST https://ostrakon.dev/api/v1/tenants/{tenantId}/invitations \
   -H "Content-Type: application/json" \
   -d '{"role": "member", "expires_in": 168}'
 
-# Preview it, no authentication needed
-curl https://ostrakon.dev/api/v1/tenants/invitations/{token}
+# Preview it (needs a logged-in account)
+curl https://ostrakon.dev/api/v1/tenants/invitations/{token} \
+  -H "Authorization: Bearer TOKEN"
 
 # Accept it
 curl -X POST https://ostrakon.dev/api/v1/tenants/invitations/{token}/accept \

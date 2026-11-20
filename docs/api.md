@@ -107,7 +107,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/tenants/:id/invitations` — List tenant invitations
 - `POST /api/v1/tenants/:id/invitations` — Create tenant invitation
 - `DELETE /api/v1/tenants/:id/invitations/:iid` — Revoke tenant invitation
-- `GET /api/v1/tenants/invitations/:token` — Preview invitation (no auth; carries `inviter_display_name` when the inviter set one)
+- `GET /api/v1/tenants/invitations/:token` — Preview invitation (needs a logged-in account, JWT or API key; carries `inviter_display_name` when the inviter set one)
 - `POST /api/v1/tenants/invitations/:token/accept` — Accept tenant invitation
 
 ### Groups
@@ -234,7 +234,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 | `DELETE /tenants/:id` | JWT or key | `tenant:delete:<id>` |
 | `PATCH`, `DELETE /tenants/:id/members/:mid`, `/tenants/:id/invitations*` | JWT or key | `tenant:admin:<id>` |
 | `POST /invitations/:token/accept`, `POST /tenants/invitations/:token/accept` | JWT or key | none |
-| `GET /tenants/invitations/:token` | none | none |
+| `GET /tenants/invitations/:token` | JWT or key | none |
 | `/public/*` | none | none (per-IP limits: 30 req/min, 120 req/min for stats) |
 
 Rate limits: authenticated requests are limited per account and per plan, public routes per IP. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp, end of the current minute) and `X-RateLimit-Type`; there is no `Retry-After` header. Plan values are in `api/internal/core/domain/plan.go`.

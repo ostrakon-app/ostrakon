@@ -158,3 +158,44 @@ func TestRevokeInvitationRoute(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusNoContent, resp)
 	})
 }
+
+// TestInvitationPreviewRoute pins the credentials GET /tenants/invitations/:token
+// accepts. The route is declared on v1 but sits under the /tenants prefix, so the
+// group's auth middleware covers it: the preview is not public.
+func TestInvitationPreviewRoute(t *testing.T) {
+	path := func(f *displayNameFixture) string { return "/api/v1/tenants/invitations/" + f.invitation.Token }
+
+	t.Run("without credentials it is unauthorized and leaks nothing", func(t *testing.T) {
+		f := newDisplayNameFixture(t)
+		status, body := f.do(t, http.MethodGet, path(f), "", nil)
+		require.Equal(t, http.StatusUnauthorized, status)
+		require.NotContains(t, body, f.tenant.Name)
+	})
+
+	t.Run("a garbage bearer token is unauthorized", func(t *testing.T) {
+		f := newDisplayNameFixture(t)
+		req := testutil.NewRequest(http.MethodGet, path(f), nil)
+		req.Header.Set("Authorization", "Bearer not-a-jwt")
+		resp, err := f.router.App().Test(req, -1)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	})
+
+	t.Run("a logged-in account, member or not, gets the preview", func(t *testing.T) {
+		f := newDisplayNameFixture(t)
+		status, body := f.do(t, http.MethodGet, path(f), "", f.outsider)
+		require.Equal(t, http.StatusOK, status, body)
+		require.Contains(t, body, f.tenant.Name)
+	})
+
+	t.Run("an API key is accepted too: the route checks no scope", func(t *testing.T) {
+		f := newDisplayNameFixture(t)
+		req := testutil.NewRequest(http.MethodGet, path(f), nil)
+		req.Header.Set("X-API-Key", f.ownerKey)
+		resp, err := f.router.App().Test(req, -1)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+	})
+}

@@ -3641,7 +3641,12 @@ const docTemplate = `{
         },
         "/tenants/invitations/{token}": {
             "get": {
-                "description": "Returns invitation details without authentication (for preview before accepting)",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns invitation details (for preview before accepting). Requires a logged-in account (JWT or API key): the tenant name and the inviter display name are not exposed to whoever holds the token.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3670,6 +3675,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Invalid token",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

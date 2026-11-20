@@ -829,13 +829,15 @@ func (h *TenantHandler) RevokeInvitation(c *fiber.Ctx) error {
 
 // GetInvitationByToken handles GET /api/v1/tenants/invitations/:token
 // @Summary      Preview an invitation
-// @Description  Returns invitation details without authentication (for preview before accepting)
+// @Description  Returns invitation details (for preview before accepting). Requires a logged-in account (JWT or API key): the tenant name and the inviter display name are not exposed to whoever holds the token.
 // @Tags         Tenant Invitations
 // @Accept       json
 // @Produce      json
+// @Security     BearerAuth
 // @Param        token  path      string                        true  "Invitation token"
 // @Success      200    {object}  dto.InvitationPreviewResponse "Invitation preview"
 // @Failure      400    {object}  dto.ErrorResponse             "Invalid token"
+// @Failure      401    {object}  dto.ErrorResponse             "Unauthorized"
 // @Failure      404    {object}  dto.ErrorResponse             "Invitation not found or expired"
 // @Failure      410    {object}  dto.ErrorResponse             "Invitation already used"
 // @Failure      500    {object}  dto.ErrorResponse             "Internal error"

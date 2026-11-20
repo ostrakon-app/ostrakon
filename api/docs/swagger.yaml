@@ -4443,8 +4443,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns invitation details without authentication (for preview
-        before accepting)
+      description: 'Returns invitation details (for preview before accepting). Requires
+        a logged-in account (JWT or API key): the tenant name and the inviter display
+        name are not exposed to whoever holds the token.'
       parameters:
       - description: Invitation token
         in: path
@@ -4462,6 +4463,10 @@ paths:
           description: Invalid token
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Invitation not found or expired
           schema:
@@ -4474,6 +4479,8 @@ paths:
           description: Internal error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Preview an invitation
       tags:
       - Tenant Invitations

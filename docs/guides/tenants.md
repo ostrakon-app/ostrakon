@@ -95,7 +95,7 @@ BeCounted does not send emails. An invitation is a **link** you hand to the pers
 
 The full link is shown once, at creation. Afterwards the list only shows a preview of the token, and the copy button stays disabled.
 
-The link opens `/#/invitations/<token>` in the app. The person logs in (or registers), checks the organization, the role and the expiry, and sees who invited them when you set a display name (`inviter_display_name` in the preview, nothing else about your account), then clicks **Accept invitation**.
+The link opens `/#/invitations/<token>` in the app. The person logs in first (registering is one step: `POST /auth/register` creates an account and returns the password to log in with), then checks the organization, the role and the expiry, and sees who invited them when you set a display name (`inviter_display_name` in the preview, nothing else about your account), then clicks **Accept invitation**.
 
 - A link works for one person only, and until it expires (7 days by default)
 - Anyone holding the link can accept it, so send it through a channel you trust
@@ -113,8 +113,9 @@ curl -X POST https://ostrakon.dev/api/v1/tenants/{tenantId}/invitations \
   -H "Content-Type: application/json" \
   -d '{"role": "member", "expires_in": 168}'
 
-# Preview it, no authentication needed
-curl https://ostrakon.dev/api/v1/tenants/invitations/{token}
+# Preview it (needs a logged-in account)
+curl https://ostrakon.dev/api/v1/tenants/invitations/{token} \
+  -H "Authorization: Bearer TOKEN"
 
 # Accept it
 curl -X POST https://ostrakon.dev/api/v1/tenants/invitations/{token}/accept \

@@ -383,7 +383,9 @@ func (r *Router) setupRoutes() {
 		tenants.Post("/:id/invitations", middleware.RequireScopeForTenant("admin"), r.tenantHandler.CreateInvitation)
 		tenants.Delete("/:id/invitations/:iid", middleware.RequireScopeForTenant("admin"), r.tenantHandler.RevokeInvitation)
 
-		// Invitation preview (no auth required for preview)
+		// Invitation preview: declared on v1 but under the /tenants prefix, so the group's
+		// auth middleware applies (JWT or API key, no scope). Not public on purpose: the
+		// preview shows the tenant name and the inviter display name.
 		v1.Get("/tenants/invitations/:token", r.tenantHandler.GetInvitationByToken)
 
 		// Accept invitation (auth required, no scope needed - user is accepting for themselves)
