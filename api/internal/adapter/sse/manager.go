@@ -37,6 +37,14 @@ type Manager struct {
 	// triggersMu. Only its totals are exported as metrics, never a per-trigger series.
 	subscriptionCount int
 
+	// eventInterest counts, per trigger, the per-event clients (?mode=events)
+	// on this instance, guarded by triggersMu. It gates the per-event fan-out:
+	// nothing is serialized or published for a trigger nobody follows per event.
+	eventInterest map[uuid.UUID]int
+	// eventInterestChanged is signaled when a trigger gains its first or loses
+	// its last per-event client.
+	eventInterestChanged chan struct{}
+
 	// accessChecker reports whether an account can still read a trigger's
 	// stats. Optional: see RevokeTriggerAccess.
 	accessChecker TriggerAccessChecker
@@ -84,7 +92,8 @@ func (m *Manager) WithPublicOnlyChecker(checker PublicOnlyChecker) *Manager {
 // NewManager creates a new SSE manager
 func NewManager(cfg config.SSEConfig) *Manager {
 	return &Manager{
-		config: cfg,
+		config:               cfg,
+		eventInterestChanged: make(chan struct{}, 1),
 	}
 }
 
@@ -131,7 +140,7 @@ func (m *Manager) RegisterClient(client *Client) error {
 	// Subscribe to triggers. A client with no triggers stays subscribed to
 	// nothing: an empty list must never fan out to every trigger.
 	for _, triggerID := range client.Triggers() {
-		m.subscribeToTriggerLocked(client.ID(), triggerID)
+		m.subscribeToTriggerLocked(client, triggerID)
 	}
 	m.triggersMu.Unlock()
 
@@ -177,7 +186,7 @@ func (m *Manager) UnregisterClient(clientID string) {
 
 	// Unsubscribe from triggers
 	for _, triggerID := range client.Triggers() {
-		m.unsubscribeFromTriggerLocked(clientID, triggerID)
+		m.unsubscribeFromTriggerLocked(client, triggerID)
 	}
 
 	slog.Debug("SSE client unregistered",
@@ -265,11 +274,11 @@ func (m *Manager) RefreshClientSubscriptions(clientID string, triggers []uuid.UU
 
 	for _, triggerID := range previous {
 		if _, ok := current[triggerID]; !ok {
-			m.unsubscribeFromTriggerLocked(clientID, triggerID)
+			m.unsubscribeFromTriggerLocked(client, triggerID)
 		}
 	}
 	for _, triggerID := range triggers {
-		m.subscribeToTriggerLocked(clientID, triggerID)
+		m.subscribeToTriggerLocked(client, triggerID)
 	}
 
 	return true
@@ -299,7 +308,7 @@ func (m *Manager) SubscribeAccountToTrigger(accountID, triggerID uuid.UUID, owne
 		}
 
 		client.addTrigger(triggerID)
-		m.subscribeToTriggerLocked(client.ID(), triggerID)
+		m.subscribeToTriggerLocked(client, triggerID)
 		updated++
 		return true
 	})
@@ -327,7 +336,7 @@ func (m *Manager) UnsubscribeAccountFromTrigger(accountID, triggerID uuid.UUID) 
 		}
 
 		client.removeTrigger(triggerID)
-		m.unsubscribeFromTriggerLocked(client.ID(), triggerID)
+		m.unsubscribeFromTriggerLocked(client, triggerID)
 		updated++
 		return true
 	})
@@ -438,7 +447,7 @@ func (m *Manager) RevokeTriggerAccess(triggerID uuid.UUID, ownerType domain.Owne
 			continue
 		}
 		client.removeTrigger(triggerID)
-		m.unsubscribeFromTriggerLocked(client.ID(), triggerID)
+		m.unsubscribeFromTriggerLocked(client, triggerID)
 		updated++
 	}
 
@@ -557,12 +566,72 @@ func (m *Manager) runAccountChecks(accounts []uuid.UUID, failValue bool, check f
 
 // subscribeToTriggerLocked adds a client to a trigger's subscriber list. The
 // caller must hold triggersMu.
-func (m *Manager) subscribeToTriggerLocked(clientID string, triggerID uuid.UUID) {
+func (m *Manager) subscribeToTriggerLocked(client *Client, triggerID uuid.UUID) {
 	subscribers, _ := m.triggers.LoadOrStore(triggerID, &sync.Map{})
-	if _, loaded := subscribers.(*sync.Map).Swap(clientID, struct{}{}); !loaded {
+	if _, loaded := subscribers.(*sync.Map).Swap(client.ID(), struct{}{}); !loaded {
 		m.subscriptionCount++
+		if client.EventMode() {
+			m.addEventInterestLocked(triggerID)
+		}
 	}
 	m.recordSubscriptionsLocked()
+}
+
+// addEventInterestLocked counts a per-event client on the trigger and signals
+// the first one. The caller must hold triggersMu.
+func (m *Manager) addEventInterestLocked(triggerID uuid.UUID) {
+	if m.eventInterest == nil {
+		m.eventInterest = make(map[uuid.UUID]int)
+	}
+	m.eventInterest[triggerID]++
+	if m.eventInterest[triggerID] == 1 {
+		m.signalEventInterest()
+	}
+}
+
+// removeEventInterestLocked is the counterpart of addEventInterestLocked and
+// signals the last one. The caller must hold triggersMu.
+func (m *Manager) removeEventInterestLocked(triggerID uuid.UUID) {
+	m.eventInterest[triggerID]--
+	if m.eventInterest[triggerID] <= 0 {
+		delete(m.eventInterest, triggerID)
+		m.signalEventInterest()
+	}
+}
+
+func (m *Manager) signalEventInterest() {
+	select {
+	case m.eventInterestChanged <- struct{}{}:
+	default: // a signal is already pending: the reader re-reads the whole set
+	}
+}
+
+// EventInterestChanged signals, coalesced, that the set of triggers with a
+// per-event client changed. Read the set with EventInterestTriggers.
+func (m *Manager) EventInterestChanged() <-chan struct{} {
+	return m.eventInterestChanged
+}
+
+// EventInterestTriggers returns the triggers that have at least one per-event
+// client on this instance.
+func (m *Manager) EventInterestTriggers() []uuid.UUID {
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	ids := make([]uuid.UUID, 0, len(m.eventInterest))
+	for id := range m.eventInterest {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// HasEventSubscribers reports whether a per-event client of this instance
+// follows the trigger.
+func (m *Manager) HasEventSubscribers(triggerID uuid.UUID) bool {
+	m.triggersMu.Lock()
+	defer m.triggersMu.Unlock()
+
+	return m.eventInterest[triggerID] > 0
 }
 
 // recordSubscriptionsLocked publishes the label-free subscription totals. The
@@ -580,15 +649,18 @@ func (m *Manager) recordSubscriptionsLocked() {
 // list and drops the outer entry once it is empty: an empty sync.Map left
 // behind for every deleted trigger would accumulate forever. The caller must
 // hold triggersMu.
-func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.UUID) {
+func (m *Manager) unsubscribeFromTriggerLocked(client *Client, triggerID uuid.UUID) {
 	val, ok := m.triggers.Load(triggerID)
 	if !ok {
 		return
 	}
 
 	subscribers := val.(*sync.Map)
-	if _, loaded := subscribers.LoadAndDelete(clientID); loaded {
+	if _, loaded := subscribers.LoadAndDelete(client.ID()); loaded {
 		m.subscriptionCount--
+		if client.EventMode() {
+			m.removeEventInterestLocked(triggerID)
+		}
 	}
 
 	empty := true
@@ -608,7 +680,21 @@ func (m *Manager) unsubscribeFromTriggerLocked(clientID string, triggerID uuid.U
 // Anonymous (public) clients receive a sanitized copy without server-generated
 // metadata (_source_ip, _user_agent, _geo_*) and no emitter identity, and so do
 // authenticated clients that read the trigger through its public visibility alone.
+//
+// Per-event clients (?mode=events) are skipped: they only receive DistributeEvent.
 func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
+	m.distribute(triggerID, message, false)
+}
+
+// DistributeEvent sends a per-event message to the per-event clients subscribed
+// to the trigger, under the same access rules as Distribute: anonymous and
+// public-only readers get the sanitized copy. Each client applies its own rate
+// cap.
+func (m *Manager) DistributeEvent(triggerID uuid.UUID, message []byte) {
+	m.distribute(triggerID, message, true)
+}
+
+func (m *Manager) distribute(triggerID uuid.UUID, message []byte, eventMode bool) {
 	sent := 0
 	dropped := 0
 
@@ -625,7 +711,7 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 
 	// Send to clients subscribed to this specific trigger
 	if subscribers, ok := m.triggers.Load(triggerID); ok {
-		s, d := m.distributeTo(triggerID, subscribers.(*sync.Map), message, sanitizedForPublic)
+		s, d := m.distributeTo(triggerID, subscribers.(*sync.Map), message, sanitizedForPublic, eventMode)
 		sent += s
 		dropped += d
 	}
@@ -642,13 +728,16 @@ func (m *Manager) Distribute(triggerID uuid.UUID, message []byte) {
 // payload for anonymous clients and for clients that read the trigger through its
 // public visibility alone. A nil sanitized payload drops the message for
 // anonymous clients instead of falling back to the raw one.
-func (m *Manager) distributeTo(triggerID uuid.UUID, subscribers *sync.Map, message []byte, sanitizedForPublic func() []byte) (sent, dropped int) {
+func (m *Manager) distributeTo(triggerID uuid.UUID, subscribers *sync.Map, message []byte, sanitizedForPublic func() []byte, eventMode bool) (sent, dropped int) {
 	subscribers.Range(func(clientID, _ interface{}) bool {
 		clientVal, ok := m.clients.Load(clientID)
 		if !ok {
 			return true
 		}
 		client := clientVal.(*Client)
+		if client.EventMode() != eventMode {
+			return true
+		}
 
 		payload := message
 		if client.AccountID() == nil || client.isPublicOnly(triggerID) {
@@ -659,7 +748,11 @@ func (m *Manager) distributeTo(triggerID uuid.UUID, subscribers *sync.Map, messa
 			}
 		}
 
-		if client.Send(payload) {
+		send := client.Send
+		if eventMode {
+			send = client.SendEvent
+		}
+		if send(payload) {
 			sent++
 		} else {
 			dropped++

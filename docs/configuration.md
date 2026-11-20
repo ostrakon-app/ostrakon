@@ -70,6 +70,8 @@ See `api/config.yaml.example` for full reference with comments.
 
 `metrics.collect_interval` (default `5m`, minimum `10s`, config.yaml only) sets how often the business gauges of `/metrics` are re-counted. See [Metrics](./features/metrics.md).
 
+`sse.event_stream_max_rate` (default `100`, minimum `1`) caps, per connection, the events per second of a per-event stream (`?mode=events`). Above the cap events are dropped and counted (a `dropped` message tells the client), and a connection that stays over it for 30 s is closed. It does not apply to the default aggregated stream.
+
 `retention.cleanup_interval` (default `1h`, minimum `1m`, config.yaml only) sets how often the retention worker purges expired data: events, refresh tokens, sessions, and expired unused tenant and trigger invitations. Each run logs the number of deleted tenant invitations (count only). Several replicas can run it at once: the deletes are idempotent.
 
 ## Web

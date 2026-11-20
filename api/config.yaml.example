@@ -67,6 +67,9 @@ sse:
   client_buffer_size: 1000
   batch_size: 100
   batch_delay: 10ms
+  # Per-connection cap (events/s) of the opt-in per-event stream (?mode=events).
+  # Above it events are dropped and counted; a connection that stays over it is closed.
+  event_stream_max_rate: 100
 
 # CORS configuration
 # Origins: comma-separated list of allowed origins

@@ -143,6 +143,35 @@ Keep-alive signal (every 30 seconds):
 
 There is no `stats` message: for an up-to-date total, count the `event_count` values received or call `GET /triggers/{id}/stats` again.
 
+## Follow each event (debugging)
+
+By default a stream sends aggregated `batch_event` messages, which is what the web app consumes. To see the events themselves, like `tail -f`, add `?mode=events` to the authenticated routes:
+
+```bash
+curl -N -H "X-API-Key: $KEY" \
+  "https://ostrakon.dev/api/v1/events/stream/{triggerId}?mode=events"
+```
+
+Each event is one frame, with its identifier in the `id:` line:
+
+```text
+id: 5d1c0c3e-8f0a-4a5c-9a52-2e6d3f1f7c11
+event: event
+data: {"id":"5d1c0c3e-8f0a-4a5c-9a52-2e6d3f1f7c11","type":"event","trigger_id":"550e8400-e29b-41d4-a716-446655440000","event_time":"2024-01-15T10:30:00Z","metadata":{"marker":"abc-123"},"source":{"type":"public"}}
+```
+
+- Same routes, scopes and visibility rules as the aggregated stream. A reader whose access comes from a public trigger alone gets the anonymous payload.
+- A per-event stream never carries `batch_event` messages, and an aggregated stream never carries these ones.
+- The server caps each per-event connection (`sse.event_stream_max_rate`, 100 events per second by default). Above the cap events are dropped, not queued, and a `dropped` message tells how many:
+
+```text
+event: dropped
+data: {"type":"dropped","dropped":42}
+```
+
+- A connection that stays over the cap for 30 seconds is closed: reconnect, or lower the rate of the source.
+- `Last-Event-ID` is not supported. The `id:` only identifies the message, events are not stored by the stream and what was sent while you were disconnected is not replayed. Events sent in the very instant you connect can also be missed: use `GET /triggers/{id}/events` for a complete history.
+
 ## Connection handling
 
 ### Automatic reconnection

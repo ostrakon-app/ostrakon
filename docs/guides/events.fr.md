@@ -143,6 +143,35 @@ Signal de maintien de connexion (toutes les 30 secondes) :
 
 Il n'existe pas de message `stats` : pour un total à jour, comptez les `event_count` reçus ou rappelez `GET /triggers/{id}/stats`.
 
+## Suivre chaque événement (debug)
+
+Par défaut un flux envoie des messages `batch_event` agrégés, ce que consomme l'application web. Pour voir les événements eux-mêmes, comme avec `tail -f`, ajoutez `?mode=events` aux routes authentifiées :
+
+```bash
+curl -N -H "X-API-Key: $KEY" \
+  "https://ostrakon.dev/api/v1/events/stream/{triggerId}?mode=events"
+```
+
+Chaque événement est une trame, avec son identifiant sur la ligne `id:` :
+
+```text
+id: 5d1c0c3e-8f0a-4a5c-9a52-2e6d3f1f7c11
+event: event
+data: {"id":"5d1c0c3e-8f0a-4a5c-9a52-2e6d3f1f7c11","type":"event","trigger_id":"550e8400-e29b-41d4-a716-446655440000","event_time":"2024-01-15T10:30:00Z","metadata":{"marker":"abc-123"},"source":{"type":"public"}}
+```
+
+- Mêmes routes, mêmes scopes et mêmes règles de visibilité que le flux agrégé. Un lecteur dont l'accès vient d'un trigger public seul reçoit la charge anonyme.
+- Un flux par événement ne porte jamais de message `batch_event`, et un flux agrégé ne porte jamais ceux-ci.
+- Le serveur plafonne chaque connexion par événement (`sse.event_stream_max_rate`, 100 événements par seconde par défaut). Au-delà, les événements sont écartés, pas mis en file, et un message `dropped` donne le nombre :
+
+```text
+event: dropped
+data: {"type":"dropped","dropped":42}
+```
+
+- Une connexion qui reste au-dessus du plafond pendant 30 secondes est fermée : reconnectez-vous, ou baissez le débit de la source.
+- `Last-Event-ID` n'est pas pris en charge. Le `id:` identifie seulement le message, le flux ne stocke rien et ce qui a été envoyé pendant une déconnexion n'est pas rejoué. Les événements envoyés à l'instant même de la connexion peuvent aussi être manqués : utilisez `GET /triggers/{id}/events` pour un historique complet.
+
 ## Gestion de la connexion
 
 ### Reconnexion automatique

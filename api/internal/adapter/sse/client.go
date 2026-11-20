@@ -40,6 +40,15 @@ type Client struct {
 	// payload, like the public stream. Guarded by triggersMu.
 	publicOnly map[uuid.UUID]struct{}
 
+	// eventMode marks a per-event stream (?mode=events): the client receives
+	// individual event messages only, never batch_event ones. Set before
+	// registration and immutable after.
+	eventMode bool
+	// limiter caps the events per second of an event-mode client.
+	limiter *eventLimiter
+	// eventDropped counts the events refused since the last drop notice.
+	eventDropped atomic.Int64
+
 	// Metrics
 	dropped     atomic.Int64
 	lastDropped atomic.Value // time.Time
@@ -63,6 +72,52 @@ func NewClient(accountID *uuid.UUID, triggers []uuid.UUID, bufferSize int) *Clie
 	}
 
 	return c
+}
+
+// SetEventMode turns the client into a per-event stream with the given cap in
+// events per second. It must be called before the client is registered.
+func (c *Client) SetEventMode(maxRate int) {
+	c.eventMode = true
+	c.limiter = newEventLimiter(maxRate, time.Now)
+}
+
+// EventMode reports whether the client is a per-event stream.
+func (c *Client) EventMode() bool {
+	return c.eventMode
+}
+
+// TakeEventDropped returns the number of events refused since the previous call
+// and resets it. The stream writes it as a drop notice.
+func (c *Client) TakeEventDropped() int64 {
+	return c.eventDropped.Swap(0)
+}
+
+// SendEvent hands one per-event message to the client under its rate cap. An
+// event over the cap or refused by a full buffer is dropped and counted, and a
+// client that stays over the cap is closed: memory stays bounded by the buffer.
+func (c *Client) SendEvent(data []byte) bool {
+	if c.limiter == nil {
+		return c.Send(data)
+	}
+	if c.closed.Load() {
+		return false
+	}
+
+	ok, sustained := c.limiter.allow()
+	if !ok {
+		c.eventDropped.Add(1)
+		telemetry.RecordSSEMessageDropped()
+		if sustained {
+			slog.Warn("SSE event stream over its rate cap, closing", "client_id", c.id)
+			c.Close()
+		}
+		return false
+	}
+	if !c.Send(data) {
+		c.eventDropped.Add(1)
+		return false
+	}
+	return true
 }
 
 // ID returns the unique client identifier

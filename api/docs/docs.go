@@ -1118,6 +1118,12 @@ const docTemplate = `{
                         "description": "Scope the stream to an owner workspace: 'personal' or 'tenant:\u003cid\u003e'",
                         "name": "owner",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "'events' streams every event individually (id, trigger, time, metadata) instead of aggregated batch_event frames; capped per connection by sse.event_stream_max_rate. Default: aggregated",
+                        "name": "mode",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1128,7 +1134,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid owner filter",
+                        "description": "Invalid owner filter or mode",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -1185,6 +1191,12 @@ const docTemplate = `{
                         "description": "JWT token (fallback for EventSource)",
                         "name": "token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "'events' streams every event individually (id, trigger, time, metadata) instead of aggregated batch_event frames; capped per connection by sse.event_stream_max_rate. Default: aggregated",
+                        "name": "mode",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1195,7 +1207,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "ID invalide",
+                        "description": "Invalid ID or mode",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

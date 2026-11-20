@@ -21,6 +21,13 @@ const (
 	channelPrefix     = "sse:events:"
 	channelTriggerFmt = channelPrefix + "trigger:"
 
+	// channelRawTriggerFmt carries the individual events of a trigger for the
+	// per-event streams (?mode=events). Unlike the aggregated channel, an
+	// instance subscribes to it only while it has a per-event client for the
+	// trigger, and the publisher only publishes to it while some instance is
+	// subscribed. It is deliberately outside the sse:events: pattern.
+	channelRawTriggerFmt = "sse:rawevents:trigger:"
+
 	// Control channels carry stream management commands instead of events. The
 	// payload is empty: the channel itself carries the command.
 	controlChannelPrefix   = "sse:control:"
@@ -193,7 +200,59 @@ func (p *Publisher) PublishBatchAggregated(ctx context.Context, events []*domain
 	}
 
 	slog.Debug("published aggregated batch to Redis", "events", len(events), "messages", len(messages))
+
+	p.publishEventStreams(ctx, events)
 	return nil
+}
+
+// publishEventStreams publishes the individual events of a flush, only for the
+// triggers some instance follows per event: one PUBSUB NUMSUB round trip finds
+// them, and nothing is serialized when nobody listens. An instance that
+// subscribes right after the NUMSUB misses the events of this flush, which is
+// expected of a live tail. Failures are logged only: the events are stored and
+// the aggregated message is out, a debug stream must not degrade the publisher.
+func (p *Publisher) publishEventStreams(ctx context.Context, events []*domain.Event) {
+	seen := make(map[uuid.UUID]struct{})
+	channels := make([]string, 0, 4)
+	for _, event := range events {
+		if _, ok := seen[event.TriggerID]; ok {
+			continue
+		}
+		seen[event.TriggerID] = struct{}{}
+		channels = append(channels, channelRawTriggerFmt+event.TriggerID.String())
+	}
+
+	counts, err := p.redis.PubSubNumSub(ctx, channels...).Result()
+	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
+		slog.Warn("failed to look up per-event stream subscribers", "error", err)
+		return
+	}
+
+	var pipe redis.Pipeliner
+	for _, event := range events {
+		channel := channelRawTriggerFmt + event.TriggerID.String()
+		if counts[channel] < 1 {
+			continue
+		}
+		msg, err := p.serializeEvent(event)
+		if err != nil {
+			slog.Error("failed to serialize event for per-event stream", "error", err)
+			continue
+		}
+		if pipe == nil {
+			pipe = p.redis.Pipeline()
+		}
+		pipe.Publish(ctx, channel, msg)
+	}
+	if pipe == nil {
+		return
+	}
+
+	if _, err := pipe.Exec(ctx); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpPubSub)
+		slog.Warn("failed to publish per-event stream messages", "error", err)
+	}
 }
 
 // PublishCloseAccountStreams asks every instance to close the account's

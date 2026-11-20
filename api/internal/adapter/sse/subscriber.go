@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
@@ -24,7 +25,15 @@ type Subscriber struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// rawChannels is the set of per-event channels this instance is subscribed
+	// to, owned by the watchEventInterest goroutine.
+	rawChannels map[string]struct{}
 }
+
+// eventInterestResync re-applies the per-event subscriptions on a timer, so a
+// failed Subscribe or Unsubscribe is retried without waiting for the next change.
+const eventInterestResync = 30 * time.Second
 
 // NewSubscriber creates a new Redis subscriber
 func NewSubscriber(redisClient *redis.Client, manager *Manager) *Subscriber {
@@ -56,6 +65,9 @@ func (s *Subscriber) Start() error {
 	s.wg.Add(1)
 	go s.processMessages()
 
+	s.wg.Add(1)
+	go s.watchEventInterest()
+
 	return nil
 }
 
@@ -76,6 +88,71 @@ func (s *Subscriber) processMessages() {
 		case <-s.ctx.Done():
 			slog.Info("SSE subscriber context cancelled")
 			return
+		}
+	}
+}
+
+// watchEventInterest keeps the exact-channel subscriptions of the per-event
+// streams in line with the manager: a trigger's channel is subscribed while a
+// per-event client of this instance follows it, so the publisher's NUMSUB sees
+// the instance only then.
+func (s *Subscriber) watchEventInterest() {
+	defer s.wg.Done()
+
+	s.rawChannels = make(map[string]struct{})
+	s.syncEventInterest()
+
+	resync := time.NewTicker(eventInterestResync)
+	defer resync.Stop()
+
+	for {
+		select {
+		case <-s.manager.EventInterestChanged():
+			s.syncEventInterest()
+		case <-resync.C:
+			s.syncEventInterest()
+		case <-s.ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *Subscriber) syncEventInterest() {
+	desired := make(map[string]struct{})
+	for _, triggerID := range s.manager.EventInterestTriggers() {
+		desired[channelRawTriggerFmt+triggerID.String()] = struct{}{}
+	}
+
+	var add, remove []string
+	for channel := range desired {
+		if _, ok := s.rawChannels[channel]; !ok {
+			add = append(add, channel)
+		}
+	}
+	for channel := range s.rawChannels {
+		if _, ok := desired[channel]; !ok {
+			remove = append(remove, channel)
+		}
+	}
+
+	if len(add) > 0 {
+		if err := s.pubsub.Subscribe(s.ctx, add...); err != nil {
+			telemetry.RecordRedisError(telemetry.RedisOpPubSub)
+			slog.Warn("failed to subscribe to per-event channels", "error", err)
+		} else {
+			for _, channel := range add {
+				s.rawChannels[channel] = struct{}{}
+			}
+		}
+	}
+	if len(remove) > 0 {
+		if err := s.pubsub.Unsubscribe(s.ctx, remove...); err != nil {
+			telemetry.RecordRedisError(telemetry.RedisOpPubSub)
+			slog.Warn("failed to unsubscribe from per-event channels", "error", err)
+		} else {
+			for _, channel := range remove {
+				delete(s.rawChannels, channel)
+			}
 		}
 	}
 }
@@ -102,6 +179,18 @@ func (s *Subscriber) handleMessage(msg *redis.Message) {
 
 		slog.Debug("SSE subscriber distributing to trigger", "trigger_id", triggerID)
 		s.manager.Distribute(triggerID, []byte(msg.Payload))
+
+	case strings.HasPrefix(msg.Channel, channelRawTriggerFmt):
+		triggerID, err := uuid.Parse(strings.TrimPrefix(msg.Channel, channelRawTriggerFmt))
+		if err != nil {
+			slog.Error("failed to parse trigger ID from channel",
+				"channel", msg.Channel,
+				"error", err,
+			)
+			return
+		}
+
+		s.manager.DistributeEvent(triggerID, []byte(msg.Payload))
 
 	case strings.HasPrefix(msg.Channel, controlCloseAccountFmt):
 		accountID, err := uuid.Parse(strings.TrimPrefix(msg.Channel, controlCloseAccountFmt))

@@ -142,3 +142,34 @@ func TestLoadCookieSecureEnvOverride(t *testing.T) {
 
 	assert.False(t, loadWithProxyEnv(t, false, "").Cookie.Secure)
 }
+
+func TestConfigSSEEventStreamMaxRateDefaultsTo100(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.Equal(t, 100, cfg.SSE.EventStreamMaxRate)
+}
+
+func TestConfigValidateRejectsNonPositiveEventStreamMaxRate(t *testing.T) {
+	cfg := validConfig()
+	cfg.SSE = config.SSEConfig{
+		Enabled: true, MaxClients: 1, MaxClientsPerUser: 1, ClientBufferSize: 1,
+		BatchSize: 1, HeartbeatInterval: time.Second, EventStreamMaxRate: 0,
+	}
+
+	err := cfg.Validate()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "sse.event_stream_max_rate must be at least 1")
+}
+
+func TestLoadReadsEventStreamMaxRateFromYAML(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n  osp_pepper: \"test-osp-pepper-at-least-32-characters\"\nsse:\n  event_stream_max_rate: 25\n"
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+
+	cfg, err := config.Load(path)
+
+	require.NoError(t, err)
+	assert.Equal(t, 25, cfg.SSE.EventStreamMaxRate)
+}

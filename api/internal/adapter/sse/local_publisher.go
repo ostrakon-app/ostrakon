@@ -88,6 +88,20 @@ func (p *LocalPublisher) PublishBatchAggregated(ctx context.Context, events []*d
 	}
 
 	slog.Debug("published aggregated batch locally", "events", len(events), "messages", len(messages))
+
+	// Individual events go to the per-event streams of this instance only, and
+	// are serialized only for triggers one of them follows.
+	for _, event := range events {
+		if !p.manager.HasEventSubscribers(event.TriggerID) {
+			continue
+		}
+		msg, err := p.serializeEvent(event)
+		if err != nil {
+			slog.Error("failed to serialize event for local per-event stream", "error", err)
+			continue
+		}
+		p.manager.DistributeEvent(event.TriggerID, msg)
+	}
 	return nil
 }
 

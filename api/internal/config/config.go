@@ -107,6 +107,10 @@ type SSEConfig struct {
 	ClientBufferSize  int           `koanf:"client_buffer_size"`
 	BatchSize         int           `koanf:"batch_size"`
 	BatchDelay        time.Duration `koanf:"batch_delay"`
+	// EventStreamMaxRate caps, per connection, the events per second of an
+	// opt-in per-event stream (?mode=events). Above it events are dropped and
+	// counted, and a connection that stays over the cap is closed.
+	EventStreamMaxRate int `koanf:"event_stream_max_rate"`
 }
 
 type MetricsConfig struct {
@@ -199,6 +203,8 @@ func defaultConfig() *Config {
 			ClientBufferSize:  1000,
 			BatchSize:         100,
 			BatchDelay:        10 * time.Millisecond,
+
+			EventStreamMaxRate: 100,
 		},
 		CORS: CORSConfig{
 			Origins: "http://localhost:3000,http://127.0.0.1:3000",
@@ -362,6 +368,9 @@ func (c *Config) Validate() error {
 		}
 		if c.SSE.BatchSize < 1 {
 			errs = append(errs, errors.New("sse.batch_size must be at least 1"))
+		}
+		if c.SSE.EventStreamMaxRate < 1 {
+			errs = append(errs, errors.New("sse.event_stream_max_rate must be at least 1"))
 		}
 		if c.SSE.HeartbeatInterval < time.Second {
 			errs = append(errs, errors.New("sse.heartbeat_interval must be at least 1 second"))

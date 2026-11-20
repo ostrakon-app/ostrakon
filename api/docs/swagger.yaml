@@ -2260,6 +2260,12 @@ paths:
         in: query
         name: owner
         type: string
+      - description: '''events'' streams every event individually (id, trigger, time,
+          metadata) instead of aggregated batch_event frames; capped per connection
+          by sse.event_stream_max_rate. Default: aggregated'
+        in: query
+        name: mode
+        type: string
       produces:
       - text/event-stream
       responses:
@@ -2268,7 +2274,7 @@ paths:
           schema:
             type: string
         "400":
-          description: Invalid owner filter
+          description: Invalid owner filter or mode
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":
@@ -2302,6 +2308,12 @@ paths:
         in: query
         name: token
         type: string
+      - description: '''events'' streams every event individually (id, trigger, time,
+          metadata) instead of aggregated batch_event frames; capped per connection
+          by sse.event_stream_max_rate. Default: aggregated'
+        in: query
+        name: mode
+        type: string
       produces:
       - text/event-stream
       responses:
@@ -2310,7 +2322,7 @@ paths:
           schema:
             type: string
         "400":
-          description: ID invalide
+          description: Invalid ID or mode
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":
