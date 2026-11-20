@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { authRepository } from '../../infrastructure/repositories';
 import { events, track } from '../../lib/umami';
@@ -14,10 +14,12 @@ import {
   getMeUseCase,
   updateDisplayNameUseCase,
 } from '../../shared/useCases/auth';
+import { postAuthPath, safeRedirectPath } from '../../shared/utils/safeRedirect';
 import { endSession, getSessionGeneration, useAuthStore } from '../stores/authStore';
 
 export function useLogin() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const startSession = useAuthStore((state) => state.startSession);
   const setAccount = useAuthStore((state) => state.setAccount);
   const login = loginUseCase(authRepository);
@@ -38,7 +40,7 @@ export function useLogin() {
           // Non-critical
         }
         track(events.login);
-        navigate('/dashboard');
+        navigate(postAuthPath(searchParams.get('redirect')));
       }
     },
   });
@@ -122,16 +124,19 @@ export function useMe() {
 // Auth listener for automatic logout on 401
 export function useAuthListener() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { t } = useTranslation('common');
 
   useEffect(() => {
     const handleLogout = () => {
       toast.error(t('session.expired'));
       endSession();
-      navigate('/auth/login');
+      // On an invitation page, come back to it after logging in again.
+      const back = safeRedirectPath(pathname);
+      navigate(back ? `/auth/login?redirect=${encodeURIComponent(back)}` : '/auth/login');
     };
 
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
-  }, [navigate, t]);
+  }, [navigate, pathname, t]);
 }

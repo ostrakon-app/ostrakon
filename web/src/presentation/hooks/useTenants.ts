@@ -175,11 +175,11 @@ export function useLeaveTenant() {
 
 // ==================== TENANT INVITATIONS ====================
 
-export function useTenantInvitationPreview(token: string) {
+export function useTenantInvitationPreview(token: string, enabled = true) {
   return useQuery({
     queryKey: ['tenantInvitationPreview', token],
     queryFn: () => tenantApi.previewInvitation(token),
-    enabled: !!token,
+    enabled: !!token && enabled,
     // A 404 means the token belongs to a trigger invitation (or is invalid);
     // retrying only delays the fallback UI.
     retry: false,

@@ -181,11 +181,10 @@ export const tenantApi = {
 
   // ==================== TENANT INVITATIONS ====================
 
-  // Preview invitation (public, no auth required)
+  // Preview invitation (needs a logged-in account)
   previewInvitation: async (token: string): Promise<TenantInvitationPreview> => {
     const response = await httpClient.get<APIInvitationPreviewResponse>(
-      `/tenants/invitations/${token}`,
-      true
+      `/tenants/invitations/${token}`
     );
     return mapInvitationPreviewToDomain(response);
   },

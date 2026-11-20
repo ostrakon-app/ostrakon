@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@/shared/i18n';
 import type { TenantInvitationPreview } from '@/domain/entities/Tenant';
+import { useAuthStore } from '@/presentation/stores/authStore';
 import { AcceptInvitationPage } from '../AcceptInvitationPage';
 
 const { previewInvitation } = vi.hoisted(() => ({ previewInvitation: vi.fn() }));
@@ -32,6 +33,13 @@ const renderPage = () =>
 describe('AcceptInvitationPage inviter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The preview needs a logged-in account.
+    useAuthStore.setState({
+      accessToken: 'jwt',
+      tokenExpiry: Date.now() + 600_000,
+      _hasHydrated: true,
+      isRefreshing: false,
+    });
   });
 
   it('shows who invited you when the inviter set a display name', async () => {

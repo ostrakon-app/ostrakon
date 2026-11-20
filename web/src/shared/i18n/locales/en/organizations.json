@@ -153,6 +153,9 @@
     "errorGeneric": "Failed to accept this invitation. Please try again.",
     "logIn": "Log in",
     "goBack": "Go back",
-    "invitedBy": "Invited by"
+    "invitedBy": "Invited by",
+    "loginRequiredTitle": "Log in to see this invitation",
+    "loginRequiredBody": "The invitation preview is only shown to a logged-in account. Log in, or create an account first: it takes one step.",
+    "createAccount": "Create an account"
   }
 }

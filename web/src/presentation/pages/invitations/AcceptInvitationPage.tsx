@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Spinner } from '@/presentation/components/ui';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { useAcceptInvitation } from '../../hooks/useInvitations';
+import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
 import { useAcceptTenantInvitation, useTenantInvitationPreview } from '../../hooks/useTenants';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -132,7 +133,10 @@ export const AcceptInvitationPage: React.FC = () => {
   const { t } = useTranslation('organizations');
   const { format: formatDate } = useDateFormatter();
   const accessToken = useAuthStore((state) => state.accessToken);
-  const preview = useTenantInvitationPreview(token ?? '');
+  const hasHydrated = useAuthStore((state) => state._hasHydrated);
+  const isRefreshing = useAuthStore((state) => state.isRefreshing);
+  const isAuthenticated = useIsAuthenticated();
+  const preview = useTenantInvitationPreview(token ?? '', isAuthenticated);
   const acceptInvitation = useAcceptTenantInvitation();
 
   const [acceptState, setAcceptState] = useState<AcceptState>('ready');
@@ -184,6 +188,49 @@ export const AcceptInvitationPage: React.FC = () => {
           <Button variant="ghost" fullWidth onClick={() => navigate('/')}>
             {t('invite.goBack')}
           </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // The preview needs a logged-in account: wait for the session to settle, then
+  // send a logged-out visitor to log in or register and back here.
+  if (!hasHydrated || isRefreshing) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-muted">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const redirect = encodeURIComponent(`/invitations/${token}`);
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Mail className="h-8 w-8" />
+          </div>
+          <div>
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">{t('invite.loginRequiredTitle')}</h1>
+            <p className="text-text-secondary">{t('invite.loginRequiredBody')}</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button
+              variant="ghost"
+              className="flex-1"
+              onClick={() => navigate(`/auth/generate?redirect=${redirect}`)}
+            >
+              {t('invite.createAccount')}
+            </Button>
+            <Button
+              variant="primary"
+              className="flex-1"
+              onClick={() => navigate(`/auth/login?redirect=${redirect}`)}
+            >
+              {t('invite.logIn')}
+            </Button>
+          </div>
         </div>
       </div>
     );

@@ -153,6 +153,9 @@
     "errorGeneric": "Échec de l'acceptation de cette invitation. Réessayez.",
     "logIn": "Se connecter",
     "goBack": "Retour",
-    "invitedBy": "Invité par"
+    "invitedBy": "Invité par",
+    "loginRequiredTitle": "Connectez-vous pour voir cette invitation",
+    "loginRequiredBody": "L'aperçu de l'invitation n'est montré qu'à un compte connecté. Connectez-vous, ou créez d'abord un compte : une seule étape.",
+    "createAccount": "Créer un compte"
   }
 }

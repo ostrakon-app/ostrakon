@@ -9,9 +9,17 @@ import { useLogin, useRegister, useRotateOsp, useMe, useAuthListener } from '../
 
 // Mock react-router-dom
 const mockNavigate = vi.fn();
+const routerState = vi.hoisted(() => ({ pathname: '/', search: '' }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  useLocation: () => ({ pathname: routerState.pathname }),
+  useSearchParams: () => [new URLSearchParams(routerState.search)],
 }));
+
+beforeEach(() => {
+  routerState.pathname = '/';
+  routerState.search = '';
+});
 
 vi.mock('sonner', () => ({
   toast: { error: vi.fn() },
@@ -52,6 +60,8 @@ const mockAccount: Account = {
 describe('useLogin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    routerState.pathname = '/';
+    routerState.search = '';
     useAuthStore.setState({
       accessToken: null,
       tokenExpiry: null,
@@ -78,6 +88,27 @@ describe('useLogin', () => {
     expect(useAuthStore.getState().accessToken).toBe('access-123');
     expect(useAuthStore.getState().tokenExpiry).not.toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it.each([
+    ['an invitation page', '/invitations/tok', '/invitations/tok'],
+    ['an external url', 'https://evil.example', '/dashboard'],
+    ['another internal page', '/settings', '/dashboard'],
+    ['an encoded slash', '/invitations%2Ftok', '/dashboard'],
+  ])('after login, redirect to %s goes to %s', async (_name, redirect, expected) => {
+    routerState.search = `?redirect=${encodeURIComponent(redirect)}`;
+    vi.mocked(authRepository.login).mockResolvedValue({
+      accessToken: 'access-123',
+      refreshToken: 'refresh-123',
+      expiresIn: 900,
+    });
+    vi.mocked(authRepository.getMe).mockResolvedValue(mockAccount);
+
+    const { result } = renderHook(() => useLogin(), { wrapper: createWrapper() });
+    result.current.mutate('test-osp');
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockNavigate).toHaveBeenCalledWith(expected);
   });
 
   it('does not set tokens on failed login', async () => {
@@ -263,6 +294,24 @@ describe('identity boundary', () => {
 
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(queryClient.getQueryData(['me'])).toBeUndefined();
+    expect(mockNavigate).toHaveBeenCalledWith('/auth/login');
+  });
+
+  it('auth:logout on an invitation page comes back to it after logging in again', () => {
+    routerState.pathname = '/invitations/tok';
+    renderHook(() => useAuthListener(), { wrapper: appWrapper });
+
+    window.dispatchEvent(new CustomEvent('auth:logout'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('/auth/login?redirect=%2Finvitations%2Ftok');
+  });
+
+  it('auth:logout elsewhere does not carry the page into the login url', () => {
+    routerState.pathname = '/settings';
+    renderHook(() => useAuthListener(), { wrapper: appWrapper });
+
+    window.dispatchEvent(new CustomEvent('auth:logout'));
+
     expect(mockNavigate).toHaveBeenCalledWith('/auth/login');
   });
 });
