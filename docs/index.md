@@ -4,7 +4,7 @@
 
 - [Getting Started](./guides/getting-started.md) ([fr](./guides/getting-started.fr.md)) — onboarding & quickstart
 - [Architecture](./architecture.md) — system design, hex archi, data flow
-- [Configuration](./configuration.md) — env vars, config files, deployment
+- [Configuration](./configuration.md) — env vars, config files, deployment, manual account plan change (BEC-299)
 - [Design system](./design.md) — Austere Indigo: `bc-*` tokens, components, dark and light themes
 
 ## Guides

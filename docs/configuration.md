@@ -120,3 +120,99 @@ Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.
 ## Dev seed
 
 `make seed-geo ARGS="--account <uuid> --count 500"` (or `--trigger <id|public slug>`) inserts geolocated events (`_geo_*` metadata, ~30 countries, last 30 days) so the GeoMap has data; dev stack only (`BECOUNTED_ENV=dev`), re-run to add more.
+
+## Change an account plan (manual SQL)
+
+There is no endpoint, command or UI to change a plan (BEC-299). The operator does it by hand in SQL, on the database, with the API running.
+
+### Which column
+
+Two plan columns exist. They are independent.
+
+| Column | Type | What it drives |
+|--------|------|----------------|
+| `accounts.plan` | enum `plan_tier` (`free`, `premium`, `enterprise`, `admin`) | rate limits, retention of new events, monthly event cap, triggers owned by the account, number of tenants the account can create |
+| `tenants.plan` | `VARCHAR(20)`, no `CHECK` | triggers owned by that tenant, retention of events of that tenant's triggers |
+
+Both are `free` at creation. This runbook changes `accounts.plan`. Changing an account plan does not touch its tenants: a tenant keeps its own plan until you update `tenants.plan` with the same pattern (`UPDATE tenants SET plan = ... WHERE id = ...`).
+
+`tenants.plan` is not constrained by the database. A value that is not in the table below is read as `free` by the API (`GetPlanLimits` default branch), so type it carefully.
+
+### Valid values and limits
+
+Source: `api/internal/core/domain/plan.go` (`GetPlanLimits`, `GetEventMaxForPlan`). A guard test (`TestPlanDocMatchesPlanLimits`) fails when this table drifts from the code.
+
+<!-- plan-table:start -->
+| Plan | Max tenants | Max triggers | Read RPM | Write RPM | Stats RPM | Ingest RPM | Retention | Events/month |
+|------|-------------|--------------|----------|-----------|-----------|------------|-----------|--------------|
+| `free` | 1 | 5 | 120 | 60 | 600 | 300 | 7 days | 10000 |
+| `premium` | 10 | 100 | 6000 | 3000 | 12000 | 10000 | 1 year | 1000000 |
+| `enterprise` | 50 | 500 | 30000 | 15000 | 60000 | 50000 | 3 years | 10000000 |
+| `admin` | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | 10 years | unlimited |
+<!-- plan-table:end -->
+
+Max triggers applies per owner: an account for the triggers it owns, a tenant for the triggers it owns.
+
+### Procedure
+
+Find the account by its UUID (the API only stores a passphrase hash, there is no name or email to search). Use a psql session on the database, not the API.
+
+```sql
+-- 1. current plan
+SELECT id, plan, created_at, deletion_requested_at
+FROM accounts
+WHERE id = '00000000-0000-0000-0000-000000000000';
+
+-- 2. change it, in a transaction
+BEGIN;
+
+UPDATE accounts
+SET plan = 'premium'
+WHERE id = '00000000-0000-0000-0000-000000000000'
+RETURNING id, plan;
+-- expect exactly 1 row. 0 rows: wrong id, ROLLBACK.
+
+COMMIT;
+
+-- 3. check
+SELECT id, plan FROM accounts
+WHERE id = '00000000-0000-0000-0000-000000000000';
+```
+
+A value outside the enum fails with `invalid input value for enum plan_tier`, nothing is written. `accounts.plan` is `NOT NULL`, never set it to `NULL`.
+
+Before a downgrade, count what the account holds (see the next section):
+
+```sql
+SELECT
+  (SELECT COUNT(*) FROM tenants  WHERE owner_id = '00000000-0000-0000-0000-000000000000') AS tenants,
+  (SELECT COUNT(*) FROM triggers WHERE owner_type = 'account'
+                                  AND owner_id = '00000000-0000-0000-0000-000000000000') AS triggers;
+```
+
+### Downgrade: account already above the new limits
+
+Nothing is deleted or disabled. Limits are checked only at creation:
+
+- Tenants: `TenantService.Create` counts the account's tenants (`TenantRepository.CountByOwnerID`) and refuses when `Account.CanCreateTenant(count)` is false (`count < MaxTenants`). The API answers `403 limit_reached`. Existing tenants stay and keep working.
+- Triggers: `TriggerService.Create` counts the account's triggers (`TriggerRepository.CountByAccountID`) and refuses when `Account.CanCreateTrigger(count)` is false. The API answers `403 limit_reached`. Existing triggers stay, and ingestion into them keeps working.
+- Tenant triggers use `tenants.plan`, not the account plan (`TriggerService.Create`, tenant branch, `Tenant.CanCreateTrigger`).
+- The new rate limits apply on the next request that carries a refreshed plan (see below).
+- Retention: each event gets its `expires_at` at ingestion from the owner's plan (`domain.NewEvent` with `EventService.resolveOwnerPlan`: the account plan for account triggers, `tenants.plan` for tenant triggers). Events already stored keep their `expires_at`. Only new events use the new retention. Nothing rewrites old ones.
+
+To get back under the limit the user deletes triggers or tenants themselves.
+
+### Does the API see the change
+
+No restart and no cache flush. The plan reaches the request in two ways, both bounded in time:
+
+| Path | Where the plan comes from | Delay |
+|------|---------------------------|-------|
+| JWT (web, `bctl` login) | `plan` claim signed in the token (`JWTService.Generate`, read back in `AuthMiddleware.authenticateJWT`) | until the token expires, 15 minutes by default (`JWTExpiry`). A refresh re-reads the DB (`AuthService.Refresh`) and signs the new plan |
+| API key | Redis cache `CachedAPIKey.Plan` (`AuthMiddleware.authenticateAPIKey`), TTL 5 minutes (`apiKeyCacheTTL`) | up to 5 minutes. On a cache miss, or with no Redis, the account row is read |
+
+What the plan on the request drives is the rate limit (`middleware/ratelimit.go`, `GetPlanLimits(auth.Plan)`). So rate limits follow the change within 15 minutes at most.
+
+Everything else reads the account row on each call, so it is immediate: tenant and trigger creation (`TenantService.Create`, `TriggerService.Create`), the retention of new events (`EventService.resolveOwnerPlan`), `GET /auth/me` and the usage stats (`AuthService.GetAccount`, `GetUsage`).
+
+To force it before the delay: nothing to do for a JWT (the user logs in again or waits for the refresh). For an API key, delete its Redis entry (`cache:apikey:` plus the SHA-256 of the key, `apiKeyCachePrefix` in `adapter/storage/redis/cache.go`) or wait 5 minutes. A flush is not needed.
