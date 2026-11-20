@@ -133,7 +133,8 @@ func TestMigration042_MapPanesFullWidth(t *testing.T) {
 	}
 	mapID, barsID := insert("map"), insert("bars")
 
-	require.NoError(t, db.DB.MigrateUp())
+	// Stop at 44: later migrations (045) delete panes whose scope row does not exist.
+	require.NoError(t, db.DB.MigrateTo(44))
 
 	read := func(id uuid.UUID) (width string, position int, updated time.Time) {
 		require.NoError(t, db.Pool.QueryRow(ctx, `SELECT width, position, updated_at FROM panes WHERE id = $1`, id).

@@ -46,7 +46,8 @@ func TestMigration040_PaneRangeFollowPage(t *testing.T) {
 	withRange := insert("with range", `{"range":"7d","kind":"donut"}`)
 	withoutRange := insert("without range", `{"kind":"map"}`)
 
-	require.NoError(t, db.DB.MigrateUp())
+	// Stop at 44: later migrations (045) delete panes whose scope row does not exist.
+	require.NoError(t, db.DB.MigrateTo(44))
 
 	read := func(id uuid.UUID) (hasRange bool, kind string, updated time.Time) {
 		require.NoError(t, db.Pool.QueryRow(ctx,
