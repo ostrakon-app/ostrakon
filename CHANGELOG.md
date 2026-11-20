@@ -3,6 +3,26 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.4] - 2026-11-20
+
+### Bug Fixes
+- Make retention interval configurable and stop it cleanly (7805c16)
+- Purge orphaned panes and test pane cleanup on scope delete (6ca5f36)
+- Stop bctl events stream on local token save errors (f325060)
+- Show full member id with copy and allow clearing org colour (a2044f8)
+- Document that the tenant invitation preview needs a login (71060b8)
+- Send logged-out invitees to login and back to the invitation (a8a5bd1)
+
+### Documentation
+- Add manual account plan change runbook (4926fba)
+
+### Features
+- Add per-event SSE mode and bctl events stream --events (4943946)
+- Add an optional account display name (dcaccb5)
+
+### Tests
+- Stop migration 040/042 tests at 44 so 045 keeps their panes (9207825)
+
 ## [0.8.3] - 2026-11-20
 
 ### Bug Fixes
