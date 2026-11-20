@@ -3,6 +3,17 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.5] - 2026-11-20
+
+### Bug Fixes
+- Align api pool size with prod Postgres limit (7680735)
+
+### Features
+- Cap default DB pool at 10, warn on oversize, set application_name (8be900c)
+
+### Refactor
+- Remove dead CleanupExpiredInvitations (154d76c)
+
 ## [0.8.4] - 2026-11-20
 
 ### Bug Fixes
