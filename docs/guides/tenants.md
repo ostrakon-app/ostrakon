@@ -205,3 +205,7 @@ Also worth knowing:
 - Through the API, `DELETE /tenants/{id}` without a body deletes the triggers **with their events**. Send `{"transfer_triggers": true}` to keep them. The response is `204`
 
 > **Warning**: deleting an organization through the API without `transfer_triggers` erases its triggers and their events.
+
+## From the terminal
+
+`bctl tenants` creates, updates and deletes organizations and manages their members and invitations from the terminal (see [CLI (bctl)](/docs/guides/cli)).

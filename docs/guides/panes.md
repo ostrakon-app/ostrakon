@@ -143,3 +143,7 @@ Server keys (starting with `_`, and `@country`) cannot be used on a trigger you 
 - A pane on a trigger of an organization works the same way, with your own copy per member (see [Organizations (Tenants)](/docs/guides/tenants))
 - The events come from the same data as the other views (see [Triggers & Events](/docs/guides/triggers))
 - Deleting a trigger or a group deletes the panes that target it, for every member who had one, in the same operation (this also holds for the triggers and groups of an organization)
+
+## From the terminal
+
+`bctl panes` lists, creates, updates and deletes panes from the terminal, with a login session (see [CLI (bctl)](/docs/guides/cli)).

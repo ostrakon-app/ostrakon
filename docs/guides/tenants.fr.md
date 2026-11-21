@@ -205,3 +205,7 @@ Onglet **Paramètres**, **Zone de danger**, **Supprimer l'organisation** (propri
 - Via l'API, `DELETE /tenants/{id}` sans corps supprime les triggers **avec leurs events**. Envoyez `{"transfer_triggers": true}` pour les conserver. La réponse est `204`
 
 > **Attention** : supprimer une organisation via l'API sans `transfer_triggers` efface ses triggers et leurs events.
+
+## Depuis le terminal
+
+`bctl tenants` crée, modifie et supprime des organisations et gère leurs membres et leurs invitations depuis le terminal (voir [CLI (bctl)](/docs/guides/cli)).
