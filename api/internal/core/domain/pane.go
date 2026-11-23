@@ -107,6 +107,7 @@ var (
 	ErrPaneInvalidDimension = errors.New("invalid pane dimension")
 	ErrPaneInvalidCross     = errors.New("invalid pane cross")
 	ErrPaneInvalidMeasure   = errors.New("invalid pane measure")
+	ErrPaneMapSum           = errors.New("a map pane cannot sum a key, it only counts events")
 	ErrPaneConfigTooLarge   = errors.New("pane config exceeds size limit")
 	ErrPaneFiltersTooDeep   = errors.New("pane filters exceed depth limit")
 )
@@ -156,8 +157,12 @@ func (c PaneConfig) Validate() error {
 		return fmt.Errorf("%w: %q", ErrPaneInvalidInterval, c.Interval)
 	}
 
-	if _, err := ParseMeasure(c.Measure); err != nil {
+	sumKey, err := ParseMeasure(c.Measure)
+	if err != nil {
 		return fmt.Errorf("%w: %q", ErrPaneInvalidMeasure, c.Measure)
+	}
+	if sumKey != "" && c.Viz == PaneVizMap {
+		return ErrPaneMapSum
 	}
 
 	if depth := jsonDepth(c.Filters); depth > PaneMaxFiltersDepth {

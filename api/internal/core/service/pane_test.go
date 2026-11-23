@@ -155,6 +155,25 @@ func TestPaneService_Create(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects a map with a sum measure (BEC-312)", func(t *testing.T) {
+		svc, _, triggerRepo, _ := setupPaneService()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+		config := validPaneConfig()
+		config.Viz = domain.PaneVizMap
+		config.Dimension = "@country"
+		config.Measure = "sum:cost_usd"
+
+		_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Map", config)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
+		assert.Contains(t, err.Error(), "map")
+
+		config.Measure = "count"
+		_, err = svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Map", config)
+		require.NoError(t, err)
+	})
+
 	t.Run("accepts an absent range: the pane follows the page", func(t *testing.T) {
 		svc, _, triggerRepo, _ := setupPaneService()
 		account := factory.ValidAccount()
