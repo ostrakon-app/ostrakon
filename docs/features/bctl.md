@@ -232,7 +232,7 @@ bctl config list
 |----------|-------------|
 | `bctl triggers list` | Liste les triggers (name, id, event count, group) |
 | `bctl triggers get <id>` | Détail d'un trigger |
-| `bctl triggers create --name <name> [--color <hex>] [--description <desc>] [--tags <t1,t2>]` | Crée un trigger |
+| `bctl triggers create "<name>" [--color <hex>] [--description <desc>] [--tags <t1,t2>]` | Crée un trigger |
 | `bctl triggers update <id> [--name <name>] [--group <id>] [--color <hex>] ...` | Met à jour un trigger (group assignment se fait ici). Voir "PATCH semantics" ci-dessous. |
 | `bctl triggers delete <id> [--force]` | Supprime un trigger (confirmation interactive, `--force` pour skip) |
 | `bctl triggers metadata <id>` | Affiche le schéma metadata découvert pour ce trigger |
@@ -283,7 +283,7 @@ Batch file schema :
 |----------|-------------|
 | `bctl groups list` | Liste tous les groupes (name, color, icon, trigger count, total events) |
 | `bctl groups get <id>` | Détail d'un groupe |
-| `bctl groups create --name <name> --color <hex> --icon <icon>` | Crée un groupe (color et icon requis) |
+| `bctl groups create "<name>" --color <hex> --icon <icon>` | Crée un groupe (color et icon requis) |
 | `bctl groups update <id> [--name <name>] [--color <hex>] [--icon <icon>]` | Met à jour un groupe |
 | `bctl groups delete <id> [--force]` | Supprime un groupe |
 | `bctl groups triggers <id>` | Liste les triggers d'un groupe |
