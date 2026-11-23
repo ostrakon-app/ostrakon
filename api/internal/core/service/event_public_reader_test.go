@@ -146,7 +146,7 @@ func TestEventService_PublicOnlyReader_FilterOnSystemKeyRefused(t *testing.T) {
 			calls := map[string]error{}
 			_, calls["events"] = f.svc.GetEvents(ctx, r.account, f.trigger.ID, "now-1h", "now", filter, "desc", 10, nil)
 			_, calls["export"] = f.svc.PrepareEventsExport(ctx, r.account, f.trigger.ID, "now-1h", "now", filter)
-			_, calls["stats"] = f.svc.GetStats(ctx, r.account, f.trigger.ID, "now-1h", "now", "1h", filter)
+			_, calls["stats"] = f.svc.GetStats(ctx, r.account, f.trigger.ID, "now-1h", "now", "1h", "", filter)
 			_, calls["geo"] = f.svc.GetGeo(ctx, r.account, f.trigger.ID, "now-1h", "now", filter)
 			for route, err := range calls {
 				if r.system {

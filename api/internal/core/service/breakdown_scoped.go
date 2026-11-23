@@ -30,8 +30,10 @@ const (
 type ScopedBreakdown struct {
 	Dimension string
 	Cross     string
-	From, To  time.Time
-	Result    *port.ScopedBreakdownResult
+	// Measure is what the figures are: count, or sum:<key>.
+	Measure  string
+	From, To time.Time
+	Result   *port.ScopedBreakdownResult
 	// SkippedTriggerIDs are the requested trigger_ids that were missing or denied.
 	SkippedTriggerIDs []uuid.UUID
 	// Truncated is true when the scope held more readable triggers than the cap.
@@ -57,8 +59,13 @@ func isBuiltinAxis(axis string) bool {
 // applied, never a merge of per-trigger figures. hour and weekday are read in tz
 // (an IANA name, UTC when empty); the range is clamped to its last 30 days. A
 // scope holding a trigger read through public visibility alone reads like an
-// anonymous visitor: no filter on, and no axis of, server-generated metadata.
-func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject *AuthSubject, spec ScopeSpec, dimension, cross, tz, from, to string, filter map[string]interface{}, limit *int) (*ScopedBreakdown, error) {
+// anonymous visitor: no filter on, and no axis or measure key of, server-generated
+// metadata. measure is count (or empty) or sum:<key>, see ParseMeasure.
+func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject *AuthSubject, spec ScopeSpec, dimension, cross, tz, measure, from, to string, filter map[string]interface{}, limit *int) (*ScopedBreakdown, error) {
+	sumKey, err := ParseMeasure(measure)
+	if err != nil {
+		return nil, err
+	}
 	axes := []string{dimension}
 	if cross != "" {
 		axes = append(axes, cross)
@@ -104,11 +111,15 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 				return nil, ErrInvalidFacetField
 			}
 		}
+		if domain.IsSystemMetadataKey(sumKey) {
+			return nil, ErrInvalidMeasure
+		}
 	}
 
 	out := &ScopedBreakdown{
 		Dimension:         dimension,
 		Cross:             cross,
+		Measure:           measureName(sumKey),
 		From:              fromTime,
 		To:                toTime,
 		Result:            &port.ScopedBreakdownResult{},
@@ -122,8 +133,13 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 
 	// Server-injected keys are readable only when the merged schema exposes them,
 	// like facets; a pane on a key no event of the scope carries is simply empty.
+	keys := make([]string, 0, len(axes)+1)
 	for _, axis := range axes {
-		if key := breakdownAxis(axis); domain.IsSystemMetadataKey(key) {
+		keys = append(keys, breakdownAxis(axis))
+	}
+	keys = append(keys, sumKey)
+	for _, key := range keys {
+		if domain.IsSystemMetadataKey(key) {
 			exposed, err := s.exposes(ctx, ids, key)
 			if err != nil {
 				return nil, err
@@ -143,6 +159,7 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 		Filter:     filter,
 		Timezone:   tz,
 		Limit:      topLimit,
+		SumKey:     sumKey,
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {

@@ -312,8 +312,9 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 // @Param        to        query     string             false  "End (default: now). Supports relative time"
 // @Param        interval  query     string             false  "Bucket interval (default: 1m). E.g. 1m, 5m, 1h, 1d"
 // @Param        filter    query     string             false  "JSON filter on metadata"
+// @Param        measure   query     string             false  "count (default) or sum:{metadata key}: sums that numeric key per bucket, read on raw events; events whose key is missing or not a JSON number are ignored"
 // @Success      200       {object}  dto.StatsResponse  "Event statistics"
-// @Failure      400       {object}  dto.ErrorResponse  "Invalid request or filter format"
+// @Failure      400       {object}  dto.ErrorResponse  "Invalid request, filter format or measure"
 // @Failure      401       {object}  dto.ErrorResponse  "Unauthorized"
 // @Failure      403       {object}  dto.ErrorResponse  "Permissions insuffisantes"
 // @Failure      404       {object}  dto.ErrorResponse  "Trigger not found"
@@ -369,8 +370,11 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 	}
 
 	// Get stats
-	result, err := h.eventService.GetStats(c.Context(), auth.AccountID, triggerID, req.From, req.To, req.Interval, filter)
+	result, err := h.eventService.GetStats(c.Context(), auth.AccountID, triggerID, req.From, req.To, req.Interval, req.Measure, filter)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidMeasure) {
+			return invalidMeasure(c)
+		}
 		if errors.Is(err, service.ErrReservedMetadataFilter) {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
@@ -402,15 +406,22 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 		buckets[i] = dto.BucketResponse{
 			Time:  b.Time,
 			Count: b.Count,
+			Value: b.Value,
 		}
 	}
 
+	measure := ""
+	if result.TotalValue != nil {
+		measure = req.Measure
+	}
 	return c.JSON(dto.StatsResponse{
-		TriggerID: result.TriggerID,
-		From:      result.From,
-		To:        result.To,
-		Total:     result.Total,
-		Buckets:   buckets,
+		TriggerID:  result.TriggerID,
+		From:       result.From,
+		To:         result.To,
+		Total:      result.Total,
+		Measure:    measure,
+		TotalValue: result.TotalValue,
+		Buckets:    buckets,
 	})
 }
 

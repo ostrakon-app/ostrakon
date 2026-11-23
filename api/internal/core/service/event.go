@@ -243,8 +243,14 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 	return nil
 }
 
-// GetStats returns aggregated statistics for a trigger
-func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to, interval string, filter map[string]interface{}) (*port.StatsResult, error) {
+// GetStats returns aggregated statistics for a trigger. measure is count (or empty)
+// or sum:<key>, see ParseMeasure.
+func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to, interval, measure string, filter map[string]interface{}) (*port.StatsResult, error) {
+	sumKey, err := ParseMeasure(measure)
+	if err != nil {
+		return nil, err
+	}
+
 	// Verify trigger exists
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
 	if err != nil {
@@ -266,6 +272,9 @@ func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, trigge
 		if err := validatePublicFilter(filter); err != nil {
 			return nil, err
 		}
+		if domain.IsSystemMetadataKey(sumKey) {
+			return nil, ErrInvalidMeasure
+		}
 	}
 
 	// Build query
@@ -275,6 +284,7 @@ func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, trigge
 		To:        to,
 		Interval:  interval,
 		Filter:    filter,
+		SumKey:    sumKey,
 	}
 
 	// Get stats

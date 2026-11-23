@@ -551,3 +551,61 @@ func TestEventHandler_Ingest_MapsBufferRefusalsTo503(t *testing.T) {
 		})
 	}
 }
+
+// BEC-312: GET /triggers/:id/stats?measure=sum:<key> sums the key, any bad measure
+// is a 400 with a message.
+func TestEventHandler_GetStats_Measure(t *testing.T) {
+	testApp := testutil.NewTestApp()
+	eventHandler := setupEventHandler(testApp)
+
+	account := factory.ValidAccount()
+	require.NoError(t, testApp.AccountRepo.Create(context.Background(), account))
+	trigger := factory.ValidTrigger(account.ID)
+	require.NoError(t, testApp.TriggerRepo.Create(context.Background(), trigger))
+
+	testApp.SetJWTAuth(account.ID)
+	testApp.RegisterProtectedRoute(http.MethodGet, "/triggers/:id/stats", eventHandler.GetStats)
+	base := "/triggers/" + trigger.ID.String() + "/stats"
+
+	t.Run("count by default", func(t *testing.T) {
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest(base))
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		assert.Empty(t, testApp.EventRepo.LastStatsQuery.SumKey)
+		var body dto.StatsResponse
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+		assert.Empty(t, body.Measure)
+		assert.Nil(t, body.TotalValue)
+	})
+
+	t.Run("sum of a key", func(t *testing.T) {
+		v, tv := 1.5, 4.0
+		testApp.EventRepo.StatsResult = &port.StatsResult{
+			TriggerID:  trigger.ID,
+			Total:      2,
+			TotalValue: &tv,
+			Buckets:    []port.StatsBucket{{Time: "2026-01-01T00:00:00Z", Count: 2, Value: &v}},
+		}
+		defer func() { testApp.EventRepo.StatsResult = nil }()
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest(base + "?measure=" + url.QueryEscape("sum:cost_usd")))
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		assert.Equal(t, "cost_usd", testApp.EventRepo.LastStatsQuery.SumKey)
+		var body dto.StatsResponse
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+		assert.Equal(t, "sum:cost_usd", body.Measure)
+		require.NotNil(t, body.TotalValue)
+		assert.Equal(t, 4.0, *body.TotalValue)
+		require.Len(t, body.Buckets, 1)
+		require.NotNil(t, body.Buckets[0].Value)
+		assert.Equal(t, 1.5, *body.Buckets[0].Value)
+	})
+
+	t.Run("invalid measure", func(t *testing.T) {
+		for _, measure := range []string{"sum:", "avg:cost_usd", "sum:x') OR 1=1; --" + strings.Repeat("a", 200)} {
+			resp := testApp.PerformRequestNoError(testutil.NewGetRequest(base + "?measure=" + url.QueryEscape(measure)))
+			testutil.AssertStatus(t, http.StatusBadRequest, resp)
+			var body dto.ErrorResponse
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+			assert.NotEmpty(t, body.Message)
+		}
+	})
+}

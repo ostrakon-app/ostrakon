@@ -806,7 +806,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400).",
+                "description": "Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. measure=sum:\u003ckey\u003e (default count) gives the sum of a numeric metadata key per value instead of the number of events: each bucket and pair then carries value (the sum) next to count (the events summed), total_value is the sum behind total, and values are ranked by descending sum; it reads raw events only, ignores the events whose key is missing or not a JSON number, and an invalid measure or key (empty, over 128 characters, control characters, or a _ key for a public trigger of someone else) is rejected (400). Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400).",
                 "consumes": [
                     "application/json"
                 ],
@@ -877,6 +877,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "JSON filter on metadata",
                         "name": "filter",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "count (default) or sum:{metadata key}: sums that numeric key per value, read on raw events; events whose key is missing or not a JSON number are ignored",
+                        "name": "measure",
                         "in": "query"
                     },
                     {
@@ -6057,6 +6063,12 @@ const docTemplate = `{
                         "description": "JSON filter on metadata",
                         "name": "filter",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "count (default) or sum:{metadata key}: sums that numeric key per bucket, read on raw events; events whose key is missing or not a JSON number are ignored",
+                        "name": "measure",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6067,7 +6079,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid request or filter format",
+                        "description": "Invalid request, filter format or measure",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -6410,12 +6422,18 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "count": {
+                    "description": "Count is the number of events (with measure=sum:\u003ckey\u003e, of those carrying a numeric key).",
                     "type": "integer",
                     "example": 1234
                 },
                 "key": {
                     "type": "string",
                     "example": "/home"
+                },
+                "value": {
+                    "description": "Value is the sum of the key, present with measure=sum:\u003ckey\u003e only.",
+                    "type": "number",
+                    "example": 12.5
                 }
             }
         },
@@ -6434,6 +6452,11 @@ const docTemplate = `{
                 "key": {
                     "type": "string",
                     "example": "1"
+                },
+                "value": {
+                    "description": "Value is the sum of the key, present with measure=sum:\u003ckey\u003e only.",
+                    "type": "number",
+                    "example": 3.2
                 }
             }
         },
@@ -6441,12 +6464,18 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "count": {
+                    "description": "Count is the number of events (with measure=sum:\u003ckey\u003e, of those carrying a numeric key).",
                     "type": "integer",
                     "example": 152
                 },
                 "time": {
                     "type": "string",
                     "example": "2024-01-15T10:00:00Z"
+                },
+                "value": {
+                    "description": "Value is the sum of the key over the bucket, present with measure=sum:\u003ckey\u003e only.",
+                    "type": "number",
+                    "example": 1.25
                 }
             }
         },
@@ -7403,6 +7432,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-01-15T10:30:00Z"
                 },
+                "measure": {
+                    "description": "Measure is count, or sum:\u003ckey\u003e when the request asked for a sum.",
+                    "type": "string",
+                    "example": "sum:cost_usd"
+                },
                 "pairs": {
                     "description": "Pairs is empty without cross.",
                     "type": "array",
@@ -7428,6 +7462,11 @@ const docTemplate = `{
                     "description": "Total is the number of events carrying the dimension, over the whole scope and\nwindow; Total minus the sum of Buckets is what the limit cut. Zero with cross.",
                     "type": "integer",
                     "example": 15234
+                },
+                "total_value": {
+                    "description": "TotalValue is the sum behind Total, present with measure=sum:\u003ckey\u003e only.",
+                    "type": "number",
+                    "example": 812.4
                 },
                 "truncated": {
                     "description": "Truncated is true when the scope holds more readable triggers than the cap\n(10000 for scope=all, 500 otherwise): only the oldest ones are read.",
@@ -7635,6 +7674,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2024-01-15T09:30:00Z"
                 },
+                "measure": {
+                    "description": "Measure is count, or sum:\u003ckey\u003e when the request asked for a sum.",
+                    "type": "string",
+                    "example": "sum:cost_usd"
+                },
                 "to": {
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
@@ -7642,6 +7686,11 @@ const docTemplate = `{
                 "total": {
                     "type": "integer",
                     "example": 1523
+                },
+                "total_value": {
+                    "description": "TotalValue is the sum over the window, present with measure=sum:\u003ckey\u003e only.",
+                    "type": "number",
+                    "example": 12.5
                 },
                 "trigger_id": {
                     "type": "string",
@@ -8212,6 +8261,10 @@ const docTemplate = `{
                 },
                 "time": {
                     "type": "string"
+                },
+                "value": {
+                    "description": "Value is the sum of the key over the bucket; nil unless the query set SumKey.",
+                    "type": "number"
                 }
             }
         }

@@ -207,17 +207,24 @@ func NewAPIKeyResponse(key *domain.APIKey) *APIKeyResponse {
 
 // StatsResponse represents aggregated stats
 type StatsResponse struct {
-	TriggerID uuid.UUID        `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	From      string           `json:"from" example:"2024-01-15T09:30:00Z"`
-	To        string           `json:"to" example:"2024-01-15T10:30:00Z"`
-	Total     int64            `json:"total" example:"1523"`
-	Buckets   []BucketResponse `json:"buckets"`
+	TriggerID uuid.UUID `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	From      string    `json:"from" example:"2024-01-15T09:30:00Z"`
+	To        string    `json:"to" example:"2024-01-15T10:30:00Z"`
+	Total     int64     `json:"total" example:"1523"`
+	// Measure is count, or sum:<key> when the request asked for a sum.
+	Measure string `json:"measure,omitempty" example:"sum:cost_usd"`
+	// TotalValue is the sum over the window, present with measure=sum:<key> only.
+	TotalValue *float64         `json:"total_value,omitempty" example:"12.5"`
+	Buckets    []BucketResponse `json:"buckets"`
 }
 
 // BucketResponse represents a time bucket
 type BucketResponse struct {
-	Time  string `json:"time" example:"2024-01-15T10:00:00Z"`
-	Count int64  `json:"count" example:"152"`
+	Time string `json:"time" example:"2024-01-15T10:00:00Z"`
+	// Count is the number of events (with measure=sum:<key>, of those carrying a numeric key).
+	Count int64 `json:"count" example:"152"`
+	// Value is the sum of the key over the bucket, present with measure=sum:<key> only.
+	Value *float64 `json:"value,omitempty" example:"1.25"`
 }
 
 // EventResponse represents a single event in the response

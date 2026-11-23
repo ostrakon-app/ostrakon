@@ -171,11 +171,17 @@ definitions:
   dto.BreakdownBucketResponse:
     properties:
       count:
+        description: Count is the number of events (with measure=sum:<key>, of those
+          carrying a numeric key).
         example: 1234
         type: integer
       key:
         example: /home
         type: string
+      value:
+        description: Value is the sum of the key, present with measure=sum:<key> only.
+        example: 12.5
+        type: number
     type: object
   dto.BreakdownPairResponse:
     properties:
@@ -190,15 +196,26 @@ definitions:
       key:
         example: "1"
         type: string
+      value:
+        description: Value is the sum of the key, present with measure=sum:<key> only.
+        example: 3.2
+        type: number
     type: object
   dto.BucketResponse:
     properties:
       count:
+        description: Count is the number of events (with measure=sum:<key>, of those
+          carrying a numeric key).
         example: 152
         type: integer
       time:
         example: "2024-01-15T10:00:00Z"
         type: string
+      value:
+        description: Value is the sum of the key over the bucket, present with measure=sum:<key>
+          only.
+        example: 1.25
+        type: number
     type: object
   dto.CreateAPIKeyRequest:
     properties:
@@ -878,6 +895,10 @@ definitions:
       from:
         example: "2026-01-15T10:30:00Z"
         type: string
+      measure:
+        description: Measure is count, or sum:<key> when the request asked for a sum.
+        example: sum:cost_usd
+        type: string
       pairs:
         description: Pairs is empty without cross.
         items:
@@ -901,6 +922,11 @@ definitions:
           window; Total minus the sum of Buckets is what the limit cut. Zero with cross.
         example: 15234
         type: integer
+      total_value:
+        description: TotalValue is the sum behind Total, present with measure=sum:<key>
+          only.
+        example: 812.4
+        type: number
       truncated:
         description: |-
           Truncated is true when the scope holds more readable triggers than the cap
@@ -1072,12 +1098,21 @@ definitions:
       from:
         example: "2024-01-15T09:30:00Z"
         type: string
+      measure:
+        description: Measure is count, or sum:<key> when the request asked for a sum.
+        example: sum:cost_usd
+        type: string
       to:
         example: "2024-01-15T10:30:00Z"
         type: string
       total:
         example: 1523
         type: integer
+      total_value:
+        description: TotalValue is the sum over the window, present with measure=sum:<key>
+          only.
+        example: 12.5
+        type: number
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string
@@ -1496,6 +1531,10 @@ definitions:
         type: integer
       time:
         type: string
+      value:
+        description: Value is the sum of the key over the bucket; nil unless the query
+          set SumKey.
+        type: number
     type: object
 host: localhost:3000
 info:
@@ -2052,16 +2091,22 @@ paths:
         is what limit cut off. With cross, pairs lists the pairs of the first limit
         dimension values; a null cross_key groups the cross values beyond limit; events
         missing either value are not counted. Only scalar values (non-empty string,
-        number, boolean) form a bucket. Counts are exact: values are grouped over
-        the whole scope before cutting, in a single SQL query. Window bounded to the
-        last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly
-        one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers
-        are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner
-        or group: 404; API key with trigger:stats per trigger and tenant:read:{id}
-        for an organization; truncated=true beyond 10000 triggers (scope=all) or 500
-        (others). If a trigger of the scope is only readable through its public visibility
-        (other owner), a dimension, a cross or a filter on a _ key (including @country)
-        is rejected (400).'
+        number, boolean) form a bucket. measure=sum:<key> (default count) gives the
+        sum of a numeric metadata key per value instead of the number of events: each
+        bucket and pair then carries value (the sum) next to count (the events summed),
+        total_value is the sum behind total, and values are ranked by descending sum;
+        it reads raw events only, ignores the events whose key is missing or not a
+        JSON number, and an invalid measure or key (empty, over 128 characters, control
+        characters, or a _ key for a public trigger of someone else) is rejected (400).
+        Counts are exact: values are grouped over the whole scope before cutting,
+        in a single SQL query. Window bounded to the last 30 days (from defaults to
+        now-1h), same scope rules as GET /events: exactly one of owner, scope=all,
+        group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids
+        returns skipped_trigger_ids); inaccessible owner or group: 404; API key with
+        trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true
+        beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope
+        is only readable through its public visibility (other owner), a dimension,
+        a cross or a filter on a _ key (including @country) is rejected (400).'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query
@@ -2104,6 +2149,12 @@ paths:
       - description: JSON filter on metadata
         in: query
         name: filter
+        type: string
+      - description: 'count (default) or sum:{metadata key}: sums that numeric key
+          per value, read on raw events; events whose key is missing or not a JSON
+          number are ignored'
+        in: query
+        name: measure
         type: string
       - description: 'Max number of values per metadata axis (default: 20, max: 50)'
         in: query
@@ -5553,6 +5604,12 @@ paths:
         in: query
         name: filter
         type: string
+      - description: 'count (default) or sum:{metadata key}: sums that numeric key
+          per bucket, read on raw events; events whose key is missing or not a JSON
+          number are ignored'
+        in: query
+        name: measure
+        type: string
       produces:
       - application/json
       responses:
@@ -5561,7 +5618,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.StatsResponse'
         "400":
-          description: Invalid request or filter format
+          description: Invalid request, filter format or measure
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":

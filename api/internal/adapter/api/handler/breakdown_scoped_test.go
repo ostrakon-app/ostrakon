@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
 	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/hokanosekai/becounted/api/internal/core/service"
 	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
 )
 
@@ -119,4 +121,68 @@ func TestScopedMetadataHandler_BreakdownAnonymousAndFailures(t *testing.T) {
 	env.trigger(t, env.me)
 	env.repo.Err = io.ErrUnexpectedEOF
 	testutil.AssertStatus(t, http.StatusInternalServerError, env.breakdown("scope=all&dimension=page"))
+}
+
+// BEC-312: measure=sum:<key> reaches the repository as a bound key, and a bad
+// measure is a 400 with a message before any query.
+func TestScopedMetadataHandler_BreakdownMeasure(t *testing.T) {
+	env := newScopedMetaEnv(t, nil)
+	mine := env.trigger(t, env.me)
+	scope := "trigger_ids=" + mine.ID.String() + "&dimension=ticket"
+
+	t.Run("default is a count", func(t *testing.T) {
+		body := readBreakdown(t, env.breakdown(scope))
+		assert.Empty(t, env.repo.LastBreakdownQuery.SumKey)
+		assert.Equal(t, "count", body.Measure)
+		assert.Nil(t, body.TotalValue)
+	})
+
+	t.Run("sum of a key", func(t *testing.T) {
+		v, tv := 12.5, 30.0
+		env.repo.Breakdown = port.ScopedBreakdownResult{
+			Buckets:    []port.BreakdownBucket{{Key: "BEC-1", Count: 4, Value: &v}},
+			Total:      4,
+			TotalValue: &tv,
+		}
+		body := readBreakdown(t, env.breakdown(scope+"&measure="+url.QueryEscape("sum:cost_usd")))
+		assert.Equal(t, "cost_usd", env.repo.LastBreakdownQuery.SumKey)
+		assert.Equal(t, "sum:cost_usd", body.Measure)
+		require.NotNil(t, body.TotalValue)
+		assert.Equal(t, 30.0, *body.TotalValue)
+		require.Len(t, body.Buckets, 1)
+		require.NotNil(t, body.Buckets[0].Value)
+		assert.Equal(t, 12.5, *body.Buckets[0].Value)
+		assert.Equal(t, int64(4), body.Buckets[0].Count)
+	})
+
+	t.Run("invalid measures are refused before any query", func(t *testing.T) {
+		before := env.repo.BreakdownCalls
+		for name, measure := range map[string]string{
+			"empty key":     "sum:",
+			"unknown":       "avg:cost_usd",
+			"injection":     "sum:x') OR 1=1; --" + strings.Repeat("a", service.MaxFacetFieldLength),
+			"too long":      "sum:" + strings.Repeat("k", service.MaxFacetFieldLength+1),
+			"control char":  "sum:a\nb",
+			"count and key": "count:cost_usd",
+		} {
+			t.Run(name, func(t *testing.T) {
+				resp := env.breakdown(scope + "&measure=" + url.QueryEscape(measure))
+				testutil.AssertStatus(t, http.StatusBadRequest, resp)
+				raw, err := io.ReadAll(resp.Body)
+				require.NoError(t, err)
+				var body dto.ErrorResponse
+				require.NoError(t, json.Unmarshal(raw, &body))
+				assert.NotEmpty(t, body.Message)
+			})
+		}
+		assert.Equal(t, before, env.repo.BreakdownCalls)
+	})
+
+	t.Run("a _ key is refused on a public trigger of someone else", func(t *testing.T) {
+		pub := env.publicTrigger(t, uuid.New())
+		testutil.AssertStatus(t, http.StatusBadRequest,
+			env.breakdown("trigger_ids="+pub.ID.String()+"&dimension=page&measure="+url.QueryEscape("sum:_geo_lat")))
+		testutil.AssertStatus(t, http.StatusOK,
+			env.breakdown("trigger_ids="+pub.ID.String()+"&dimension=page&measure="+url.QueryEscape("sum:cost_usd")))
+	})
 }

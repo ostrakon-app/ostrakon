@@ -78,12 +78,19 @@ type ScopedBreakdownQuery struct {
 	// Limit bounds the values kept per metadata axis (hour and weekday keep their
 	// natural axis); already bounded by the service.
 	Limit int
+	// SumKey, when set, sums that numeric metadata key per value instead of counting
+	// every event: only the events whose value is a JSON number are read, always
+	// from raw events (never the hourly aggregate), and values are ranked by sum.
+	SumKey string
 }
 
-// BreakdownBucket is the count of events for one value of the dimension.
+// BreakdownBucket is the count of events for one value of the dimension. Value is
+// the sum of the measured key, nil unless the query set SumKey (Count is then the
+// number of events summed).
 type BreakdownBucket struct {
 	Key   string
 	Count int64
+	Value *float64
 }
 
 // BreakdownPair is the count of events for one (dimension, cross) pair. A nil
@@ -92,6 +99,7 @@ type BreakdownPair struct {
 	Key      string
 	CrossKey *string
 	Count    int64
+	Value    *float64 // sum of the measured key, nil unless the query set SumKey
 }
 
 // ScopedBreakdownResult is the breakdown of a scope. Without Cross, Buckets holds
@@ -102,5 +110,7 @@ type BreakdownPair struct {
 type ScopedBreakdownResult struct {
 	Buckets []BreakdownBucket
 	Total   int64
-	Pairs   []BreakdownPair
+	// TotalValue is the sum behind Total; nil unless the query set SumKey.
+	TotalValue *float64
+	Pairs      []BreakdownPair
 }

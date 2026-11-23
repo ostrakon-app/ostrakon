@@ -258,21 +258,28 @@ type StatsQuery struct {
 	To        string // ISO date or relative (now)
 	Interval  string // 1m, 1h, 1d
 	Filter    map[string]interface{}
+	// SumKey, when set, sums that numeric metadata key instead of counting every
+	// event: only the events whose value is a JSON number are read.
+	SumKey string
 }
 
 // StatsResult represents aggregated stats
 type StatsResult struct {
-	TriggerID uuid.UUID     `json:"trigger_id"`
-	From      string        `json:"from"`
-	To        string        `json:"to"`
-	Total     int64         `json:"total"`
-	Buckets   []StatsBucket `json:"buckets"`
+	TriggerID uuid.UUID `json:"trigger_id"`
+	From      string    `json:"from"`
+	To        string    `json:"to"`
+	Total     int64     `json:"total"`
+	// TotalValue is the sum over the window; nil unless the query set SumKey.
+	TotalValue *float64      `json:"total_value,omitempty"`
+	Buckets    []StatsBucket `json:"buckets"`
 }
 
 // StatsBucket represents a single time bucket in stats
 type StatsBucket struct {
 	Time  string `json:"time"`
 	Count int64  `json:"count"`
+	// Value is the sum of the key over the bucket; nil unless the query set SumKey.
+	Value *float64 `json:"value,omitempty"`
 }
 
 // EventsQuery represents parameters for listing events

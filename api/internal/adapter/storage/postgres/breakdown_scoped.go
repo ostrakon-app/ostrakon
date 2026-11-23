@@ -14,7 +14,9 @@ const breakdownBuiltinLimit = 1000
 // pair of axes, in one statement over `trigger_id = ANY(...)`. Values are grouped
 // across every trigger before the limit is cut, so counts are exact. Only scalar
 // metadata values count (a value that is an object, an array, null or "" has no
-// bucket), and an event lacking a value is left out of that axis.
+// bucket), and an event lacking a value is left out of that axis. With SumKey the
+// figure of a value is the sum of that metadata key over its events, read on raw
+// events only: an event whose key is missing or not a JSON number is left out.
 func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.ScopedBreakdownQuery) (*port.ScopedBreakdownResult, error) {
 	from, to, err := port.ParseTimeRange(query.From, query.To)
 	if err != nil {
@@ -54,7 +56,7 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	// Hour and weekday requests without filter read the hourly aggregate for
 	// the whole hours of the window and raw events for its two ragged edges.
 	aggFrom, aggTo, useAgg := aggregateRange(query, from, to)
-	useAgg = useAgg && !r.rawBreakdown
+	useAgg = useAgg && !r.rawBreakdown && query.SumKey == ""
 	timeCol := "time"
 	if useAgg {
 		timeCol = "t"
@@ -66,6 +68,13 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 				  AND time >= $2
 				  AND time <= $3` + filterClause
 	count := "count(*)"
+	// val is the SQL value summed per event, empty for a count.
+	val := ""
+	if query.SumKey != "" {
+		key := arg(query.SumKey) + "::text"
+		source += " AND jsonb_typeof(metadata->" + key + ") = 'number'"
+		val = "(metadata->>" + key + ")::numeric"
+	}
 	if useAgg {
 		a, b := arg(aggFrom), arg(aggTo)
 		source = `
@@ -122,17 +131,23 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	if query.Cross == "" {
 		dim := axisExpr(query.Dimension)
 		weight := ""
+		sumCols, rank := "", count
 		if useAgg {
 			weight = ", n"
 		}
+		if val != "" {
+			weight = ", " + val + " AS v"
+			sumCols = ", sum(v)::float8 AS value, (sum(sum(v)) OVER ())::float8 AS total_value"
+			rank = "sum(v)"
+		}
 		q := `
-			SELECT d, ` + count + `::bigint AS n, (sum(` + count + `) OVER ())::bigint AS total
+			SELECT d, ` + count + `::bigint AS n, (sum(` + count + `) OVER ())::bigint AS total` + sumCols + `
 			FROM (
 				SELECT ` + dim + ` AS d` + weight + source + `
 			) b
 			WHERE d IS NOT NULL
 			GROUP BY d
-			ORDER BY ` + axisOrder(query.Dimension, "d", count) + `
+			ORDER BY ` + axisOrder(query.Dimension, "d", rank) + `
 			LIMIT ` + axisLimit(query.Dimension)
 		rows, err := r.db.Pool.Query(ctx, q, args...)
 		if err != nil {
@@ -141,7 +156,13 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		defer rows.Close()
 		for rows.Next() {
 			var b port.BreakdownBucket
-			if err := rows.Scan(&b.Key, &b.Count, &res.Total); err != nil {
+			if val != "" {
+				var value, totalValue float64
+				if err := rows.Scan(&b.Key, &b.Count, &res.Total, &value, &totalValue); err != nil {
+					return nil, fmt.Errorf("failed to scan scoped breakdown: %w", err)
+				}
+				b.Value, res.TotalValue = &value, &totalValue
+			} else if err := rows.Scan(&b.Key, &b.Count, &res.Total); err != nil {
 				return nil, fmt.Errorf("failed to scan scoped breakdown: %w", err)
 			}
 			res.Buckets = append(res.Buckets, b)
@@ -149,29 +170,44 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("error iterating scoped breakdown: %w", err)
 		}
+		if val != "" && res.TotalValue == nil {
+			zero := 0.0
+			res.TotalValue = &zero
+		}
 		return res, nil
 	}
 
 	// Pairs: group once, keep the top values of each axis, and gather the cross
 	// values beyond the top into a NULL cross_key so that the sums stay exact.
 	dim, cross := axisExpr(query.Dimension), axisExpr(query.Cross)
+	pairSum, pairCols, outCols, pairRank := "", "", "", "sum(n)"
+	if val != "" {
+		pairSum = ", sum(" + val + ") AS v"
+		pairCols = ", v"
+		outCols = ", value"
+		pairRank = "sum(v)"
+	}
+	keptSum := ""
+	if val != "" {
+		keptSum = ", sum(v)::float8 AS value"
+	}
 	q := `
 		WITH pairs AS (
-			SELECT ` + dim + ` AS d, ` + cross + ` AS c, ` + count + ` AS n` + source + `
+			SELECT ` + dim + ` AS d, ` + cross + ` AS c, ` + count + ` AS n` + pairSum + source + `
 			GROUP BY 1, 2
 		), full_pairs AS (
-			SELECT d, c, n FROM pairs WHERE d IS NOT NULL AND c IS NOT NULL
+			SELECT d, c, n` + pairCols + ` FROM pairs WHERE d IS NOT NULL AND c IS NOT NULL
 		), top_d AS (
 			SELECT d FROM full_pairs GROUP BY d
-			ORDER BY ` + axisOrder(query.Dimension, "d", "sum(n)") + `
+			ORDER BY ` + axisOrder(query.Dimension, "d", pairRank) + `
 			LIMIT ` + axisLimit(query.Dimension) + `
 		), top_c AS (
 			SELECT c FROM full_pairs GROUP BY c
-			ORDER BY ` + axisOrder(query.Cross, "c", "sum(n)") + `
+			ORDER BY ` + axisOrder(query.Cross, "c", pairRank) + `
 			LIMIT ` + axisLimit(query.Cross) + `
 		)
-		SELECT d, cross_key, n FROM (
-			SELECT d, CASE WHEN c IN (SELECT c FROM top_c) THEN c END AS cross_key, sum(n)::bigint AS n
+		SELECT d, cross_key, n` + outCols + ` FROM (
+			SELECT d, CASE WHEN c IN (SELECT c FROM top_c) THEN c END AS cross_key, sum(n)::bigint AS n` + keptSum + `
 			FROM full_pairs
 			WHERE d IN (SELECT d FROM top_d)
 			GROUP BY 1, 2
@@ -184,7 +220,13 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	defer rows.Close()
 	for rows.Next() {
 		var p port.BreakdownPair
-		if err := rows.Scan(&p.Key, &p.CrossKey, &p.Count); err != nil {
+		if val != "" {
+			var value float64
+			if err := rows.Scan(&p.Key, &p.CrossKey, &p.Count, &value); err != nil {
+				return nil, fmt.Errorf("failed to scan scoped breakdown pair: %w", err)
+			}
+			p.Value = &value
+		} else if err := rows.Scan(&p.Key, &p.CrossKey, &p.Count); err != nil {
 			return nil, fmt.Errorf("failed to scan scoped breakdown pair: %w", err)
 		}
 		res.Pairs = append(res.Pairs, p)

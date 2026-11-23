@@ -87,6 +87,7 @@ type StatsRequest struct {
 	To       string `query:"to" example:"now"`
 	Interval string `query:"interval" example:"5m"`
 	Filter   string `query:"filter" example:"{\"source\":\"web\"}"` // JSON string
+	Measure  string `query:"measure" example:"sum:cost_usd"`        // count (default) or sum:<metadata key>
 }
 
 // EventsRequest represents the events list query parameters

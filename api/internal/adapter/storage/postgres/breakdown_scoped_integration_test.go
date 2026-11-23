@@ -339,7 +339,7 @@ func TestScopedBreakdown_ServicePath(t *testing.T) {
 	}
 
 	t.Run("group totals are the sum of its triggers", func(t *testing.T) {
-		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, "page", "", "", "now-1h", "now", nil, nil)
+		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, "page", "", "", "", "now-1h", "now", nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]int64{"/a": 17, "/b": 4, "/c": 5}, counts(got))
 		assert.Equal(t, int64(26), got.Result.Total)
@@ -347,7 +347,7 @@ func TestScopedBreakdown_ServicePath(t *testing.T) {
 
 		var sum int64
 		for _, id := range []uuid.UUID{g1, g2} {
-			one, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{TriggerIDs: []uuid.UUID{id}}, "page", "", "", "now-1h", "now", nil, nil)
+			one, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{TriggerIDs: []uuid.UUID{id}}, "page", "", "", "", "now-1h", "now", nil, nil)
 			require.NoError(t, err)
 			sum += one.Result.Total
 		}
@@ -355,13 +355,13 @@ func TestScopedBreakdown_ServicePath(t *testing.T) {
 	})
 
 	t.Run("@country on a group the caller owns", func(t *testing.T) {
-		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, service.CountryDimension, "", "", "now-1h", "now", nil, nil)
+		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, service.CountryDimension, "", "", "", "now-1h", "now", nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]int64{"FR": 22, "US": 4}, counts(got))
 	})
 
 	t.Run("an unauthorised trigger is skipped, reported and not counted", func(t *testing.T) {
-		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{TriggerIDs: []uuid.UUID{g1, g2, private}}, "page", "", "", "now-1h", "now", nil, nil)
+		got, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{TriggerIDs: []uuid.UUID{g1, g2, private}}, "page", "", "", "", "now-1h", "now", nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, []uuid.UUID{private}, got.SkippedTriggerIDs)
 		assert.Equal(t, int64(26), got.Result.Total)
@@ -371,23 +371,23 @@ func TestScopedBreakdown_ServicePath(t *testing.T) {
 	t.Run("a public-only trigger exposes no _ key", func(t *testing.T) {
 		scope := service.ScopeSpec{TriggerIDs: []uuid.UUID{g1, public}}
 		for _, dim := range []string{"_source_ip", "_geo_country", service.CountryDimension} {
-			_, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, dim, "", "", "now-1h", "now", nil, nil)
+			_, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, dim, "", "", "", "now-1h", "now", nil, nil)
 			assert.ErrorIs(t, err, service.ErrInvalidFacetField, dim)
 		}
-		_, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", port.BreakdownHour, "", "now-1h", "now", nil, nil)
+		_, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", port.BreakdownHour, "", "", "now-1h", "now", nil, nil)
 		require.NoError(t, err)
-		_, err = stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "_source_ip", "", "now-1h", "now", nil, nil)
+		_, err = stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "_source_ip", "", "", "now-1h", "now", nil, nil)
 		assert.ErrorIs(t, err, service.ErrInvalidFacetField)
-		_, err = stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "", "", "now-1h", "now", map[string]interface{}{"_geo_country": "FR"}, nil)
+		_, err = stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "", "", "", "now-1h", "now", map[string]interface{}{"_geo_country": "FR"}, nil)
 		assert.ErrorIs(t, err, service.ErrReservedMetadataFilter)
 
-		got, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "", "", "now-1h", "now", nil, nil)
+		got, err := stack.meta.GetScopedBreakdown(ctx, subject, scope, "page", "", "", "", "now-1h", "now", nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, map[string]int64{"/a": 16, "/b": 4}, counts(got), "the public trigger counts on user keys")
 	})
 
 	t.Run("an invalid timezone is refused", func(t *testing.T) {
-		_, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, "hour", "", "Nowhere/Land", "now-1h", "now", nil, nil)
+		_, err := stack.meta.GetScopedBreakdown(ctx, subject, service.ScopeSpec{GroupID: &group.ID}, "hour", "", "Nowhere/Land", "", "now-1h", "now", nil, nil)
 		assert.ErrorIs(t, err, service.ErrInvalidTimezone)
 	})
 
@@ -404,7 +404,7 @@ func TestScopedBreakdown_ServicePath(t *testing.T) {
 
 		measure := func(spec service.ScopeSpec, dim, cross string) int64 {
 			before := stack.count.n.Load()
-			_, err := stack.meta.GetScopedBreakdown(ctx, subject, spec, dim, cross, "UTC", "now-1h", "now", nil, nil)
+			_, err := stack.meta.GetScopedBreakdown(ctx, subject, spec, dim, cross, "UTC", "", "now-1h", "now", nil, nil)
 			require.NoError(t, err)
 			return stack.count.n.Load() - before
 		}

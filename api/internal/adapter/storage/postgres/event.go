@@ -73,11 +73,16 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 		return nil, fmt.Errorf("invalid interval: %w", err)
 	}
 
-	// Build query with optional metadata filter
+	// Build query with optional metadata filter. A sum reads only the events whose
+	// value is a JSON number: the key is bound, never concatenated.
+	selectCols := "COUNT(*) AS count"
+	if query.SumKey != "" {
+		selectCols = "COUNT(*) AS count, SUM((metadata->>$5::text)::numeric)::float8 AS value"
+	}
 	baseQuery := `
 		SELECT
 			time_bucket($1, time) AS bucket,
-			COUNT(*) AS count
+			` + selectCols + `
 		FROM events
 		WHERE trigger_id = $2
 		  AND time >= $3
@@ -85,10 +90,14 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 	`
 
 	args := []interface{}{interval, query.TriggerID, from, to}
+	if query.SumKey != "" {
+		baseQuery += " AND jsonb_typeof(metadata->$5::text) = 'number'"
+		args = append(args, query.SumKey)
+	}
 
 	// Add metadata filter if present
 	if len(query.Filter) > 0 {
-		baseQuery += " AND metadata @> $5"
+		baseQuery += fmt.Sprintf(" AND metadata @> $%d", len(args)+1)
 		filterJSON, err := encodeFilter(query.Filter)
 		if err != nil {
 			return nil, fmt.Errorf("invalid filter: %w", err)
@@ -114,13 +123,21 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 	// Use a reasonable initial capacity based on expected bucket count
 	buckets := make([]port.StatsBucket, 0, 256)
 	var total int64
+	var totalValue float64
 
 	for rows.Next() {
 		var bucket port.StatsBucket
 		var bucketTime time.Time
 		var count int64
 
-		if err := rows.Scan(&bucketTime, &count); err != nil {
+		if query.SumKey != "" {
+			var value float64
+			if err := rows.Scan(&bucketTime, &count, &value); err != nil {
+				return nil, fmt.Errorf("failed to scan stats row: %w", err)
+			}
+			bucket.Value = &value
+			totalValue += value
+		} else if err := rows.Scan(&bucketTime, &count); err != nil {
 			return nil, fmt.Errorf("failed to scan stats row: %w", err)
 		}
 
@@ -135,13 +152,17 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 		return nil, fmt.Errorf("error iterating stats: %w", err)
 	}
 
-	return &port.StatsResult{
+	result := &port.StatsResult{
 		TriggerID: query.TriggerID,
 		From:      from.Format(time.RFC3339),
 		To:        to.Format(time.RFC3339),
 		Total:     total,
 		Buckets:   buckets,
-	}, nil
+	}
+	if query.SumKey != "" {
+		result.TotalValue = &totalValue
+	}
+	return result, nil
 }
 
 // GetEvents returns a keyset-paginated list of events for one or several
