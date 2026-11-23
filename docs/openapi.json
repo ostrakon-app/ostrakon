@@ -1954,6 +1954,12 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Stats query timed out",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -3361,6 +3367,12 @@
                     },
                     "404": {
                         "description": "Trigger not found or not public",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Stats query timed out",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -6098,6 +6110,12 @@
                     },
                     "500": {
                         "description": "Erreur interne",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Stats query timed out",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

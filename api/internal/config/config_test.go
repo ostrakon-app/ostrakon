@@ -33,6 +33,7 @@ func validConfig() *config.Config {
 		Cookie:    config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
 		Metrics:   config.MetricsConfig{CollectInterval: 5 * time.Minute},
 		Retention: config.RetentionConfig{CleanupInterval: time.Hour},
+		Stats:     config.StatsConfig{Timeout: 10 * time.Second},
 	}
 }
 
@@ -110,6 +111,22 @@ func TestConfigRetentionCleanupIntervalDefaultsToOneHour(t *testing.T) {
 	cfg := loadWithProxyEnv(t, false, "")
 
 	assert.Equal(t, time.Hour, cfg.Retention.CleanupInterval)
+}
+
+func TestConfigValidateRejectsTooShortStatsTimeout(t *testing.T) {
+	cfg := validConfig()
+	cfg.Stats.Timeout = time.Millisecond
+
+	err := cfg.Validate()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "stats.timeout must be at least 1 second")
+}
+
+func TestConfigStatsTimeoutDefaultsToTenSeconds(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.Equal(t, 10*time.Second, cfg.Stats.Timeout)
 }
 
 func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {

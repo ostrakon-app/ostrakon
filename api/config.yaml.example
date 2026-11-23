@@ -102,6 +102,12 @@ metrics:
 retention:
   cleanup_interval: 1h
 
+# Stats queries (single trigger, group, public trigger)
+# timeout: bound of one query (minimum 1s). Past it the call answers 503 stats_timeout.
+# Env: BECOUNTED_STATS_TIMEOUT
+stats:
+  timeout: 10s
+
 # Logging configuration
 # Level: debug, info, warn, error
 # Env: BECOUNTED_LOG_LEVEL

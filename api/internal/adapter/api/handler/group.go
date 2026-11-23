@@ -613,6 +613,7 @@ func (h *GroupHandler) GetTriggers(c *fiber.Ctx) error {
 // @Failure      401       {object}  dto.ErrorResponse       "Unauthorized"
 // @Failure      404       {object}  dto.ErrorResponse       "Group not found"
 // @Failure      500       {object}  dto.ErrorResponse       "Internal error"
+// @Failure      503       {object}  dto.ErrorResponse       "Stats query timed out"
 // @Router       /groups/{id}/stats [get]
 func (h *GroupHandler) GetStats(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -670,6 +671,9 @@ func (h *GroupHandler) GetStats(c *fiber.Ctx) error {
 				Error:   "not_found",
 				Message: "group not found",
 			})
+		}
+		if errors.Is(err, service.ErrScopedStatsTimeout) {
+			return statsTimeout(c)
 		}
 		slog.Error("get group stats failed", "error", err, "group_id", id)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{

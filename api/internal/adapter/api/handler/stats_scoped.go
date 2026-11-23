@@ -232,12 +232,18 @@ func scopedStatsError(c *fiber.Ctx, err error) (resp error, handled bool) {
 			Message: "too many concurrent stats requests",
 		}), true
 	case errors.Is(err, service.ErrScopedStatsTimeout):
-		return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
-			Error:   "stats_timeout",
-			Message: "stats request timed out, narrow the window or the scope",
-		}), true
+		return statsTimeout(c), true
 	}
 	return nil, false
+}
+
+// statsTimeout answers 503 when a stats query exceeded its bound.
+func statsTimeout(c *fiber.Ctx) error {
+	slog.Warn("stats query timed out", "path", c.Path())
+	return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+		Error:   "stats_timeout",
+		Message: "stats request timed out, narrow the window or the scope",
+	})
 }
 
 // newScopedStatsResponse maps a service result to the by-trigger response.

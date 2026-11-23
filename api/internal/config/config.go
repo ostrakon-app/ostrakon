@@ -27,6 +27,7 @@ type Config struct {
 	Log       LogConfig       `koanf:"log"`
 	Metrics   MetricsConfig   `koanf:"metrics"`
 	Retention RetentionConfig `koanf:"retention"`
+	Stats     StatsConfig     `koanf:"stats"`
 }
 
 type ServerConfig struct {
@@ -137,6 +138,14 @@ type MetricsConfig struct {
 	CollectInterval time.Duration `koanf:"collect_interval"`
 }
 
+type StatsConfig struct {
+	// Timeout bounds the query of one single-trigger or group stats call
+	// (GET /triggers/:id/stats, GET /groups/:id/stats, the public trigger stats).
+	// Past it the call answers 503 stats_timeout and its pool connection is freed.
+	// Env: BECOUNTED_STATS_TIMEOUT
+	Timeout time.Duration `koanf:"timeout"`
+}
+
 type RetentionConfig struct {
 	// CleanupInterval is how often the retention worker purges expired data
 	// (events, tokens, sessions, invitations). Concurrent replicas are safe:
@@ -240,6 +249,9 @@ func defaultConfig() *Config {
 		},
 		Retention: RetentionConfig{
 			CleanupInterval: time.Hour,
+		},
+		Stats: StatsConfig{
+			Timeout: 10 * time.Second,
 		},
 	}
 }
@@ -400,6 +412,10 @@ func (c *Config) Validate() error {
 
 	if c.Retention.CleanupInterval < time.Minute {
 		errs = append(errs, errors.New("retention.cleanup_interval must be at least 1 minute"))
+	}
+
+	if c.Stats.Timeout < time.Second {
+		errs = append(errs, errors.New("stats.timeout must be at least 1 second"))
 	}
 
 	// Cookie validation

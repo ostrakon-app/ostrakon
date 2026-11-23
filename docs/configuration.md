@@ -82,6 +82,8 @@ See `api/config.yaml.example` for full reference with comments.
 
 `retention.cleanup_interval` (default `1h`, minimum `1m`, config.yaml only) sets how often the retention worker purges expired data: events, refresh tokens, sessions, and expired unused tenant and trigger invitations. Each run logs the number of deleted tenant invitations (count only). Several replicas can run it at once: the deletes are idempotent.
 
+`stats.timeout` (default `10s`, minimum `1s`, env `BECOUNTED_STATS_TIMEOUT` or `stats.timeout` in config.yaml) bounds the query of `GET /triggers/:id/stats`, `GET /groups/:id/stats` and `GET /public/triggers/:id/stats`. Past it the query is cancelled, its pool connection is released, a `stats request timed out` warning is logged and the call answers `503` `stats_timeout`. `GET /stats`, `GET /public/stats` and the breakdown, schema and facets calls keep their own fixed 10 s bound.
+
 ## Web
 
 | Variable | Default | Description |

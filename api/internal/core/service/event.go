@@ -69,6 +69,7 @@ type EventService struct {
 	scopeResolver     *ScopeResolver
 	exports           exportLimiter
 	scopedListings    exportLimiter
+	statsTimeout      time.Duration
 }
 
 // NewEventService creates a new event service
@@ -243,6 +244,32 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 	return nil
 }
 
+// WithStatsTimeout sets the bound of one GetStats / GetStatsPublic query. Zero or
+// negative keeps DefaultStatsTimeout.
+func (s *EventService) WithStatsTimeout(d time.Duration) *EventService {
+	s.statsTimeout = d
+	return s
+}
+
+// getStats runs the stats query under the stats timeout: a slow query gives up
+// and frees its pool connection instead of holding it.
+func (s *EventService) getStats(ctx context.Context, query port.StatsQuery) (*port.StatsResult, error) {
+	timeout := s.statsTimeout
+	if timeout <= 0 {
+		timeout = DefaultStatsTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	result, err := s.eventRepo.GetStats(ctx, query)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, ErrScopedStatsTimeout
+		}
+		return nil, fmt.Errorf("failed to get stats: %w", err)
+	}
+	return result, nil
+}
+
 // GetStats returns aggregated statistics for a trigger. measure is count (or empty)
 // or sum:<key>, see ParseMeasure.
 func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to, interval, measure string, filter map[string]interface{}) (*port.StatsResult, error) {
@@ -288,12 +315,7 @@ func (s *EventService) GetStats(ctx context.Context, accountID uuid.UUID, trigge
 	}
 
 	// Get stats
-	result, err := s.eventRepo.GetStats(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get stats: %w", err)
-	}
-
-	return result, nil
+	return s.getStats(ctx, query)
 }
 
 // GetBufferLen returns the current buffer length
@@ -390,12 +412,7 @@ func (s *EventService) GetStatsPublic(ctx context.Context, triggerID uuid.UUID, 
 	}
 
 	// Get stats
-	result, err := s.eventRepo.GetStats(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get stats: %w", err)
-	}
-
-	return result, nil
+	return s.getStats(ctx, query)
 }
 
 // GetGeo returns event counts grouped by country and city for a trigger (authenticated)

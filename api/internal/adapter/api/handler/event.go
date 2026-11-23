@@ -319,6 +319,7 @@ func (h *EventHandler) CreateBatch(c *fiber.Ctx) error {
 // @Failure      403       {object}  dto.ErrorResponse  "Permissions insuffisantes"
 // @Failure      404       {object}  dto.ErrorResponse  "Trigger not found"
 // @Failure      500       {object}  dto.ErrorResponse  "Erreur interne"
+// @Failure      503       {object}  dto.ErrorResponse  "Stats query timed out"
 // @Router       /triggers/{id}/stats [get]
 func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -392,6 +393,9 @@ func (h *EventHandler) GetStats(c *fiber.Ctx) error {
 				Error:   "forbidden",
 				Message: "trigger does not belong to your account",
 			})
+		}
+		if errors.Is(err, service.ErrScopedStatsTimeout) {
+			return statsTimeout(c)
 		}
 		slog.Error("get stats failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
@@ -646,6 +650,7 @@ func (h *EventHandler) CreatePublicBatch(c *fiber.Ctx) error {
 // @Success      200       {object}  dto.StatsResponse  "Event statistics"
 // @Failure      400       {object}  dto.ErrorResponse  "Invalid request"
 // @Failure      404       {object}  dto.ErrorResponse  "Trigger not found or not public"
+// @Failure      503       {object}  dto.ErrorResponse  "Stats query timed out"
 // @Router       /public/triggers/{id}/stats [get]
 func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -703,6 +708,9 @@ func (h *EventHandler) GetStatsPublic(c *fiber.Ctx) error {
 				Error:   "not_found",
 				Message: "trigger not found or not public",
 			})
+		}
+		if errors.Is(err, service.ErrScopedStatsTimeout) {
+			return statsTimeout(c)
 		}
 		slog.Error("get public stats failed", "error", err, "trigger_id", triggerID)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{

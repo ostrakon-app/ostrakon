@@ -30,6 +30,14 @@ type GroupService struct {
 	eventRepo        port.EventRepository
 	tenantMemberRepo port.TenantMemberRepository
 	tenantRepo       port.TenantRepository
+	statsTimeout     time.Duration
+}
+
+// WithStatsTimeout sets the bound of one GetStats query. Zero or negative keeps
+// DefaultStatsTimeout.
+func (s *GroupService) WithStatsTimeout(d time.Duration) *GroupService {
+	s.statsTimeout = d
+	return s
 }
 
 // WithTenantRepo sets the tenant repository that names the organizations of an owner=all list.
@@ -302,6 +310,13 @@ func (s *GroupService) GetStats(ctx context.Context, accountID uuid.UUID, groupI
 		triggerIDs = append(triggerIDs, t.ID)
 	}
 
+	timeout := s.statsTimeout
+	if timeout <= 0 {
+		timeout = DefaultStatsTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
 	result, err := s.eventRepo.GetStatsByTriggerIDs(ctx, port.GroupStatsQuery{
 		TriggerIDs: triggerIDs,
 		From:       from,
@@ -310,6 +325,9 @@ func (s *GroupService) GetStats(ctx context.Context, accountID uuid.UUID, groupI
 		Filter:     filter,
 	})
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, ErrScopedStatsTimeout
+		}
 		return nil, fmt.Errorf("failed to get group stats: %w", err)
 	}
 

@@ -29,6 +29,9 @@ const (
 	// MaxScopedStatsLookback is the widest window one call reads: a wider range is
 	// clamped to its last 30 days, like GET /events.
 	MaxScopedStatsLookback = MaxScopedEventsLookback
+	// DefaultStatsTimeout bounds the query of one single-trigger or group stats call
+	// when none is configured (stats.timeout).
+	DefaultStatsTimeout = 10 * time.Second
 	// ScopedStatsTimeout bounds one call, resolution and query.
 	ScopedStatsTimeout = ScopedEventsTimeout
 	// MaxConcurrentScopedStats is the number of calls one account may run at once
