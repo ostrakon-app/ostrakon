@@ -317,7 +317,8 @@ func RequireScope(scope string) fiber.Handler {
 		auth := GetAuthContext(c)
 		if auth == nil {
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
-				Error: "unauthorized",
+				Error:   "unauthorized",
+				Message: "authentication required",
 			})
 		}
 
@@ -338,21 +339,24 @@ func RequireScopeForTrigger(action string) fiber.Handler {
 		auth := GetAuthContext(c)
 		if auth == nil {
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
-				Error: "unauthorized",
+				Error:   "unauthorized",
+				Message: "authentication required",
 			})
 		}
 
 		triggerID := c.Params("id")
 		if triggerID == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "trigger_id required",
+				Error:   "trigger_id required",
+				Message: "trigger id is required",
 			})
 		}
 
 		// Validate UUID format
 		if _, err := uuid.Parse(triggerID); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "invalid trigger_id format",
+				Error:   "invalid trigger_id format",
+				Message: "trigger id must be a valid UUID",
 			})
 		}
 
@@ -374,21 +378,24 @@ func RequireScopeForTriggersEvent(action string) fiber.Handler {
 		auth := GetAuthContext(c)
 		if auth == nil {
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
-				Error: "unauthorized",
+				Error:   "unauthorized",
+				Message: "authentication required",
 			})
 		}
 
 		triggerID := c.Query("id")
 		if triggerID == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "trigger_id required",
+				Error:   "trigger_id required",
+				Message: "trigger id is required",
 			})
 		}
 
 		// Validate UUID format
 		if _, err := uuid.Parse(triggerID); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "invalid trigger_id format",
+				Error:   "invalid trigger_id format",
+				Message: "trigger id must be a valid UUID",
 			})
 		}
 
@@ -410,21 +417,24 @@ func RequireScopeForTenant(action string) fiber.Handler {
 		auth := GetAuthContext(c)
 		if auth == nil {
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
-				Error: "unauthorized",
+				Error:   "unauthorized",
+				Message: "authentication required",
 			})
 		}
 
 		tenantID := c.Params("id")
 		if tenantID == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "tenant_id required",
+				Error:   "tenant_id required",
+				Message: "tenant id is required",
 			})
 		}
 
 		// Validate UUID format
 		if _, err := uuid.Parse(tenantID); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-				Error: "invalid tenant_id format",
+				Error:   "invalid tenant_id format",
+				Message: "tenant id must be a valid UUID",
 			})
 		}
 

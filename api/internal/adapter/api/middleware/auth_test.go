@@ -377,3 +377,47 @@ func TestAuthMiddleware_Required_PendingDeletion(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
+
+// TestScopeMiddlewares_ErrorsCarryMessage guards the standard error format:
+// every 400 and 401 from the scope middlewares has a code and a message, so
+// clients such as bctl never print an empty error.
+func TestScopeMiddlewares_ErrorsCarryMessage(t *testing.T) {
+	cases := []struct {
+		name      string
+		path      string
+		pattern   string
+		mw        fiber.Handler
+		unauth    bool
+		wantCode  int
+		wantError string
+	}{
+		{"tenant invalid id", "/tenants/not-a-uuid", "/tenants/:id", middleware.RequireScopeForTenant("read"), false, http.StatusBadRequest, "invalid tenant_id format"},
+		{"trigger invalid id", "/triggers/not-a-uuid", "/triggers/:id", middleware.RequireScopeForTrigger("read"), false, http.StatusBadRequest, "invalid trigger_id format"},
+		{"trigger event invalid id", "/events?id=not-a-uuid", "/events", middleware.RequireScopeForTriggersEvent("read"), false, http.StatusBadRequest, "invalid trigger_id format"},
+		{"trigger event missing id", "/events", "/events", middleware.RequireScopeForTriggersEvent("read"), false, http.StatusBadRequest, "trigger_id required"},
+		{"scope unauthenticated", "/x", "/x", middleware.RequireScope("group:manage:*"), true, http.StatusUnauthorized, "unauthorized"},
+		{"tenant unauthenticated", "/tenants/" + uuid.NewString(), "/tenants/:id", middleware.RequireScopeForTenant("read"), true, http.StatusUnauthorized, "unauthorized"},
+		{"trigger unauthenticated", "/triggers/" + uuid.NewString(), "/triggers/:id", middleware.RequireScopeForTrigger("read"), true, http.StatusUnauthorized, "unauthorized"},
+		{"trigger event unauthenticated", "/events?id=" + uuid.NewString(), "/events", middleware.RequireScopeForTriggersEvent("read"), true, http.StatusUnauthorized, "unauthorized"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ta := testutil.NewTestApp()
+			ta.SetAPIKeyAuth(uuid.New(), []string{"*"})
+			if tc.unauth {
+				ta.RegisterRoute(http.MethodGet, tc.pattern, tc.mw, okHandler)
+			} else {
+				ta.RegisterRoute(http.MethodGet, tc.pattern, ta.MockAuthRequired(), tc.mw, okHandler)
+			}
+
+			resp := ta.PerformRequestNoError(testutil.NewGetRequest(tc.path))
+			defer resp.Body.Close()
+
+			testutil.AssertStatus(t, tc.wantCode, resp)
+			var errResp testutil.ErrorResponse
+			testutil.ParseJSONResponse(t, resp, &errResp)
+			require.Equal(t, tc.wantError, errResp.Error)
+			require.NotEmpty(t, errResp.Message)
+		})
+	}
+}
