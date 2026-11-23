@@ -3,6 +3,27 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.7] - 2026-11-23
+
+### Bug Fixes
+- Never offer the map with a sum measure (a7db9b2)
+- Refuse a map pane with a sum measure (4015f0e)
+- Bound sum results so they cannot overflow float8 (6143d1e)
+- Bound the single-trigger and group stats queries (f8ecdaf)
+
+### Documentation
+- Show the positional name on bctl create (4a6afcf)
+- Show the positional name in bctl create examples (ddc6399)
+- Document measure=sum:<key> on stats and breakdown (3334c6f)
+- Document the sum bound and fix the measure response note (fc32e49)
+
+### Features
+- Accept the name as a positional arg on bctl create (7c3ed13)
+- Sum a numeric metadata key with measure=sum:<key> (b6f684c)
+- Add --measure to bctl events stats (b826fdc)
+- Keep the measure in the pane config (4be8fa2)
+- Choose count or a sum of a numeric key in a pane (2568b0c)
+
 ## [0.8.6] - 2026-11-23
 
 ### Bug Fixes
