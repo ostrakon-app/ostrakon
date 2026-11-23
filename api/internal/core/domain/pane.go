@@ -106,6 +106,7 @@ var (
 	ErrPaneInvalidInterval  = errors.New("invalid pane interval")
 	ErrPaneInvalidDimension = errors.New("invalid pane dimension")
 	ErrPaneInvalidCross     = errors.New("invalid pane cross")
+	ErrPaneInvalidMeasure   = errors.New("invalid pane measure")
 	ErrPaneConfigTooLarge   = errors.New("pane config exceeds size limit")
 	ErrPaneFiltersTooDeep   = errors.New("pane filters exceed depth limit")
 )
@@ -119,6 +120,9 @@ type PaneConfig struct {
 	// Range is an explicit override of the page range; empty means the pane follows the page.
 	Range    PaneRange    `json:"range,omitempty" example:"24h"`
 	Interval PaneInterval `json:"interval" example:"1h"`
+	// Measure is what the figures are: empty or count for the number of events,
+	// sum:<metadata key> for the sum of a numeric key (see ParseMeasure).
+	Measure string `json:"measure,omitempty" example:"sum:cost_usd"`
 }
 
 // Validate checks the config against the allowed enums and bounds.
@@ -150,6 +154,10 @@ func (c PaneConfig) Validate() error {
 	case PaneInterval1m, PaneInterval5m, PaneInterval30m, PaneInterval1h, PaneInterval6h, PaneInterval1d:
 	default:
 		return fmt.Errorf("%w: %q", ErrPaneInvalidInterval, c.Interval)
+	}
+
+	if _, err := ParseMeasure(c.Measure); err != nil {
+		return fmt.Errorf("%w: %q", ErrPaneInvalidMeasure, c.Measure)
 	}
 
 	if depth := jsonDepth(c.Filters); depth > PaneMaxFiltersDepth {

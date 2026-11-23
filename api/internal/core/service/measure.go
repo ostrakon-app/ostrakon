@@ -1,31 +1,17 @@
 package service
 
-import (
-	"errors"
-	"strings"
-)
+import "github.com/hokanosekai/becounted/api/internal/core/domain"
 
 // MeasureCount is the default measure of stats and breakdown: one per event.
-const MeasureCount = "count"
-
-const measureSumPrefix = "sum:"
+const MeasureCount = domain.MeasureCount
 
 // ErrInvalidMeasure rejects a measure that is neither count nor sum:<key> with a
 // valid metadata key.
-var ErrInvalidMeasure = errors.New("invalid measure")
+var ErrInvalidMeasure = domain.ErrInvalidMeasure
 
-// ParseMeasure reads the measure query parameter: "" or "count" counts the events,
-// "sum:<key>" sums the numeric metadata key. It returns the key to sum, empty for
-// a count. The key follows the same rules as a facet field.
+// ParseMeasure reads the measure query parameter, see domain.ParseMeasure.
 func ParseMeasure(raw string) (string, error) {
-	if raw == "" || raw == MeasureCount {
-		return "", nil
-	}
-	key, ok := strings.CutPrefix(raw, measureSumPrefix)
-	if !ok || !validFacetField(key) {
-		return "", ErrInvalidMeasure
-	}
-	return key, nil
+	return domain.ParseMeasure(raw)
 }
 
 // measureName is the measure echoed back in responses.
@@ -33,5 +19,5 @@ func measureName(sumKey string) string {
 	if sumKey == "" {
 		return MeasureCount
 	}
-	return measureSumPrefix + sumKey
+	return "sum:" + sumKey
 }

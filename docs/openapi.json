@@ -6205,6 +6205,11 @@
                     ],
                     "example": "1h"
                 },
+                "measure": {
+                    "description": "Measure is what the figures are: empty or count for the number of events,\nsum:\u003cmetadata key\u003e for the sum of a numeric key (see ParseMeasure).",
+                    "type": "string",
+                    "example": "sum:cost_usd"
+                },
                 "range": {
                     "description": "Range is an explicit override of the page range; empty means the pane follows the page.",
                     "allOf": [

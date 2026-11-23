@@ -135,6 +135,26 @@ func TestPaneService_Create(t *testing.T) {
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
 	})
 
+	t.Run("keeps a sum measure and rejects an invalid one (BEC-312)", func(t *testing.T) {
+		svc, _, triggerRepo, _ := setupPaneService()
+		account := factory.ValidAccount()
+		trigger := seedOwnedTrigger(t, triggerRepo, account.ID)
+
+		for _, measure := range []string{"", "count", "sum:cost_usd"} {
+			config := validPaneConfig()
+			config.Measure = measure
+			pane, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Cost", config)
+			require.NoError(t, err, measure)
+			assert.Equal(t, measure, pane.Config.Measure)
+		}
+		for _, measure := range []string{"sum:", "avg:cost_usd", "sum:" + strings.Repeat("k", 129), "sum:a\nb"} {
+			config := validPaneConfig()
+			config.Measure = measure
+			_, err := svc.Create(context.Background(), account.ID, domain.PaneScopeTrigger, trigger.ID, "Cost", config)
+			assert.ErrorIs(t, err, ErrPaneInvalidConfig, measure)
+		}
+	})
+
 	t.Run("accepts an absent range: the pane follows the page", func(t *testing.T) {
 		svc, _, triggerRepo, _ := setupPaneService()
 		account := factory.ValidAccount()
