@@ -3,6 +3,20 @@
 All notable changes to becounted are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.6] - 2026-11-23
+
+### Bug Fixes
+- Accept uppercase pane ids and hide empty tenant description (636c11f)
+- Add message to auth middleware 400 and 401 errors (3212556)
+
+### Documentation
+- Document bctl tenants and panes (cff202f)
+- Note tenants delete uses --yes while others use --force (9ba5f66)
+
+### Features
+- Add bctl tenants commands (fa62f00)
+- Add bctl panes commands (164c5c5)
+
 ## [0.8.5] - 2026-11-20
 
 ### Bug Fixes
