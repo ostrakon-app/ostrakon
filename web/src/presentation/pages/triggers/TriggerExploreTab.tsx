@@ -3,13 +3,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { MetadataSchemaResponse, TriggerEvent } from '@/domain/entities/Event';
-import type {
-  Pane,
-  PaneConfig,
-  PaneInterval,
-  PaneRange,
-  PaneScopeType,
-  PaneViz,
+import {
+  measureSumKey,
+  sumMeasure,
+  type Pane,
+  type PaneConfig,
+  type PaneInterval,
+  type PaneRange,
+  type PaneScopeType,
+  type PaneViz,
 } from '@/domain/entities/Pane';
 import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
@@ -140,6 +142,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   const [dimension, setDimension] = useState('hour');
   const [cross, setCross] = useState<string | null>(null);
+  // `sum:<key>` of the pane being built; null = count the events.
+  const [measure, setMeasure] = useState<string | null>(null);
   // Explicit range of the pane being built; null = follow the page.
   const [rangeOverride, setRangeOverride] = useState<PaneRange | null>(null);
   const [visualization, setVisualization] = useState<ExploreVisualization>('bars');
@@ -172,6 +176,15 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   );
   const dimensions = [...baseDimensions, ...extraDimensions];
 
+  // Numeric keys can be summed; the applied pane's key stays selectable even when
+  // the metadata schema no longer lists it.
+  const sumKey = measureSumKey(measure ?? undefined);
+  const numericKeys = Object.entries(metadataSchema?.fields ?? {})
+    .filter(([, type]) => type === 'number')
+    .map(([key]) => key)
+    .sort();
+  const sumKeys = sumKey && !numericKeys.includes(sumKey) ? [...numericKeys, sumKey] : numericKeys;
+
   const activeDimension = dimensions.includes(dimension) ? dimension : 'hour';
   const activeCross =
     cross && dimensions.includes(cross) && cross !== activeDimension ? cross : null;
@@ -185,6 +198,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     viz: builderViz,
     dimension: activeDimension,
     ...(activeCross ? { cross: activeCross } : {}),
+    ...(measure ? { measure } : {}),
     ...(rangeOverride ? { range: rangeOverride } : {}),
     // Editing a pane keeps the filters the builder cannot express.
     ...(activePane?.config.filters ? { filters: activePane.config.filters } : {}),
@@ -229,7 +243,9 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
       })
     : visualization === 'punch'
       ? t('explore.autoTitle.punch')
-      : t('explore.autoTitle.by', { dimension: dimensionLabel(activeDimension) });
+      : sumKey
+        ? t('explore.autoTitle.bySum', { key: sumKey, dimension: dimensionLabel(activeDimension) })
+        : t('explore.autoTitle.by', { dimension: dimensionLabel(activeDimension) });
 
   const paneTitle = paneName.trim() || autoTitle;
   const liveSummary =
@@ -287,6 +303,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setAppliedConfig(pane.config);
     setDimension(pane.config.dimension);
     setCross(pane.config.cross ?? null);
+    setMeasure(measureSumKey(pane.config.measure) ? (pane.config.measure ?? null) : null);
     setPaneName(pane.name);
     setVisualization(VIZ_TO_VISUALIZATION[pane.config.viz]);
     setRangeOverride(pane.config.range ?? null);
@@ -333,15 +350,24 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     if (value === COUNTRY_DIMENSION && !nextCross) {
       setVisualization('map');
     } else if (visualization === 'map' || lostCross) {
-      setVisualization(defaultVisualization(value, nextCross));
+      setVisualization(defaultVisualization(value, nextCross, !!sumKey));
     }
     resetApplied();
   };
 
   const handleCrossChange = (value: string | null) => {
     setCross(value);
-    if (!visualizationsFor(activeDimension, value).includes(visualization)) {
-      setVisualization(defaultVisualization(activeDimension, value));
+    if (!visualizationsFor(activeDimension, value, !!sumKey).includes(visualization)) {
+      setVisualization(defaultVisualization(activeDimension, value, !!sumKey));
+    }
+    resetApplied();
+  };
+
+  // A sum has no map: the geo endpoint only counts events.
+  const handleMeasureChange = (key: string | null) => {
+    setMeasure(key === null ? null : sumMeasure(key));
+    if (!visualizationsFor(activeDimension, activeCross, key !== null).includes(visualization)) {
+      setVisualization(defaultVisualization(activeDimension, activeCross, key !== null));
     }
     resetApplied();
   };
@@ -358,7 +384,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     resetApplied();
   };
 
-  const vizOptions = visualizationsFor(activeDimension, activeCross);
+  const vizOptions = visualizationsFor(activeDimension, activeCross, !!sumKey);
   const canPin = !!scopeId && !createPane.isPending;
 
   return (
@@ -411,6 +437,23 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               </Chip>
             ))}
           </ChipRow>
+
+          {sumKeys.length > 0 && (
+            <ChipRow label={t('explore.measure')}>
+              <Chip active={!sumKey} onClick={() => handleMeasureChange(null)}>
+                {t('explore.measureCount')}
+              </Chip>
+              {sumKeys.map((key) => (
+                <Chip
+                  key={key}
+                  active={sumKey === key}
+                  onClick={() => handleMeasureChange(key)}
+                >
+                  {t('explore.measureSum', { key })}
+                </Chip>
+              ))}
+            </ChipRow>
+          )}
 
           <ChipRow label={t('explore.as')}>
             {vizOptions.map((value) => (

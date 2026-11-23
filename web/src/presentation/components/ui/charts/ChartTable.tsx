@@ -11,6 +11,8 @@ interface ChartTableProps {
   valueLabel: string;
   eventsLabel: string;
   shareLabel: string;
+  /** Formats the value column; plain number by default (sums are not integers). */
+  formatValue?: (value: number) => string;
   onRowClick?: (row: ChartTableRow) => void;
   className?: string;
 }
@@ -20,6 +22,7 @@ export const ChartTable: React.FC<ChartTableProps> = ({
   valueLabel,
   eventsLabel,
   shareLabel,
+  formatValue = String,
   onRowClick,
   className = '',
 }) => (
@@ -39,7 +42,7 @@ export const ChartTable: React.FC<ChartTableProps> = ({
         }`}
       >
         <span className="truncate text-left text-text-secondary">{row.label}</span>
-        <span className="text-right font-semibold text-text-primary tabular-nums">{row.value}</span>
+        <span className="text-right font-semibold text-text-primary tabular-nums">{formatValue(row.value)}</span>
         <span className="text-right text-text-muted">{row.share}</span>
       </button>
     ))}

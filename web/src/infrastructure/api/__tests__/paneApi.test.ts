@@ -220,3 +220,26 @@ describe('paneApi', () => {
     expect(mockDelete).toHaveBeenCalledWith('/panes/pane-1');
   });
 });
+
+describe('pane measure (BEC-312)', () => {
+  it('sends the measure when a pane has one, and leaves it out for a count', async () => {
+    mockPost.mockResolvedValue({ ...apiPane, config: { ...apiPane.config, measure: 'sum:cost_usd' } });
+
+    const created = await paneApi.create({
+      scopeType: 'trigger',
+      scopeId: 'trig-1',
+      name: 'Cost',
+      config: { viz: 'bars', dimension: 'ticket', interval: '1h', measure: 'sum:cost_usd' },
+    });
+    expect(mockPost.mock.calls[0][1].config.measure).toBe('sum:cost_usd');
+    expect(created.config.measure).toBe('sum:cost_usd');
+
+    await paneApi.create({
+      scopeType: 'trigger',
+      scopeId: 'trig-1',
+      name: 'Count',
+      config: { viz: 'bars', dimension: 'ticket', interval: '1h' },
+    });
+    expect(mockPost.mock.calls[1][1].config).not.toHaveProperty('measure');
+  });
+});

@@ -193,7 +193,8 @@
     "autoTitle": {
       "punch": "Quand ça arrive",
       "by": "Événements par {{dimension}}",
-      "cross": "{{x}} × {{y}}"
+      "cross": "{{x}} × {{y}}",
+      "bySum": "Somme de {{key}} par {{dimension}}"
     },
     "visualizations": {
       "bars": "Barres",
@@ -208,7 +209,8 @@
     "table": {
       "value": "Valeur",
       "events": "Événements",
-      "share": "Part"
+      "share": "Part",
+      "sum": "Somme"
     },
     "events": "événements",
     "other": "autres",
@@ -236,7 +238,11 @@
     },
     "map": {
       "subtitle": "Localisé depuis l'IP de l'expéditeur · plus foncé = plus d'événements"
-    }
+    },
+    "measure": "Mesure",
+    "measureCount": "Nombre",
+    "measureSum": "Somme de {{key}}",
+    "sumOf": "somme de {{key}}"
   },
   "integrate": {
     "copy": "Copier",

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  measureSumKey,
   resolvePaneWindow,
   type PaneConfig,
   type PaneScopeType,
@@ -72,6 +73,14 @@ export const PaneChart: React.FC<PaneChartProps> = ({
 }) => {
   const { t, i18n } = useTranslation('triggers');
   const { breakdown, isLoading } = usePaneBreakdown(scope, config, pageWindow);
+  // With a sum the figures are not whole numbers: format them, and name the measure.
+  const sumKey = measureSumKey(config.measure);
+  const formatValue = useMemo(() => {
+    if (sumKey === null) return undefined;
+    const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 4 });
+    return (value: number) => format.format(value);
+  }, [sumKey, i18n.language]);
+  const figureLabel = sumKey === null ? t('explore.table.events') : t('explore.table.sum');
 
   const regionNames = useMemo(() => {
     try {
@@ -117,12 +126,15 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     () => (hasCross ? [] : bucketsFromBreakdown(breakdown?.buckets ?? [], config.dimension, labels)),
     [breakdown, hasCross, config.dimension, labels],
   );
-  // Exact: the events the server counted, including the values beyond its limit.
-  const total = breakdown?.total ?? 0;
+  // Exact: the events (or the sum) the server counted, including the values beyond its limit.
+  const total = (sumKey === null ? breakdown?.total : breakdown?.totalValue) ?? 0;
 
   const punchRows = useMemo(
-    () => (config.viz === 'punchcard' ? buildPunchcardRows(breakdown?.pairs ?? [], labels) : []),
-    [config.viz, breakdown, labels],
+    () =>
+      config.viz === 'punchcard'
+        ? buildPunchcardRows(breakdown?.pairs ?? [], labels, formatValue)
+        : [],
+    [config.viz, breakdown, labels, formatValue],
   );
   const punchAxisLabels = useMemo(
     () => [0, 6, 12, 18, 23].map((hour) => labels.hour(hour)),
@@ -137,7 +149,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     }));
     const shown = top.reduce((sum, slice) => sum + slice.value, 0);
     const rest = total - shown;
-    if (rest > 0) {
+    if (rest > 1e-9) {
       top.push({
         label: t('explore.other'),
         value: rest,
@@ -150,7 +162,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   const tableRows = buckets.slice(0, MAX_TABLE_ROWS).map((bucket) => ({
     label: bucket.label,
     value: bucket.value,
-    share: `${Math.round((bucket.value / Math.max(1, total)) * 100)}%`,
+    share: `${total > 0 ? Math.round((bucket.value / total) * 100) : 0}%`,
   }));
 
   const grid = useMemo(
@@ -239,9 +251,10 @@ export const PaneChart: React.FC<PaneChartProps> = ({
         return (
           <DonutChart
             data={donutData}
-            centerValue={total.toLocaleString()}
-            centerLabel={t('explore.events')}
+            centerValue={formatValue ? formatValue(total) : total.toLocaleString()}
+            centerLabel={sumKey === null ? t('explore.events') : t('explore.sumOf', { key: sumKey })}
             height={Math.min(height, 220)}
+            formatValue={formatValue}
           />
         );
       case 'table':
@@ -249,35 +262,44 @@ export const PaneChart: React.FC<PaneChartProps> = ({
           <ChartTable
             rows={tableRows}
             valueLabel={t('explore.table.value')}
-            eventsLabel={t('explore.table.events')}
+            eventsLabel={figureLabel}
             shareLabel={t('explore.table.share')}
+            formatValue={formatValue}
           />
         );
       case 'punchcard':
         return <Punchcard rows={punchRows} color={color} axisLabels={punchAxisLabels} />;
       case 'line':
-        return <LineChart data={buckets} color={color} height={height} />;
+        return <LineChart data={buckets} color={color} height={height} formatValue={formatValue} />;
       case 'heatmap':
         return heatmap ? (
           <Heatmap
             columns={heatmap.columns}
             rows={heatmap.rows}
             color={color}
-            totalLabel={t('explore.table.events')}
+            totalLabel={figureLabel}
+            formatValue={formatValue}
           />
         ) : (
-          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
+          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} formatValue={formatValue} />
         );
       case 'stack':
         return stacked ? (
-          <StackedBars data={stacked.data} series={stacked.series} height={height} />
+          <StackedBars
+            data={stacked.data}
+            series={stacked.series}
+            height={height}
+            formatValue={formatValue}
+          />
         ) : (
-          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />
+          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} formatValue={formatValue} />
         );
       case 'bars':
       case 'cols':
       default:
-        return <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} />;
+        return (
+          <Bars data={buckets.slice(0, MAX_BARS)} color={color} height={height} formatValue={formatValue} />
+        );
     }
   })();
 

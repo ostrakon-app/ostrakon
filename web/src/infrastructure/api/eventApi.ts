@@ -169,9 +169,11 @@ const mapScopedFacetsResponse = (api: APIScopedFacetsResponse): ScopedMetadataFa
 interface APIScopedBreakdownResponse {
   dimension: string;
   cross?: string;
+  measure?: string;
   total: number;
-  buckets: Array<{ key: string; count: number }> | null;
-  pairs: Array<{ key: string; cross_key: string | null; count: number }> | null;
+  total_value?: number;
+  buckets: Array<{ key: string; count: number; value?: number }> | null;
+  pairs: Array<{ key: string; cross_key: string | null; count: number; value?: number }> | null;
   skipped_trigger_ids: string[] | null;
   truncated: boolean;
 }
@@ -179,9 +181,20 @@ interface APIScopedBreakdownResponse {
 const mapScopedBreakdownResponse = (api: APIScopedBreakdownResponse): ScopedBreakdown => ({
   dimension: api.dimension,
   cross: api.cross ?? null,
+  measure: api.measure ?? 'count',
   total: api.total,
-  buckets: (api.buckets ?? []).map((b) => ({ key: b.key, count: b.count })),
-  pairs: (api.pairs ?? []).map((p) => ({ key: p.key, crossKey: p.cross_key, count: p.count })),
+  ...(api.total_value !== undefined ? { totalValue: api.total_value } : {}),
+  buckets: (api.buckets ?? []).map((b) => ({
+    key: b.key,
+    count: b.count,
+    ...(b.value !== undefined ? { value: b.value } : {}),
+  })),
+  pairs: (api.pairs ?? []).map((p) => ({
+    key: p.key,
+    crossKey: p.cross_key,
+    count: p.count,
+    ...(p.value !== undefined ? { value: p.value } : {}),
+  })),
   skippedTriggerIds: api.skipped_trigger_ids ?? [],
   truncated: api.truncated ?? false,
 });
@@ -336,6 +349,7 @@ export const eventApi = {
     queryParams.append('dimension', params.dimension);
     if (params.cross) queryParams.append('cross', params.cross);
     if (params.tz) queryParams.append('tz', params.tz);
+    if (params.measure) queryParams.append('measure', params.measure);
     if (params.from) queryParams.append('from', params.from);
     if (params.to) queryParams.append('to', params.to);
     if (params.filter) queryParams.append('filter', params.filter);

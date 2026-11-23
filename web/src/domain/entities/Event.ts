@@ -99,6 +99,8 @@ export interface ScopedMetadataFacets {
 export interface BreakdownBucket {
   key: string;
   count: number;
+  /** Sum of the measured key; present with `measure=sum:<key>` only (`count` is then the events summed). */
+  value?: number;
 }
 
 /** One (dimension, cross) pair; a `null` `crossKey` gathers the cross values beyond the limit. */
@@ -106,6 +108,8 @@ export interface BreakdownPair {
   key: string;
   crossKey: string | null;
   count: number;
+  /** Sum of the measured key; present with `measure=sum:<key>` only. */
+  value?: number;
 }
 
 /**
@@ -115,8 +119,12 @@ export interface BreakdownPair {
 export interface ScopedBreakdown {
   dimension: string;
   cross: string | null;
+  /** `count`, or `sum:<key>` when the breakdown sums a numeric metadata key. */
+  measure?: string;
   /** Events carrying the dimension; `total` minus the buckets' sum is what the limit cut. */
   total: number;
+  /** Sum behind `total`; present with `measure=sum:<key>` only. */
+  totalValue?: number;
   buckets: BreakdownBucket[];
   pairs: BreakdownPair[];
   skippedTriggerIds: string[];
@@ -129,6 +137,8 @@ export interface BreakdownParams {
   cross?: string;
   /** IANA zone `hour` and `weekday` are read in (server default UTC). */
   tz?: string;
+  /** `count` (server default) or `sum:<metadata key>`. */
+  measure?: string;
   from?: string;
   to?: string;
   filter?: string;

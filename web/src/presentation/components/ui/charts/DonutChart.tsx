@@ -13,6 +13,8 @@ interface DonutChartProps {
   centerValue?: React.ReactNode;
   centerLabel?: React.ReactNode;
   height?: number;
+  /** Formats the value shown in the tooltip; the raw number by default. */
+  formatValue?: (value: number) => string;
 }
 
 export const DonutChart: React.FC<DonutChartProps> = ({
@@ -20,6 +22,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   centerValue,
   centerLabel,
   height = 180,
+  formatValue,
 }) => {
   const total = data.reduce((sum, item) => sum + item.value, 0);
   const safeTotal = total || 1;
@@ -31,7 +34,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           <PieChart>
             <Tooltip
               {...CHART_TOOLTIP_PROPS}
-              formatter={(value, name) => [value, name]}
+              formatter={(value, name) => [formatValue ? formatValue(Number(value)) : value, name]}
             />
             <Pie
               data={data}

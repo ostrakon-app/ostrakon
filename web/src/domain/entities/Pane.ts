@@ -49,7 +49,16 @@ export interface PaneConfig {
   /** Explicit override of the page range; absent means the pane follows the page. */
   range?: PaneRange;
   interval: PaneInterval;
+  /** What the figures are: absent (or `count`) for events, `sum:<metadata key>` for the sum of a numeric key. */
+  measure?: string;
 }
+
+/** `sum:<key>` of a numeric metadata key, the value the API takes as `measure`. */
+export const sumMeasure = (key: string): string => `sum:${key}`;
+
+/** The key a measure sums, or null for a count. */
+export const measureSumKey = (measure: string | undefined): string | null =>
+  measure?.startsWith('sum:') && measure.length > 4 ? measure.slice(4) : null;
 
 export interface Pane {
   id: string;

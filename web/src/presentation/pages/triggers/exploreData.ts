@@ -43,20 +43,26 @@ const BASE_VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', '
 const COUNTRY_VISUALIZATIONS: ExploreVisualization[] = ['map', 'bars', 'line', 'donut', 'table'];
 const CROSS_VISUALIZATIONS: ExploreVisualization[] = ['heatmap', 'stack'];
 
-/** Visualizations offered for a dimension; the map only fits `@country` without a Y breakdown. */
+/**
+ * Visualizations offered for a dimension; the map only fits `@country` without a Y
+ * breakdown, and it counts events (the geo endpoint has no sum), so a sum drops it.
+ */
 export const visualizationsFor = (
   dimension: string,
   cross: string | null,
+  summed = false,
 ): ExploreVisualization[] => {
   if (cross) return CROSS_VISUALIZATIONS;
-  return dimension === COUNTRY_DIMENSION ? COUNTRY_VISUALIZATIONS : BASE_VISUALIZATIONS;
+  if (dimension !== COUNTRY_DIMENSION) return BASE_VISUALIZATIONS;
+  return summed ? COUNTRY_VISUALIZATIONS.filter((viz) => viz !== 'map') : COUNTRY_VISUALIZATIONS;
 };
 
 /** First proposed visualization, selected when the dimension or breakdown changes. */
 export const defaultVisualization = (
   dimension: string,
   cross: string | null,
-): ExploreVisualization => visualizationsFor(dimension, cross)[0];
+  summed = false,
+): ExploreVisualization => visualizationsFor(dimension, cross, summed)[0];
 
 /** i18n key (triggers namespace) of a dimension label, or null for a raw metadata key. */
 export const dimensionLabelKey = (dimension: string): string | null => {
@@ -82,8 +88,11 @@ export const breakdownLabel = (
 const bySize = (left: ExploreBucket, right: ExploreBucket): number =>
   right.value - left.value || left.label.localeCompare(right.label);
 
+/** The figure of a bucket or a pair: the sum with `measure=sum:<key>`, the event count otherwise. */
+const amountOf = (item: { count: number; value?: number }): number => item.value ?? item.count;
+
 /** Server buckets as chart buckets. Builtin time dimensions stay in natural
- * order; metadata dimensions are sorted by count, ties broken alphabetically. */
+ * order; metadata dimensions are sorted by figure (count or sum), ties broken alphabetically. */
 export const bucketsFromBreakdown = (
   buckets: BreakdownBucket[],
   dimension: string,
@@ -92,7 +101,7 @@ export const bucketsFromBreakdown = (
   const mapped = buckets.map((bucket) => ({
     key: Number(bucket.key),
     label: breakdownLabel(dimension, bucket.key, labels),
-    value: bucket.count,
+    value: amountOf(bucket),
   }));
   if (isBuiltin(dimension)) {
     return mapped.sort((left, right) => left.key - right.key).map(({ label, value }) => ({ label, value }));
@@ -129,17 +138,18 @@ export const gridFromBreakdown = (
   const crossKeys = new Map<string, number>();
 
   for (const pair of pairs) {
+    const amount = amountOf(pair);
     const row = breakdownLabel(dimension, pair.key, labels);
-    dimensionTotals.set(row, (dimensionTotals.get(row) ?? 0) + pair.count);
+    dimensionTotals.set(row, (dimensionTotals.get(row) ?? 0) + amount);
     dimensionKeys.set(row, Number(pair.key));
     if (pair.crossKey === null) {
-      otherByDimension.set(row, (otherByDimension.get(row) ?? 0) + pair.count);
+      otherByDimension.set(row, (otherByDimension.get(row) ?? 0) + amount);
       continue;
     }
     const column = breakdownLabel(cross, pair.crossKey, labels);
     crossKeys.set(column, Number(pair.crossKey));
-    crossTotals.set(column, (crossTotals.get(column) ?? 0) + pair.count);
-    counts.set(pairKey(row, column), pair.count);
+    crossTotals.set(column, (crossTotals.get(column) ?? 0) + amount);
+    counts.set(pairKey(row, column), amount);
   }
 
   const axis = (
@@ -165,19 +175,20 @@ export const gridFromBreakdown = (
 export const buildPunchcardRows = (
   pairs: BreakdownPair[],
   labels: ExploreLabels = DEFAULT_LABELS,
+  formatValue: (value: number) => string = String,
 ): PunchRow[] => {
   const grid = labels.weekdays.map(() => new Array<number>(24).fill(0));
   for (const pair of pairs) {
     const day = Number(pair.key) - 1;
     const hour = Number(pair.crossKey);
-    if (grid[day] && hour >= 0 && hour < 24) grid[day][hour] += pair.count;
+    if (grid[day] && hour >= 0 && hour < 24) grid[day][hour] += amountOf(pair);
   }
 
   return labels.weekdays.map((day, index) => ({
     day,
     cells: grid[index].map((value, hour) => ({
       value,
-      label: `${day} ${labels.hour(hour)}: ${value}`,
+      label: `${day} ${labels.hour(hour)}: ${formatValue(value)}`,
     })),
   }));
 };

@@ -193,7 +193,8 @@
     "autoTitle": {
       "punch": "When it happens",
       "by": "Events by {{dimension}}",
-      "cross": "{{x}} × {{y}}"
+      "cross": "{{x}} × {{y}}",
+      "bySum": "Sum of {{key}} by {{dimension}}"
     },
     "visualizations": {
       "bars": "Bars",
@@ -208,7 +209,8 @@
     "table": {
       "value": "Value",
       "events": "Events",
-      "share": "Share"
+      "share": "Share",
+      "sum": "Sum"
     },
     "events": "events",
     "other": "other",
@@ -236,7 +238,11 @@
     },
     "map": {
       "subtitle": "Located from the sender IP · darker means more events"
-    }
+    },
+    "measure": "Measure",
+    "measureCount": "Count",
+    "measureSum": "Sum of {{key}}",
+    "sumOf": "sum of {{key}}"
   },
   "integrate": {
     "copy": "Copy",

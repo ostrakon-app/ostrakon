@@ -177,7 +177,7 @@ export function paneBreakdownParams(
     config.filters && Object.keys(config.filters).length > 0
       ? JSON.stringify(config.filters)
       : undefined;
-  const base = { ...resolvePaneWindow(config, pageWindow), filter, tz };
+  const base = { ...resolvePaneWindow(config, pageWindow), filter, tz, measure: config.measure };
   if (config.viz === 'punchcard') {
     return { ...base, dimension: 'weekday', cross: 'hour' };
   }

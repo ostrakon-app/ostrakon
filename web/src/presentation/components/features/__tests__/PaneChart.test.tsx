@@ -20,8 +20,22 @@ vi.mock('@/presentation/components/ui/charts', () => ({
       data-labels={JSON.stringify(data.map((bucket) => (bucket as { label: string }).label))}
     />
   ),
-  ChartTable: ({ rows }: { rows: unknown[] }) => (
-    <div data-testid="table" data-count={rows.length} />
+  ChartTable: ({
+    rows,
+    eventsLabel,
+    formatValue,
+  }: {
+    rows: Array<{ value: number; share: string }>;
+    eventsLabel: string;
+    formatValue?: (value: number) => string;
+  }) => (
+    <div
+      data-testid="table"
+      data-count={rows.length}
+      data-figure-label={eventsLabel}
+      data-values={JSON.stringify(rows.map((row) => (formatValue ? formatValue(row.value) : row.value)))}
+      data-shares={JSON.stringify(rows.map((row) => row.share))}
+    />
   ),
   DonutChart: ({ data, centerValue }: { data: Array<{ label: string; value: number }>; centerValue: string }) => (
     <div
@@ -352,6 +366,43 @@ describe('PaneChart', () => {
         from: 'now-24h',
         filter: undefined,
       });
+    });
+  });
+
+  describe('sum measure (BEC-312)', () => {
+    const summed = breakdown(
+      [
+        { key: 'BEC-1', count: 3, value: 0.30000000000000004 },
+        { key: 'BEC-2', count: 1, value: 0.125 },
+      ],
+      { measure: 'sum:cost_usd', totalValue: 0.425 },
+    );
+
+    it('draws the sums, formatted with decimals, with the share of the exact sum', () => {
+      serve(summed);
+      render(<PaneChart config={config({ viz: 'table', measure: 'sum:cost_usd' })} scope={scope} />);
+
+      const table = screen.getByTestId('table');
+      expect(table).toHaveAttribute('data-values', JSON.stringify(['0.3', '0.125']));
+      expect(table).toHaveAttribute('data-shares', JSON.stringify(['71%', '29%']));
+      expect(table).toHaveAttribute('data-figure-label', 'explore.table.sum');
+    });
+
+    it('keeps counting events without a measure', () => {
+      render(<PaneChart config={config({ viz: 'table' })} scope={scope} />);
+
+      const table = screen.getByTestId('table');
+      expect(table).toHaveAttribute('data-values', JSON.stringify([2, 1]));
+      expect(table).toHaveAttribute('data-figure-label', 'explore.table.events');
+    });
+
+    it('centers the donut on the exact sum and adds no phantom "other" slice', () => {
+      serve(summed);
+      render(<PaneChart config={config({ viz: 'donut', measure: 'sum:cost_usd' })} scope={scope} />);
+
+      const donut = screen.getByTestId('donut');
+      expect(donut).toHaveAttribute('data-center', '0.425');
+      expect(donut).toHaveAttribute('data-count', '2');
     });
   });
 });

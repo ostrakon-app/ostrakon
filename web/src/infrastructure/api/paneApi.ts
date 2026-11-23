@@ -19,6 +19,7 @@ interface APIPaneConfig {
   filters?: Record<string, unknown>;
   range?: PaneRange;
   interval: PaneInterval;
+  measure?: string;
 }
 
 interface APIPaneResponse {
@@ -58,6 +59,7 @@ export const mapPaneConfigToApi = (config: PaneConfig): APIPaneConfig => {
   if (config.range) api.range = config.range;
   if (config.cross) api.cross = config.cross;
   if (config.filters) api.filters = config.filters;
+  if (config.measure) api.measure = config.measure;
   return api;
 };
 
@@ -68,6 +70,7 @@ export const mapApiPaneConfigToDomain = (api: APIPaneConfig): PaneConfig => ({
   filters: api.filters,
   range: api.range || undefined,
   interval: api.interval,
+  measure: api.measure || undefined,
 });
 
 export const mapApiPaneToDomain = (api: APIPaneResponse): Pane => ({

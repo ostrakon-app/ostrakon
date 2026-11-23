@@ -31,6 +31,8 @@ interface StackedBarsProps {
   height?: number;
   /** `bar` stacks the series; `line` and `area` draw one series per line. */
   chartType?: ChartType;
+  /** Formats the values of the tooltip; the raw number by default. */
+  formatValue?: (value: number) => string;
 }
 
 export const StackedBars: React.FC<StackedBarsProps> = ({
@@ -38,6 +40,7 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
   series,
   height = 180,
   chartType = 'bar',
+  formatValue,
 }) => (
   <div style={{ height }} className="w-full">
     <ResponsiveContainer width="100%" height="100%">
@@ -45,7 +48,11 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip cursor={{ fill: 'var(--color-surface-hover)' }} {...CHART_TOOLTIP_PROPS} />
+          <Tooltip
+            cursor={{ fill: 'var(--color-surface-hover)' }}
+            {...CHART_TOOLTIP_PROPS}
+            formatter={(value) => (formatValue ? formatValue(Number(value)) : value)}
+          />
           {series.map((seriesItem) => (
             <Bar
               key={seriesItem.key}
@@ -61,7 +68,10 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <LineChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip {...CHART_TOOLTIP_PROPS} />
+          <Tooltip
+            {...CHART_TOOLTIP_PROPS}
+            formatter={(value) => (formatValue ? formatValue(Number(value)) : value)}
+          />
           {series.map((seriesItem) => (
             <Line
               key={seriesItem.key}
@@ -79,7 +89,10 @@ export const StackedBars: React.FC<StackedBarsProps> = ({
         <AreaChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={CHART_AXIS_TICK} dy={8} />
-          <Tooltip {...CHART_TOOLTIP_PROPS} />
+          <Tooltip
+            {...CHART_TOOLTIP_PROPS}
+            formatter={(value) => (formatValue ? formatValue(Number(value)) : value)}
+          />
           {series.map((seriesItem) => (
             <Area
               key={seriesItem.key}

@@ -108,6 +108,17 @@ describe('paneBreakdownParams', () => {
     ).toBeUndefined();
   });
 
+  it('sends the measure of the pane, for every kind of breakdown (BEC-312)', () => {
+    const measure = 'sum:cost_usd';
+    expect(paneBreakdownParams(config({ dimension: 'ticket', measure })).measure).toBe(measure);
+    expect(
+      paneBreakdownParams(config({ viz: 'heatmap', dimension: 'ticket', cross: 'session', measure }))
+        .measure,
+    ).toBe(measure);
+    expect(paneBreakdownParams(config({ viz: 'punchcard', measure })).measure).toBe(measure);
+    expect(paneBreakdownParams(config({ dimension: 'ticket' })).measure).toBeUndefined();
+  });
+
   it('keeps the @country alias and ignores empty filters', () => {
     const params = paneBreakdownParams(config({ viz: 'donut', dimension: '@country', filters: {} }));
     expect(params.dimension).toBe('@country');

@@ -176,3 +176,48 @@ describe('map visualization options', () => {
     expect(dimensionLabelKey('env')).toBeNull();
   });
 });
+
+describe('sum measure (BEC-312)', () => {
+  it('draws the sum of a bucket, not its event count, and ranks by it', () => {
+    const buckets = bucketsFromBreakdown(
+      [
+        { key: 'BEC-1', count: 9, value: 0.5 },
+        { key: 'BEC-2', count: 1, value: 2.25 },
+      ],
+      'ticket',
+    );
+    expect(buckets).toEqual([
+      { label: 'BEC-2', value: 2.25 },
+      { label: 'BEC-1', value: 0.5 },
+    ]);
+  });
+
+  it('folds the sums of the pairs into the grid', () => {
+    const grid = gridFromBreakdown(
+      [
+        { key: 'BEC-1', crossKey: 's1', count: 3, value: 0.5 },
+        { key: 'BEC-1', crossKey: null, count: 2, value: 0.25 },
+      ],
+      'ticket',
+      'session',
+    );
+    expect(grid.counts.get(pairKey('BEC-1', 's1'))).toBe(0.5);
+    expect(grid.otherByDimension.get('BEC-1')).toBe(0.25);
+    expect(grid.dimension).toEqual([{ label: 'BEC-1', value: 0.75 }]);
+  });
+
+  it('formats the punch card cells with the given formatter', () => {
+    const rows = buildPunchcardRows(
+      [{ key: '1', crossKey: '9', count: 2, value: 1.5 }],
+      undefined,
+      (value) => `usd ${value}`,
+    );
+    expect(rows[0].cells[9]).toMatchObject({ value: 1.5, label: 'Mon 09h: usd 1.5' });
+  });
+
+  it('drops the map for a sum, which the geo endpoint cannot compute', () => {
+    expect(visualizationsFor('@country', null, true)).toEqual(['bars', 'line', 'donut', 'table']);
+    expect(defaultVisualization('@country', null, true)).toBe('bars');
+    expect(visualizationsFor('@country', null)).toContain('map');
+  });
+});

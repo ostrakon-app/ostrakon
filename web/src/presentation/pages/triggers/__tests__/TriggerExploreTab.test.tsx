@@ -37,9 +37,14 @@ vi.mock('@/presentation/hooks/useConfirm', () => ({
 }));
 
 vi.mock('@/presentation/components/features/PaneChart', () => ({
-  PaneChart: ({ config }: { config: { viz: string; range: string; cross?: string } }) => (
+  PaneChart: ({
+    config,
+  }: {
+    config: { viz: string; range: string; cross?: string; measure?: string };
+  }) => (
     <div
       data-testid="pane-chart"
+      data-measure={config.measure}
       data-viz={config.viz}
       data-range={config.range}
       data-cross={config.cross ?? ''}
@@ -112,11 +117,16 @@ const events = [
 const renderTab = ({
   events: tabEvents = events,
   timeRange = '24h',
-}: { events?: typeof events; timeRange?: '24h' | '7d' | 'custom' } = {}) =>
+  fields = { env: 'string' },
+}: {
+  events?: typeof events;
+  timeRange?: '24h' | '7d' | 'custom';
+  fields?: Record<string, 'string' | 'number'>;
+} = {}) =>
   render(
     <TriggerExploreTab
       events={tabEvents}
-      metadataSchema={{ triggerId: 'trigger-1', fields: { env: 'string' }, totalEventsAnalyzed: 1 }}
+      metadataSchema={{ triggerId: 'trigger-1', fields, totalEventsAnalyzed: 1 }}
       color="var(--color-primary)"
       isLoading={false}
       timeRange={timeRange}
@@ -590,5 +600,73 @@ describe('TriggerExploreTab edit mode', () => {
     const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
     expect(next.has('pane')).toBe(false);
     expect(next.get('tab')).toBe('explore');
+  });
+});
+
+const measureRow = () => screen.getByText('explore.measure').parentElement as HTMLElement;
+
+describe('TriggerExploreTab measure (BEC-312)', () => {
+  beforeEach(() => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  });
+
+  it('offers no measure row when no metadata key is numeric', () => {
+    renderTab();
+    expect(screen.queryByText('explore.measure')).toBeNull();
+  });
+
+  it('offers a count and one sum per numeric key', () => {
+    renderTab({ fields: { env: 'string', cost_usd: 'number', tokens: 'number' } });
+
+    expect(chipNames(measureRow())).toEqual([
+      'explore.measureCount',
+      'explore.measureSum',
+      'explore.measureSum',
+    ]);
+    expect(
+      within(measureRow()).getByRole('button', { name: 'explore.measureCount' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('pins a pane that sums the chosen key, and a count pane without measure', () => {
+    renderTab({ fields: { env: 'string', cost_usd: 'number' } });
+
+    fireEvent.click(within(measureRow()).getAllByRole('button')[1]);
+    expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost_usd');
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+    expect(mocks.createMutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ config: expect.objectContaining({ measure: 'sum:cost_usd' }) }),
+      expect.anything(),
+    );
+
+    fireEvent.click(within(measureRow()).getByRole('button', { name: 'explore.measureCount' }));
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+    expect(mocks.createMutate.mock.calls[1][0].config).not.toHaveProperty('measure');
+  });
+
+  it('loads the measure of an existing pane and keeps its key when the schema lost it', () => {
+    const summedPane: Pane = {
+      ...pane,
+      id: 'pane-sum',
+      config: { viz: 'bars', dimension: 'env', interval: '1d', measure: 'sum:cost_usd' },
+    };
+    mocks.usePanes.mockReturnValue({ data: [summedPane], isLoading: false });
+    mocks.searchParams = new URLSearchParams('pane=pane-sum');
+
+    renderTab();
+
+    expect(chipNames(measureRow())).toEqual(['explore.measureCount', 'explore.measureSum']);
+    expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost_usd');
+  });
+
+  it('drops the map when a sum is chosen on the country dimension', () => {
+    renderTab({ fields: { env: 'string', cost_usd: 'number' } });
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    expect(liveChart()).toHaveAttribute('data-viz', 'map');
+
+    fireEvent.click(within(measureRow()).getAllByRole('button')[1]);
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'bars');
+    expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
   });
 });

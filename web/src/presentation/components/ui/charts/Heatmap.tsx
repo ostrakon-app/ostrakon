@@ -16,6 +16,8 @@ interface HeatmapProps {
   rows: HeatmapRow[];
   color?: string;
   totalLabel: string;
+  /** Formats a cell or total value; plain number by default (sums are not integers). */
+  formatValue?: (value: number) => string;
   onCellClick?: (rowLabel: string, columnIndex: number) => void;
   className?: string;
 }
@@ -27,6 +29,7 @@ export const Heatmap: React.FC<HeatmapProps> = ({
   rows,
   color = 'var(--color-primary)',
   totalLabel,
+  formatValue = String,
   onCellClick,
   className = '',
 }) => {
@@ -50,7 +53,7 @@ export const Heatmap: React.FC<HeatmapProps> = ({
             <div className="truncate text-text-secondary">{row.label}</div>
             {row.cells.map((cell, index) => {
               const pct = intensity(cell.value, max);
-              const cellName = cell.label ?? `${row.label} · ${columns[index]}: ${cell.value}`;
+              const cellName = cell.label ?? `${row.label} · ${columns[index]}: ${formatValue(cell.value)}`;
               return (
                 <button
                   key={index}
@@ -64,12 +67,12 @@ export const Heatmap: React.FC<HeatmapProps> = ({
                   }}
                   className="h-8 rounded-md border border-border text-text-secondary outline-none transition-colors hover:border-border-hover focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  {cell.value > 0 ? cell.value : ''}
+                  {cell.value > 0 ? formatValue(cell.value) : ''}
                 </button>
               );
             })}
             <div className="text-right text-text-muted">
-              {row.total ?? row.cells.reduce((sum, cell) => sum + cell.value, 0)}
+              {formatValue(row.total ?? row.cells.reduce((sum, cell) => sum + cell.value, 0))}
             </div>
           </div>
         ))}

@@ -263,6 +263,7 @@ describe('eventApi', () => {
       expect(result).toEqual({
         dimension: 'weekday',
         cross: 'hour',
+        measure: 'count',
         total: 0,
         buckets: [],
         pairs: [
@@ -272,6 +273,50 @@ describe('eventApi', () => {
         skippedTriggerIds: ['t3'],
         truncated: false,
       });
+    });
+
+    it('sends the measure and maps the sums (BEC-312)', async () => {
+      mockGet.mockResolvedValue({
+        dimension: 'ticket',
+        measure: 'sum:cost_usd',
+        total: 5,
+        total_value: 1.75,
+        buckets: [{ key: 'BEC-1', count: 3, value: 1.25 }],
+        pairs: [{ key: 'BEC-1', cross_key: 's1', count: 2, value: 0.5 }],
+        skipped_trigger_ids: [],
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedBreakdown(
+        { triggerIds: ['t1'] },
+        { dimension: 'ticket', cross: 'team_session', measure: 'sum:cost_usd' },
+      );
+
+      expect(mockGet).toHaveBeenCalledWith(
+        '/events/breakdown?trigger_ids=t1&dimension=ticket&cross=team_session&measure=sum%3Acost_usd',
+      );
+      expect(result.measure).toBe('sum:cost_usd');
+      expect(result.totalValue).toBe(1.75);
+      expect(result.buckets).toEqual([{ key: 'BEC-1', count: 3, value: 1.25 }]);
+      expect(result.pairs).toEqual([{ key: 'BEC-1', crossKey: 's1', count: 2, value: 0.5 }]);
+    });
+
+    it('sends no measure for a count and keeps the counts as they are', async () => {
+      mockGet.mockResolvedValue({
+        dimension: 'page',
+        total: 3,
+        buckets: [{ key: '/home', count: 3 }],
+        pairs: null,
+        skipped_trigger_ids: null,
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedBreakdown({ triggerIds: ['t1'] }, { dimension: 'page' });
+
+      expect(mockGet).toHaveBeenCalledWith('/events/breakdown?trigger_ids=t1&dimension=page');
+      expect(result.measure).toBe('count');
+      expect(result.totalValue).toBeUndefined();
+      expect(result.buckets[0]).not.toHaveProperty('value');
     });
 
     it('maps null lists and a missing cross', async () => {
