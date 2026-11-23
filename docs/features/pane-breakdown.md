@@ -39,8 +39,12 @@ instead of the number of events, for example the cost of a Claude Code turn per
 ticket. `GET /triggers/:id/stats` takes the same parameter per time bucket.
 
 - Response: `buckets[].value` and `pairs[].value` (the sum), `total_value`, `measure`;
-  `count` is the number of events summed. Absent with a count, so count responses keep
-  their shape. Values are ranked by descending sum (ties by value).
+  `count` is the number of events summed. `value` and `total_value` are absent with a
+  count (count figures keep their shape); the breakdown always returns `measure`. Values are ranked by descending sum (ties by value).
+- Bound: sums are clamped to +-1e308 in SQL before the float8 cast (a sum past it reads
+  as 1e308), so a huge value can never give a 500 or an Infinity. `total_value` is
+  summed in SQL too, so it is exact (0.1 + 0.2 + 0.3 is 0.6).
+- A map pane cannot carry a sum (the geo endpoint counts): the pane config is a 400.
 - Only JSON numbers are summed: a missing key, a string, `null`, a boolean or an
   object is ignored (not an error, not counted).
 - Raw events only: `useAgg` is off with a sum (the rollup holds counts), so `hour` and
