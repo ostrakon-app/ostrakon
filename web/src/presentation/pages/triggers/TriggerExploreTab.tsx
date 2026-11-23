@@ -347,7 +347,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     // and a cross-only viz cannot survive losing its cross: both fall back to
     // the default so the builder and the saved config agree with PaneChart.
     const lostCross = nextCross !== cross && CROSS_ONLY.includes(visualization);
-    if (value === COUNTRY_DIMENSION && !nextCross) {
+    if (value === COUNTRY_DIMENSION && !nextCross && !sumKey) {
       setVisualization('map');
     } else if (visualization === 'map' || lostCross) {
       setVisualization(defaultVisualization(value, nextCross, !!sumKey));

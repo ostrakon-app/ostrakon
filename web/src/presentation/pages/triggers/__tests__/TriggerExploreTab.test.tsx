@@ -659,6 +659,17 @@ describe('TriggerExploreTab measure (BEC-312)', () => {
     expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost_usd');
   });
 
+  it('never selects the map when the country dimension is chosen after a sum', () => {
+    renderTab({ fields: { env: 'string', cost_usd: 'number' } });
+    fireEvent.click(within(measureRow()).getAllByRole('button')[1]);
+
+    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+
+    expect(liveChart()).not.toHaveAttribute('data-viz', 'map');
+    expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost_usd');
+    expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
+  });
+
   it('drops the map when a sum is chosen on the country dimension', () => {
     renderTab({ fields: { env: 'string', cost_usd: 'number' } });
     fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
