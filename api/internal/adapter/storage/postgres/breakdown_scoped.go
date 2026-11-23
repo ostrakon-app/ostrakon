@@ -7,6 +7,13 @@ import (
 	"github.com/hokanosekai/becounted/api/internal/core/port"
 )
 
+// clampSum bounds a numeric sum to +-maxSumValue before it becomes a float8: a sum
+// past the float8 range would fail the statement ("out of range") or reach Infinity,
+// which JSON cannot carry. A sum beyond the bound reads as the bound.
+func clampSum(expr string) string {
+	return "LEAST(GREATEST(" + expr + ", -1e308::numeric), 1e308::numeric)::float8"
+}
+
 // breakdownBuiltinLimit never cuts a builtin axis (24 hours, 7 weekdays).
 const breakdownBuiltinLimit = 1000
 
@@ -137,7 +144,7 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		}
 		if val != "" {
 			weight = ", " + val + " AS v"
-			sumCols = ", sum(v)::float8 AS value, (sum(sum(v)) OVER ())::float8 AS total_value"
+			sumCols = ", " + clampSum("sum(v)") + " AS value, " + clampSum("sum(sum(v)) OVER ()") + " AS total_value"
 			rank = "sum(v)"
 		}
 		q := `
@@ -189,7 +196,7 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	}
 	keptSum := ""
 	if val != "" {
-		keptSum = ", sum(v)::float8 AS value"
+		keptSum = ", " + clampSum("sum(v)") + " AS value"
 	}
 	q := `
 		WITH pairs AS (

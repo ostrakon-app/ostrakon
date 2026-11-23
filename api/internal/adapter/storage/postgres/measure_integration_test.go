@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"math/rand"
 	"sort"
 	"testing"
@@ -224,5 +225,127 @@ func TestEventRepository_SumMeasure(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, count.TotalValue)
 		assert.Equal(t, int64(400), count.Total, "count still counts every event")
+	})
+}
+
+// BEC-312 review: sums stay exact and finite, whatever the values, and the cut of the
+// top values happens after the ranking by sum.
+func TestEventRepository_SumMeasure_EdgeCases(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	owner := newIntegrationAccount(t, postgres.NewAccountRepository(db.DB), "bec312edge")
+	triggerRepo := postgres.NewTriggerRepository(db.DB)
+	repo := postgres.NewEventRepository(db.DB)
+	mk := func(name string) uuid.UUID {
+		return newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeAccount, owner.ID, owner.ID, owner.ID, name, domain.VisibilityPrivate).ID
+	}
+	exact, huge := mk("exact"), mk("huge")
+	now := time.Now().UTC().Truncate(time.Hour).Add(-2 * time.Hour)
+	var evs []*domain.Event
+	n := 0
+	add := func(id uuid.UUID, ticket, session string, cost float64) {
+		n++ // one event per hour: the stats buckets are distinct
+		raw, err := json.Marshal(map[string]interface{}{"ticket": ticket, "team_session": session, "cost_usd": cost})
+		require.NoError(t, err)
+		evs = append(evs, &domain.Event{Time: now.Add(-time.Duration(n) * time.Hour), TriggerID: id, Metadata: raw, ExpiresAt: now.Add(60 * 24 * time.Hour)})
+	}
+	// Summed in float64, 0.1 + 0.2 + 0.3 is 0.6000000000000001.
+	// The oldest bucket is read first: 0.1, then 0.2, then 0.3.
+	add(exact, "A", "s1", 0.3)
+	add(exact, "A", "s2", 0.2)
+	add(exact, "A", "s1", 0.1)
+	add(exact, "B", "s1", 0.7) // fewer events than A, a bigger sum
+	add(exact, "C", "s2", 0.05)
+	add(exact, "D", "s2", 0.01)
+	add(huge, "H", "s1", 1.7e308)
+	add(huge, "H", "s1", 1.7e308)
+	require.NoError(t, repo.BulkInsert(ctx, evs))
+
+	to := now.Add(4 * time.Hour).Format(time.RFC3339)
+	q := func(id uuid.UUID, dim string) port.ScopedBreakdownQuery {
+		return port.ScopedBreakdownQuery{TriggerIDs: []uuid.UUID{id}, Dimension: dim, From: "now-720h", To: to, Timezone: "UTC", Limit: 10, SumKey: "cost_usd"}
+	}
+	stats := func(id uuid.UUID) port.StatsQuery {
+		return port.StatsQuery{TriggerID: id, From: "now-720h", To: to, Interval: "1h", SumKey: "cost_usd"}
+	}
+
+	t.Run("stats total is exact, not accumulated in float64", func(t *testing.T) {
+		got, err := repo.GetStats(ctx, port.StatsQuery{TriggerID: exact, From: "now-720h", To: to, Interval: "1h", SumKey: "cost_usd", Filter: map[string]interface{}{"ticket": "A"}})
+		require.NoError(t, err)
+		require.NotNil(t, got.TotalValue)
+		assert.Equal(t, 0.6, *got.TotalValue)
+	})
+
+	t.Run("breakdown total and bucket are exact", func(t *testing.T) {
+		query := q(exact, "ticket")
+		got, err := repo.GetScopedBreakdown(ctx, query)
+		require.NoError(t, err)
+		for _, b := range got.Buckets {
+			if b.Key == "A" {
+				assert.Equal(t, 0.6, *b.Value)
+			}
+		}
+	})
+
+	t.Run("a sum past float8 stays finite on stats", func(t *testing.T) {
+		got, err := repo.GetStats(ctx, stats(huge))
+		require.NoError(t, err)
+		require.NotNil(t, got.TotalValue)
+		assert.False(t, math.IsInf(*got.TotalValue, 0))
+		assert.Equal(t, 1e308, *got.TotalValue)
+		require.NotEmpty(t, got.Buckets)
+		assert.Equal(t, 1e308, *got.Buckets[0].Value)
+	})
+
+	t.Run("a sum past float8 stays finite on the breakdown", func(t *testing.T) {
+		got, err := repo.GetScopedBreakdown(ctx, q(huge, "ticket"))
+		require.NoError(t, err)
+		require.NotNil(t, got.TotalValue)
+		assert.Equal(t, 1e308, *got.TotalValue)
+		require.Len(t, got.Buckets, 1)
+		assert.Equal(t, 1e308, *got.Buckets[0].Value)
+
+		pairs := q(huge, "ticket")
+		pairs.Cross = "team_session"
+		gotPairs, err := repo.GetScopedBreakdown(ctx, pairs)
+		require.NoError(t, err)
+		require.Len(t, gotPairs.Pairs, 1)
+		assert.Equal(t, 1e308, *gotPairs.Pairs[0].Value)
+	})
+
+	t.Run("limit cuts after ranking by sum, the total keeps the rest", func(t *testing.T) {
+		query := q(exact, "ticket")
+		query.Limit = 2
+		got, err := repo.GetScopedBreakdown(ctx, query)
+		require.NoError(t, err)
+		require.Len(t, got.Buckets, 2)
+		assert.Equal(t, "B", got.Buckets[0].Key, "B has the biggest sum with the fewest events")
+		assert.Equal(t, "A", got.Buckets[1].Key)
+		var shown float64
+		for _, b := range got.Buckets {
+			shown += *b.Value
+		}
+		require.NotNil(t, got.TotalValue)
+		assert.Greater(t, *got.TotalValue, shown, "C and D were cut but stay in the total")
+		assert.InDelta(t, 1.36, *got.TotalValue, 1e-9)
+	})
+
+	t.Run("pairs gather the cross values beyond the limit under a null cross_key", func(t *testing.T) {
+		query := q(exact, "team_session")
+		query.Cross, query.Limit = "ticket", 1
+		got, err := repo.GetScopedBreakdown(ctx, query)
+		require.NoError(t, err)
+		var other, all float64
+		var sawNull bool
+		for _, p := range got.Pairs {
+			all += *p.Value
+			if p.CrossKey == nil {
+				sawNull = true
+				other += *p.Value
+			}
+		}
+		assert.True(t, sawNull, "the second session is gathered")
+		assert.InDelta(t, 0.4, other, 1e-9, "tickets A beyond the top cross value")
+		assert.InDelta(t, 1.1, all, 1e-9, "only the top session is kept, its sum stays exact")
 	})
 }

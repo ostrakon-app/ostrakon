@@ -77,7 +77,7 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 	// value is a JSON number: the key is bound, never concatenated.
 	selectCols := "COUNT(*) AS count"
 	if query.SumKey != "" {
-		selectCols = "COUNT(*) AS count, SUM((metadata->>$5::text)::numeric)::float8 AS value"
+		selectCols = "COUNT(*) AS count, " + clampSum("SUM((metadata->>$5::text)::numeric)") + " AS value, " + clampSum("SUM(SUM((metadata->>$5::text)::numeric)) OVER ()") + " AS total_value"
 	}
 	baseQuery := `
 		SELECT
@@ -123,7 +123,7 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 	// Use a reasonable initial capacity based on expected bucket count
 	buckets := make([]port.StatsBucket, 0, 256)
 	var total int64
-	var totalValue float64
+	var totalValue float64 // read from SQL, so it is exact and bounded
 
 	for rows.Next() {
 		var bucket port.StatsBucket
@@ -132,11 +132,10 @@ func (r *EventRepository) GetStats(ctx context.Context, query port.StatsQuery) (
 
 		if query.SumKey != "" {
 			var value float64
-			if err := rows.Scan(&bucketTime, &count, &value); err != nil {
+			if err := rows.Scan(&bucketTime, &count, &value, &totalValue); err != nil {
 				return nil, fmt.Errorf("failed to scan stats row: %w", err)
 			}
 			bucket.Value = &value
-			totalValue += value
 		} else if err := rows.Scan(&bucketTime, &count); err != nil {
 			return nil, fmt.Errorf("failed to scan stats row: %w", err)
 		}
