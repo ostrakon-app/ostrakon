@@ -263,7 +263,7 @@ Implémentation : utiliser `cmd.Flags().Changed("name")` pour détecter si le fl
 | `bctl events send <trigger-id> [--meta key=value...]` | Envoie un event |
 | `bctl events send <trigger-id> --batch <file.json>` | Envoie un batch depuis un fichier |
 | `bctl events list <trigger-id> [--from <time>] [--to <time>] [--filter <json>] [--sort asc\|desc] [--limit <n>] [--cursor <ts>]` | Liste les events (cursor-based) |
-| `bctl events stats <trigger-id> [--from <time>] [--to <time>] [--interval <dur>] [--filter <json>]` | Stats agrégées avec buckets |
+| `bctl events stats <trigger-id> [--from <time>] [--to <time>] [--interval <dur>] [--filter <json>] [--measure count\|sum:<key>]` | Stats agrégées avec buckets (somme d'une clé numérique avec `sum:<key>`) |
 
 Format des temps : relatif (`now-1h`, `now-7d`) ou absolu (RFC3339). Même syntaxe que l'API.
 

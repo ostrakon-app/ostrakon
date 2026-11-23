@@ -35,6 +35,7 @@ This happens once per account and per trigger or group. A pane you delete never 
 2. Pick what to chart:
    - **Show**: **Hour of day**, **Weekday**, **Country**, or one of your metadata keys
    - **Cross with**: a second dimension, or **None**
+   - **Measure**: **Count** of events, or the **Sum of** a numeric metadata key (shown when your events carry one)
    - **As**: the visualization
    - **Range**: **Follow the page**, or a fixed `1h`, `6h`, `24h`, `7d` or `30d`
    - **Name**: optional, the pane gets an automatic title without it
@@ -47,6 +48,8 @@ The visualizations offered depend on the dimensions:
 | One dimension | **Bars**, **Donut**, **Punch card**, **Table**, **Line** |
 | **Country** alone | **Map**, **Bars**, **Line**, **Donut**, **Table** |
 | With **Cross with** | **Heatmap**, **Stacked bars** |
+
+With a sum, the figures are the sum of the key per value (not whole numbers), and the **Map** is not offered: it only counts events.
 
 **Follow the page** means the pane reads the range selected at the top of the page. A fixed range stays whatever the page shows, and the card carries a badge such as `24h · fixed`.
 
@@ -78,6 +81,7 @@ curl -X POST https://ostrakon.dev/api/v1/panes \
 | `dimension`, `cross` | `hour`, `weekday`, `@country` or a metadata key (128 characters max) |
 | `range` | `1h`, `6h`, `24h`, `7d`, `30d`, or absent to follow the page |
 | `interval` | `1m`, `5m`, `30m`, `1h`, `6h`, `1d` |
+| `measure` | `count` (default, or absent) or `sum:<metadata key>` (128 characters max) |
 | `filters` | An object, 3 levels deep at most |
 
 The name is required (100 characters max), the whole `config` must stay under 16 KB. A `400` names the invalid part, `403` means you cannot read the trigger or group. The web interface picks the `interval` from the range of the page when you pin and renders `cols` as bars.
@@ -129,10 +133,18 @@ curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimen
 | `from`, `to` | Range, `now-1h` to `now` by default, bounded to the last 30 days |
 | `filter` | JSON filter on metadata |
 | `limit` | Values kept per metadata dimension, 20 by default, 50 at most |
+| `measure` | `count` (default) or `sum:<metadata key>`: the sum of a numeric key instead of the number of events |
 
 The scope is exactly one of `owner`, `scope=all`, `group_id` or `trigger_ids` (same rules as `GET /events`). This endpoint also accepts an API key, with `trigger:stats` on each trigger (see [API Keys](/docs/guides/api-keys)).
 
 Without `cross`, you get `buckets` (`key`, `count`) and `total`. With `cross`, you get `pairs` (`key`, `cross_key`, `count`): the punch card is `weekday` crossed with `hour`. When the scope holds too many triggers, the web interface shows a **Partial** badge on the pane.
+
+With `measure=sum:<key>`, each bucket and pair also carries `value` (the sum), `count` is the number of events summed, and the response has `total_value`. Only events whose key is a JSON number are summed: a missing key, a string or `null` is ignored. Values come sorted by descending sum. An invalid measure (empty key, unknown prefix) is a `400` with a `message`. For example, the cost per ticket over 7 days:
+
+```bash
+curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
+  -H "Authorization: Bearer TOKEN"
+```
 
 Server keys (starting with `_`, and `@country`) cannot be used on a trigger you only read through its public visibility: the answer is `400`.
 

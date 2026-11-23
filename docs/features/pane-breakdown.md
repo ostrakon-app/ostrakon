@@ -18,6 +18,7 @@ and `/events/facets` (exactly one of `owner`, `scope=all`, `group_id`, `trigger_
 | `tz` | IANA zone `hour` and `weekday` are read in, default UTC (400 when unknown) |
 | `from`, `to`, `filter` | as facets; range clamped to the last 30 days |
 | `limit` | values kept per metadata axis, default 20, max 50; hour and weekday are never cut |
+| `measure` | `count` (default) or `sum:<metadata key>` (BEC-312), see "Measure" below |
 
 Response:
 
@@ -30,6 +31,40 @@ Response:
   the punch card.
 
 Only scalar metadata values (non-empty string, number, boolean) form a bucket.
+
+## Measure (BEC-312)
+
+`measure=sum:<key>` gives the sum of a numeric metadata key per value (and per pair)
+instead of the number of events, for example the cost of a Claude Code turn per
+ticket. `GET /triggers/:id/stats` takes the same parameter per time bucket.
+
+- Response: `buckets[].value` and `pairs[].value` (the sum), `total_value`, `measure`;
+  `count` is the number of events summed. Absent with a count, so count responses keep
+  their shape. Values are ranked by descending sum (ties by value).
+- Only JSON numbers are summed: a missing key, a string, `null`, a boolean or an
+  object is ignored (not an error, not counted).
+- Raw events only: `useAgg` is off with a sum (the rollup holds counts), so `hour` and
+  `weekday` read `events` too. Predicates: `trigger_id = ANY(ids)`, `time` range,
+  `jsonb_typeof(metadata->$key) = 'number'`. The key is a bound parameter.
+- Invalid measure or key (empty, over 128 characters, control character, unknown
+  prefix): 400 with a message. A `_` key follows the public-only rule above.
+- No migration, no new index: measured below, the existing
+  `idx_events_trigger_time_id` and chunk exclusion are enough.
+
+Measured on a disposable TimescaleDB 2.24 / PG 16 container (2M events over 14 days, 1M
+on the read trigger, 3 chunks, 7-day window, warm cache, `EXPLAIN (ANALYZE, BUFFERS)`):
+
+| Query | Rows read | Plan | Time |
+|-------|-----------|------|------|
+| sum per `ticket` (300 values), 7 days | 500k | 2 chunks (the oldest excluded), parallel index scan + seq scan, partial hash aggregate | 296 ms |
+| sum per `team_session` (3000 values), 7 days | 500k | same | 424 ms |
+| sum per `team_session`, 14 days | 1M | 3 chunks | 880 ms |
+| stats sum per hour, 7 days | 500k | same | 137 ms |
+| count per `team_session`, 7 days (reference, existing query) | 500k | serial index scans | 1105 ms |
+
+The cost is linear in the events of the trigger over the window, like the count on a
+metadata axis. If a trigger reaches several million events per window, a numeric
+rollup would be the next step (it would need a migration).
 
 ## Rules
 
@@ -49,3 +84,8 @@ Only scalar metadata values (non-empty string, number, boolean) form a bucket.
 alike (a trigger pane is `trigger_ids=<id>`). The punch card asks weekday x hour,
 the heatmap and the stack ask `dimension` x `cross`, everything else `dimension`
 alone. The map still reads the geo endpoints.
+
+A pane config can carry `measure` (`sum:<key>`): the builder offers a Measure row
+(count, or the sum of a numeric key of the metadata schema), the config is saved with
+the pane and sent as `measure`. Figures are formatted with decimals for a sum, and the
+map is not offered with one (the geo endpoint only counts).

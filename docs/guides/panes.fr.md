@@ -35,6 +35,7 @@ Cela n'arrive qu'une fois par compte et par trigger ou groupe. Un pane supprimé
 2. Choisissez quoi tracer :
    - **Afficher** : **Heure de la journée**, **Jour de la semaine**, **Pays**, ou l'une de vos clés de métadonnées
    - **Croiser avec** : une seconde dimension, ou **Aucun**
+   - **Mesure** : le **Nombre** d'événements, ou la **Somme de** une clé de métadonnées numérique (affichée quand vos événements en portent une)
    - **En** : la visualisation
    - **Période** : **Suit la page**, ou une durée fixe `1h`, `6h`, `24h`, `7d` ou `30d`
    - **Nom** : facultatif, le pane reçoit un titre automatique sans lui
@@ -47,6 +48,8 @@ Les visualisations proposées dépendent des dimensions :
 | Une dimension | **Barres**, **Donut**, **Carte de ponctuation**, **Tableau**, **Ligne** |
 | **Pays** seul | **Carte**, **Barres**, **Ligne**, **Donut**, **Tableau** |
 | Avec **Croiser avec** | **Carte de chaleur**, **Barres empilées** |
+
+Avec une somme, les chiffres sont la somme de la clé par valeur (pas des entiers), et la **Carte** n'est pas proposée : elle ne compte que des événements.
 
 **Suit la page** signifie que le pane lit la période choisie en haut de la page. Une période fixe reste la même quoi qu'affiche la page, et la carte porte un badge du type `24h · fixe`.
 
@@ -78,6 +81,7 @@ curl -X POST https://ostrakon.dev/api/v1/panes \
 | `dimension`, `cross` | `hour`, `weekday`, `@country` ou une clé de métadonnées (128 caractères max) |
 | `range` | `1h`, `6h`, `24h`, `7d`, `30d`, ou absent pour suivre la page |
 | `interval` | `1m`, `5m`, `30m`, `1h`, `6h`, `1d` |
+| `measure` | `count` (par défaut, ou absent) ou `sum:<clé de métadonnées>` (128 caractères max) |
 | `filters` | Un objet, sur 3 niveaux de profondeur au plus |
 
 Le nom est requis (100 caractères max), l'ensemble de `config` doit rester sous 16 Ko. Une `400` nomme la partie invalide, `403` signifie que vous ne pouvez pas lire le trigger ou le groupe. L'interface web choisit l'`interval` d'après la période de la page au moment d'épingler et affiche `cols` comme des barres.
@@ -129,10 +133,18 @@ curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimen
 | `from`, `to` | Période, de `now-1h` à `now` par défaut, bornée aux 30 derniers jours |
 | `filter` | Filtre JSON sur les métadonnées |
 | `limit` | Valeurs gardées par dimension de métadonnées, 20 par défaut, 50 au plus |
+| `measure` | `count` (par défaut) ou `sum:<clé de métadonnées>` : la somme d'une clé numérique au lieu du nombre d'événements |
 
 Le périmètre est exactement l'un de `owner`, `scope=all`, `group_id` ou `trigger_ids` (mêmes règles que `GET /events`). Cet endpoint accepte aussi une clé API, avec `trigger:stats` sur chaque trigger (voir [API Keys](/docs/guides/api-keys)).
 
 Sans `cross`, vous obtenez `buckets` (`key`, `count`) et `total`. Avec `cross`, vous obtenez `pairs` (`key`, `cross_key`, `count`) : la carte de ponctuation est `weekday` croisé avec `hour`. Quand le périmètre contient trop de triggers, l'interface web affiche un badge **Partiel** sur le pane.
+
+Avec `measure=sum:<clé>`, chaque bucket et chaque paire porte aussi `value` (la somme), `count` est le nombre d'événements additionnés, et la réponse contient `total_value`. Seuls les événements dont la clé est un nombre JSON sont additionnés : une clé absente, une chaîne ou `null` est ignorée. Les valeurs arrivent triées par somme décroissante. Une mesure invalide (clé vide, préfixe inconnu) donne une `400` avec un `message`. Par exemple, le coût par ticket sur 7 jours :
+
+```bash
+curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
+  -H "Authorization: Bearer TOKEN"
+```
 
 Les clés serveur (commençant par `_`, et `@country`) ne s'utilisent pas sur un trigger que vous ne lisez que par sa visibilité publique : la réponse est `400`.
 
