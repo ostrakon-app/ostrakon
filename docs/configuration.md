@@ -243,6 +243,17 @@ an existing deployment keeps running with no change. Each fallback is meant to b
 | CLI env vars | `BCTL_*` | | Unchanged, not renamed yet. |
 | Container images | `registry.example.com/ostrakon-{api,web}` | `registry.example.com/becounted-{api,web}` | CI and release push both names (including `:prod`). The prod compose and `deploy.yml` still pull the old names, the only ones that exist for older versions. |
 
+The prod compose keeps passing `BECOUNTED_*` variables to the `becounted-api` image: a rollback to a version
+older than the rename reads nothing else, and the current image accepts them through the fallback. Expect one
+`deprecated environment variable` warning per variable in the prod API log until the cutover to
+`OSTRAKON_*` and `ostrakon-*` images. The dev compose builds the image locally and uses `OSTRAKON_*`.
+
+CLI file resolution is per file, and writes go where the file was read. While `~/.config/ostra/<file>` is missing
+and `~/.config/bctl/<file>` exists, that legacy file is read and also written back (config edits, `auth login`,
+token refresh), so the migration is never forced: move the files yourself with the `mv` command printed on stderr.
+Mixed states work: `config.yaml` in `ostra/` with `auth.json` still in `bctl/`. `config set` is the one exception,
+it saves `config.yaml` to `ostra/`.
+
 Left on purpose, not part of the rename:
 
 - Postgres database, user and volumes (`becounted`), compose service, container and network names
