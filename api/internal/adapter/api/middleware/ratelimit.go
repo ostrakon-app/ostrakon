@@ -34,6 +34,15 @@ type RateLimiter struct {
 	recoverCount  int
 	stopHealthCh  chan struct{}
 	healthStopped chan struct{}
+	// plansDisabled skips the per-plan limits of the authenticated endpoints
+	// (community edition). The IP-based public limiter is a separate type.
+	plansDisabled bool
+}
+
+// WithPlansDisabled makes the per-account middlewares pass every request.
+func (r *RateLimiter) WithPlansDisabled() *RateLimiter {
+	r.plansDisabled = true
+	return r
 }
 
 // NewRateLimiter creates a new rate limiter
@@ -58,8 +67,8 @@ func NewRateLimiter(redisClient *redis.Client) *RateLimiter {
 func (r *RateLimiter) Middleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		auth := GetAuthContext(c)
-		if auth == nil {
-			// No auth context, skip rate limiting
+		if auth == nil || r.plansDisabled {
+			// No auth context, or no plans: skip rate limiting
 			return c.Next()
 		}
 
@@ -122,7 +131,7 @@ func (r *RateLimiter) setHeaders(c *fiber.Ctx, limit, current int, limitType str
 func (r *RateLimiter) StatsMiddleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		auth := GetAuthContext(c)
-		if auth == nil {
+		if auth == nil || r.plansDisabled {
 			return c.Next()
 		}
 
@@ -154,7 +163,7 @@ func (r *RateLimiter) StatsMiddleware() fiber.Handler {
 func (r *RateLimiter) IngestMiddleware() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		auth := GetAuthContext(c)
-		if auth == nil {
+		if auth == nil || r.plansDisabled {
 			return c.Next()
 		}
 

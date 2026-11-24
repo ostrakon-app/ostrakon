@@ -89,6 +89,17 @@ func GetPlanLimits(plan PlanTier) PlanLimits {
 	}
 }
 
+// NoExpiry is the expires_at of an event stored while plans are disabled: far
+// enough that the retention worker never purges it (the column is NOT NULL).
+var NoExpiry = time.Date(9999, time.December, 31, 23, 59, 59, 0, time.UTC)
+
+// UnlimitedLimits are the limits of an instance with plans disabled (community
+// edition): nothing is capped and events are kept for good. Retention 0 means
+// "kept for good", see FormatRetention.
+func UnlimitedLimits() PlanLimits {
+	return PlanLimits{MaxTenants: -1, IsUnlimited: true}
+}
+
 func CalculateExpiry(plan PlanTier) time.Time {
 	limits := GetPlanLimits(plan)
 	return time.Now().Add(limits.Retention)
@@ -130,6 +141,9 @@ func GetEventMaxForPlan(plan PlanTier) int64 {
 
 // FormatRetention returns retention as human-readable string (e.g., "7 days", "1 year")
 func (p PlanLimits) FormatRetention() string {
+	if p.Retention <= 0 {
+		return "unlimited"
+	}
 	days := int(p.Retention.Hours() / 24)
 	if days == 1 {
 		return "1 day"

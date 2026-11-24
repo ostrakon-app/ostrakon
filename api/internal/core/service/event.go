@@ -70,6 +70,7 @@ type EventService struct {
 	exports           exportLimiter
 	scopedListings    exportLimiter
 	statsTimeout      time.Duration
+	plansDisabled     bool
 }
 
 // NewEventService creates a new event service
@@ -95,11 +96,31 @@ func (s *EventService) WithTenantRepo(repo port.TenantRepository) *EventService 
 	return s
 }
 
+// WithPlansDisabled lifts the plan limits of ingestion (community edition): the
+// public event quota is not applied and events never expire.
+func (s *EventService) WithPlansDisabled() *EventService {
+	s.plansDisabled = true
+	return s
+}
+
+// newEvent builds an event with the retention of the owner plan, or none when
+// plans are disabled.
+func (s *EventService) newEvent(triggerID uuid.UUID, metadata json.RawMessage, plan domain.PlanTier, sourceAccountID *uuid.UUID, sourceAuthType domain.AuthType) *domain.Event {
+	event := domain.NewEvent(triggerID, metadata, plan, sourceAccountID, sourceAuthType)
+	if s.plansDisabled {
+		event.ExpiresAt = domain.NoExpiry
+	}
+	return event
+}
+
 // resolveOwnerPlan returns the plan tier for a trigger's owner.
 // For account-owned triggers: looks up the account's plan.
 // For tenant-owned triggers: looks up the tenant's plan.
 // Falls back to PlanFree on error.
 func (s *EventService) resolveOwnerPlan(ctx context.Context, trigger *domain.Trigger) (domain.PlanTier, error) {
+	if s.plansDisabled {
+		return domain.PlanAdmin, nil // no plan retention, newEvent overrides the expiry
+	}
 	switch trigger.OwnerType {
 	case domain.OwnerTypeAccount:
 		account, err := s.accountRepo.GetByID(ctx, trigger.OwnerID)
@@ -232,7 +253,7 @@ func (s *EventService) Ingest(ctx context.Context, accountID uuid.UUID, triggerI
 	}
 
 	// Create event with source account ID and auth type for SSE broadcast
-	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+	event := s.newEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
 	event.SourceClientID = sourceClientID(authType, opts)
 
 	// Push to buffer
@@ -364,7 +385,7 @@ func (s *EventService) IngestPublic(ctx context.Context, triggerID uuid.UUID, me
 	}
 
 	// Create event (no source account ID or auth type for public events)
-	event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
+	event := s.newEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
 
 	// Push to buffer
 	if err := s.buffer.Push(event); err != nil {
@@ -665,7 +686,7 @@ func (s *EventService) IngestBatch(ctx context.Context, accountID uuid.UUID, tri
 		}
 
 		// Create event with source account ID and auth type for SSE broadcast
-		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
+		event := s.newEvent(triggerID, mergedMetadata, ownerPlan, &accountID, authType)
 		event.SourceClientID = sourceClientID(authType, opts)
 
 		// Push to buffer
@@ -753,7 +774,7 @@ func (s *EventService) IngestPublicBatch(ctx context.Context, triggerID uuid.UUI
 		}
 
 		// Create event (no source account ID or auth type for public events)
-		event := domain.NewEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
+		event := s.newEvent(triggerID, mergedMetadata, ownerPlan, nil, "")
 
 		// Push to buffer
 		if err := s.buffer.Push(event); err != nil {

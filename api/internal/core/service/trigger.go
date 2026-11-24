@@ -55,6 +55,7 @@ type TriggerService struct {
 	tenantRepo        port.TenantRepository
 	streams           port.StreamRegistry
 	scopeResolver     *ScopeResolver
+	plansDisabled     bool
 }
 
 // NewTriggerService creates a new trigger service
@@ -91,6 +92,12 @@ func (s *TriggerService) validateGroupOwnership(ctx context.Context, trigger *do
 		return ErrGroupNotFound
 	}
 	return ValidateGroupAssignment(trigger, group)
+}
+
+// WithPlansDisabled lifts the per-plan trigger count limit (community edition).
+func (s *TriggerService) WithPlansDisabled() *TriggerService {
+	s.plansDisabled = true
+	return s
 }
 
 // WithTriggerAccessRepo sets the trigger access repository for collaboration features
@@ -173,7 +180,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 			return nil, fmt.Errorf("failed to count triggers: %w", err)
 		}
 
-		if !account.CanCreateTrigger(count) {
+		if !s.plansDisabled && !account.CanCreateTrigger(count) {
 			telemetry.RecordQuotaRejection(account.Plan, telemetry.QuotaKindTriggers, 1)
 			return nil, ErrTriggerLimitReached
 		}
@@ -197,7 +204,7 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 			return nil, fmt.Errorf("failed to count triggers: %w", err)
 		}
 
-		if !tenant.CanCreateTrigger(count) {
+		if !s.plansDisabled && !tenant.CanCreateTrigger(count) {
 			telemetry.RecordQuotaRejection(tenant.Plan, telemetry.QuotaKindTriggers, 1)
 			return nil, ErrTriggerLimitReached
 		}

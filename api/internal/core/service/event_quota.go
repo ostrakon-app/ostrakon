@@ -23,9 +23,10 @@ func (s *EventService) consumesPublicQuota(ctx context.Context, accountID uuid.U
 
 // reservePublicQuota books one event on the trigger's public quota counter (one
 // counter per trigger, shared by anonymous and authenticated callers).
-// ErrQuotaExceeded when it is full. Without a quota repository it always passes.
+// ErrQuotaExceeded when it is full. Without a quota repository, or with plans
+// disabled, it always passes.
 func (s *EventService) reservePublicQuota(ctx context.Context, triggerID uuid.UUID) error {
-	if s.quotaRepo == nil {
+	if s.quotaRepo == nil || s.plansDisabled {
 		return nil
 	}
 	allowed, err := s.quotaRepo.IncrementAndCheck(ctx, triggerID)
@@ -40,9 +41,10 @@ func (s *EventService) reservePublicQuota(ctx context.Context, triggerID uuid.UU
 }
 
 // reservePublicQuotaN books n events on the same counter and returns how many
-// fit; ErrQuotaExceeded when none does. Without a quota repository all n fit.
+// fit; ErrQuotaExceeded when none does. Without a quota repository, or with plans
+// disabled, all n fit.
 func (s *EventService) reservePublicQuotaN(ctx context.Context, triggerID uuid.UUID, n int) (int, error) {
-	if s.quotaRepo == nil {
+	if s.quotaRepo == nil || s.plansDisabled {
 		return n, nil
 	}
 	allowed, err := s.quotaRepo.IncrementByNAndCheck(ctx, triggerID, n)

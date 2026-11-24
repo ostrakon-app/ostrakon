@@ -20,6 +20,23 @@ type AuthHandler struct {
 	rateLimiter   *middleware.RateLimiter
 	cookieCfg     config.CookieConfig
 	refreshMaxAge int // Cookie max-age in seconds (from Auth.RefreshExpiry)
+	plansDisabled bool
+}
+
+// WithPlansDisabled reports unlimited limits on the account (community edition).
+func (h *AuthHandler) WithPlansDisabled() *AuthHandler {
+	h.plansDisabled = true
+	return h
+}
+
+// accountResponse builds the account response, with unlimited limits when plans
+// are disabled.
+func (h *AuthHandler) accountResponse(account *domain.Account) *dto.AccountResponse {
+	resp := dto.NewAccountResponse(account)
+	if h.plansDisabled {
+		resp.Limits = dto.NewLimitsResponse(domain.UnlimitedLimits())
+	}
+	return resp
 }
 
 // NewAuthHandler creates a new auth handler
@@ -362,7 +379,7 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.NewAccountResponse(account))
+	return c.JSON(h.accountResponse(account))
 }
 
 // UpdateMe handles PATCH /api/v1/auth/me
@@ -425,7 +442,7 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.NewAccountResponse(account))
+	return c.JSON(h.accountResponse(account))
 }
 
 // Rotate handles POST /api/v1/auth/rotate

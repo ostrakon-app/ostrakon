@@ -55,6 +55,7 @@ type TenantService struct {
 	accountRepo    port.AccountRepository
 	triggerRepo    port.TriggerRepository
 	streams        port.StreamRegistry
+	plansDisabled  bool
 }
 
 // NewTenantService creates a new tenant service
@@ -73,6 +74,12 @@ func NewTenantService(
 }
 
 // WithTriggerRepo sets the trigger repository for transfer operations
+// WithPlansDisabled lifts the per-plan tenant count limit (community edition).
+func (s *TenantService) WithPlansDisabled() *TenantService {
+	s.plansDisabled = true
+	return s
+}
+
 func (s *TenantService) WithTriggerRepo(repo port.TriggerRepository) *TenantService {
 	s.triggerRepo = repo
 	return s
@@ -142,7 +149,7 @@ func (s *TenantService) Create(ctx context.Context, ownerID uuid.UUID, name stri
 		return nil, fmt.Errorf("failed to count tenants: %w", err)
 	}
 
-	if !account.CanCreateTenant(count) {
+	if !s.plansDisabled && !account.CanCreateTenant(count) {
 		telemetry.RecordQuotaRejection(account.Plan, telemetry.QuotaKindTenants, 1)
 		return nil, ErrTenantLimitReached
 	}

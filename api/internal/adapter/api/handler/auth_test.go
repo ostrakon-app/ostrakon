@@ -329,6 +329,32 @@ func TestAuthHandler_Me(t *testing.T) {
 
 		assert.Equal(t, account.ID, result.ID)
 		assert.Equal(t, "premium", result.Plan)
+		assert.Equal(t, 100, result.Limits.MaxTriggers, "plan limits are reported with plans enabled")
+		assert.Equal(t, "1 year", result.Limits.Retention)
+		assert.False(t, result.Limits.IsUnlimited)
+	})
+
+	t.Run("reports unlimited limits when plans are disabled", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo).WithPlansDisabled()
+		account := factory.NewAccountBuilder().WithPlan(domain.PlanFree).Build()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/auth/me", authHandler.Me)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/auth/me"))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result dto.AccountResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.True(t, result.Limits.IsUnlimited)
+		assert.Zero(t, result.Limits.MaxTriggers)
+		assert.Zero(t, result.Limits.RPM)
+		assert.Equal(t, "unlimited", result.Limits.Retention)
 	})
 
 	t.Run("returns 401 without auth", func(t *testing.T) {

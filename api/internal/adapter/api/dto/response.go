@@ -41,18 +41,22 @@ type LimitsResponse struct {
 	IsUnlimited bool   `json:"is_unlimited" example:"false"`
 }
 
+// NewLimitsResponse creates a limits response from domain limits
+func NewLimitsResponse(limits domain.PlanLimits) LimitsResponse {
+	return LimitsResponse{
+		RPM:         limits.GetUnifiedRPM(),
+		Retention:   limits.FormatRetention(),
+		MaxTriggers: limits.MaxTriggers,
+		IsUnlimited: limits.IsUnlimited,
+	}
+}
+
 // NewAccountResponse creates an account response from domain
 func NewAccountResponse(account *domain.Account) *AccountResponse {
-	limits := account.GetLimits()
 	return &AccountResponse{
-		ID:   account.ID,
-		Plan: account.Plan.String(),
-		Limits: LimitsResponse{
-			RPM:         limits.GetUnifiedRPM(),
-			Retention:   limits.FormatRetention(),
-			MaxTriggers: limits.MaxTriggers,
-			IsUnlimited: limits.IsUnlimited,
-		},
+		ID:          account.ID,
+		Plan:        account.Plan.String(),
+		Limits:      NewLimitsResponse(account.GetLimits()),
 		CreatedAt:   account.CreatedAt,
 		DisplayName: account.DisplayName,
 	}

@@ -182,6 +182,17 @@ func runServe(cmd *cobra.Command, args []string) error {
 	tenantService := service.NewTenantService(tenantRepo, tenantMemberRepo, tenantInvitationRepo, accountRepo)
 	tenantService.WithTriggerRepo(triggerRepo)
 
+	// Plans disabled (community edition by default): every plan limit and quota
+	// is lifted here, in the rate limiter and in the auth handler. To refuse to start when paid accounts exist on an instance
+	// with plans disabled, check here, next to the wiring (not implemented).
+	if !cfg.PlansEnabled() {
+		slog.Info("plans disabled: no plan limits, no quotas")
+		authService.WithPlansDisabled()
+		triggerService.WithPlansDisabled()
+		eventService.WithPlansDisabled()
+		tenantService.WithPlansDisabled()
+	}
+
 	groupService := service.NewGroupService(groupRepo, triggerRepo, eventRepo)
 	groupService.WithTenantMemberRepo(tenantMemberRepo)
 	groupService.WithTenantRepo(tenantRepo)
@@ -229,6 +240,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 		rateLimiter = middleware.NewRateLimiter(nil)
 		rateLimiter.SetDegraded(true)
 		publicRateLimiter = middleware.NewPublicRateLimiter(nil, 30, 120)
+	}
+	if !cfg.PlansEnabled() {
+		rateLimiter.WithPlansDisabled() // the IP-based public limiter is not a plan limit and stays
 	}
 
 	// Initialize metrics
@@ -314,6 +328,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(authService)
+	if !cfg.PlansEnabled() {
+		authHandler.WithPlansDisabled()
+	}
 	authHandler.WithRateLimiter(rateLimiter)                                        // Enable usage RPM tracking
 	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)

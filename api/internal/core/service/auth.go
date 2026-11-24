@@ -47,6 +47,8 @@ type AuthService struct {
 	apiKeyCache port.APIKeyCachePurger
 	denylist    port.AccountDenylist
 	streams     port.StreamRegistry
+	// plansDisabled reports unlimited usage maxima (community edition).
+	plansDisabled bool
 }
 
 // NewAuthService creates a new auth service
@@ -545,6 +547,12 @@ func (s *AuthService) WithUsageRepos(triggerRepo port.TriggerRepository, eventRe
 }
 
 // WithSessionService enables active session tracking on login, refresh and logout.
+// WithPlansDisabled makes GetUsage report no maximum (0 means unlimited).
+func (s *AuthService) WithPlansDisabled() *AuthService {
+	s.plansDisabled = true
+	return s
+}
+
 func (s *AuthService) WithSessionService(sessions *SessionService) *AuthService {
 	s.sessions = sessions
 	return s
@@ -661,6 +669,11 @@ func (s *AuthService) GetUsage(ctx context.Context, accountID uuid.UUID) (*Usage
 	}
 
 	limits := account.GetLimits()
+	eventMax := domain.GetEventMaxForPlan(account.Plan)
+	if s.plansDisabled {
+		limits = domain.UnlimitedLimits()
+		eventMax = 0
+	}
 
 	// Count triggers
 	triggerCount, err := s.triggerRepo.CountByAccountID(ctx, accountID)
@@ -678,9 +691,6 @@ func (s *AuthService) GetUsage(ctx context.Context, accountID uuid.UUID) (*Usage
 	if err != nil {
 		return nil, fmt.Errorf("failed to count events: %w", err)
 	}
-
-	// Calculate event max based on plan
-	eventMax := domain.GetEventMaxForPlan(account.Plan)
 
 	return &UsageStats{
 		Period:       period,
