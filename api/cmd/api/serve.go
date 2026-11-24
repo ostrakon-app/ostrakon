@@ -76,6 +76,10 @@ func runServe(cmd *cobra.Command, args []string) error {
 		"edition", cfg.Edition,
 		"plans.enabled", cfg.PlansEnabled(),
 	)
+	if !cfg.PlansEnabled() {
+		slog.Warn("plans are disabled: no plan limits and no quotas are applied; set edition: saas or plans.enabled: true for a hosted instance",
+			"edition", cfg.Edition)
+	}
 
 	// Initialize GeoIP resolver. Fail-open: a missing or unreadable database
 	// disables enrichment without blocking ingestion or startup.
@@ -195,10 +199,13 @@ func runServe(cmd *cobra.Command, args []string) error {
 	tenantService.WithTriggerRepo(triggerRepo)
 
 	// Plans disabled (community edition by default): every plan limit and quota
-	// is lifted here, in the rate limiter and in the auth handler. To refuse to start when paid accounts exist on an instance
-	// with plans disabled, check here, next to the wiring (not implemented).
+	// is lifted here, in the rate limiter and in the auth handler. The guard
+	// refuses to start when accounts are on a paid plan (a hosted instance that
+	// lost its edition setting), after the migrations so the table exists.
+	if err := service.CheckPlansConfig(ctx, cfg.PlansEnabled(), accountRepo); err != nil {
+		return err
+	}
 	if !cfg.PlansEnabled() {
-		slog.Info("plans disabled: no plan limits, no quotas")
 		authService.WithPlansDisabled()
 		triggerService.WithPlansDisabled()
 		eventService.WithPlansDisabled()

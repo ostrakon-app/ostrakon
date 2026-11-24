@@ -92,3 +92,40 @@ func TestAccountRepository_CreateBootstrap_ConcurrentFirstRegistrations(t *testi
 	require.NoError(t, repo.CreateBootstrap(ctx, later))
 	assert.Equal(t, domain.PlanFree, later.Plan)
 }
+
+func TestAccountRepository_HasAccountOnPlans(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	// Fresh migrated DB: only the reserved system account (plan admin).
+	got, err := repo.HasAccountOnPlans(ctx, domain.PaidPlans())
+	require.NoError(t, err)
+	assert.False(t, got)
+	got, err = repo.HasAccountOnPlans(ctx, []domain.PlanTier{domain.PlanAdmin})
+	require.NoError(t, err)
+	assert.False(t, got, "the system account never counts")
+
+	for _, plan := range []domain.PlanTier{domain.PlanFree, domain.PlanAdmin} {
+		a := bootstrapCandidate()
+		a.Plan = plan
+		require.NoError(t, repo.Create(ctx, a))
+	}
+	got, err = repo.HasAccountOnPlans(ctx, domain.PaidPlans())
+	require.NoError(t, err)
+	assert.False(t, got, "free and admin accounts are not paid")
+
+	for _, plan := range domain.PaidPlans() {
+		t.Run(string(plan), func(t *testing.T) {
+			a := bootstrapCandidate()
+			a.Plan = plan
+			require.NoError(t, repo.Create(ctx, a))
+			got, err := repo.HasAccountOnPlans(ctx, domain.PaidPlans())
+			require.NoError(t, err)
+			assert.True(t, got)
+			got, err = repo.HasAccountOnPlans(ctx, []domain.PlanTier{plan})
+			require.NoError(t, err)
+			assert.True(t, got)
+		})
+	}
+}

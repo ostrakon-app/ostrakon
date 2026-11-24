@@ -27,6 +27,12 @@ func (p PlanTier) IsValid() bool {
 	}
 }
 
+// PaidPlans are the plans a customer pays for. Free and the admin plan (the
+// bootstrap admin of an instance) are not.
+func PaidPlans() []PlanTier {
+	return []PlanTier{PlanPremium, PlanEnterprise}
+}
+
 type PlanLimits struct {
 	ReadRPM     int           // Requests per minute for read operations (GET)
 	WriteRPM    int           // Requests per minute for write operations (POST/PUT/PATCH/DELETE)

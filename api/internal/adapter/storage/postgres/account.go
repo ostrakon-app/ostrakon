@@ -94,6 +94,22 @@ func (r *AccountRepository) CreateBootstrap(ctx context.Context, account *domain
 	return nil
 }
 
+// HasAccountOnPlans is a cheap EXISTS on accounts.plan, system account excluded.
+func (r *AccountRepository) HasAccountOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error) {
+	names := make([]string, len(plans))
+	for i, p := range plans {
+		names[i] = string(p)
+	}
+	var exists bool
+	err := r.db.Pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM accounts WHERE id <> $1 AND plan::text = ANY($2))`,
+		uuid.Nil, names).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check for accounts on plans: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
 	query := `
 		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at, display_name

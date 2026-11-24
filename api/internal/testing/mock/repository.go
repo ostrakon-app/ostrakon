@@ -22,6 +22,7 @@ type MockAccountRepository struct {
 	GetByIDErr           error
 	GetByBlindIndexErr   error
 	GetAllErr            error
+	HasAccountOnPlansErr error
 	UpdatePlanErr        error
 	UpdatePassphraseErr  error
 	UpdateDisplayNameErr error
@@ -63,6 +64,26 @@ func (m *MockAccountRepository) Create(ctx context.Context, account *domain.Acco
 		m.byBlindIndex[*account.PassphraseBlindIndex] = account
 	}
 	return nil
+}
+
+// HasAccountOnPlans reports whether a stored account (not the system one) is on one of the plans.
+func (m *MockAccountRepository) HasAccountOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error) {
+	if m.HasAccountOnPlansErr != nil {
+		return false, m.HasAccountOnPlansErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for id, a := range m.accounts {
+		if id == uuid.Nil {
+			continue
+		}
+		for _, p := range plans {
+			if a.Plan == p {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // CreateBootstrap stores the account with the admin plan when the repository is

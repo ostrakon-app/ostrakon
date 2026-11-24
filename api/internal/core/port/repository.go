@@ -61,6 +61,9 @@ type AccountRepository interface {
 	// match), so the first account of an empty instance is its admin. Concurrent
 	// calls on an empty instance yield exactly one admin.
 	CreateBootstrap(ctx context.Context, account *domain.Account) error
+	// HasAccountOnPlans reports whether at least one account is on one of the
+	// given plans. The reserved system account (nil UUID) never counts.
+	HasAccountOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error)
 	GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error)
 	GetAll(ctx context.Context) ([]*domain.Account, error)
