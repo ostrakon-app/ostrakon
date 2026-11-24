@@ -108,6 +108,68 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `stats.timeout` | `OSTRAKON_STATS_TIMEOUT` | `BECOUNTED_STATS_TIMEOUT` | duration | `10s` |
 <!-- config-keys:end -->
 
+### Edition and plans (BEC-316)
+
+One binary serves the hosted service and the self-hosted one. Only the configuration tells them apart. Semantics, the
+list of what plans disabled lifts and the front behaviour are in [Editions](./features/editions.md).
+
+| Key | Values | Default |
+|-----|--------|---------|
+| `edition` | `community`, `saas` | `community` |
+| `plans.enabled` | `true`, `false`, or unset | unset |
+
+- `plans.enabled` unset follows the edition: `false` for `community`, `true` for `saas`. An explicit value always
+  wins, whatever the edition (`edition: saas` with `plans.enabled: false` runs without limits, `edition: community`
+  with `plans.enabled: true` enforces them). Internally the key is a tri-state (`*bool`), so an unset key and an
+  explicit `false` stay distinguishable; the key table below shows an empty default for that reason.
+- An unknown `edition` stops startup with `edition must be one of: community, saas`. The offending value is not
+  echoed. An empty value in the config file is refused too; an empty environment variable counts as unset.
+- Env vars: `OSTRAKON_EDITION`, `OSTRAKON_PLANS_ENABLED`, and the legacy `BECOUNTED_EDITION`,
+  `BECOUNTED_PLANS_ENABLED` as fallback (same rules as every other key).
+- The effective value is logged at startup (`edition`, `plans.enabled`) and returned by `GET /api/v1/system/info`.
+- A community instance has no crippled feature: the same code runs, the plan limits and quotas are simply not applied.
+
+Prod: the repo's `docker/api/config.prod.yaml` and `docker/docker-compose.prod.yml` set `edition: saas` and
+`plans.enabled: true` (compose: `BECOUNTED_EDITION=saas`, `BECOUNTED_PLANS_ENABLED=true`, legacy names kept for the
+old-image rollback, an old image ignores unknown variables). The prod API mounts the config of the infra stack, not
+the repo file: infra must set `edition: saas` (or `OSTRAKON_EDITION=saas`) there. Without it the instance would
+start as a community one and lift every limit.
+
+### First account (bootstrap)
+
+On an empty instance the first account created through `POST /auth/register` is the admin: it is stored with the
+`admin` plan (the existing unlimited tier, the only admin notion the API has). Every other account is `free`. There is
+no default account and no default password anywhere: migrations, compose files, seeds and docs create none.
+
+- "Empty" means no account other than the reserved system account (nil UUID, plan `admin`) that migration 019 creates
+  to own the Global Clicker trigger. That account has no usable credential (its hash and blind index are placeholders,
+  it cannot log in).
+- It is atomic. The check and the insert run in one transaction under a Postgres advisory lock
+  (`pg_advisory_xact_lock`), so concurrent first registrations produce exactly one admin, whatever the number of API
+  instances. The lock is only taken while no account exists.
+- If every account is later deleted, the next registration is the admin again (the instance is empty again).
+- Registration is open. On a fresh public instance, register your own account before exposing the port to anyone.
+- `seed geo` is dev only: it refuses to run unless `OSTRAKON_ENV=dev`, and nothing in the images or compose files
+  except `docker-compose.dev.yml` sets it. It creates events, never accounts.
+
+### Automatic migrations
+
+`database.auto_migrate` (default `true`, `OSTRAKON_DATABASE_AUTO_MIGRATE`): `serve` applies the pending migrations
+before it reads the schema.
+
+- Up to date schema: nothing to do (golang-migrate's "no change" is not an error). Safe to restart.
+- Several instances starting together: golang-migrate holds a Postgres advisory lock while it migrates, the others
+  wait, then find nothing to apply.
+- Dirty schema (a migration failed half way): `serve` refuses to start with `database schema is dirty at version N`
+  and the `migrate force` hint. Nothing is applied.
+- The event id backfill guard of `migrate up` (BEC-202) applies: on an existing database that still needs
+  `migrate backfill-event-ids`, `serve` stops with the same instruction instead of migrating.
+- Prod implication: the Docker image entrypoint (`api/entrypoint.sh`) already runs `migrate up` before `serve`, so
+  prod migrates automatically today and the new default changes nothing there. `docker/api/config.prod.yaml` sets
+  `auto_migrate: false` so that `serve` itself keeps not migrating in prod, the entrypoint step stays the only one.
+  Set it to `false` anywhere you want to run `ostrakon-api migrate up` yourself.
+- The dev stack now migrates at start too (`make dev`), `make migrate-up-dev` stays valid.
+
 ### Prod impact of the generic mapping (BEC-322)
 
 Before this change an env variable whose key has an underscore was silently ignored (the loader turned every `_` into

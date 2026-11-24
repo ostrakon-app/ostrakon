@@ -35,7 +35,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/auth/login-history` — Authentication events of the account, newest first (JWT only)
 
 ### System
-- `GET /api/v1/system/info` — Build identity, environment, migration state, TimescaleDB version (any authenticated account, see [build info](./features/build-info.md))
+- `GET /api/v1/system/info` — Build identity, environment, `edition` (`community` or `saas`), `plans_enabled`, migration state, TimescaleDB version (any authenticated account, see [build info](./features/build-info.md) and [editions](./features/editions.md))
 
 ### API Keys
 - `GET /api/v1/keys` — List API keys
@@ -245,7 +245,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 | `GET /tenants/invitations/:token` | JWT or key | none |
 | `/public/*` | none | none (per-IP limits: 30 req/min, 120 req/min for stats) |
 
-Rate limits: authenticated requests are limited per account and per plan, public routes per IP. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp, end of the current minute) and `X-RateLimit-Type`; there is no `Retry-After` header. Plan values are in `api/internal/core/domain/plan.go`.
+Rate limits: authenticated requests are limited per account and per plan (not at all when plans are disabled, see [editions](./features/editions.md)), public routes per IP. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp, end of the current minute) and `X-RateLimit-Type`; there is no `Retry-After` header. Plan values are in `api/internal/core/domain/plan.go`.
 
 ## Errors
 

@@ -31,12 +31,15 @@ The web client refetches the system info when the tab regains focus and when Set
   "commit": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c",
   "build_date": "2026-11-18T10:30:00Z",
   "environment": "prod",
+  "edition": "saas",
+  "plans_enabled": true,
   "migration": { "applied": 42, "expected": 42, "dirty": false },
   "timescaledb_version": "2.24.0"
 }
 ```
 
 - `environment`: value of `OSTRAKON_ENV` (the dev compose stack sets `dev`), `prod` when unset.
+- `edition` (`community` or `saas`) and `plans_enabled`: the effective configuration, see [Editions](./editions.md).
 - `migration.applied` / `dirty`: row of `schema_migrations`. `expected`: highest migration embedded in the binary. `applied < expected` means a pending migration.
 - `timescaledb_version`: `pg_extension`, cached 5 minutes, `""` when the extension is absent or the lookup fails (the endpoint never fails on it).
 - A failing `schema_migrations` read returns `500`.
