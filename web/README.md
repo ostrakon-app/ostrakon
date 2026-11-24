@@ -1,4 +1,4 @@
-# BeCounted Web
+# Ostrakon Web
 
 React/TypeScript frontend — Vite, React Query, Zustand.
 

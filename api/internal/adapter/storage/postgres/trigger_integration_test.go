@@ -143,7 +143,7 @@ func TestTriggerRepository_PublicOwnerResolution(t *testing.T) {
 	got, err = triggerRepo.GetPublicByID(ctx, systemTrigger.ID)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Equal(t, "BeCounted", got.OwnerName)
+	assert.Equal(t, "Ostrakon", got.OwnerName)
 
 	got, err = triggerRepo.GetPublicByID(ctx, orphanTrigger.ID)
 	require.NoError(t, err)
@@ -160,6 +160,6 @@ func TestTriggerRepository_PublicOwnerResolution(t *testing.T) {
 	}
 	assert.Equal(t, "Acme Analytics", owners[tenantTrigger.ID])
 	assert.Equal(t, owner.ID.String()[:8], owners[accountTrigger.ID])
-	assert.Equal(t, "BeCounted", owners[systemTrigger.ID])
+	assert.Equal(t, "Ostrakon", owners[systemTrigger.ID])
 	assert.Equal(t, orphanTenantID.String()[:8], owners[orphanTrigger.ID])
 }

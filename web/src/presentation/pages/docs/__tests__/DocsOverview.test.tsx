@@ -15,7 +15,7 @@ describe('DocsOverview', () => {
   it('renders the design v4 overview with quick start steps, guides and API reference cards', () => {
     renderOverview();
 
-    expect(screen.getByRole('heading', { name: 'BeCounted documentation' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ostrakon documentation' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Quick start' })).toBeInTheDocument();
     expect(screen.getByText('Create an account')).toBeInTheDocument();
     expect(screen.getByText('Create a trigger')).toBeInTheDocument();

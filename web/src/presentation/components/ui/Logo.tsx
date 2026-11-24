@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 /**
- * BeCounted brand mark: a 3x3 grid of dots inside a rounded square, the
+ * Ostrakon brand mark: a 3x3 grid of dots inside a rounded square, the
  * bottom-centre dot in the live accent. The square inherits `currentColor`
  * so the caller controls the brand colour with a text-* token.
  */

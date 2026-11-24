@@ -50,7 +50,7 @@ describe('versionInfo', () => {
   });
 
   it('builds a release url for tags only', () => {
-    expect(releaseUrl('v0.6.1')).toBe('https://github.com/hokanosekai/becounted/releases/tag/v0.6.1');
+    expect(releaseUrl('v0.6.1')).toBe('https://github.com/ostrakon-app/ostrakon/releases/tag/v0.6.1');
     expect(releaseUrl('dev')).toBeNull();
     expect(releaseUrl('main-abc1234')).toBeNull();
   });

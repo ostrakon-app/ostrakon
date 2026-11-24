@@ -1,4 +1,4 @@
-# BeCounted API
+# Ostrakon API
 
 Go backend — Fiber, PostgreSQL/TimescaleDB, Redis.
 

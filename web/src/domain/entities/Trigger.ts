@@ -100,7 +100,7 @@ export interface PublicTrigger {
   color: string | null;
   description?: string;
   tags: string[];
-  /** Display label resolved by the API: tenant name, "BeCounted" or a short account id. */
+  /** Display label resolved by the API: tenant name, "Ostrakon" or a short account id. */
   owner: string;
   ownerType: TriggerOwnerType;
   allowPublicEvents: boolean;

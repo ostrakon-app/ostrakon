@@ -234,7 +234,7 @@ describe('docsContent', () => {
   });
 
   it('bundles the CLI guide', () => {
-    expect(getGuide('cli', 'en')).toContain('bctl');
+    expect(getGuide('cli', 'en')).toContain('ostra');
   });
 
   it('returns null for an unknown guide', () => {

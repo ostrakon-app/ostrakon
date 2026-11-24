@@ -7,7 +7,7 @@ const makeTrigger = (id: string): PublicTrigger => ({
   name: id,
   color: null,
   tags: [],
-  owner: 'BeCounted',
+  owner: 'Ostrakon',
   ownerType: 'system',
   allowPublicEvents: true,
   eventMode: 'both',

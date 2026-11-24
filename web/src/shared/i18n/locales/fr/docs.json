@@ -17,7 +17,7 @@
       "groups": "Groupes",
       "tenants": "Équipes et organisations",
       "panes": "Panes",
-      "cli": "CLI (bctl)",
+      "cli": "CLI (ostra)",
       "troubleshooting": "Dépannage"
     },
     "apiSections": {
@@ -38,7 +38,7 @@
     }
   },
   "overview": {
-    "title": "Documentation BeCounted",
+    "title": "Documentation Ostrakon",
     "subtitle": "Comptage d'événements en HTTP simple, avec authentification OSP (One Single Password).",
     "codeTabs": "Exemples de code",
     "quickStart": {
@@ -72,7 +72,7 @@
       "groups": "Organiser les triggers en dossiers",
       "tenants": "Partager des triggers en équipe, rôles et invitations",
       "panes": "Graphiques enregistrés sur les triggers et groupes",
-      "cli": "curl et bctl, côte à côte",
+      "cli": "curl et ostra, côte à côte",
       "troubleshooting": "Résoudre les problèmes courants"
     }
   },

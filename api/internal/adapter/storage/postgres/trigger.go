@@ -78,7 +78,7 @@ func scanTrigger(row interface{ Scan(...any) error }) (*domain.Trigger, error) {
 // every column in the public queries.
 const publicOwnerExpr = `CASE
 		WHEN owner_type = 'tenant' THEN COALESCE((SELECT name FROM tenants WHERE id = triggers.owner_id), LEFT(owner_id::text, 8))
-		WHEN owner_type = 'system' THEN 'BeCounted'
+		WHEN owner_type = 'system' THEN 'Ostrakon'
 		ELSE LEFT(owner_id::text, 8)
 	END`
 

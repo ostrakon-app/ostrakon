@@ -22,7 +22,7 @@ COPY web/ ./
 # Docs markdown is bundled at build time from the repo docs/ folder. web/ is
 # copied to /app, so point the @docs alias at /app/docs. Feature specs
 # (docs/features/*) are internal and deliberately not bundled.
-ENV BECOUNTED_DOCS_DIR=/app/docs
+ENV OSTRAKON_DOCS_DIR=/app/docs
 COPY docs/guides ./docs/guides
 COPY docs/api.md ./docs/api.md
 

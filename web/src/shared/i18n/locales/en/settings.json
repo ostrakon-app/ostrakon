@@ -32,7 +32,7 @@
   },
   "appearance": {
     "title": "Appearance",
-    "description": "Choose how BeCounted looks.",
+    "description": "Choose how Ostrakon looks.",
     "language": {
       "title": "Language",
       "sub": {
@@ -148,7 +148,7 @@
       "securityAlerts": "Security alerts",
       "securityAlertsDesc": "Important notifications about your account security",
       "productUpdates": "Product updates",
-      "productUpdatesDesc": "New features and improvements to BeCounted",
+      "productUpdatesDesc": "New features and improvements to Ostrakon",
       "note": "Email delivery is coming soon; preferences are saved."
     },
     "inApp": {
@@ -196,7 +196,7 @@
       "years_other": "{{count}} years"
     },
     "comparison": "Compare plans",
-    "managedNote": "Plans are assigned by the BeCounted team. Contact support to change yours.",
+    "managedNote": "Plans are assigned by the Ostrakon team. Contact support to change yours.",
     "table": {
       "days": "days"
     }
@@ -355,7 +355,7 @@
     "copy": "Copy",
     "copied": "Version info copied",
     "cliTitle": "CLI",
-    "cliDescription": "Install bctl, the BeCounted command line client, with one command (Linux and macOS).",
+    "cliDescription": "Install ostra, the Ostrakon command line client, with one command (Linux and macOS).",
     "cliCopyLabel": "Copy install command",
     "cliCopied": "Install command copied",
     "cliDownloads": "Direct downloads, {{version}}",

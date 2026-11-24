@@ -96,7 +96,7 @@ describe('AboutPage', () => {
     const { unmount } = renderPage();
     expect(screen.getByRole('link', { name: /Changelog/ })).toHaveAttribute(
       'href',
-      'https://github.com/hokanosekai/becounted/releases/tag/v0.6.1',
+      'https://github.com/ostrakon-app/ostrakon/releases/tag/v0.6.1',
     );
     unmount();
     mocks.web.version = 'main-abc1234';

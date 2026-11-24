@@ -32,7 +32,7 @@ import (
 var serveCmd = &cobra.Command{
 	Use:   "serve",
 	Short: "Start the API server",
-	Long:  `Start the Becounted API server with all configured services.`,
+	Long:  `Start the Ostrakon API server with all configured services.`,
 	RunE:  runServe,
 }
 

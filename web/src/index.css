@@ -45,7 +45,7 @@
   --radius-xl:   0.75rem;
   --radius-full: 9999px;
 
-  /* ── BeCounted tokens (bc-*) ── */
+  /* ── Ostrakon tokens (bc-*) ── */
   --color-background:       var(--bc-background);
   --color-surface:          var(--bc-surface);
   --color-surface-elevated: var(--bc-surface-elevated);

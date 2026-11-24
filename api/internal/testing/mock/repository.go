@@ -761,7 +761,7 @@ func publicTrigger(t *domain.Trigger) *domain.Trigger {
 	case domain.OwnerTypeTenant:
 		clone.OwnerName = "tenant-" + t.OwnerID.String()[:8]
 	case domain.OwnerTypeSystem:
-		clone.OwnerName = "BeCounted"
+		clone.OwnerName = "Ostrakon"
 	default:
 		clone.OwnerName = t.OwnerID.String()[:8]
 	}

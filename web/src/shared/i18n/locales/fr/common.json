@@ -81,7 +81,7 @@
     "apiKeys": "Clés API",
     "playground": "Playground"
   },
-  "brand": "BeCounted",
+  "brand": "Ostrakon",
   "invitation": {
     "title": "Invitation de Trigger",
     "description": "Vous avez été invité à accéder à un trigger. Cliquez ci-dessous pour accepter l'invitation.",
@@ -182,7 +182,7 @@
       "waitingForEvents": "En attente d'événements..."
     },
     "features": {
-      "title": "Pourquoi BeCounted ?",
+      "title": "Pourquoi Ostrakon ?",
       "subtitle": "Conçu autrement. Conçu mieux.",
       "realtimeCounting": {
         "title": "Comptage en temps réel",
@@ -266,13 +266,13 @@
       "getStarted": "Commencer"
     },
     "footer": {
-      "copyright": "© {{year}} BeCounted",
+      "copyright": "© {{year}} Ostrakon",
       "docs": "Docs",
       "explore": "Explorer"
     }
   },
   "auth": {
-    "brand": "BeCounted",
+    "brand": "Ostrakon",
     "subtitle": "Identité anonyme. Pas d'email requis.",
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",

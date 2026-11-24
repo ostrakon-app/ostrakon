@@ -42,7 +42,7 @@ test: ## Run tests once (CI-friendly, no watch mode)
 # ==============================================================================
 
 docker-build: build ## Build production Docker image
-	docker build -f Dockerfile -t becounted-web:latest ..
+	docker build -f Dockerfile -t ostrakon-web:latest ..
 
 # ==============================================================================
 # Utilities
