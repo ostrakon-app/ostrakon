@@ -1,6 +1,6 @@
 package dto
 
-import "github.com/hokanosekai/becounted/api/internal/core/domain"
+import "github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 
 // MigrationStatusResponse is the schema migration state.
 type MigrationStatusResponse struct {

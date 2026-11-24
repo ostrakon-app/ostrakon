@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // LocalPublisher publishes events directly to the local SSE Manager

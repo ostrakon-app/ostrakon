@@ -9,8 +9,8 @@ import (
 // PublicEventQuota manages rate limiting for public event creation on a trigger
 type PublicEventQuota struct {
 	TriggerID       uuid.UUID `json:"trigger_id"`
-	HourlyLimit     int       `json:"hourly_limit"`      // 0 = unlimited
-	DailyLimit      int       `json:"daily_limit"`       // 0 = unlimited
+	HourlyLimit     int       `json:"hourly_limit"` // 0 = unlimited
+	DailyLimit      int       `json:"daily_limit"`  // 0 = unlimited
 	CurrentHourly   int       `json:"current_hourly"`
 	CurrentDaily    int       `json:"current_daily"`
 	LastHourlyReset time.Time `json:"last_hourly_reset"`

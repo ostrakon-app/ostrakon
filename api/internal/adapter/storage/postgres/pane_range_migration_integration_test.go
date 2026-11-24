@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
-	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 // BEC-233: migration 040 drops the stored pane range so existing panes follow

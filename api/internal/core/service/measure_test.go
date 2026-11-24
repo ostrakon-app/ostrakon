@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/hokanosekai/becounted/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
 )
 
 func TestParseMeasure(t *testing.T) {

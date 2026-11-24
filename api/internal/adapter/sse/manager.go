@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/telemetry"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
 )
 
 var (

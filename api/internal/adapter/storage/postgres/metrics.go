@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // MetricsRepository serves the read-only queries behind the Prometheus business

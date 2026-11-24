@@ -13,16 +13,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/handler"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	"github.com/hokanosekai/becounted/api/internal/adapter/geoip"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/port"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/mock"
-	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/handler"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/geoip"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
 // eventMetadataWithSystemKeys is a metadata payload as stored at ingest time.

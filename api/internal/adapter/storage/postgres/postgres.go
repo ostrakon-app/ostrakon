@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
 type DB struct {

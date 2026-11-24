@@ -41,9 +41,9 @@ func (a *AuthContext) HasScope(required string) bool {
 type RefreshToken struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID
-	TokenHash  string     // SHA256 hash of the token
-	FamilyID   uuid.UUID  // Groups tokens from same login session
-	Generation int        // Version in family chain (0, 1, 2...)
+	TokenHash  string    // SHA256 hash of the token
+	FamilyID   uuid.UUID // Groups tokens from same login session
+	Generation int       // Version in family chain (0, 1, 2...)
 	ExpiresAt  time.Time
 	CreatedAt  time.Time
 	RevokedAt  *time.Time // Soft-delete timestamp (family revocation)
@@ -69,7 +69,7 @@ func NewRotatedRefreshToken(parent *RefreshToken, tokenHash string, expiresAt ti
 		ID:         uuid.New(),
 		AccountID:  parent.AccountID,
 		TokenHash:  tokenHash,
-		FamilyID:   parent.FamilyID,      // Inherit family
+		FamilyID:   parent.FamilyID,       // Inherit family
 		Generation: parent.Generation + 1, // Increment generation
 		ExpiresAt:  expiresAt,
 		CreatedAt:  time.Now(),

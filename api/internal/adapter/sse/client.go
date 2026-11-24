@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/telemetry"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
 )
 
 // Client represents a connected SSE client

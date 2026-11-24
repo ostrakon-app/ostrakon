@@ -1,4 +1,4 @@
-module github.com/hokanosekai/becounted/api
+module github.com/ostrakon-app/ostrakon/api
 
 go 1.25.3
 

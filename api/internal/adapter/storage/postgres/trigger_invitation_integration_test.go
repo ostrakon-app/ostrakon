@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 // TestPermissionService_DeleteInvitation_ScopedByTrigger covers the revoke

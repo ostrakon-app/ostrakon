@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // controlPublishTimeout bounds the control message broadcast so a slow Redis

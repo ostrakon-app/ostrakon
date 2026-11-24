@@ -7,7 +7,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // Quota rejection kinds. Closed set.

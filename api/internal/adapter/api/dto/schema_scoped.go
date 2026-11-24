@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // ScopedSchemaRequest represents the query parameters of GET /events/schema.

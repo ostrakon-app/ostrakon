@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
 // validConfig returns a minimal Config that passes all non-pepper validation.

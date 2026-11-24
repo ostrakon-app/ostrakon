@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // scopedStatsSQL buckets the events of many triggers in one grouped pass over the

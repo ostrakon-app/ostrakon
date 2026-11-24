@@ -10,7 +10,7 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // TriggerAccessRepository implements port.TriggerAccessRepository

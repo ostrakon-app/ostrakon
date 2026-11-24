@@ -10,7 +10,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/hokanosekai/becounted/api/migrations"
+	"github.com/ostrakon-app/ostrakon/api/migrations"
 )
 
 // getMigrate creates a new migrate instance

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/sse"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/sse"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // wireKeys returns the sorted top-level keys of a JSON payload.

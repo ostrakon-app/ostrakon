@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 func TestScopedStatsBench(t *testing.T) {

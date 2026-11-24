@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // GetScopedMetadataFacets is GetMetadataFacets over `trigger_id = ANY(...)`: the

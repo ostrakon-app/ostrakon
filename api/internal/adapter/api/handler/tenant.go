@@ -8,10 +8,10 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
 )
 
 // TenantHandler handles tenant endpoints

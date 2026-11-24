@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
 func pubsubErrors(t *testing.T) float64 {

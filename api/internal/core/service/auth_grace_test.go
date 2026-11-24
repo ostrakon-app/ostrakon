@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/testing/mock"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
 
 // setupGraceService wires the auth service with session tracking and the

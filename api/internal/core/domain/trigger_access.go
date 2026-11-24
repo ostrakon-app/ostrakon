@@ -24,9 +24,9 @@ const (
 type TriggerAccess struct {
 	ID          uuid.UUID
 	TriggerID   uuid.UUID
-	SubjectType string    // "account" or "api_key"
+	SubjectType string // "account" or "api_key"
 	SubjectID   uuid.UUID
-	Permissions []string  // ["read", "hit", "manage"]
+	Permissions []string // ["read", "hit", "manage"]
 	GrantedBy   uuid.UUID
 	CreatedAt   time.Time
 }

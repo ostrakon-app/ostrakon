@@ -10,7 +10,7 @@ import (
 
 	"github.com/oschwald/maxminddb-golang"
 
-	"github.com/hokanosekai/becounted/api/internal/telemetry"
+	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
 )
 
 // Info is the geo information resolved for a single IP address.

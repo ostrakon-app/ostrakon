@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/handler"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/port"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/handler"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
 func setupExportApp(t *testing.T, triggerName string) (*testutil.TestApp, *domain.Trigger, *domain.Account) {

@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
-	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
 var auditOrphansApply bool

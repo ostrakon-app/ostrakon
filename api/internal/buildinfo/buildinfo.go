@@ -1,7 +1,7 @@
 // Package buildinfo carries the build identity of the binary. The variables are
 // overridden at link time (see api/Dockerfile):
 //
-//	-ldflags "-X github.com/hokanosekai/becounted/api/internal/buildinfo.Version=v1.2.3"
+//	-ldflags "-X github.com/ostrakon-app/ostrakon/api/internal/buildinfo.Version=v1.2.3"
 //
 // A plain `go build` / `go run` keeps the defaults.
 package buildinfo

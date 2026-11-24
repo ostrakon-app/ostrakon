@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
-	"github.com/hokanosekai/becounted/api/internal/telemetry"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
 )
 
 // metricsCollectTimeout bounds one collection so a stuck database cannot pile

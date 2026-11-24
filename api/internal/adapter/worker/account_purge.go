@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // purgeBatch bounds how many pending accounts one cycle picks up.

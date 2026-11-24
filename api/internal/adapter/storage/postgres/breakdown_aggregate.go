@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // aggregateRefreshLag matches end_offset of the refresh policy of events_hourly: the

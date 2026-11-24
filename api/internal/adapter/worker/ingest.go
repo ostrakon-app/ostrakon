@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/port"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/telemetry"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
 )
 
 // IngestWorker handles async event ingestion with batching

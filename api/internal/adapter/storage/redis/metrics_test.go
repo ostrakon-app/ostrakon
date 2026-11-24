@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	redisadapter "github.com/hokanosekai/becounted/api/internal/adapter/storage/redis"
+	redisadapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/redis"
 )
 
 func redisErrorCount(t *testing.T, op string) float64 {

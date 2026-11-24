@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/port"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/mock"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
 
 func setupDefaultPaneService(schema []port.MetadataField) (*PaneService, *mock.MockPaneRepository, *mock.MockTriggerRepository, *mock.MockGroupRepository) {
@@ -159,7 +159,6 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		applied, _ := paneRepo.HasDefaultsApplied(ctx, intruder.ID, "group", group.ID)
 		assert.False(t, applied)
 	})
-
 
 	t.Run("an org viewer gets own defaults on a readable org trigger, a stranger none", func(t *testing.T) {
 		paneRepo := mock.NewMockPaneRepository()

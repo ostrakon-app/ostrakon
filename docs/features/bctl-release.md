@@ -92,9 +92,9 @@ to `runtime/debug.ReadBuildInfo` (module version, `vcs.revision`, `vcs.time`). `
 
 ## go install caveat
 
-The Go module is `github.com/hokanosekai/becounted/api` (it lives in `api/`). Go resolves `@vX.Y.Z` for a
+The Go module is `github.com/ostrakon-app/ostrakon/api` (it lives in `api/`). Go resolves `@vX.Y.Z` for a
 subdirectory module only from tags named `api/vX.Y.Z`; the repo tags are plain `vX.Y.Z`. So
-`go install github.com/hokanosekai/becounted/api/cmd/bctl@v0.7.0` does not resolve. Use `@main` or `@<commit>`; the binary is named `bctl`.
+`go install github.com/ostrakon-app/ostrakon/api/cmd/bctl@v0.7.0` does not resolve. Use `@main` or `@<commit>`; the binary is named `bctl`.
 `install.sh` is the supported path. To support `@vX.Y.Z`, push an `api/vX.Y.Z` tag next to each release tag
 (commented in `release.yml`, not done).
 

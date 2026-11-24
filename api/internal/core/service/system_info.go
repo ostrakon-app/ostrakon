@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/buildinfo"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/buildinfo"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // timescaleVersionTTL bounds how often the extension version is read: it only

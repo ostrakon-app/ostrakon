@@ -12,14 +12,14 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	redisadapter "github.com/hokanosekai/becounted/api/internal/adapter/storage/redis"
-	"github.com/hokanosekai/becounted/api/internal/config"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/mock"
-	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	redisadapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/redis"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
 func okHandler(c *fiber.Ctx) error {

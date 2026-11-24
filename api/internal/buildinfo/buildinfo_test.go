@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/hokanosekai/becounted/api/internal/buildinfo"
+	"github.com/ostrakon-app/ostrakon/api/internal/buildinfo"
 )
 
 func TestGet_Defaults(t *testing.T) {

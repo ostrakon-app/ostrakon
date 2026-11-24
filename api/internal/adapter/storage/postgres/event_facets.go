@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 const (

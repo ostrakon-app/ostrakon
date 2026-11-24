@@ -22,7 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 func TestEventMultiTriggerBench(t *testing.T) {

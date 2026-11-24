@@ -8,16 +8,16 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	api "github.com/hokanosekai/becounted/api/internal/adapter/api"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/handler"
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	"github.com/hokanosekai/becounted/api/internal/config"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/core/service"
-	"github.com/hokanosekai/becounted/api/internal/testing/factory"
-	"github.com/hokanosekai/becounted/api/internal/testing/mock"
-	"github.com/hokanosekai/becounted/api/internal/testing/testutil"
+	api "github.com/ostrakon-app/ostrakon/api/internal/adapter/api"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/handler"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
 // transferRouterFixture holds a fully wired router plus the seeded data needed

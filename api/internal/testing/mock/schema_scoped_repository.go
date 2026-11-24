@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // MockScopedMetadataRepository is an in-memory port.ScopedMetadataRepository.

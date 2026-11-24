@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/geoip"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/geoip"
 )
 
 // GeoIPInfoKey is the Fiber locals key holding the resolved geoip.Info.

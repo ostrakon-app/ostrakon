@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/middleware"
-	"github.com/hokanosekai/becounted/api/internal/adapter/geoip"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/geoip"
 )
 
 type fakeGeoResolver struct {

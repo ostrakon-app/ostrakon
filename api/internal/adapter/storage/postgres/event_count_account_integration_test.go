@@ -9,9 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
-	"github.com/hokanosekai/becounted/api/internal/core/domain"
-	"github.com/hokanosekai/becounted/api/internal/testing/testhelpers"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 // BEC-272: GET /account/usage answered fetch_failed because the query compared

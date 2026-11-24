@@ -6,7 +6,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/hokanosekai/becounted/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
 type Client struct {

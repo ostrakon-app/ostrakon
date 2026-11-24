@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/sse"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/sse"
 )
 
 // TestClient_Close_LeavesMessagesOpen covers the send-on-closed channel bug:

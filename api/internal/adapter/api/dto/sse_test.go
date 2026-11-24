@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/api/dto"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
 )
 
 func TestNewSSEConnectedEvent_EmptyTriggersReportsNoSubscriptions(t *testing.T) {

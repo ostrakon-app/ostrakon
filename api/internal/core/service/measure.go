@@ -1,6 +1,6 @@
 package service
 
-import "github.com/hokanosekai/becounted/api/internal/core/domain"
+import "github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 
 // MeasureCount is the default measure of stats and breakdown: one per event.
 const MeasureCount = domain.MeasureCount

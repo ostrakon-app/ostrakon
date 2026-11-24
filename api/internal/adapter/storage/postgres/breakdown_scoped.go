@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hokanosekai/becounted/api/internal/core/port"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
 // clampSum bounds a numeric sum to +-maxSumValue before it becomes a float8: a sum

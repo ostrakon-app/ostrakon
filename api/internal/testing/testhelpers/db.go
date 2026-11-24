@@ -27,7 +27,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/hokanosekai/becounted/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
 )
 
 // TimescaleDBImage is the container image used by StartTestDB. It is the exact
