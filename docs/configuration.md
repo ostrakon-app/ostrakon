@@ -130,6 +130,19 @@ list of what plans disabled lifts and the front behaviour are in [Editions](./fe
 - The effective value is logged at startup (`edition`, `plans.enabled`) and returned by `GET /api/v1/system/info`.
 - A community instance has no crippled feature: the same code runs, the plan limits and quotas are simply not applied.
 
+- Whenever plans end up disabled (community, or saas with an explicit `plans.enabled: false`), startup logs one WARN
+  line: `plans are disabled: no plan limits and no quotas are applied ...`.
+- Startup guard: with plans disabled, the API refuses to start when the database holds an account on a paid plan
+  (`premium`, `enterprise`; `free`, `admin` and the reserved system account do not count, so the bootstrap admin never
+  blocks its own instance). The check runs after the migrations, so it passes on a brand new database. The error is
+  `refusing to start: plans are disabled but the database has accounts on a paid plan; set edition: saas
+  (OSTRAKON_EDITION) or plans.enabled: true (OSTRAKON_PLANS_ENABLED)` and names no account. It fails closed: if the
+  check itself cannot query the database, startup stops too. There is no bypass flag: fix the configuration.
+- Release prerequisite (hosted instance): infra must set `edition: saas` and `plans.enabled: true` in the mounted prod
+  `config.yaml` (or `OSTRAKON_EDITION` / `OSTRAKON_PLANS_ENABLED`, or the `BECOUNTED_` forms) BEFORE deploying this
+  version. If it is forgotten, the guard refuses to start: the container restart-loops instead of silently lifting
+  every limit, which is the intended fail-closed behaviour.
+
 Prod: the repo's `docker/api/config.prod.yaml` and `docker/docker-compose.prod.yml` set `edition: saas` and
 `plans.enabled: true` (compose: `BECOUNTED_EDITION=saas`, `BECOUNTED_PLANS_ENABLED=true`, legacy names kept for the
 old-image rollback, an old image ignores unknown variables). The prod API mounts the config of the infra stack, not
@@ -148,6 +161,10 @@ no default account and no default password anywhere: migrations, compose files, 
 - It is atomic. The check and the insert run in one transaction under a Postgres advisory lock
   (`pg_advisory_xact_lock`), so concurrent first registrations produce exactly one admin, whatever the number of API
   instances. The lock is only taken while no account exists.
+- Risk window: an instance reachable before its first account exists can be claimed by whoever registers first.
+  Create the first account before exposing the instance. Then set `signup.enabled: false` (`OSTRAKON_SIGNUP_ENABLED`,
+  default `true`) and restart to close registrations: `POST /auth/register` answers `403 registration_disabled`. A
+  closed instance cannot bootstrap, so leave it open until the admin exists.
 - If every account is later deleted, the next registration is the admin again (the instance is empty again).
 - Registration is open. On a fresh public instance, register your own account before exposing the port to anyone.
 - `seed geo` is dev only: it refuses to run unless `OSTRAKON_ENV=dev`, and nothing in the images or compose files

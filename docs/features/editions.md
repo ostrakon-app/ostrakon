@@ -59,9 +59,22 @@ edition (a follow-up, not part of BEC-316).
 On an empty instance the first account registered is the admin (plan `admin`), atomically. See
 [Configuration](../configuration.md#first-account-bootstrap). There is no default account.
 
-## Open question: paid accounts with plans disabled
+The first-account risk window: an instance exposed before its first account exists can be claimed by whoever
+registers first. Self-hosters create the first account before exposing the instance, then close registrations with
+`signup.enabled: false` (default `true`, `POST /auth/register` then answers `403 registration_disabled`).
 
-Nothing stops an operator from starting a hosted database with `plans.enabled: false`: every paid account would run
-without limits. A guard "refuse to start when accounts have a plan above `free` and plans are disabled" is not
-implemented (undecided). It belongs in `runServe` right where `cfg.PlansEnabled()` is checked in `cmd/api/serve.go`,
-as one count query on `accounts` before the services are wired.
+## Startup warning and guard
+
+- Whenever plans end up disabled, startup logs a WARN line saying no plan limits and no quotas are applied.
+- Guard (`service.CheckPlansConfig`, called from `runServe` after the migrations): with plans disabled the API refuses
+  to start when an account is on a paid plan (`premium`, `enterprise`, from `domain.PaidPlans()`). `free`, `admin` and
+  the reserved system account do not count. A failing check also stops the startup (fail closed). No bypass: the fix
+  is `edition: saas` or `plans.enabled: true`. This protects a hosted database from a config that lost its edition.
+- Release prerequisite: infra sets `edition: saas` and `plans.enabled: true` in the mounted prod config (or the env
+  forms, `OSTRAKON_` or `BECOUNTED_`) before the deployment. An omission makes the container restart-loop on the
+  guard instead of silently dropping the limits.
+
+## Landing page
+
+The pricing section of the landing page is not gated: see "Front". It needs an unauthenticated edition source, which
+would be a new public endpoint, so it stays a follow-up.
