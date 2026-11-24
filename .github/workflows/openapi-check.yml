@@ -1,8 +1,9 @@
 name: OpenAPI check
 
-# Fails when the committed Swagger output (api/docs/*) or the web API reference input
-# (docs/openapi.json) differs from a fresh generation (BEC-274). Fix: `make openapi`
-# and commit. swag is pinned in api/Makefile, so the output cannot flap on a new release.
+# Fails when the committed Swagger output (api/docs/*), the web API reference input
+# (docs/openapi.json) or the generated ostra client (api/internal/cli/apiclient) differs from a
+# fresh generation (BEC-274, BEC-318). Fix: `make -C api openapi gen-client` and commit.
+# swag and oapi-codegen are pinned in api/Makefile, so the output cannot flap on a new release.
 # Kept out of ci.yml: release.yml reads the job names of ci.yml.
 
 on:
@@ -44,12 +45,14 @@ jobs:
           grep -q 'RUN make swagger' api/Dockerfile
 
       - name: Regenerate
-        run: make openapi
+        run: |
+          make openapi
+          make -C api gen-client
 
       - name: Fail on drift
         run: |
-          git status --short -- api/docs docs/openapi.json
-          if ! git diff --exit-code --stat -- api/docs docs/openapi.json; then
-            echo "::error::Swagger output is stale. Run 'make openapi' and commit api/docs and docs/openapi.json."
+          git status --short -- api/docs docs/openapi.json api/internal/cli/apiclient
+          if ! git diff --exit-code --stat -- api/docs docs/openapi.json api/internal/cli/apiclient; then
+            echo "::error::Generated output is stale. Run 'make -C api openapi gen-client' and commit api/docs, docs/openapi.json and api/internal/cli/apiclient."
             exit 1
           fi
