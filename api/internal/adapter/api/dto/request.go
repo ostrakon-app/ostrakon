@@ -78,7 +78,7 @@ type CreateAPIKeyRequest struct {
 // CreateEventRequest represents the create event request body
 type CreateEventRequest struct {
 	// Metadata contains custom event data as a JSON object
-	Metadata json.RawMessage `json:"metadata,omitempty" swaggertype:"object"`
+	Metadata json.RawMessage `json:"metadata,omitempty" swaggertype:"object" extensions:"x-go-type=json.RawMessage"`
 }
 
 // StatsRequest represents the stats query parameters

@@ -231,7 +231,7 @@ type BucketResponse struct {
 type EventResponse struct {
 	Time      time.Time       `json:"time" example:"2024-01-15T10:30:00Z" format:"date-time"`
 	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
-	Metadata  json.RawMessage `json:"metadata" swaggertype:"object"`
+	Metadata  json.RawMessage `json:"metadata" swaggertype:"object" extensions:"x-go-type=json.RawMessage"`
 }
 
 // EventsListResponse represents a paginated list of events

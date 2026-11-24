@@ -296,6 +296,7 @@ definitions:
       metadata:
         description: Metadata contains custom event data as a JSON object
         type: object
+        x-go-type: json.RawMessage
     type: object
   dto.CreateGroupRequest:
     properties:
@@ -478,6 +479,7 @@ definitions:
     properties:
       metadata:
         type: object
+        x-go-type: json.RawMessage
       time:
         example: "2024-01-15T10:30:00Z"
         format: date-time

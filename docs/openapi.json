@@ -6591,7 +6591,8 @@
             "properties": {
                 "metadata": {
                     "description": "Metadata contains custom event data as a JSON object",
-                    "type": "object"
+                    "type": "object",
+                    "x-go-type": "json.RawMessage"
                 }
             }
         },
@@ -6842,7 +6843,8 @@
             ],
             "properties": {
                 "metadata": {
-                    "type": "object"
+                    "type": "object",
+                    "x-go-type": "json.RawMessage"
                 },
                 "time": {
                     "type": "string",
