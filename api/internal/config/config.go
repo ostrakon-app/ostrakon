@@ -276,7 +276,7 @@ func Load(configPaths ...string) (*Config, error) {
 	}
 
 	// 3. Load from environment variables
-	// Format: OSTRAKON_SERVER_PORT -> server.port. The legacy OSTRAKON_ prefix is
+	// Format: OSTRAKON_SERVER_PORT -> server.port. The legacy BECOUNTED_ prefix is
 	// loaded first so that OSTRAKON_ overrides it when both are set.
 	warnLegacyEnv()
 	for _, prefix := range []string{LegacyEnvPrefix, EnvPrefix} {
