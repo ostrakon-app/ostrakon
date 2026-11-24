@@ -1,6 +1,6 @@
 name: Release & Deploy
 
-# Single, manually-gated release (becounted Option A — no PAT).
+# Single, manually-gated release (Option A — no PAT).
 # One run does everything, so nothing has to trigger another workflow:
 #   bump version -> check CI is green on this commit -> build both images with
 #   APP_VERSION=vX.Y.Z (no push; the web image carries the bctl downloads) -> git-cliff CHANGELOG -> commit + tag + push
@@ -31,12 +31,16 @@ permissions:
   actions: read
 
 concurrency:
-  group: becounted-release
+  group: ostrakon-release
   cancel-in-progress: false
 
 env:
-  API_IMAGE: registry.example.com/becounted-api
-  WEB_IMAGE: registry.example.com/becounted-web
+  API_IMAGE: registry.example.com/ostrakon-api
+  WEB_IMAGE: registry.example.com/ostrakon-web
+  # Pre-rename image names, still pushed during the transition: the prod stack
+  # pulls them until its compose file switches to the ostrakon-* names.
+  LEGACY_API_IMAGE: registry.example.com/becounted-api
+  LEGACY_WEB_IMAGE: registry.example.com/becounted-web
 
 jobs:
   release:
@@ -178,7 +182,9 @@ jobs:
         with:
           context: ./api
           push: true
-          tags: ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
+          tags: |
+            ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
+            ${{ env.LEGACY_API_IMAGE }}:${{ steps.ver.outputs.new }}
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -192,7 +198,9 @@ jobs:
           file: web/Dockerfile
           build-contexts: bctl=./dist-site
           push: true
-          tags: ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
+          tags: |
+            ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
+            ${{ env.LEGACY_WEB_IMAGE }}:${{ steps.ver.outputs.new }}
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -205,17 +213,19 @@ jobs:
           new="${{ steps.ver.outputs.new }}"
           docker buildx imagetools create -t "${API_IMAGE}:prod" "${API_IMAGE}:${new}"
           docker buildx imagetools create -t "${WEB_IMAGE}:prod" "${WEB_IMAGE}:${new}"
+          docker buildx imagetools create -t "${LEGACY_API_IMAGE}:prod" "${LEGACY_API_IMAGE}:${new}"
+          docker buildx imagetools create -t "${LEGACY_WEB_IMAGE}:prod" "${LEGACY_WEB_IMAGE}:${new}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.new }}
-          name: becounted ${{ steps.ver.outputs.new }}
+          name: ostrakon ${{ steps.ver.outputs.new }}
           generate_release_notes: true
           files: |
             dist/bctl_*.tar.gz
             dist/SHA256SUMS
-          # To make `go install .../api/cmd/bctl@vX.Y.Z` resolve, also push an
+          # To make `go install .../api/cmd/ostra@vX.Y.Z` resolve, also push an
           # `api/vX.Y.Z` tag next to vX.Y.Z (the module lives in api/).
           # Not done: see docs/features/bctl-release.md.
           body: |

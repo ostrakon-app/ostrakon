@@ -10,7 +10,7 @@ DEV_WEB_PORT := 5173
 DEV_API_PORT := 3001
 
 help: ## Show this help
-	@echo "BeCounted"
+	@echo "Ostrakon"
 	@echo ""
 	@echo "  dev            Start dev environment (hot reload)"
 	@echo "  dev-logs       Follow dev logs"

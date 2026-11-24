@@ -17,7 +17,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 image=$1
-prefix="becounted-web-caddy-$$"
+prefix="ostrakon-web-caddy-$$"
 spoofed=203.0.113.9
 
 fail() { echo "FAIL: $*" >&2; exit 1; }

@@ -15,10 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: becounted-release
+  group: ostrakon-release
   cancel-in-progress: false
 
 env:
+  # Legacy names on purpose: the prod stack pulls becounted-*:prod, and release.yml
+  # pushes both families. Switch these once the prod compose uses ostrakon-*.
   API_IMAGE: registry.example.com/becounted-api
   WEB_IMAGE: registry.example.com/becounted-web
 
