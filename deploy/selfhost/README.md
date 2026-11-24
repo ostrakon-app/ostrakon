@@ -1,0 +1,179 @@
+# Self-host Ostrakon (community edition)
+
+API, web app behind Caddy, PostgreSQL with TimescaleDB and Redis, from one `docker compose up`.
+The community edition runs the same code as the hosted service, with the plan limits and quotas
+switched off ([editions](../../docs/features/editions.md)).
+
+## Read this first
+
+**The images are not published yet.** `ghcr.io/ostrakon-app/api` and `ghcr.io/ostrakon-app/web`
+are the names the stack will pull from once releases exist; today they do not exist there. The
+working path is building them from this clone. `.env.example` already sets that up
+(`COMPOSE_FILE=compose.yaml:compose.build.yaml`), so the commands below build on the first run.
+
+**First account window.** On an empty instance, the first account that registers becomes the
+admin (`plan=admin`, no limits). If the instance is reachable before you registered yours,
+whoever gets there first owns it. So:
+
+1. Start it bound to `127.0.0.1` (the default), register your account, save your OSP.
+2. Only then expose it (mode b below).
+3. Optionally close registrations: set `OSTRAKON_SIGNUP_ENABLED=false` in `.env`, then
+   `docker compose up -d`. `POST /api/v1/auth/register` answers `403 registration_disabled`.
+
+Do not close registrations before the admin exists: a closed empty instance cannot be claimed by
+anyone, you would have to set it back to `true` and restart.
+
+## Requirements
+
+Docker with Compose v2, `git`, a few GB of free disk for the build cache.
+Nothing else: the API applies its own migrations at start.
+
+## Install
+
+```bash
+git clone https://github.com/ostrakon-app/ostrakon.git
+cd ostrakon/deploy/selfhost
+cp .env.example .env
+```
+
+Fill the three secrets of `.env`. They are empty on purpose, and Compose refuses to start while
+one is empty:
+
+```bash
+openssl rand -base64 48     # OSTRAKON_AUTH_JWT_SECRET
+openssl rand -base64 48     # OSTRAKON_AUTH_OSP_PEPPER
+openssl rand -hex 24        # OSTRAKON_DATABASE_PASSWORD
+```
+
+Then:
+
+```bash
+docker compose build        # first time only, several minutes
+docker compose up -d
+```
+
+Open <http://localhost:8080>, register (the page shows your OSP once, save it), and you are the
+admin. `docker compose ps` shows the services healthy when it is ready.
+
+Back up the JWT secret and the pepper with your database. The pepper keys the OSP index of every
+account: lose it and nobody can log in again. Changing the JWT secret only logs everyone out.
+
+## Configuration: one file, `.env`
+
+Every API setting is an environment variable, so `.env` is the only file you edit. No
+`config.yaml` is mounted. The names are `OSTRAKON_*`, listed in the
+[key table](../../docs/configuration.md#config-key-reference). `.env.example` documents the ones
+this stack passes through. To set another one, add it to `.env` and to the `environment:` of the
+`api` service in `compose.yaml`.
+
+| Variable | Default | Role |
+|----------|---------|------|
+| `OSTRAKON_AUTH_JWT_SECRET` | required | Signs access tokens, 32 bytes or more |
+| `OSTRAKON_AUTH_OSP_PEPPER` | required | Keys the OSP index of every account |
+| `OSTRAKON_DATABASE_PASSWORD` | required | Password of the Postgres user (also set on the database) |
+| `OSTRAKON_VERSION` | `latest` | Image tag, for pulled images |
+| `OSTRAKON_BIND_ADDRESS` | `127.0.0.1` | Host address of the published ports |
+| `OSTRAKON_HTTP_PORT` / `OSTRAKON_HTTPS_PORT` | `8080` / `8443` | Host ports |
+| `OSTRAKON_SITE_ADDRESS` | `:80` | `:80` is plain HTTP, a domain turns on HTTPS |
+| `OSTRAKON_COOKIE_SECURE` | `true` | `.env.example` sets `false` for mode a |
+| `OSTRAKON_SIGNUP_ENABLED` | `true` | `false` closes registrations |
+| `OSTRAKON_GEOIP_ENABLED` | `false` | See GeoIP |
+| `OSTRAKON_TRUSTED_PROXIES` | empty | Another proxy in front of Caddy |
+
+The edition is not set: `community` is the default. The database user and name are `ostrakon`
+(`OSTRAKON_DATABASE_USER`, `OSTRAKON_DATABASE_DATABASE`); they are only applied when the volume is
+created, so choose them before the first start.
+
+## Mode a: try it locally over HTTP
+
+The default. Caddy listens on `127.0.0.1:8080`, nothing else is published. The refresh cookie is
+not `Secure` (browsers refuse that over plain HTTP outside `localhost`).
+
+## Mode b: your own domain, automatic HTTPS
+
+Needs a domain that resolves to the machine, and ports 80 and 443 reachable from the Internet.
+In `.env`:
+
+```bash
+OSTRAKON_SITE_ADDRESS=ostrakon.example.com
+OSTRAKON_BIND_ADDRESS=0.0.0.0
+OSTRAKON_HTTP_PORT=80
+OSTRAKON_HTTPS_PORT=443
+OSTRAKON_COOKIE_SECURE=true
+```
+
+Then `docker compose up -d`. Caddy gets and renews the certificate itself and keeps it in the
+`caddy_data` volume. Do this after the first account exists (see above).
+
+Behind another reverse proxy instead, keep mode a on a port of your choice and point the proxy at
+it. Set `OSTRAKON_TRUSTED_PROXIES` to the proxy address so the real client IP reaches the API.
+
+## No rate limit per account
+
+With plans off, no per-account rate limit applies (read, write, ingestion). Only the per-IP
+limiter of the public routes remains. If the instance is reachable from the Internet, put a rate
+limit in front of it ([details](../../docs/configuration.md#rate-limits-without-plans)).
+
+## GeoIP (optional)
+
+Off by default: the stack starts and ingests events without any database. To add the country and
+city of events:
+
+1. Create a free account at <https://www.maxmind.com/en/geolite2/signup> and download
+   `GeoLite2-City.mmdb`. MaxMind's licence does not let this project redistribute it.
+2. Put the file in `deploy/selfhost/geoip/` (mounted read-only as `/data`, ignored by git).
+   Another folder: set `OSTRAKON_GEOIP_DIR`.
+3. Set `OSTRAKON_GEOIP_ENABLED=true` and run `docker compose up -d`.
+
+If it is enabled but the file is missing or unreadable, the API logs a warning
+(`geoip enrichment disabled`) and runs without it.
+
+## Operate
+
+```bash
+docker compose logs -f api      # API logs
+docker compose ps               # health
+docker compose down             # stop, keeps the data
+docker compose down -v          # stop and DELETE the data (database, certificates)
+```
+
+Update from a clone: `git pull`, `docker compose build`, `docker compose up -d`. Migrations run
+at start. Back up the database with `docker compose exec postgres pg_dump -U ostrakon ostrakon`.
+
+Retention: events keep the `expires_at` they got when stored. Details in
+[editions](../../docs/features/editions.md).
+
+## Send a first event
+
+The `ostra` CLI is not distributed yet. Build it from the clone, then point it at your instance:
+
+```bash
+(cd ../../api && make build-cli)            # api/bin/ostra
+export PATH="$PWD/../../api/bin:$PATH"
+ostra config set endpoint http://localhost:8080/api/v1
+ostra login --osp <your OSP>
+ostra triggers create my-first-trigger      # prints the trigger id
+ostra events send <trigger id>
+```
+
+An exported `BCTL_API_KEY` takes precedence over the login: unset it if the CLI answers
+`invalid API key`. You can also use `curl` with an API key, see the
+[getting started guide](../../docs/guides/getting-started.md).
+
+## Troubleshooting
+
+- `required variable ... is missing a value`: a secret of `.env` is empty, or there is no `.env`.
+- The `api` container never gets healthy: read `docker compose logs api`. A JWT secret that is
+  short or a placeholder is refused with `auth.jwt_secret must be at least 32 bytes` or
+  `... is a placeholder`. The image entrypoint then prints `Database is unavailable - sleeping`
+  in a loop, which is misleading: the configuration error above it is the cause.
+
+## Files
+
+| File | Role |
+|------|------|
+| `compose.yaml` | The stack |
+| `compose.build.yaml` | Builds the images from the clone |
+| `.env.example` | The configuration, copy to `.env` |
+| `Caddyfile` | Caddy config of the web container, replaces the hosted service's |
+| `geoip/` | Where the optional MaxMind database goes |
