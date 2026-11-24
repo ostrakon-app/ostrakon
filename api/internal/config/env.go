@@ -25,25 +25,84 @@ func LookupEnv(name string) (string, bool) {
 	return os.LookupEnv(LegacyEnvPrefix + name)
 }
 
-// warnLegacyEnv logs one deprecation warning per BECOUNTED_* variable present in
-// the environment. Values are never logged.
-func warnLegacyEnv() {
+// prefixedEnv returns the sorted names of the environment variables that carry prefix.
+func prefixedEnv(prefix string) []string {
 	var names []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, LegacyEnvPrefix) {
+		if strings.HasPrefix(name, prefix) {
 			names = append(names, name)
 		}
 	}
 	sort.Strings(names)
-	for _, name := range names {
-		repl := EnvPrefix + strings.TrimPrefix(name, LegacyEnvPrefix)
+	return names
+}
+
+// isKnownEnv reports whether the suffix is a config key or an allowlisted
+// non-config variable.
+func isKnownEnv(suffix string) bool {
+	if _, ok := nonConfigEnv[suffix]; ok {
+		return true
+	}
+	return isConfigEnv(suffix)
+}
+
+func isConfigEnv(suffix string) bool {
+	for _, k := range Keys() {
+		if k.Name == suffix {
+			return true
+		}
+	}
+	return false
+}
+
+// warnEnv logs one warning per OSTRAKON_* or BECOUNTED_* variable present in the
+// environment: a deprecation notice for a legacy one, an unknown-variable notice
+// for one that is neither a config key nor allowlisted (a typo would otherwise
+// be silent). Values are never logged.
+func warnEnv() {
+	for _, name := range prefixedEnv(EnvPrefix) {
+		if !isKnownEnv(strings.TrimPrefix(name, EnvPrefix)) {
+			slog.Warn("unknown environment variable ignored, check the name", "var", name)
+		}
+	}
+	for _, name := range prefixedEnv(LegacyEnvPrefix) {
+		suffix := strings.TrimPrefix(name, LegacyEnvPrefix)
+		if !isKnownEnv(suffix) {
+			slog.Warn("unknown environment variable ignored, check the name", "var", name)
+			continue
+		}
+		if !nonConfigEnv[suffix] && !isConfigEnv(suffix) {
+			continue // a web build variable, not ours to rename
+		}
+		repl := EnvPrefix + suffix
 		if _, ok := os.LookupEnv(repl); ok {
 			slog.Warn("deprecated environment variable ignored, "+repl+" takes precedence", "var", name)
 			continue
 		}
 		slog.Warn("deprecated environment variable, rename it", "var", name, "replacement", repl)
 	}
+}
+
+// envOverrides returns the value of each key set in the environment, by koanf
+// path. OSTRAKON_ wins over BECOUNTED_. An empty value counts as unset (a compose
+// "${VAR:-}" passes one), except for server.proxy_header where empty disables
+// the header.
+func envOverrides() map[string]any {
+	out := map[string]any{}
+	for _, k := range Keys() {
+		v, ok := LookupEnv(k.Name)
+		if !ok || (v == "" && k.Path != "server.proxy_header") {
+			continue
+		}
+		if k.Type == "string list" {
+			// koanf does not split a string into a list on its own.
+			out[k.Path] = strings.Split(v, ",")
+			continue
+		}
+		out[k.Path] = v
+	}
+	return out
 }
 
 // Getenv is LookupEnv without the presence flag.

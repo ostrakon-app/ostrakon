@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/knadh/koanf/parsers/yaml"
-	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 )
@@ -257,6 +256,21 @@ func defaultConfig() *Config {
 }
 
 func Load(configPaths ...string) (*Config, error) {
+	cfg, err := loadUnvalidated(configPaths...)
+	if err != nil {
+		return nil, err
+	}
+
+	// 5. Validate
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
+	return cfg, nil
+}
+
+// loadUnvalidated is Load without the validation step.
+func loadUnvalidated(configPaths ...string) (*Config, error) {
 	k := koanf.New(".")
 
 	// 1. Load defaults
@@ -275,19 +289,12 @@ func Load(configPaths ...string) (*Config, error) {
 		}
 	}
 
-	// 3. Load from environment variables
-	// Format: OSTRAKON_SERVER_PORT -> server.port. The legacy BECOUNTED_ prefix is
-	// loaded first so that OSTRAKON_ overrides it when both are set.
-	warnLegacyEnv()
-	for _, prefix := range []string{LegacyEnvPrefix, EnvPrefix} {
-		prefix := prefix
-		err := k.Load(env.Provider(prefix, ".", func(s string) string {
-			return strings.Replace(
-				strings.ToLower(strings.TrimPrefix(s, prefix)),
-				"_", ".", -1,
-			)
-		}), nil)
-		if err != nil {
+	// 3. Environment: each key is read from OSTRAKON_<PATH> (legacy BECOUNTED_<PATH>),
+	// where the env name comes from the real koanf path (see Keys), not from a
+	// "_" to "." replace. Values stay strings, koanf decodes them like yaml scalars.
+	warnEnv()
+	for path, v := range envOverrides() {
+		if err := k.Set(path, v); err != nil {
 			return nil, fmt.Errorf("failed to load env vars: %w", err)
 		}
 	}
@@ -295,43 +302,6 @@ func Load(configPaths ...string) (*Config, error) {
 	// 4. Unmarshal into config struct
 	if err := k.Unmarshal("", cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
-	}
-
-	// 5. Handle env vars with underscores in field names (Koanf converts _ to .)
-	// OSTRAKON_SERVER_TRUSTED_PROXIES -> server.trusted_proxies (not server.trusted.proxies)
-	if v := Getenv("SERVER_TRUSTED_PROXIES"); v != "" {
-		cfg.Server.TrustedProxies = strings.Split(v, ",")
-	}
-	// OSTRAKON_SERVER_PROXY_HEADER -> server.proxy_header; set-but-empty disables header parsing
-	if v, ok := LookupEnv("SERVER_PROXY_HEADER"); ok {
-		cfg.Server.ProxyHeader = strings.TrimSpace(v)
-	}
-	// Cookie env vars with underscored field names
-	if v := Getenv("COOKIE_SECURE"); v != "" {
-		cfg.Cookie.Secure = strings.ToLower(v) == "true"
-	}
-	if v := Getenv("COOKIE_DOMAIN"); v != "" {
-		cfg.Cookie.Domain = v
-	}
-	// OSP blind-index pepper (HMAC key). Field name contains an underscore, so the
-	// generic OSTRAKON_AUTH_OSP_PEPPER -> auth.osp.pepper mapping would miss it.
-	// Secret stays outside the DB; empty is rejected by Validate (fail-closed).
-	if v := Getenv("AUTH_OSP_PEPPER"); v != "" {
-		cfg.Auth.OSPPepper = v
-	}
-	// Same underscore issue for OSTRAKON_AUTH_JWT_SECRET -> auth.jwt_secret. The
-	// environment wins over config.yaml; OSTRAKON_ wins over BECOUNTED_.
-	if v := Getenv("AUTH_JWT_SECRET"); v != "" {
-		cfg.Auth.JWTSecret = v
-	}
-	// OSTRAKON_SERVER_METRICS_SECRET -> server.metrics_secret (same reason).
-	if v := Getenv("SERVER_METRICS_SECRET"); v != "" {
-		cfg.Server.MetricsSecret = v
-	}
-
-	// 6. Validate
-	if err := cfg.Validate(); err != nil {
-		return nil, fmt.Errorf("config validation failed: %w", err)
 	}
 
 	return cfg, nil
