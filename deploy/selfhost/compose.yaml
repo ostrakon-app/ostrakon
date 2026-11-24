@@ -37,7 +37,8 @@ services:
       # A directory, not a file: a missing file would be created as a directory by Docker.
       - ${OSTRAKON_GEOIP_DIR:-./geoip}:/data:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]
+      # 127.0.0.1, not localhost: busybox wget tries ::1 first and the API listens on IPv4 only.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/health"]
       interval: 5s
       timeout: 5s
       retries: 10
