@@ -31,7 +31,7 @@ type SSEConnectedEvent struct {
 // SSEHeartbeatEvent is a keepalive message
 type SSEHeartbeatEvent struct {
 	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
+	Timestamp time.Time `json:"timestamp" format:"date-time"`
 }
 
 // SSEDroppedEvent tells a per-event stream how many events the server did not

@@ -11,12 +11,12 @@ import (
 // LoginEventResponse represents one entry of the authentication audit log.
 // Device is the user agent string reported by the client.
 type LoginEventResponse struct {
-	ID        uuid.UUID `json:"id" example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
+	ID        uuid.UUID `json:"id" example:"3fa85f64-5717-4562-b3fc-2c963f66afa6" format:"uuid"`
 	EventType string    `json:"event_type" example:"login"`
 	Success   bool      `json:"success" example:"true"`
 	IP        string    `json:"ip" example:"203.0.113.7"`
 	Device    string    `json:"device" example:"Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"`
-	CreatedAt time.Time `json:"created_at" example:"2026-11-15T10:30:00Z"`
+	CreatedAt time.Time `json:"created_at" example:"2026-11-15T10:30:00Z" format:"date-time"`
 }
 
 // LoginHistoryResponse represents a page of login history, newest first.

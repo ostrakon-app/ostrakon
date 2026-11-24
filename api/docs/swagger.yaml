@@ -30,6 +30,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/domain.PaneViz'
         example: heatmap
+    required:
+    - dimension
+    - interval
+    - viz
     type: object
   domain.PaneInterval:
     enum:
@@ -89,6 +93,7 @@ definitions:
     properties:
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       id:
         example: sk_abc123
@@ -107,17 +112,25 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - created_at
+    - id
+    - key
+    - name
+    - scopes
     type: object
   dto.APIKeyResponse:
     properties:
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       id:
         example: sk_abc123
         type: string
       last_used_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       name:
         example: Production Key
@@ -129,6 +142,11 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - created_at
+    - id
+    - name
+    - scopes
     type: object
   dto.APIRequestsMetric:
     properties:
@@ -138,6 +156,9 @@ definitions:
       max_rpm:
         example: 600
         type: integer
+    required:
+    - current_rpm
+    - max_rpm
     type: object
   dto.AccessListResponse:
     properties:
@@ -145,11 +166,14 @@ definitions:
         items:
           $ref: '#/definitions/dto.TriggerAccessResponse'
         type: array
+    required:
+    - accesses
     type: object
   dto.AccountResponse:
     properties:
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       display_name:
         description: DisplayName is the optional name shown to tenant members; absent
@@ -158,12 +182,18 @@ definitions:
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       limits:
         $ref: '#/definitions/dto.LimitsResponse'
       plan:
         example: free
         type: string
+    required:
+    - created_at
+    - id
+    - limits
+    - plan
     type: object
   dto.BatchEventResponse:
     properties:
@@ -173,6 +203,9 @@ definitions:
       total:
         example: 100
         type: integer
+    required:
+    - accepted
+    - total
     type: object
   dto.BreakdownBucketResponse:
     properties:
@@ -188,6 +221,9 @@ definitions:
         description: Value is the sum of the key, present with measure=sum:<key> only.
         example: 12.5
         type: number
+    required:
+    - count
+    - key
     type: object
   dto.BreakdownPairResponse:
     properties:
@@ -206,6 +242,10 @@ definitions:
         description: Value is the sum of the key, present with measure=sum:<key> only.
         example: 3.2
         type: number
+    required:
+    - count
+    - cross_key
+    - key
     type: object
   dto.BucketResponse:
     properties:
@@ -222,6 +262,9 @@ definitions:
           only.
         example: 1.25
         type: number
+    required:
+    - count
+    - time
     type: object
   dto.CreateAPIKeyRequest:
     properties:
@@ -235,6 +278,9 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - name
+    - scopes
     type: object
   dto.CreateBatchEventRequest:
     properties:
@@ -242,6 +288,8 @@ definitions:
         items:
           $ref: '#/definitions/dto.CreateEventRequest'
         type: array
+    required:
+    - events
     type: object
   dto.CreateEventRequest:
     properties:
@@ -266,6 +314,10 @@ definitions:
         - tenant:<id>
         example: personal
         type: string
+    required:
+    - color
+    - icon
+    - name
     type: object
   dto.CreateInvitationRequest:
     properties:
@@ -281,6 +333,7 @@ definitions:
         minItems: 1
         type: array
     required:
+    - expires_in_hours
     - permissions
     type: object
   dto.CreatePaneRequest:
@@ -292,10 +345,16 @@ definitions:
         type: string
       scope_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       scope_type:
         example: trigger
         type: string
+    required:
+    - config
+    - name
+    - scope_id
+    - scope_type
     type: object
   dto.CreateTenantInvitationRequest:
     properties:
@@ -306,6 +365,8 @@ definitions:
       role:
         example: member
         type: string
+    required:
+    - role
     type: object
   dto.CreateTenantRequest:
     properties:
@@ -324,6 +385,8 @@ definitions:
       slug:
         example: my-org
         type: string
+    required:
+    - name
     type: object
   dto.CreateTriggerRequest:
     properties:
@@ -345,6 +408,7 @@ definitions:
         type: string
       group_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       max_batch_size:
         example: 50
@@ -376,12 +440,16 @@ definitions:
         - public
         example: private
         type: string
+    required:
+    - name
     type: object
   dto.DeleteAccountRequest:
     properties:
       osp:
         example: 7a3b9c4d8e2f1a6b
         type: string
+    required:
+    - osp
     type: object
   dto.DeleteTenantRequest:
     properties:
@@ -392,6 +460,8 @@ definitions:
           Defaults to false.
         example: true
         type: boolean
+    required:
+    - transfer_triggers
     type: object
   dto.ErrorResponse:
     properties:
@@ -401,6 +471,8 @@ definitions:
       message:
         example: Invalid request body
         type: string
+    required:
+    - error
     type: object
   dto.EventResponse:
     properties:
@@ -408,10 +480,16 @@ definitions:
         type: object
       time:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - metadata
+    - time
+    - trigger_id
     type: object
   dto.EventsListResponse:
     properties:
@@ -428,7 +506,12 @@ definitions:
         type: string
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - events
+    - has_more
+    - trigger_id
     type: object
   dto.GeoCityResponse:
     properties:
@@ -444,6 +527,11 @@ definitions:
       name:
         example: Rennes
         type: string
+    required:
+    - count
+    - lat
+    - lon
+    - name
     type: object
   dto.GeoStatsResponse:
     properties:
@@ -461,7 +549,12 @@ definitions:
         type: object
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - cities
+    - countries
+    - trigger_id
     type: object
   dto.GrantAccessRequest:
     properties:
@@ -493,21 +586,29 @@ definitions:
         type: object
       group_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - cities
+    - countries
+    - group_id
     type: object
   dto.GroupResponse:
     properties:
       color:
         type: string
       created_at:
+        format: date-time
         type: string
       icon:
         type: string
       id:
+        format: uuid
         type: string
       name:
         type: string
       owner_id:
+        format: uuid
         type: string
       owner_name:
         description: organization name, only set by owner=all
@@ -520,7 +621,19 @@ definitions:
       trigger_count:
         type: integer
       updated_at:
+        format: date-time
         type: string
+    required:
+    - color
+    - created_at
+    - icon
+    - id
+    - name
+    - owner_id
+    - owner_type
+    - total_events
+    - trigger_count
+    - updated_at
     type: object
   dto.GroupStatsResponse:
     properties:
@@ -531,11 +644,18 @@ definitions:
       from:
         type: string
       group_id:
+        format: uuid
         type: string
       to:
         type: string
       total:
         type: integer
+    required:
+    - buckets
+    - from
+    - group_id
+    - to
+    - total
     type: object
   dto.InvitationListResponse:
     properties:
@@ -543,11 +663,14 @@ definitions:
         items:
           $ref: '#/definitions/dto.InvitationResponse'
         type: array
+    required:
+    - invitations
     type: object
   dto.InvitationPreviewResponse:
     properties:
       expires_at:
         example: "2024-01-22T10:30:00Z"
+        format: date-time
         type: string
       inviter_display_name:
         description: InviterDisplayName is the inviter display name; absent when the
@@ -559,6 +682,7 @@ definitions:
         type: string
       tenant_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       tenant_name:
         example: My Organization
@@ -566,6 +690,12 @@ definitions:
       tenant_slug:
         example: my-org
         type: string
+    required:
+    - expires_at
+    - role
+    - tenant_id
+    - tenant_name
+    - tenant_slug
     type: object
   dto.InvitationResponse:
     properties:
@@ -593,6 +723,13 @@ definitions:
         type: string
       used_by:
         type: string
+    required:
+    - created_at
+    - expires_at
+    - id
+    - permissions
+    - trigger_id
+    - used
     type: object
   dto.LimitsResponse:
     properties:
@@ -608,11 +745,17 @@ definitions:
       rpm:
         example: 600
         type: integer
+    required:
+    - is_unlimited
+    - max_triggers
+    - retention
+    - rpm
     type: object
   dto.LoginEventResponse:
     properties:
       created_at:
         example: "2026-11-15T10:30:00Z"
+        format: date-time
         type: string
       device:
         example: Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0
@@ -622,6 +765,7 @@ definitions:
         type: string
       id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       ip:
         example: 203.0.113.7
@@ -629,6 +773,13 @@ definitions:
       success:
         example: true
         type: boolean
+    required:
+    - created_at
+    - device
+    - event_type
+    - id
+    - ip
+    - success
     type: object
   dto.LoginHistoryResponse:
     properties:
@@ -642,12 +793,17 @@ definitions:
       next_cursor:
         example: 2026-11-14T09:12:00Z|3fa85f64-5717-4562-b3fc-2c963f66afa6
         type: string
+    required:
+    - events
+    - has_more
     type: object
   dto.LoginRequest:
     properties:
       osp:
         example: 7a3b9c4d8e2f1a6b
         type: string
+    required:
+    - osp
     type: object
   dto.LoginResponse:
     properties:
@@ -660,12 +816,17 @@ definitions:
       refresh_token:
         example: a1b2c3d4e5f6g7h8i9j0...
         type: string
+    required:
+    - access_token
+    - expires_in
     type: object
   dto.LogoutRequest:
     properties:
       refresh_token:
         example: a1b2c3d4e5f6g7h8i9j0...
         type: string
+    required:
+    - refresh_token
     type: object
   dto.MetadataFacetItem:
     properties:
@@ -675,6 +836,9 @@ definitions:
       value:
         example: FR
         type: string
+    required:
+    - count
+    - value
     type: object
   dto.MetadataFacetsResponse:
     properties:
@@ -705,7 +869,16 @@ definitions:
         type: integer
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - field
+    - from
+    - present
+    - to
+    - top
+    - total_events
+    - trigger_id
     type: object
   dto.MetadataSchemaResponse:
     properties:
@@ -722,7 +895,12 @@ definitions:
         type: integer
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - fields
+    - total_events_analyzed
+    - trigger_id
     type: object
   dto.MigrationStatusResponse:
     properties:
@@ -735,18 +913,25 @@ definitions:
       expected:
         example: 42
         type: integer
+    required:
+    - applied
+    - dirty
+    - expected
     type: object
   dto.PaneResponse:
     properties:
       account_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       config:
         $ref: '#/definitions/domain.PaneConfig'
       created_at:
+        format: date-time
         type: string
       id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       name:
         example: Hourly activity
@@ -756,11 +941,13 @@ definitions:
         type: integer
       scope_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       scope_type:
         example: trigger
         type: string
       updated_at:
+        format: date-time
         type: string
       width:
         enum:
@@ -768,6 +955,17 @@ definitions:
         - full
         example: half
         type: string
+    required:
+    - account_id
+    - config
+    - created_at
+    - id
+    - name
+    - position
+    - scope_id
+    - scope_type
+    - updated_at
+    - width
     type: object
   dto.PublicQuotaRequest:
     properties:
@@ -792,6 +990,11 @@ definitions:
       hourly_limit:
         example: 100
         type: integer
+    required:
+    - current_daily
+    - current_hourly
+    - daily_limit
+    - hourly_limit
     type: object
   dto.PublicTriggerListResponse:
     properties:
@@ -808,6 +1011,11 @@ definitions:
         items:
           $ref: '#/definitions/dto.PublicTriggerResponse'
         type: array
+    required:
+    - limit
+    - offset
+    - total
+    - triggers
     type: object
   dto.PublicTriggerResponse:
     properties:
@@ -825,6 +1033,7 @@ definitions:
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       max_batch_size:
         example: 50
@@ -851,28 +1060,45 @@ definitions:
       total_events:
         example: 15234
         type: integer
+    required:
+    - allow_public_events
+    - event_mode
+    - id
+    - name
+    - owner
+    - owner_type
+    - tags
     type: object
   dto.RefreshRequest:
     properties:
       refresh_token:
         example: a1b2c3d4e5f6g7h8i9j0...
         type: string
+    required:
+    - refresh_token
     type: object
   dto.RegisterResponse:
     properties:
       account_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       osp:
         example: 7a3b9c4d8e2f1a6b
         type: string
+    required:
+    - account_id
+    - osp
     type: object
   dto.ReorderPanesRequest:
     properties:
       pane_ids:
         items:
+          format: uuid
           type: string
         type: array
+    required:
+    - pane_ids
     type: object
   dto.RotateResponse:
     properties:
@@ -884,6 +1110,9 @@ definitions:
       osp:
         example: 9x8y7z6w5v4u3t2s
         type: string
+    required:
+    - message
+    - osp
     type: object
   dto.ScopedBreakdownResponse:
     properties:
@@ -917,6 +1146,7 @@ definitions:
         example:
         - 550e8400-e29b-41d4-a716-446655440000
         items:
+          format: uuid
           type: string
         type: array
       to:
@@ -939,6 +1169,16 @@ definitions:
           (10000 for scope=all, 500 otherwise): only the oldest ones are read.
         example: false
         type: boolean
+    required:
+    - buckets
+    - dimension
+    - from
+    - measure
+    - pairs
+    - skipped_trigger_ids
+    - to
+    - total
+    - truncated
     type: object
   dto.ScopedEventsListResponse:
     properties:
@@ -961,6 +1201,7 @@ definitions:
         example:
         - 550e8400-e29b-41d4-a716-446655440000
         items:
+          format: uuid
           type: string
         type: array
       truncated:
@@ -969,6 +1210,11 @@ definitions:
           (10000 for scope=all, 500 otherwise): only the oldest ones are read.
         example: false
         type: boolean
+    required:
+    - events
+    - has_more
+    - skipped_trigger_ids
+    - truncated
     type: object
   dto.ScopedFacetsResponse:
     properties:
@@ -994,6 +1240,7 @@ definitions:
         example:
         - 550e8400-e29b-41d4-a716-446655440000
         items:
+          format: uuid
           type: string
         type: array
       to:
@@ -1012,6 +1259,15 @@ definitions:
           (10000 for scope=all, 500 otherwise): only the oldest ones are read.
         example: false
         type: boolean
+    required:
+    - field
+    - from
+    - present
+    - skipped_trigger_ids
+    - to
+    - top
+    - total_events
+    - truncated
     type: object
   dto.ScopedSchemaResponse:
     properties:
@@ -1032,6 +1288,7 @@ definitions:
         example:
         - 550e8400-e29b-41d4-a716-446655440000
         items:
+          format: uuid
           type: string
         type: array
       total_events_analyzed:
@@ -1046,6 +1303,11 @@ definitions:
           (10000 for scope=all, 500 otherwise): only the oldest ones are read.
         example: false
         type: boolean
+    required:
+    - fields
+    - skipped_trigger_ids
+    - total_events_analyzed
+    - truncated
     type: object
   dto.ScopedStatsResponse:
     properties:
@@ -1056,6 +1318,7 @@ definitions:
         example:
         - 550e8400-e29b-41d4-a716-446655440000
         items:
+          format: uuid
           type: string
         type: array
       triggers:
@@ -1070,11 +1333,16 @@ definitions:
           (10000 for scope=all, 500 otherwise): only the oldest ones are read.
         example: false
         type: boolean
+    required:
+    - skipped_trigger_ids
+    - triggers
+    - truncated
     type: object
   dto.SessionResponse:
     properties:
       created_at:
         example: "2026-11-15T10:30:00Z"
+        format: date-time
         type: string
       current:
         example: true
@@ -1084,16 +1352,27 @@ definitions:
         type: string
       expires_at:
         example: "2026-11-22T10:30:00Z"
+        format: date-time
         type: string
       id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
         type: string
       ip:
         example: 203.0.113.7
         type: string
       last_seen_at:
         example: "2026-11-15T11:02:00Z"
+        format: date-time
         type: string
+    required:
+    - created_at
+    - current
+    - device
+    - expires_at
+    - id
+    - ip
+    - last_seen_at
     type: object
   dto.StatsResponse:
     properties:
@@ -1121,7 +1400,14 @@ definitions:
         type: number
       trigger_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - buckets
+    - from
+    - to
+    - total
+    - trigger_id
     type: object
   dto.SuccessResponse:
     properties:
@@ -1131,6 +1417,8 @@ definitions:
       success:
         example: true
         type: boolean
+    required:
+    - success
     type: object
   dto.SystemInfoResponse:
     properties:
@@ -1151,26 +1439,38 @@ definitions:
       version:
         example: v0.6.1
         type: string
+    required:
+    - build_date
+    - commit
+    - environment
+    - migration
+    - timescaledb_version
+    - version
     type: object
   dto.TenantInvitationResponse:
     properties:
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       created_by:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       expires_at:
         example: "2024-01-22T10:30:00Z"
+        format: date-time
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       role:
         example: member
         type: string
       tenant_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       token:
         example: abc123...
@@ -1180,15 +1480,25 @@ definitions:
         type: string
       used_at:
         example: "2024-01-16T10:30:00Z"
+        format: date-time
         type: string
       used_by:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - created_at
+    - created_by
+    - expires_at
+    - id
+    - role
+    - tenant_id
     type: object
   dto.TenantMemberResponse:
     properties:
       account_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       display_name:
         description: DisplayName is the optional account display name; absent when
@@ -1197,19 +1507,29 @@ definitions:
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       invited_by:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       joined_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       role:
         example: member
         type: string
       tenant_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
+    required:
+    - account_id
+    - id
+    - joined_at
+    - role
+    - tenant_id
     type: object
   dto.TenantResponse:
     properties:
@@ -1221,18 +1541,21 @@ definitions:
         type: string
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       description:
         example: My organization description
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       name:
         example: My Organization
         type: string
       owner_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       plan:
         example: free
@@ -1245,7 +1568,18 @@ definitions:
         type: integer
       updated_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
+    required:
+    - color
+    - created_at
+    - id
+    - name
+    - owner_id
+    - plan
+    - slug
+    - trigger_count
+    - updated_at
     type: object
   dto.TenantWithRoleResponse:
     properties:
@@ -1257,18 +1591,21 @@ definitions:
         type: string
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       description:
         example: My organization description
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       name:
         example: My Organization
         type: string
       owner_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       plan:
         example: free
@@ -1284,17 +1621,33 @@ definitions:
         type: integer
       updated_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
+    required:
+    - color
+    - created_at
+    - id
+    - name
+    - owner_id
+    - plan
+    - role
+    - slug
+    - trigger_count
+    - updated_at
     type: object
   dto.TransferTriggerRequest:
     properties:
       target_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       target_type:
         description: '"account" or "tenant"'
         example: tenant
         type: string
+    required:
+    - target_id
+    - target_type
     type: object
   dto.TriggerAccessResponse:
     properties:
@@ -1312,6 +1665,13 @@ definitions:
         type: array
       trigger_id:
         type: string
+    required:
+    - account_id
+    - granted_at
+    - granted_by
+    - id
+    - permissions
+    - trigger_id
     type: object
   dto.TriggerBucketsResponse:
     properties:
@@ -1321,6 +1681,8 @@ definitions:
         items:
           $ref: '#/definitions/dto.BucketResponse'
         type: array
+    required:
+    - buckets
     type: object
   dto.TriggerNameConflictResponse:
     properties:
@@ -1337,11 +1699,15 @@ definitions:
         items:
           type: string
         type: array
+    required:
+    - error
+    - names
     type: object
   dto.TriggerResponse:
     properties:
       account_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       allow_public_events:
         example: false
@@ -1351,6 +1717,7 @@ definitions:
         type: string
       created_at:
         example: "2024-01-15T10:30:00Z"
+        format: date-time
         type: string
       description:
         example: Tracks user signups
@@ -1359,9 +1726,11 @@ definitions:
         example: both
         type: string
       group_id:
+        format: uuid
         type: string
       id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       max_batch_size:
         example: 50
@@ -1371,6 +1740,7 @@ definitions:
         type: string
       owner_id:
         example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
         type: string
       owner_name:
         description: organization name, only set by owner=all
@@ -1401,6 +1771,7 @@ definitions:
       updated_at:
         description: version for optimistic locking on PATCH
         example: "2024-01-15T10:30:00.123456Z"
+        format: date-time
         type: string
       visibility:
         enum:
@@ -1408,6 +1779,18 @@ definitions:
         - public
         example: private
         type: string
+    required:
+    - account_id
+    - allow_public_events
+    - created_at
+    - event_mode
+    - id
+    - name
+    - owner_id
+    - owner_type
+    - tags
+    - updated_at
+    - visibility
     type: object
   dto.UpdateAccountRequest:
     properties:
@@ -1429,6 +1812,8 @@ definitions:
       role:
         example: admin
         type: string
+    required:
+    - role
     type: object
   dto.UpdatePaneRequest:
     properties:
@@ -1502,6 +1887,7 @@ definitions:
           Version is the updated_at last read for this trigger; when set, the update is
           refused with 409 stale_update if the trigger changed since. Omit to overwrite.
         example: "2024-01-15T10:30:00.123456Z"
+        format: date-time
         type: string
       visibility:
         enum:
@@ -1518,6 +1904,9 @@ definitions:
       max:
         example: 10
         type: integer
+    required:
+    - current
+    - max
     type: object
   dto.UsageResponse:
     properties:
@@ -1530,6 +1919,11 @@ definitions:
         type: string
       triggers:
         $ref: '#/definitions/dto.UsageMetric'
+    required:
+    - api_requests
+    - events
+    - period
+    - triggers
     type: object
   port.StatsBucket:
     properties:
@@ -1541,6 +1935,9 @@ definitions:
         description: Value is the sum of the key over the bucket; nil unless the query
           set SumKey.
         type: number
+    required:
+    - count
+    - time
     type: object
 host: localhost:3000
 info:

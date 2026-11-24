@@ -6209,6 +6209,11 @@ const docTemplate = `{
     "definitions": {
         "domain.PaneConfig": {
             "type": "object",
+            "required": [
+                "dimension",
+                "interval",
+                "viz"
+            ],
             "properties": {
                 "cross": {
                     "type": "string",
@@ -6318,9 +6323,17 @@ const docTemplate = `{
         },
         "dto.APIKeyCreatedResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "id",
+                "key",
+                "name",
+                "scopes"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "id": {
@@ -6350,9 +6363,16 @@ const docTemplate = `{
         },
         "dto.APIKeyResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "id",
+                "name",
+                "scopes"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "id": {
@@ -6361,6 +6381,7 @@ const docTemplate = `{
                 },
                 "last_used_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "name": {
@@ -6381,6 +6402,10 @@ const docTemplate = `{
         },
         "dto.APIRequestsMetric": {
             "type": "object",
+            "required": [
+                "current_rpm",
+                "max_rpm"
+            ],
             "properties": {
                 "current_rpm": {
                     "type": "integer",
@@ -6394,6 +6419,9 @@ const docTemplate = `{
         },
         "dto.AccessListResponse": {
             "type": "object",
+            "required": [
+                "accesses"
+            ],
             "properties": {
                 "accesses": {
                     "type": "array",
@@ -6405,9 +6433,16 @@ const docTemplate = `{
         },
         "dto.AccountResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "id",
+                "limits",
+                "plan"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "display_name": {
@@ -6417,6 +6452,7 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "limits": {
@@ -6430,6 +6466,10 @@ const docTemplate = `{
         },
         "dto.BatchEventResponse": {
             "type": "object",
+            "required": [
+                "accepted",
+                "total"
+            ],
             "properties": {
                 "accepted": {
                     "type": "integer",
@@ -6443,6 +6483,10 @@ const docTemplate = `{
         },
         "dto.BreakdownBucketResponse": {
             "type": "object",
+            "required": [
+                "count",
+                "key"
+            ],
             "properties": {
                 "count": {
                     "description": "Count is the number of events (with measure=sum:\u003ckey\u003e, of those carrying a numeric key).",
@@ -6462,6 +6506,11 @@ const docTemplate = `{
         },
         "dto.BreakdownPairResponse": {
             "type": "object",
+            "required": [
+                "count",
+                "cross_key",
+                "key"
+            ],
             "properties": {
                 "count": {
                     "type": "integer",
@@ -6485,6 +6534,10 @@ const docTemplate = `{
         },
         "dto.BucketResponse": {
             "type": "object",
+            "required": [
+                "count",
+                "time"
+            ],
             "properties": {
                 "count": {
                     "description": "Count is the number of events (with measure=sum:\u003ckey\u003e, of those carrying a numeric key).",
@@ -6504,6 +6557,10 @@ const docTemplate = `{
         },
         "dto.CreateAPIKeyRequest": {
             "type": "object",
+            "required": [
+                "name",
+                "scopes"
+            ],
             "properties": {
                 "name": {
                     "type": "string",
@@ -6523,6 +6580,9 @@ const docTemplate = `{
         },
         "dto.CreateBatchEventRequest": {
             "type": "object",
+            "required": [
+                "events"
+            ],
             "properties": {
                 "events": {
                     "type": "array",
@@ -6543,6 +6603,11 @@ const docTemplate = `{
         },
         "dto.CreateGroupRequest": {
             "type": "object",
+            "required": [
+                "color",
+                "icon",
+                "name"
+            ],
             "properties": {
                 "color": {
                     "type": "string",
@@ -6569,6 +6634,7 @@ const docTemplate = `{
         "dto.CreateInvitationRequest": {
             "type": "object",
             "required": [
+                "expires_in_hours",
                 "permissions"
             ],
             "properties": {
@@ -6590,6 +6656,12 @@ const docTemplate = `{
         },
         "dto.CreatePaneRequest": {
             "type": "object",
+            "required": [
+                "config",
+                "name",
+                "scope_id",
+                "scope_type"
+            ],
             "properties": {
                 "config": {
                     "$ref": "#/definitions/domain.PaneConfig"
@@ -6600,6 +6672,7 @@ const docTemplate = `{
                 },
                 "scope_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "scope_type": {
@@ -6610,6 +6683,9 @@ const docTemplate = `{
         },
         "dto.CreateTenantInvitationRequest": {
             "type": "object",
+            "required": [
+                "role"
+            ],
             "properties": {
                 "expires_in": {
                     "description": "hours, default 168 (7 days)",
@@ -6624,6 +6700,9 @@ const docTemplate = `{
         },
         "dto.CreateTenantRequest": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "color": {
                     "description": "Color is a user-chosen hex value, stored as-is and fed straight into\nstyle={{backgroundColor}} by the web. It is data, not a bc-* theme token.",
@@ -6646,6 +6725,9 @@ const docTemplate = `{
         },
         "dto.CreateTriggerRequest": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "allow_public_events": {
                     "type": "boolean",
@@ -6670,6 +6752,7 @@ const docTemplate = `{
                 },
                 "group_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "max_batch_size": {
@@ -6717,6 +6800,9 @@ const docTemplate = `{
         },
         "dto.DeleteAccountRequest": {
             "type": "object",
+            "required": [
+                "osp"
+            ],
             "properties": {
                 "osp": {
                     "type": "string",
@@ -6726,6 +6812,9 @@ const docTemplate = `{
         },
         "dto.DeleteTenantRequest": {
             "type": "object",
+            "required": [
+                "transfer_triggers"
+            ],
             "properties": {
                 "transfer_triggers": {
                     "description": "TransferTriggers moves the tenant's triggers to the owner's personal account\n(private, out of any group) instead of deleting them with their events.\nDefaults to false.",
@@ -6736,6 +6825,9 @@ const docTemplate = `{
         },
         "dto.ErrorResponse": {
             "type": "object",
+            "required": [
+                "error"
+            ],
             "properties": {
                 "error": {
                     "type": "string",
@@ -6749,22 +6841,34 @@ const docTemplate = `{
         },
         "dto.EventResponse": {
             "type": "object",
+            "required": [
+                "metadata",
+                "time",
+                "trigger_id"
+            ],
             "properties": {
                 "metadata": {
                     "type": "object"
                 },
                 "time": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.EventsListResponse": {
             "type": "object",
+            "required": [
+                "events",
+                "has_more",
+                "trigger_id"
+            ],
             "properties": {
                 "events": {
                     "type": "array",
@@ -6783,12 +6887,19 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.GeoCityResponse": {
             "type": "object",
+            "required": [
+                "count",
+                "lat",
+                "lon",
+                "name"
+            ],
             "properties": {
                 "count": {
                     "type": "integer",
@@ -6810,6 +6921,11 @@ const docTemplate = `{
         },
         "dto.GeoStatsResponse": {
             "type": "object",
+            "required": [
+                "cities",
+                "countries",
+                "trigger_id"
+            ],
             "properties": {
                 "cities": {
                     "type": "array",
@@ -6830,6 +6946,7 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
@@ -6856,6 +6973,11 @@ const docTemplate = `{
         },
         "dto.GroupGeoStatsResponse": {
             "type": "object",
+            "required": [
+                "cities",
+                "countries",
+                "group_id"
+            ],
             "properties": {
                 "cities": {
                     "type": "array",
@@ -6876,30 +6998,46 @@ const docTemplate = `{
                 },
                 "group_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.GroupResponse": {
             "type": "object",
+            "required": [
+                "color",
+                "created_at",
+                "icon",
+                "id",
+                "name",
+                "owner_id",
+                "owner_type",
+                "total_events",
+                "trigger_count",
+                "updated_at"
+            ],
             "properties": {
                 "color": {
                     "type": "string"
                 },
                 "created_at": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                 },
                 "icon": {
                     "type": "string"
                 },
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 },
                 "name": {
                     "type": "string"
                 },
                 "owner_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 },
                 "owner_name": {
                     "description": "organization name, only set by owner=all",
@@ -6916,12 +7054,20 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                 }
             }
         },
         "dto.GroupStatsResponse": {
             "type": "object",
+            "required": [
+                "buckets",
+                "from",
+                "group_id",
+                "to",
+                "total"
+            ],
             "properties": {
                 "buckets": {
                     "type": "array",
@@ -6933,7 +7079,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "group_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 },
                 "to": {
                     "type": "string"
@@ -6945,6 +7092,9 @@ const docTemplate = `{
         },
         "dto.InvitationListResponse": {
             "type": "object",
+            "required": [
+                "invitations"
+            ],
             "properties": {
                 "invitations": {
                     "type": "array",
@@ -6956,9 +7106,17 @@ const docTemplate = `{
         },
         "dto.InvitationPreviewResponse": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "role",
+                "tenant_id",
+                "tenant_name",
+                "tenant_slug"
+            ],
             "properties": {
                 "expires_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-22T10:30:00Z"
                 },
                 "inviter_display_name": {
@@ -6972,6 +7130,7 @@ const docTemplate = `{
                 },
                 "tenant_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "tenant_name": {
@@ -6986,6 +7145,14 @@ const docTemplate = `{
         },
         "dto.InvitationResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "id",
+                "permissions",
+                "trigger_id",
+                "used"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -7026,6 +7193,12 @@ const docTemplate = `{
         },
         "dto.LimitsResponse": {
             "type": "object",
+            "required": [
+                "is_unlimited",
+                "max_triggers",
+                "retention",
+                "rpm"
+            ],
             "properties": {
                 "is_unlimited": {
                     "type": "boolean",
@@ -7047,9 +7220,18 @@ const docTemplate = `{
         },
         "dto.LoginEventResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "device",
+                "event_type",
+                "id",
+                "ip",
+                "success"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2026-11-15T10:30:00Z"
                 },
                 "device": {
@@ -7062,6 +7244,7 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "ip": {
@@ -7076,6 +7259,10 @@ const docTemplate = `{
         },
         "dto.LoginHistoryResponse": {
             "type": "object",
+            "required": [
+                "events",
+                "has_more"
+            ],
             "properties": {
                 "events": {
                     "type": "array",
@@ -7095,6 +7282,9 @@ const docTemplate = `{
         },
         "dto.LoginRequest": {
             "type": "object",
+            "required": [
+                "osp"
+            ],
             "properties": {
                 "osp": {
                     "type": "string",
@@ -7104,6 +7294,10 @@ const docTemplate = `{
         },
         "dto.LoginResponse": {
             "type": "object",
+            "required": [
+                "access_token",
+                "expires_in"
+            ],
             "properties": {
                 "access_token": {
                     "type": "string",
@@ -7121,6 +7315,9 @@ const docTemplate = `{
         },
         "dto.LogoutRequest": {
             "type": "object",
+            "required": [
+                "refresh_token"
+            ],
             "properties": {
                 "refresh_token": {
                     "type": "string",
@@ -7130,6 +7327,10 @@ const docTemplate = `{
         },
         "dto.MetadataFacetItem": {
             "type": "object",
+            "required": [
+                "count",
+                "value"
+            ],
             "properties": {
                 "count": {
                     "type": "integer",
@@ -7143,6 +7344,15 @@ const docTemplate = `{
         },
         "dto.MetadataFacetsResponse": {
             "type": "object",
+            "required": [
+                "field",
+                "from",
+                "present",
+                "to",
+                "top",
+                "total_events",
+                "trigger_id"
+            ],
             "properties": {
                 "field": {
                     "type": "string",
@@ -7180,12 +7390,18 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.MetadataSchemaResponse": {
             "type": "object",
+            "required": [
+                "fields",
+                "total_events_analyzed",
+                "trigger_id"
+            ],
             "properties": {
                 "fields": {
                     "type": "object",
@@ -7204,12 +7420,18 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.MigrationStatusResponse": {
             "type": "object",
+            "required": [
+                "applied",
+                "dirty",
+                "expected"
+            ],
             "properties": {
                 "applied": {
                     "type": "integer",
@@ -7227,19 +7449,34 @@ const docTemplate = `{
         },
         "dto.PaneResponse": {
             "type": "object",
+            "required": [
+                "account_id",
+                "config",
+                "created_at",
+                "id",
+                "name",
+                "position",
+                "scope_id",
+                "scope_type",
+                "updated_at",
+                "width"
+            ],
             "properties": {
                 "account_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "config": {
                     "$ref": "#/definitions/domain.PaneConfig"
                 },
                 "created_at": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "name": {
@@ -7252,6 +7489,7 @@ const docTemplate = `{
                 },
                 "scope_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "scope_type": {
@@ -7259,7 +7497,8 @@ const docTemplate = `{
                     "example": "trigger"
                 },
                 "updated_at": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                 },
                 "width": {
                     "type": "string",
@@ -7286,6 +7525,12 @@ const docTemplate = `{
         },
         "dto.PublicQuotaResponse": {
             "type": "object",
+            "required": [
+                "current_daily",
+                "current_hourly",
+                "daily_limit",
+                "hourly_limit"
+            ],
             "properties": {
                 "current_daily": {
                     "type": "integer",
@@ -7307,6 +7552,12 @@ const docTemplate = `{
         },
         "dto.PublicTriggerListResponse": {
             "type": "object",
+            "required": [
+                "limit",
+                "offset",
+                "total",
+                "triggers"
+            ],
             "properties": {
                 "limit": {
                     "type": "integer",
@@ -7330,6 +7581,15 @@ const docTemplate = `{
         },
         "dto.PublicTriggerResponse": {
             "type": "object",
+            "required": [
+                "allow_public_events",
+                "event_mode",
+                "id",
+                "name",
+                "owner",
+                "owner_type",
+                "tags"
+            ],
             "properties": {
                 "allow_public_events": {
                     "type": "boolean",
@@ -7349,6 +7609,7 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "max_batch_size": {
@@ -7389,6 +7650,9 @@ const docTemplate = `{
         },
         "dto.RefreshRequest": {
             "type": "object",
+            "required": [
+                "refresh_token"
+            ],
             "properties": {
                 "refresh_token": {
                     "type": "string",
@@ -7398,9 +7662,14 @@ const docTemplate = `{
         },
         "dto.RegisterResponse": {
             "type": "object",
+            "required": [
+                "account_id",
+                "osp"
+            ],
             "properties": {
                 "account_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "osp": {
@@ -7411,17 +7680,25 @@ const docTemplate = `{
         },
         "dto.ReorderPanesRequest": {
             "type": "object",
+            "required": [
+                "pane_ids"
+            ],
             "properties": {
                 "pane_ids": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     }
                 }
             }
         },
         "dto.RotateResponse": {
             "type": "object",
+            "required": [
+                "message",
+                "osp"
+            ],
             "properties": {
                 "message": {
                     "type": "string",
@@ -7435,6 +7712,17 @@ const docTemplate = `{
         },
         "dto.ScopedBreakdownResponse": {
             "type": "object",
+            "required": [
+                "buckets",
+                "dimension",
+                "from",
+                "measure",
+                "pairs",
+                "skipped_trigger_ids",
+                "to",
+                "total",
+                "truncated"
+            ],
             "properties": {
                 "buckets": {
                     "description": "Buckets is empty with cross.",
@@ -7471,7 +7759,8 @@ const docTemplate = `{
                     "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
@@ -7500,6 +7789,12 @@ const docTemplate = `{
         },
         "dto.ScopedEventsListResponse": {
             "type": "object",
+            "required": [
+                "events",
+                "has_more",
+                "skipped_trigger_ids",
+                "truncated"
+            ],
             "properties": {
                 "events": {
                     "description": "Events carry their trigger_id, in global (time, id) order.",
@@ -7521,7 +7816,8 @@ const docTemplate = `{
                     "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
@@ -7536,6 +7832,16 @@ const docTemplate = `{
         },
         "dto.ScopedFacetsResponse": {
             "type": "object",
+            "required": [
+                "field",
+                "from",
+                "present",
+                "skipped_trigger_ids",
+                "to",
+                "top",
+                "total_events",
+                "truncated"
+            ],
             "properties": {
                 "field": {
                     "type": "string",
@@ -7561,7 +7867,8 @@ const docTemplate = `{
                     "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
@@ -7590,6 +7897,12 @@ const docTemplate = `{
         },
         "dto.ScopedSchemaResponse": {
             "type": "object",
+            "required": [
+                "fields",
+                "skipped_trigger_ids",
+                "total_events_analyzed",
+                "truncated"
+            ],
             "properties": {
                 "fields": {
                     "description": "Fields maps each key found in the sampled events to its type; a key seen\nwith several types keeps the smallest one in alphabetical order.",
@@ -7606,7 +7919,8 @@ const docTemplate = `{
                     "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
@@ -7626,12 +7940,18 @@ const docTemplate = `{
         },
         "dto.ScopedStatsResponse": {
             "type": "object",
+            "required": [
+                "skipped_trigger_ids",
+                "triggers",
+                "truncated"
+            ],
             "properties": {
                 "skipped_trigger_ids": {
                     "description": "SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the\ncaller may not read (the two cases are not told apart). Empty for the other scopes.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "example": [
                         "550e8400-e29b-41d4-a716-446655440000"
@@ -7653,9 +7973,19 @@ const docTemplate = `{
         },
         "dto.SessionResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "current",
+                "device",
+                "expires_at",
+                "id",
+                "ip",
+                "last_seen_at"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2026-11-15T10:30:00Z"
                 },
                 "current": {
@@ -7668,10 +7998,12 @@ const docTemplate = `{
                 },
                 "expires_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2026-11-22T10:30:00Z"
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
                 },
                 "ip": {
@@ -7680,12 +8012,20 @@ const docTemplate = `{
                 },
                 "last_seen_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2026-11-15T11:02:00Z"
                 }
             }
         },
         "dto.StatsResponse": {
             "type": "object",
+            "required": [
+                "buckets",
+                "from",
+                "to",
+                "total",
+                "trigger_id"
+            ],
             "properties": {
                 "buckets": {
                     "type": "array",
@@ -7717,12 +8057,16 @@ const docTemplate = `{
                 },
                 "trigger_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.SuccessResponse": {
             "type": "object",
+            "required": [
+                "success"
+            ],
             "properties": {
                 "message": {
                     "type": "string",
@@ -7736,6 +8080,14 @@ const docTemplate = `{
         },
         "dto.SystemInfoResponse": {
             "type": "object",
+            "required": [
+                "build_date",
+                "commit",
+                "environment",
+                "migration",
+                "timescaledb_version",
+                "version"
+            ],
             "properties": {
                 "build_date": {
                     "type": "string",
@@ -7764,21 +8116,33 @@ const docTemplate = `{
         },
         "dto.TenantInvitationResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "created_by",
+                "expires_at",
+                "id",
+                "role",
+                "tenant_id"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "created_by": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "expires_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-22T10:30:00Z"
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "role": {
@@ -7787,6 +8151,7 @@ const docTemplate = `{
                 },
                 "tenant_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "token": {
@@ -7799,19 +8164,29 @@ const docTemplate = `{
                 },
                 "used_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-16T10:30:00Z"
                 },
                 "used_by": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.TenantMemberResponse": {
             "type": "object",
+            "required": [
+                "account_id",
+                "id",
+                "joined_at",
+                "role",
+                "tenant_id"
+            ],
             "properties": {
                 "account_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "display_name": {
@@ -7821,14 +8196,17 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "invited_by": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "joined_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "role": {
@@ -7837,12 +8215,24 @@ const docTemplate = `{
                 },
                 "tenant_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },
         "dto.TenantResponse": {
             "type": "object",
+            "required": [
+                "color",
+                "created_at",
+                "id",
+                "name",
+                "owner_id",
+                "plan",
+                "slug",
+                "trigger_count",
+                "updated_at"
+            ],
             "properties": {
                 "color": {
                     "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
@@ -7851,6 +8241,7 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "description": {
@@ -7859,6 +8250,7 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "name": {
@@ -7867,6 +8259,7 @@ const docTemplate = `{
                 },
                 "owner_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "plan": {
@@ -7883,12 +8276,25 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 }
             }
         },
         "dto.TenantWithRoleResponse": {
             "type": "object",
+            "required": [
+                "color",
+                "created_at",
+                "id",
+                "name",
+                "owner_id",
+                "plan",
+                "role",
+                "slug",
+                "trigger_count",
+                "updated_at"
+            ],
             "properties": {
                 "color": {
                     "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
@@ -7897,6 +8303,7 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "description": {
@@ -7905,6 +8312,7 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "name": {
@@ -7913,6 +8321,7 @@ const docTemplate = `{
                 },
                 "owner_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "plan": {
@@ -7933,15 +8342,21 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 }
             }
         },
         "dto.TransferTriggerRequest": {
             "type": "object",
+            "required": [
+                "target_id",
+                "target_type"
+            ],
             "properties": {
                 "target_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "target_type": {
@@ -7953,6 +8368,14 @@ const docTemplate = `{
         },
         "dto.TriggerAccessResponse": {
             "type": "object",
+            "required": [
+                "account_id",
+                "granted_at",
+                "granted_by",
+                "id",
+                "permissions",
+                "trigger_id"
+            ],
             "properties": {
                 "account_id": {
                     "type": "string"
@@ -7979,6 +8402,9 @@ const docTemplate = `{
         },
         "dto.TriggerBucketsResponse": {
             "type": "object",
+            "required": [
+                "buckets"
+            ],
             "properties": {
                 "buckets": {
                     "description": "Buckets holds only the time buckets that contain events, in time order.",
@@ -7991,6 +8417,10 @@ const docTemplate = `{
         },
         "dto.TriggerNameConflictResponse": {
             "type": "object",
+            "required": [
+                "error",
+                "names"
+            ],
             "properties": {
                 "error": {
                     "type": "string",
@@ -8014,9 +8444,23 @@ const docTemplate = `{
         },
         "dto.TriggerResponse": {
             "type": "object",
+            "required": [
+                "account_id",
+                "allow_public_events",
+                "created_at",
+                "event_mode",
+                "id",
+                "name",
+                "owner_id",
+                "owner_type",
+                "tags",
+                "updated_at",
+                "visibility"
+            ],
             "properties": {
                 "account_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "allow_public_events": {
@@ -8029,6 +8473,7 @@ const docTemplate = `{
                 },
                 "created_at": {
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00Z"
                 },
                 "description": {
@@ -8040,10 +8485,12 @@ const docTemplate = `{
                     "example": "both"
                 },
                 "group_id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                 },
                 "id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "max_batch_size": {
@@ -8056,6 +8503,7 @@ const docTemplate = `{
                 },
                 "owner_id": {
                     "type": "string",
+                    "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "owner_name": {
@@ -8096,6 +8544,7 @@ const docTemplate = `{
                 "updated_at": {
                     "description": "version for optimistic locking on PATCH",
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00.123456Z"
                 },
                 "visibility": {
@@ -8133,6 +8582,9 @@ const docTemplate = `{
         },
         "dto.UpdateMemberRoleRequest": {
             "type": "object",
+            "required": [
+                "role"
+            ],
             "properties": {
                 "role": {
                     "type": "string",
@@ -8233,6 +8685,7 @@ const docTemplate = `{
                 "version": {
                     "description": "Version is the updated_at last read for this trigger; when set, the update is\nrefused with 409 stale_update if the trigger changed since. Omit to overwrite.",
                     "type": "string",
+                    "format": "date-time",
                     "example": "2024-01-15T10:30:00.123456Z"
                 },
                 "visibility": {
@@ -8247,6 +8700,10 @@ const docTemplate = `{
         },
         "dto.UsageMetric": {
             "type": "object",
+            "required": [
+                "current",
+                "max"
+            ],
             "properties": {
                 "current": {
                     "type": "integer",
@@ -8260,6 +8717,12 @@ const docTemplate = `{
         },
         "dto.UsageResponse": {
             "type": "object",
+            "required": [
+                "api_requests",
+                "events",
+                "period",
+                "triggers"
+            ],
             "properties": {
                 "api_requests": {
                     "$ref": "#/definitions/dto.APIRequestsMetric"
@@ -8278,6 +8741,10 @@ const docTemplate = `{
         },
         "port.StatsBucket": {
             "type": "object",
+            "required": [
+                "count",
+                "time"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"

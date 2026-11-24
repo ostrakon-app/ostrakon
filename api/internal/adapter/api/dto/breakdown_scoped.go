@@ -63,7 +63,7 @@ type ScopedBreakdownResponse struct {
 	Pairs []BreakdownPairResponse `json:"pairs"`
 	// SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the
 	// caller may not read (the two cases are not told apart). Empty for the other scopes.
-	SkippedTriggerIDs []uuid.UUID `json:"skipped_trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000"`
+	SkippedTriggerIDs []uuid.UUID `json:"skipped_trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	// Truncated is true when the scope holds more readable triggers than the cap
 	// (10000 for scope=all, 500 otherwise): only the oldest ones are read.
 	Truncated bool `json:"truncated" example:"false"`

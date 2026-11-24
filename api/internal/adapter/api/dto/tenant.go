@@ -51,25 +51,25 @@ type CreateTenantInvitationRequest struct {
 // TransferTriggerRequest represents the transfer trigger request body
 type TransferTriggerRequest struct {
 	TargetType string    `json:"target_type" example:"tenant"` // "account" or "tenant"
-	TargetID   uuid.UUID `json:"target_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TargetID   uuid.UUID `json:"target_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 }
 
 // --- Response DTOs ---
 
 // TenantResponse represents a tenant response
 type TenantResponse struct {
-	ID          uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID          uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Name        string    `json:"name" example:"My Organization"`
 	Slug        string    `json:"slug" example:"my-org"`
 	Description *string   `json:"description,omitempty" example:"My organization description"`
-	OwnerID     uuid.UUID `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	OwnerID     uuid.UUID `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Plan        string    `json:"plan" example:"free"`
 	// Color is a user-chosen hex value (same data as groups.color and
 	// triggers.color), not a bc-* theme token. Empty when the tenant has none.
 	Color        string    `json:"color" example:"#6366f1"`
 	TriggerCount int       `json:"trigger_count" example:"3"`
-	CreatedAt    time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
-	UpdatedAt    time.Time `json:"updated_at" example:"2024-01-15T10:30:00Z"`
+	CreatedAt    time.Time `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
+	UpdatedAt    time.Time `json:"updated_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 }
 
 // NewTenantResponse creates a tenant response from domain
@@ -113,12 +113,12 @@ func NewTenantWithRoleResponseFromRole(tenant *domain.Tenant, role domain.Tenant
 
 // TenantMemberResponse represents a tenant member response
 type TenantMemberResponse struct {
-	ID        uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	TenantID  uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	AccountID uuid.UUID  `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID        uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	TenantID  uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	AccountID uuid.UUID  `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Role      string     `json:"role" example:"member"`
-	InvitedBy *uuid.UUID `json:"invited_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
-	JoinedAt  time.Time  `json:"joined_at" example:"2024-01-15T10:30:00Z"`
+	InvitedBy *uuid.UUID `json:"invited_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	JoinedAt  time.Time  `json:"joined_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 	// DisplayName is the optional account display name; absent when unset.
 	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
 }
@@ -138,16 +138,16 @@ func NewTenantMemberResponse(member *domain.TenantMember) *TenantMemberResponse 
 
 // TenantInvitationResponse represents a tenant invitation response
 type TenantInvitationResponse struct {
-	ID           uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	TenantID     uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID           uuid.UUID  `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	TenantID     uuid.UUID  `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Token        string     `json:"token,omitempty" example:"abc123..."`
 	TokenPreview string     `json:"token_preview,omitempty" example:"abc123..."`
 	Role         string     `json:"role" example:"member"`
-	CreatedBy    uuid.UUID  `json:"created_by" example:"550e8400-e29b-41d4-a716-446655440000"`
-	ExpiresAt    time.Time  `json:"expires_at" example:"2024-01-22T10:30:00Z"`
-	UsedBy       *uuid.UUID `json:"used_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
-	UsedAt       *time.Time `json:"used_at,omitempty" example:"2024-01-16T10:30:00Z"`
-	CreatedAt    time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	CreatedBy    uuid.UUID  `json:"created_by" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	ExpiresAt    time.Time  `json:"expires_at" example:"2024-01-22T10:30:00Z" format:"date-time"`
+	UsedBy       *uuid.UUID `json:"used_by,omitempty" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	UsedAt       *time.Time `json:"used_at,omitempty" example:"2024-01-16T10:30:00Z" format:"date-time"`
+	CreatedAt    time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 }
 
 // NewTenantInvitationResponse creates a tenant invitation response from domain
@@ -167,11 +167,11 @@ func NewTenantInvitationResponse(invitation *domain.TenantInvitation) *TenantInv
 
 // InvitationPreviewResponse represents invitation info for accept preview
 type InvitationPreviewResponse struct {
-	TenantID   uuid.UUID `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TenantID   uuid.UUID `json:"tenant_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	TenantName string    `json:"tenant_name" example:"My Organization"`
 	TenantSlug string    `json:"tenant_slug" example:"my-org"`
 	Role       string    `json:"role" example:"member"`
-	ExpiresAt  time.Time `json:"expires_at" example:"2024-01-22T10:30:00Z"`
+	ExpiresAt  time.Time `json:"expires_at" example:"2024-01-22T10:30:00Z" format:"date-time"`
 	// InviterDisplayName is the inviter display name; absent when the inviter set none.
 	InviterDisplayName *string `json:"inviter_display_name,omitempty" example:"Alice"`
 }

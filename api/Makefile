@@ -78,7 +78,7 @@ seed-geo: ## Seed geolocated dev events (requires `make dev`; ARGS="--account <u
 # ==============================================================================
 
 swagger: ## Generate Swagger documentation
-	@go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseInternal
+	@go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseInternal --requiredByDefault
 
 # docs/openapi.json is the web API reference input (web/Dockerfile): a plain copy of the
 # swag output, never edited by hand. CI (openapi-check.yml) fails when it drifts.

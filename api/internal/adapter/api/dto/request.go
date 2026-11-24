@@ -41,7 +41,7 @@ type CreateTriggerRequest struct {
 	PublicQuota       *PublicQuotaRequest `json:"public_quota,omitempty"`
 	EventMode         *string             `json:"event_mode,omitempty" example:"both" enums:"click,batch,both"`
 	MaxBatchSize      *int                `json:"max_batch_size,omitempty" example:"50"`
-	GroupID           *uuid.UUID          `json:"group_id,omitempty" example:"550e8400-e29b-41d4-a716-446655440000"`
+	GroupID           *uuid.UUID          `json:"group_id,omitempty" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Owner             string              `json:"owner,omitempty" example:"personal" enums:"personal,tenant:<id>"`
 }
 
@@ -60,7 +60,7 @@ type UpdateTriggerRequest struct {
 	GroupID           **string            `json:"group_id,omitempty"`
 	// Version is the updated_at last read for this trigger; when set, the update is
 	// refused with 409 stale_update if the trigger changed since. Omit to overwrite.
-	Version *time.Time `json:"version,omitempty" example:"2024-01-15T10:30:00.123456Z"`
+	Version *time.Time `json:"version,omitempty" example:"2024-01-15T10:30:00.123456Z" format:"date-time"`
 }
 
 // PublicQuotaRequest represents the public event quota settings

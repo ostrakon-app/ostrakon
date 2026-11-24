@@ -26,17 +26,17 @@ type UpdateGroupRequest struct {
 
 // GroupResponse represents a group response
 type GroupResponse struct {
-	ID           uuid.UUID `json:"id"`
+	ID           uuid.UUID `json:"id" format:"uuid"`
 	Name         string    `json:"name"`
 	Color        string    `json:"color"`
 	Icon         string    `json:"icon"`
 	OwnerType    string    `json:"owner_type"`
-	OwnerID      uuid.UUID `json:"owner_id"`
+	OwnerID      uuid.UUID `json:"owner_id" format:"uuid"`
 	OwnerName    string    `json:"owner_name,omitempty" example:"Acme"` // organization name, only set by owner=all
 	TriggerCount int       `json:"trigger_count"`
 	TotalEvents  int64     `json:"total_events"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	CreatedAt    time.Time `json:"created_at" format:"date-time"`
+	UpdatedAt    time.Time `json:"updated_at" format:"date-time"`
 }
 
 // NewGroupResponse creates a group response from domain
@@ -57,7 +57,7 @@ func NewGroupResponse(group *domain.Group, triggerCount int, totalEvents int64) 
 
 // GroupStatsResponse represents aggregated stats for a group
 type GroupStatsResponse struct {
-	GroupID uuid.UUID          `json:"group_id"`
+	GroupID uuid.UUID          `json:"group_id" format:"uuid"`
 	From    string             `json:"from"`
 	To      string             `json:"to"`
 	Total   int64              `json:"total"`
@@ -77,7 +77,7 @@ func NewGroupStatsResponse(groupID uuid.UUID, result *port.GroupStatsResult) *Gr
 
 // GroupGeoStatsResponse represents event counts grouped by country and by city for a group
 type GroupGeoStatsResponse struct {
-	GroupID   uuid.UUID         `json:"group_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	GroupID   uuid.UUID         `json:"group_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Countries map[string]int64  `json:"countries" example:"FR:120,US:45"`
 	Cities    []GeoCityResponse `json:"cities"`
 }

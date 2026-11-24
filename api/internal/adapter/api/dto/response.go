@@ -13,7 +13,7 @@ import (
 // RegisterResponse represents the registration response
 type RegisterResponse struct {
 	OSP       string    `json:"osp" example:"7a3b9c4d8e2f1a6b"`
-	AccountID uuid.UUID `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	AccountID uuid.UUID `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 }
 
 // LoginResponse represents the login response
@@ -25,10 +25,10 @@ type LoginResponse struct {
 
 // AccountResponse represents the account info response
 type AccountResponse struct {
-	ID        uuid.UUID      `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID        uuid.UUID      `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Plan      string         `json:"plan" example:"free"`
 	Limits    LimitsResponse `json:"limits"`
-	CreatedAt time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	CreatedAt time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 	// DisplayName is the optional name shown to tenant members; absent when unset.
 	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
 }
@@ -81,10 +81,10 @@ func NewPublicQuotaResponse(quota *domain.PublicEventQuota) *PublicQuotaResponse
 
 // TriggerResponse represents a trigger response
 type TriggerResponse struct {
-	ID                uuid.UUID            `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
-	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID                uuid.UUID            `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	OwnerType         string               `json:"owner_type" enums:"account,tenant,system" example:"account"`
-	OwnerID           uuid.UUID            `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	OwnerID           uuid.UUID            `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Visibility        string               `json:"visibility" enums:"private,public" example:"private"`
 	Name              string               `json:"name" example:"user-signups"`
 	Slug              *string              `json:"slug,omitempty" example:"user-signups"`
@@ -95,11 +95,11 @@ type TriggerResponse struct {
 	EventMode         string               `json:"event_mode" example:"both"`
 	MaxBatchSize      *int                 `json:"max_batch_size,omitempty" example:"50"`
 	PublicQuota       *PublicQuotaResponse `json:"public_quota,omitempty"`
-	GroupID           *uuid.UUID           `json:"group_id,omitempty"`
+	GroupID           *uuid.UUID           `json:"group_id,omitempty" format:"uuid"`
 	OwnerName         string               `json:"owner_name,omitempty" example:"Acme"` // organization name, only set by owner=all
 	TotalEvents       *int64               `json:"total_events,omitempty" example:"15234"`
-	CreatedAt         time.Time            `json:"created_at" example:"2024-01-15T10:30:00Z"`
-	UpdatedAt         time.Time            `json:"updated_at" example:"2024-01-15T10:30:00.123456Z"` // version for optimistic locking on PATCH
+	CreatedAt         time.Time            `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
+	UpdatedAt         time.Time            `json:"updated_at" example:"2024-01-15T10:30:00.123456Z" format:"date-time"` // version for optimistic locking on PATCH
 }
 
 // NewTriggerResponse creates a trigger response from domain
@@ -132,7 +132,7 @@ func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota,
 
 // PublicTriggerResponse represents a public trigger (without sensitive account info)
 type PublicTriggerResponse struct {
-	ID                uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	ID                uuid.UUID `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Slug              *string   `json:"slug,omitempty" example:"user-signups"`
 	Name              string    `json:"name" example:"user-signups"`
 	Tags              []string  `json:"tags" example:"analytics,signup"`
@@ -181,8 +181,8 @@ type APIKeyResponse struct {
 	ID         string     `json:"id" example:"sk_abc123"`
 	Name       string     `json:"name" example:"Production Key"`
 	Scopes     []string   `json:"scopes" example:"trigger:hit:*,trigger:read:*"`
-	LastUsedAt *time.Time `json:"last_used_at,omitempty" example:"2024-01-15T10:30:00Z"`
-	CreatedAt  time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty" example:"2024-01-15T10:30:00Z" format:"date-time"`
+	CreatedAt  time.Time  `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 }
 
 // APIKeyCreatedResponse includes the full key (only returned on creation)
@@ -191,7 +191,7 @@ type APIKeyCreatedResponse struct {
 	Key       string    `json:"key" example:"sk_live_abc123xyz789def456..."` // Full key, only shown once
 	Name      string    `json:"name" example:"Production Key"`
 	Scopes    []string  `json:"scopes" example:"trigger:hit:*,trigger:read:*"`
-	CreatedAt time.Time `json:"created_at" example:"2024-01-15T10:30:00Z"`
+	CreatedAt time.Time `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 }
 
 // NewAPIKeyResponse creates an API key response from domain
@@ -207,7 +207,7 @@ func NewAPIKeyResponse(key *domain.APIKey) *APIKeyResponse {
 
 // StatsResponse represents aggregated stats
 type StatsResponse struct {
-	TriggerID uuid.UUID `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerID uuid.UUID `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	From      string    `json:"from" example:"2024-01-15T09:30:00Z"`
 	To        string    `json:"to" example:"2024-01-15T10:30:00Z"`
 	Total     int64     `json:"total" example:"1523"`
@@ -229,14 +229,14 @@ type BucketResponse struct {
 
 // EventResponse represents a single event in the response
 type EventResponse struct {
-	Time      time.Time       `json:"time" example:"2024-01-15T10:30:00Z"`
-	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	Time      time.Time       `json:"time" example:"2024-01-15T10:30:00Z" format:"date-time"`
+	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Metadata  json.RawMessage `json:"metadata" swaggertype:"object"`
 }
 
 // EventsListResponse represents a paginated list of events
 type EventsListResponse struct {
-	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerID uuid.UUID       `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Events    []EventResponse `json:"events"`
 	// NextCursor is opaque: pass it back as the cursor query parameter.
 	NextCursor *string `json:"next_cursor,omitempty" example:"2024-01-15T10:29:00Z|48213"`
@@ -277,7 +277,7 @@ type ScopedEventsListResponse struct {
 	HasMore    bool    `json:"has_more" example:"true"`
 	// SkippedTriggerIDs lists the requested trigger_ids that do not exist or that the
 	// caller may not read (the two cases are not told apart). Empty for the other scopes.
-	SkippedTriggerIDs []uuid.UUID `json:"skipped_trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000"`
+	SkippedTriggerIDs []uuid.UUID `json:"skipped_trigger_ids" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	// Truncated is true when the scope holds more readable triggers than the cap
 	// (10000 for scope=all, 500 otherwise): only the oldest ones are read.
 	Truncated bool `json:"truncated" example:"false"`
@@ -367,14 +367,14 @@ type UsageResponse struct {
 
 // MetadataSchemaResponse represents discovered metadata fields for a trigger's events
 type MetadataSchemaResponse struct {
-	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
 	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
 }
 
 // GeoStatsResponse represents event counts grouped by country and by city
 type GeoStatsResponse struct {
-	TriggerID uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerID uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Countries map[string]int64  `json:"countries" example:"FR:120,US:45"`
 	Cities    []GeoCityResponse `json:"cities"`
 }
@@ -426,7 +426,7 @@ func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField,
 
 // MetadataFacetsResponse represents the facets of one metadata field over a time range
 type MetadataFacetsResponse struct {
-	TriggerID   uuid.UUID           `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TriggerID   uuid.UUID           `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Field       string              `json:"field" example:"country"`
 	From        string              `json:"from" example:"2026-01-15T10:30:00Z"`
 	To          string              `json:"to" example:"2026-01-16T10:30:00Z"`
