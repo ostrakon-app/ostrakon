@@ -90,7 +90,7 @@ func withStreamAllQuery(
 		},
 	}
 
-	url := "http://becounted.test/events/stream"
+	url := "http://ostrakon.test/events/stream"
 	if query != "" {
 		url += "?" + query
 	}

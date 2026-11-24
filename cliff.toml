@@ -1,5 +1,5 @@
 # git-cliff configuration — conventional commits → CHANGELOG.md (keepachangelog).
-# Generated for becounted's manual, gated release flow (version-bump.yml).
+# Generated for Ostrakon's manual, gated release flow (version-bump.yml).
 # The changelog reflects UMBRELLA commits — write conventional messages on the
 # submodule-bump commits (feat:/fix:/…) for meaningful entries.
 
@@ -7,7 +7,7 @@
 header = """
 # Changelog
 
-All notable changes to becounted are documented here.
+All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).\n
 """
 body = """

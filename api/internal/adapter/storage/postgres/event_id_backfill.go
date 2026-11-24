@@ -30,7 +30,7 @@ func (db *DB) BackfillEventIDs(ctx context.Context, progress EventIDBackfillProg
 		return fmt.Errorf("failed to inspect events.id: %w", err)
 	}
 	if !hasColumn {
-		return fmt.Errorf("events.id does not exist: apply migration 35 first (becounted migrate up --to 35)")
+		return fmt.Errorf("events.id does not exist: apply migration 35 first (ostrakon-api migrate up --to 35)")
 	}
 
 	var first, last *time.Time

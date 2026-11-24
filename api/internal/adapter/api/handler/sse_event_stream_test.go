@@ -54,7 +54,7 @@ func openRawStream(t *testing.T, testApp *testutil.TestApp, register func(app *f
 		},
 	}
 
-	resp, err := client.Get("http://becounted.test" + path)
+	resp, err := client.Get("http://ostrakon.test" + path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = resp.Body.Close() })
 	require.Equal(t, http.StatusOK, resp.StatusCode)

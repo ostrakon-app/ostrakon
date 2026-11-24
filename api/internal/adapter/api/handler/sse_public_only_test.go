@@ -54,7 +54,7 @@ func withStreamTrigger(
 		},
 	}
 
-	resp, err := client.Get("http://becounted.test/events/stream/" + triggerID.String())
+	resp, err := client.Get("http://ostrakon.test/events/stream/" + triggerID.String())
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusOK, resp.StatusCode)

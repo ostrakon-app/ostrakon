@@ -170,7 +170,7 @@ func (db *DB) requireEventIDBackfill(target uint) error {
 		return fmt.Errorf("failed to count events without id: %w", err)
 	}
 	if pending > 0 {
-		return fmt.Errorf("%d event row(s) have no id: run `becounted migrate up --to 35`, then `becounted migrate backfill-event-ids`, then `becounted migrate up`", pending)
+		return fmt.Errorf("%d event row(s) have no id: run `ostrakon-api migrate up --to 35`, then `ostrakon-api migrate backfill-event-ids`, then `ostrakon-api migrate up`", pending)
 	}
 	return nil
 }
