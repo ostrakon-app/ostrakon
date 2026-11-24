@@ -1,6 +1,6 @@
 # API Keys
 
-API keys give programmatic access to BeCounted without having to manage user sessions.
+API keys give programmatic access to Ostrakon without having to manage user sessions.
 
 ## When to use an API Key
 
@@ -103,10 +103,10 @@ Grant only the scopes you need:
 
 ```bash
 # Environment variables
-export BECOUNTED_API_KEY="sk_xxx"
+export OSTRAKON_API_KEY="sk_xxx"
 
 # In your code
-const apiKey = process.env.BECOUNTED_API_KEY;
+const apiKey = process.env.OSTRAKON_API_KEY;
 ```
 
 ### 4. Rotate regularly
@@ -138,7 +138,7 @@ curl -X DELETE https://ostrakon.dev/api/v1/keys/{keyId} \
 ### Node.js
 
 ```javascript
-const BECOUNTED_API_KEY = process.env.BECOUNTED_API_KEY;
+const OSTRAKON_API_KEY = process.env.OSTRAKON_API_KEY;
 
 async function trackEvent(triggerId, metadata) {
   const response = await fetch(
@@ -146,7 +146,7 @@ async function trackEvent(triggerId, metadata) {
     {
       method: 'POST',
       headers: {
-        'X-API-Key': BECOUNTED_API_KEY,
+        'X-API-Key': OSTRAKON_API_KEY,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ metadata }),
@@ -162,7 +162,7 @@ async function trackEvent(triggerId, metadata) {
 import os
 import requests
 
-API_KEY = os.environ['BECOUNTED_API_KEY']
+API_KEY = os.environ['OSTRAKON_API_KEY']
 
 def track_event(trigger_id, metadata):
     response = requests.post(

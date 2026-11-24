@@ -69,7 +69,7 @@ Ouvrez la page de l'organisation, onglet **Membres**.
 - Tout le monde voit la liste : membre, rôle et date d'arrivée
 - Les propriétaires et les admins changent un rôle avec le sélecteur de la ligne, et retirent un membre avec l'icône de retrait
 - Vous ne pouvez pas changer votre propre rôle ni vous retirer ici : utilisez **Quitter l'organisation** (plus bas)
-- Chaque membre affiche son nom d'affichage quand il en a défini un (paramètres du compte, ou `bctl account set-name`), avec l'identifiant de compte complet et un bouton de copie en dessous. Sans nom, l'identifiant complet est tout ce que vous avez
+- Chaque membre affiche son nom d'affichage quand il en a défini un (paramètres du compte, ou `ostra account set-name`), avec l'identifiant de compte complet et un bouton de copie en dessous. Sans nom, l'identifiant complet est tout ce que vous avez
 - L'API renvoie `display_name` à côté de l'`account_id`, uniquement aux membres de l'organisation, jamais un email. Les noms ne sont pas uniques : deux membres peuvent partager le même, l'identifiant les distingue
 
 ```bash
@@ -87,7 +87,7 @@ Onglet **Paramètres**, **Votre adhésion**, **Quitter l'organisation**. L'équi
 
 ## Inviter des personnes
 
-BeCounted n'envoie pas d'emails. Une invitation est un **lien** que vous transmettez vous-même.
+Ostrakon n'envoie pas d'emails. Une invitation est un **lien** que vous transmettez vous-même.
 
 1. Onglet **Invitations** (propriétaires et admins uniquement)
 2. Choisissez le **Rôle** et l'expiration (**Expire dans 1 jour**, **Expire dans 7 jours** ou **Expire dans 30 jours**)
@@ -208,4 +208,4 @@ Onglet **Paramètres**, **Zone de danger**, **Supprimer l'organisation** (propri
 
 ## Depuis le terminal
 
-`bctl tenants` crée, modifie et supprime des organisations et gère leurs membres et leurs invitations depuis le terminal (voir [CLI (bctl)](/docs/guides/cli)).
+`ostra tenants` crée, modifie et supprime des organisations et gère leurs membres et leurs invitations depuis le terminal (voir [CLI (ostra)](/docs/guides/cli)).

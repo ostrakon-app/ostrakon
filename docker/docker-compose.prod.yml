@@ -3,6 +3,8 @@
 
 services:
   api:
+    # Pre-rename image names on purpose: release.yml pushes both families, and
+    # a rollback to a version older than the rename only exists under these.
     image: registry.example.com/becounted-api:${TAG:-latest}
     container_name: becounted-api
     volumes:

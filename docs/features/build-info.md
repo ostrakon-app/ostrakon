@@ -6,8 +6,8 @@ Every image carries its build identity: version, commit, build date. The web app
 
 | Image | Build args | Mechanism |
 |-------|------------|-----------|
-| `becounted-api` | `APP_VERSION`, `APP_COMMIT`, `APP_BUILD_DATE` | `go build -ldflags "-X .../internal/buildinfo.Version=..."` (`api/Dockerfile`) |
-| `becounted-web` | same three | exported as `VITE_APP_VERSION`, `VITE_APP_COMMIT`, `VITE_APP_BUILD_DATE`, read by Vite `define` as `__APP_VERSION__`, `__APP_COMMIT__`, `__APP_BUILD_DATE__` (`web/Dockerfile`) |
+| `ostrakon-api` | `APP_VERSION`, `APP_COMMIT`, `APP_BUILD_DATE` | `go build -ldflags "-X .../internal/buildinfo.Version=..."` (`api/Dockerfile`) |
+| `ostrakon-web` | same three | exported as `VITE_APP_VERSION`, `VITE_APP_COMMIT`, `VITE_APP_BUILD_DATE`, read by Vite `define` as `__APP_VERSION__`, `__APP_COMMIT__`, `__APP_BUILD_DATE__` (`web/Dockerfile`) |
 
 Defaults (no build arg, plain `go build`, `make dev`): `dev` / `unknown` / `unknown`. The dev stack builds with `Dockerfile.dev` and never receives the args, so it shows `dev`.
 
@@ -36,7 +36,7 @@ The web client refetches the system info when the tab regains focus and when Set
 }
 ```
 
-- `environment`: value of `BECOUNTED_ENV` (the dev compose stack sets `dev`), `prod` when unset.
+- `environment`: value of `OSTRAKON_ENV` (the dev compose stack sets `dev`), `prod` when unset.
 - `migration.applied` / `dirty`: row of `schema_migrations`. `expected`: highest migration embedded in the binary. `applied < expected` means a pending migration.
 - `timescaledb_version`: `pg_extension`, cached 5 minutes, `""` when the extension is absent or the lookup fails (the endpoint never fails on it).
 - A failing `schema_migrations` read returns `500`.
@@ -48,13 +48,13 @@ docker build -f api/Dockerfile \
   --build-arg APP_VERSION=v9.9.9 \
   --build-arg APP_COMMIT=$(git rev-parse HEAD) \
   --build-arg APP_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-  -t becounted-api:local api
+  -t ostrakon-api:local api
 
 docker build -f web/Dockerfile \
   --build-arg APP_VERSION=v9.9.9 \
   --build-arg APP_COMMIT=$(git rev-parse HEAD) \
   --build-arg APP_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-  -t becounted-web:local .
+  -t ostrakon-web:local .
 ```
 
 Without Docker: `cd api && go build -ldflags "-X github.com/ostrakon-app/ostrakon/api/internal/buildinfo.Version=v9.9.9" ./cmd/api`.

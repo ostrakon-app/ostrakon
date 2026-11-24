@@ -2,7 +2,7 @@
 
 ## Summary
 
-Add a "Group" concept to BeCounted that lets users group triggers together. A group is a first-class entity with its own name, color, and icon. On the dashboard, groups appear as aggregated cards alongside ungrouped triggers. Clicking a group card opens a dedicated page with combined stats and member triggers.
+Add a "Group" concept to Ostrakon that lets users group triggers together. A group is a first-class entity with its own name, color, and icon. On the dashboard, groups appear as aggregated cards alongside ungrouped triggers. Clicking a group card opens a dedicated page with combined stats and member triggers.
 
 **Scope (phase 1):** Organizational grouping + aggregated stats. The model is designed to support future phases (cross-trigger correlations, inter-trigger rules) without schema changes.
 

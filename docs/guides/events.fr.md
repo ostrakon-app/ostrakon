@@ -1,6 +1,6 @@
 # Événements en temps réel
 
-BeCounted supporte le streaming d'événements en temps réel via Server-Sent Events (SSE).
+Ostrakon supporte le streaming d'événements en temps réel via Server-Sent Events (SSE).
 
 ## Qu'est-ce que SSE ?
 

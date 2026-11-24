@@ -1,4 +1,4 @@
-# bctl — BeCounted CLI
+# bctl — Ostrakon CLI
 
 **Date:** 2026-04-14
 **Status:** Draft (post-review v3)
@@ -6,14 +6,14 @@
 
 ## Contexte
 
-BeCounted a une API REST complète et un frontend web, mais aucun client CLI. Les utilisateurs doivent passer par le navigateur pour gérer leurs triggers, et les agents IA n'ont pas d'interface structurée pour interagir avec le système.
+Ostrakon a une API REST complète et un frontend web, mais aucun client CLI. Les utilisateurs doivent passer par le navigateur pour gérer leurs triggers, et les agents IA n'ont pas d'interface structurée pour interagir avec le système.
 
 `bctl` comble ce manque : un client CLI Go qui parle à l'API, orienté humains au terminal et agents IA/CI.
 
 ## Cible
 
 - **Utilisateurs finaux** — gérer triggers, envoyer des events, consulter des stats depuis le terminal
-- **Agents IA / CI** — intégrer BeCounted dans des workflows automatisés via JSON structuré et exit codes
+- **Agents IA / CI** — intégrer Ostrakon dans des workflows automatisés via JSON structuré et exit codes
 
 ## Décisions
 
@@ -64,9 +64,9 @@ Le CLI est un **client HTTP pur** — il sérialise des DTOs request, envoie des
 
 ## Auth
 
-### Modèle d'auth BeCounted
+### Modèle d'auth Ostrakon
 
-BeCounted utilise l'**OSP (One-Shot Password)** — pas de couple email/password. Un OSP est généré à l'inscription et peut être rotaté. Le login se fait avec l'OSP seul.
+Ostrakon utilise l'**OSP (One-Shot Password)** — pas de couple email/password. Un OSP est généré à l'inscription et peut être rotaté. Le login se fait avec l'OSP seul.
 
 ### Flow OSP → JWT (humain)
 

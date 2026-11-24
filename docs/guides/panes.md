@@ -14,7 +14,7 @@ A pane on a group counts the events of all the triggers of the group together. A
 
 ## Default panes
 
-The first time you open the Overview (or Explore) tab of a trigger or group you can read, BeCounted creates a few panes for you:
+The first time you open the Overview (or Explore) tab of a trigger or group you can read, Ostrakon creates a few panes for you:
 
 | Pane | Visualization | Width |
 |------|---------------|-------|
@@ -158,4 +158,4 @@ Server keys (starting with `_`, and `@country`) cannot be used on a trigger you 
 
 ## From the terminal
 
-`bctl panes` lists, creates, updates and deletes panes from the terminal, with a login session (see [CLI (bctl)](/docs/guides/cli)).
+`ostra panes` lists, creates, updates and deletes panes from the terminal, with a login session (see [CLI (ostra)](/docs/guides/cli)).

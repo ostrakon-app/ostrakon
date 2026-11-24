@@ -1,10 +1,10 @@
 # Getting Started
 
-BeCounted is an event tracking service with OSP (One-Shot Password) authentication. This guide gets you up and running quickly.
+Ostrakon is an event tracking service with OSP (One-Shot Password) authentication. This guide gets you up and running quickly.
 
 ## Prerequisites
 
-- A BeCounted account
+- A Ostrakon account
 - An API key or your OSP credentials
 
 ## Quick Start

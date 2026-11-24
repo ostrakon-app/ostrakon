@@ -3,7 +3,7 @@
 ## Project Structure
 
 ```
-becounted/
+ostrakon/
 ├── api/          # Go backend (Fiber, PostgreSQL/TimescaleDB, Redis)
 ├── web/          # React/TypeScript frontend (Vite, React Query, Zustand)
 ├── docker/       # Configs and DB init scripts
@@ -25,7 +25,7 @@ becounted/
 
 ```
 api/cmd/api/      → CLI (Cobra): serve, migrate, db, seed (dev only), audit subcommands
-api/cmd/bctl/     → bctl, the terminal client of the API (logic in internal/cli)
+api/cmd/ostra/     → ostra, the terminal client of the API (logic in internal/cli)
 internal/
   core/
     domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)
@@ -38,7 +38,7 @@ internal/
       postgres/   → Repository implementations
       redis/      → Cache + rate limiting
     worker/       → Background: ingest.go (event buffering), retention.go (cleanup), account_purge.go (erases accounts whose deletion was requested), metrics_collector.go (business gauges)
-  config/         → Koanf loader (YAML + BECOUNTED_* env vars)
+  config/         → Koanf loader (YAML + OSTRAKON_* env vars)
   telemetry/      → Prometheus metrics (/metrics endpoint)
 migrations/       → golang-migrate SQL files (up/down pairs)
 ```

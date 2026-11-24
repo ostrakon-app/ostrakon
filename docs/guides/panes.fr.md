@@ -14,7 +14,7 @@ Un pane de groupe compte ensemble les events de tous les triggers du groupe. Un 
 
 ## Panes par défaut
 
-La première fois que vous ouvrez l'onglet Aperçu (ou Explorer) d'un trigger ou d'un groupe que vous pouvez lire, BeCounted crée quelques panes pour vous :
+La première fois que vous ouvrez l'onglet Aperçu (ou Explorer) d'un trigger ou d'un groupe que vous pouvez lire, Ostrakon crée quelques panes pour vous :
 
 | Pane | Visualisation | Largeur |
 |------|---------------|---------|
@@ -158,4 +158,4 @@ Les clés serveur (commençant par `_`, et `@country`) ne s'utilisent pas sur un
 
 ## Depuis le terminal
 
-`bctl panes` liste, crée, modifie et supprime des panes depuis le terminal, avec une session de connexion (voir [CLI (bctl)](/docs/guides/cli)).
+`ostra panes` liste, crée, modifie et supprime des panes depuis le terminal, avec une session de connexion (voir [CLI (ostra)](/docs/guides/cli)).

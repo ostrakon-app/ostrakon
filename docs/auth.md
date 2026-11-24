@@ -1,6 +1,6 @@
 # Authentication & Authorization
 
-This document describes the authentication flow, permissions system, and API key management in Becounted.
+This document describes the authentication flow, permissions system, and API key management in Ostrakon.
 
 ## Table of Contents
 
@@ -19,7 +19,7 @@ This document describes the authentication flow, permissions system, and API key
 
 ## Overview
 
-Becounted uses a **dual authentication system**:
+Ostrakon uses a **dual authentication system**:
 
 | Method | Use Case | Access Level | Header |
 |--------|----------|--------------|--------|
@@ -38,7 +38,7 @@ Becounted uses a **dual authentication system**:
 
 ### OSP (One-Shot Password) Concept
 
-Instead of user-chosen passwords, Becounted generates a secure **One-Shot Password (OSP)** during registration. This approach:
+Instead of user-chosen passwords, Ostrakon generates a secure **One-Shot Password (OSP)** during registration. This approach:
 
 - Eliminates weak password choices
 - Provides 16 characters of cryptographic randomness
@@ -465,8 +465,8 @@ There is no `Retry-After` header: wait until `X-RateLimit-Reset`.
 
 ```bash
 # Good: Use environment variables
-export BECOUNTED_API_KEY="sk_..."
-curl -H "X-API-Key: $BECOUNTED_API_KEY" ...
+export OSTRAKON_API_KEY="sk_..."
+curl -H "X-API-Key: $OSTRAKON_API_KEY" ...
 
 # Bad: Hardcode in scripts
 curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!

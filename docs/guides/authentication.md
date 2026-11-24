@@ -1,6 +1,6 @@
 # Authentication
 
-BeCounted uses a single authentication system called **OSP (One-Shot Password)**.
+Ostrakon uses a single authentication system called **OSP (One-Shot Password)**.
 
 ## How OSP works
 

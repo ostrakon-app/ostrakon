@@ -2,40 +2,40 @@
 
 ## API (config.yaml)
 
-Copy `api/config.yaml.example` → `api/config.yaml`. Override with `BECOUNTED_*` env vars.
+Copy `api/config.yaml.example` → `api/config.yaml`. Override with `OSTRAKON_*` env vars.
 
 Only single-word field names and manually handled vars are supported via env.
 Fields with underscores (e.g. `jwt_secret`, `ssl_mode`) must be set in config.yaml.
-Exceptions handled manually: `BECOUNTED_SERVER_TRUSTED_PROXIES`, `BECOUNTED_SERVER_PROXY_HEADER`, `BECOUNTED_COOKIE_SECURE`,
-`BECOUNTED_COOKIE_DOMAIN`, and `BECOUNTED_AUTH_OSP_PEPPER`.
+Exceptions handled manually: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `OSTRAKON_SERVER_PROXY_HEADER`, `OSTRAKON_COOKIE_SECURE`,
+`OSTRAKON_COOKIE_DOMAIN`, and `OSTRAKON_AUTH_OSP_PEPPER`.
 
 ```bash
 # Server
-BECOUNTED_SERVER_HOST=0.0.0.0
-BECOUNTED_SERVER_PORT=3000
-BECOUNTED_SERVER_TRUSTED_PROXIES=127.0.0.1,::1    # comma-separated CIDRs
-BECOUNTED_SERVER_PROXY_HEADER=X-Forwarded-For         # header carrying the client IP; empty = disabled
+OSTRAKON_SERVER_HOST=0.0.0.0
+OSTRAKON_SERVER_PORT=3000
+OSTRAKON_SERVER_TRUSTED_PROXIES=127.0.0.1,::1    # comma-separated CIDRs
+OSTRAKON_SERVER_PROXY_HEADER=X-Forwarded-For         # header carrying the client IP; empty = disabled
 
 # Database
-BECOUNTED_DATABASE_HOST=localhost
-BECOUNTED_DATABASE_PORT=5432
-BECOUNTED_DATABASE_USER=becounted
-BECOUNTED_DATABASE_PASSWORD=becounted
-BECOUNTED_DATABASE_DATABASE=becounted
+OSTRAKON_DATABASE_HOST=localhost
+OSTRAKON_DATABASE_PORT=5432
+OSTRAKON_DATABASE_USER=becounted
+OSTRAKON_DATABASE_PASSWORD=becounted
+OSTRAKON_DATABASE_DATABASE=becounted
 # Pool and identity: multi-word keys, set them in config.yaml (not via env)
 #   database.max_open_conns (default 10)  pool max. Keep it <= Postgres max_connections - 5: the margin
 #     is left free for psql, pg_dump and the metrics scraper. At startup the API reads
 #     `SHOW max_connections` and logs a warning (never fatal) when the pool max is above that
 #     limit; if it cannot read it, it logs that and starts anyway.
 #   database.max_idle_conns (default 10)  pool min (connections kept open), must be <= max_open_conns
-#   database.application_name (default becounted-api)  shown in pg_stat_activity. Falls back to the
+#   database.application_name (default ostrakon-api)  shown in pg_stat_activity. Falls back to the
 #     PGAPPNAME env var when unset in config; an application_name already in the DSN is left alone.
 
 # Redis (optional, falls back to in-memory)
-BECOUNTED_REDIS_HOST=localhost
-BECOUNTED_REDIS_PORT=6379
-BECOUNTED_REDIS_PASSWORD=
-BECOUNTED_REDIS_DB=0
+OSTRAKON_REDIS_HOST=localhost
+OSTRAKON_REDIS_PORT=6379
+OSTRAKON_REDIS_PASSWORD=
+OSTRAKON_REDIS_DB=0
 
 # Client IP behind a reverse proxy (server.proxy_header, server.trusted_proxies):
 #   The proxy header is honoured ONLY when the TCP peer is in trusted_proxies (CIDRs or IPs, default
@@ -48,7 +48,7 @@ BECOUNTED_REDIS_DB=0
 #   This feeds _source_ip, GeoIP, per-IP rate limits, public quotas, sessions and login events.
 
 # Auth (set JWT secret in config.yaml — only single-word fields work via env)
-BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper
+OSTRAKON_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper
 #   Required by ALL entry points (serve, migrate, db) — startup fails closed if missing or <32 chars.
 #   The OSP blind index is HMAC-SHA256 keyed by this pepper. Legacy SHA-256 indexes are lazily
 #   re-keyed on each account's next successful login; an account that never logs in again keeps
@@ -56,22 +56,22 @@ BECOUNTED_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in c
 # Refresh reuse grace: auth.refresh_reuse_grace in config.yaml (default 10s, 0 disables). A replay of a
 #   just-rotated refresh token inside the window gets an access token only (concurrent tabs);
 #   outside it, reuse detection revokes the session. Multi-word key: not settable via env.
-BECOUNTED_COOKIE_NAME=bc_refresh
-BECOUNTED_COOKIE_DOMAIN=
-BECOUNTED_COOKIE_SECURE=true  # default true; set false only for plain-HTTP local dev (the dev stack config does). Never inferred from X-Forwarded-Proto
-BECOUNTED_COOKIE_PATH=/api/v1/auth
+OSTRAKON_COOKIE_NAME=bc_refresh
+OSTRAKON_COOKIE_DOMAIN=
+OSTRAKON_COOKIE_SECURE=true  # default true; set false only for plain-HTTP local dev (the dev stack config does). Never inferred from X-Forwarded-Proto
+OSTRAKON_COOKIE_PATH=/api/v1/auth
 
 # SSE
-BECOUNTED_SSE_ENABLED=true
+OSTRAKON_SSE_ENABLED=true
 
 # CORS
-BECOUNTED_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+OSTRAKON_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 # GeoIP
-BECOUNTED_GEOIP_ENABLED=false
+OSTRAKON_GEOIP_ENABLED=false
 
 # Logging
-BECOUNTED_LOG_LEVEL=info
+OSTRAKON_LOG_LEVEL=info
 ```
 
 See `api/config.yaml.example` for full reference with comments.
@@ -82,7 +82,7 @@ See `api/config.yaml.example` for full reference with comments.
 
 `retention.cleanup_interval` (default `1h`, minimum `1m`, config.yaml only) sets how often the retention worker purges expired data: events, refresh tokens, sessions, and expired unused tenant and trigger invitations. Each run logs the number of deleted tenant invitations (count only). Several replicas can run it at once: the deletes are idempotent.
 
-`stats.timeout` (default `10s`, minimum `1s`, env `BECOUNTED_STATS_TIMEOUT` or `stats.timeout` in config.yaml) bounds the query of `GET /triggers/:id/stats`, `GET /groups/:id/stats` and `GET /public/triggers/:id/stats`. Past it the query is cancelled, its pool connection is released, a `stats request timed out` warning is logged and the call answers `503` `stats_timeout`. `GET /stats`, `GET /public/stats` and the breakdown, schema and facets calls keep their own fixed 10 s bound.
+`stats.timeout` (default `10s`, minimum `1s`, env `OSTRAKON_STATS_TIMEOUT` or `stats.timeout` in config.yaml) bounds the query of `GET /triggers/:id/stats`, `GET /groups/:id/stats` and `GET /public/triggers/:id/stats`. Past it the query is cancelled, its pool connection is released, a `stats request timed out` warning is logged and the call answers `503` `stats_timeout`. `GET /stats`, `GET /public/stats` and the breakdown, schema and facets calls keep their own fixed 10 s bound.
 
 ## Web
 
@@ -118,7 +118,7 @@ Variables read by it:
 - Empty (default, self-host): Caddy trusts nobody. The client IP is the TCP peer and any `X-Forwarded-For` sent by a client is ignored.
 - Behind another proxy (Traefik, a load balancer): list its address, e.g. `TRUSTED_PROXIES=192.0.2.20/32`, several entries as `TRUSTED_PROXIES="192.0.2.20/32 10.0.0.0/8"`. Caddy then takes the client IP from the `X-Forwarded-For` that proxy sends. Never list a range you do not control.
 - Caddy always overwrites `X-Real-IP` and `X-Forwarded-For` towards the API with that client IP and strips `Cf-Connecting-Ip`.
-- The API end is separate: it honours `X-Forwarded-For` only from the peers in `BECOUNTED_SERVER_TRUSTED_PROXIES` (above), which must contain Caddy (the `becounted-internal` subnet). Both ends must be set for the real client IP to reach the API.
+- The API end is separate: it honours `X-Forwarded-For` only from the peers in `OSTRAKON_SERVER_TRUSTED_PROXIES` (above), which must contain Caddy (the `becounted-internal` subnet). Both ends must be set for the real client IP to reach the API.
 - Without the Caddy end, behind a proxy every request looks like it comes from that proxy: per-IP rate limits and public quotas share one bucket, GeoIP resolves the proxy, and `_source_ip` is the proxy (INFRA-23, BEC-218).
 
 Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it. The prod compose does not.
@@ -131,7 +131,7 @@ Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.
 
 ## Dev seed
 
-`make seed-geo ARGS="--account <uuid> --count 500"` (or `--trigger <id|public slug>`) inserts geolocated events (`_geo_*` metadata, ~30 countries, last 30 days) so the GeoMap has data; dev stack only (`BECOUNTED_ENV=dev`), re-run to add more.
+`make seed-geo ARGS="--account <uuid> --count 500"` (or `--trigger <id|public slug>`) inserts geolocated events (`_geo_*` metadata, ~30 countries, last 30 days) so the GeoMap has data; dev stack only (`OSTRAKON_ENV=dev`), re-run to add more.
 
 ## Change an account plan (manual SQL)
 
@@ -220,7 +220,7 @@ No restart and no cache flush. The plan reaches the request in two ways, both bo
 
 | Path | Where the plan comes from | Delay |
 |------|---------------------------|-------|
-| JWT (web, `bctl` login) | `plan` claim signed in the token (`JWTService.Generate`, read back in `AuthMiddleware.authenticateJWT`) | until the token expires, 15 minutes by default (`JWTExpiry`). A refresh re-reads the DB (`AuthService.Refresh`) and signs the new plan |
+| JWT (web, `ostra` login) | `plan` claim signed in the token (`JWTService.Generate`, read back in `AuthMiddleware.authenticateJWT`) | until the token expires, 15 minutes by default (`JWTExpiry`). A refresh re-reads the DB (`AuthService.Refresh`) and signs the new plan |
 | API key | Redis cache `CachedAPIKey.Plan` (`AuthMiddleware.authenticateAPIKey`), TTL 5 minutes (`apiKeyCacheTTL`) | up to 5 minutes. On a cache miss, or with no Redis, the account row is read |
 
 What the plan on the request drives is the rate limit (`middleware/ratelimit.go`, `GetPlanLimits(auth.Plan)`). So rate limits follow the change within 15 minutes at most.
@@ -228,3 +228,28 @@ What the plan on the request drives is the rate limit (`middleware/ratelimit.go`
 Everything else reads the account row on each call, so it is immediate: tenant and trigger creation (`TenantService.Create`, `TriggerService.Create`), the retention of new events (`EventService.resolveOwnerPlan`), `GET /auth/me` and the usage stats (`AuthService.GetAccount`, `GetUsage`).
 
 To force it before the delay: nothing to do for a JWT (the user logs in again or waits for the refresh). For an API key, delete its Redis entry (`cache:apikey:` plus the SHA-256 of the key, `apiKeyCachePrefix` in `adapter/storage/redis/cache.go`) or wait 5 minutes. A flush is not needed.
+
+## Renamed from Ostrakon (transition)
+
+The project was renamed from Ostrakon to Ostrakon. Everything below still works during the transition, so
+an existing deployment keeps running with no change. Each fallback is meant to be removed later.
+
+| What | New | Still accepted | Behaviour |
+|------|-----|----------------|-----------|
+| API env vars | `OSTRAKON_*` | `BECOUNTED_*` | Read as a fallback. Each one present logs `deprecated environment variable` (name only, never the value). `OSTRAKON_<NAME>` wins when both are set for the same name, and the legacy one is then logged as ignored. Applies to every variable, including `OSTRAKON_ENV`. |
+| Docs build dir (web build) | `OSTRAKON_DOCS_DIR` | `OSTRAKON_DOCS_DIR` | Read as a fallback by `web/vite.config.ts`. |
+| CLI config dir | `~/.config/ostra/` (`config.yaml`, `auth.json`) | `~/.config/bctl/` | A file missing from the new directory is read from the old one, with a one-time stderr message giving the `mv` command. Saving always writes to the new directory. |
+| CLI binary | `ostra` | `bctl` | The release archive ships `bctl` (same binary). Run under that name it prints a deprecation notice on stderr. `install.sh` and `update` still fetch the `bctl_*` archives from the download site and install `bctl`, until the site is moved. |
+| CLI env vars | `BCTL_*` | | Unchanged, not renamed yet. |
+| Container images | `registry.example.com/ostrakon-{api,web}` | `registry.example.com/becounted-{api,web}` | CI and release push both names (including `:prod`). The prod compose and `deploy.yml` still pull the old names, the only ones that exist for older versions. |
+
+Left on purpose, not part of the rename:
+
+- Postgres database, user and volumes (`becounted`), compose service, container and network names
+  (`becounted-api`, `becounted-internal`...), the Komodo stack name and the prod domain
+  (`ostrakon.dev`, also the default CLI endpoint).
+- The Prometheus metric names (`becounted_*`), so dashboards and alerts keep working.
+- The `X-Becounted-Client-Id` HTTP header (contract between the web app and the API).
+- Browser storage keys (`bc-auth`, `bc-theme`...): they never carried the old name, so sessions and
+  preferences survive unchanged.
+- Old migrations (comments mention `ostrakon-api migrate`, now `ostrakon-api migrate`) and the CHANGELOG history.

@@ -2,7 +2,7 @@
 
 ## Aperçu
 
-La Command Palette fournit une interface keyboard-driven pour naviguer rapidement et exécuter des actions dans l'application BeCounted.
+La Command Palette fournit une interface keyboard-driven pour naviguer rapidement et exécuter des actions dans l'application Ostrakon.
 
 ## Utilisation
 

@@ -1546,13 +1546,13 @@ host: localhost:3000
 info:
   contact:
     email: support@becounted.io
-    name: Becounted Support
+    name: Ostrakon Support
   description: Event tracking service with OSP (One Single Password) authentication
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
   termsOfService: https://becounted.io/terms
-  title: Becounted API
+  title: Ostrakon API
   version: "1.0"
 paths:
   /account/usage:

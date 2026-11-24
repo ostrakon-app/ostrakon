@@ -1,4 +1,4 @@
-# Design System — BeCounted
+# Design System — Ostrakon
 
 **Vibe: Austere Indigo.** Dense information density, quiet confidence, zero noise. No decorative flourishes, no drop shadows — borders define depth. Live events use green exclusively.
 

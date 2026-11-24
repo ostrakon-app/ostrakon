@@ -23,9 +23,9 @@ Migrations 035 to 038 (034 is `034_pane_defaults_applied`, BEC-212, untouched).
 
 | Step | What | How | Lock / duration |
 |------|------|-----|-----------------|
-| a | 035: `id bigint` nullable, `events_id_seq`, `DEFAULT nextval` | `becounted migrate up --to 35` | catalog only, ms to ~1 s |
-| b | backfill ids of live rows, per day, one transaction per day, then verify and `VACUUM (ANALYZE)` | `becounted migrate backfill-event-ids` | row locks per day; see timings |
-| c | 036 `CHECK NOT VALID` + `VALIDATE` + `SET NOT NULL`; 037 index `(trigger_id, time DESC, id DESC)` built per chunk; 038 drop `idx_events_trigger_id` | `becounted migrate up` | 036 sub-second at 1M; 037 blocks ingest only on the chunk being indexed |
+| a | 035: `id bigint` nullable, `events_id_seq`, `DEFAULT nextval` | `ostrakon-api migrate up --to 35` | catalog only, ms to ~1 s |
+| b | backfill ids of live rows, per day, one transaction per day, then verify and `VACUUM (ANALYZE)` | `ostrakon-api migrate backfill-event-ids` | row locks per day; see timings |
+| c | 036 `CHECK NOT VALID` + `VALIDATE` + `SET NOT NULL`; 037 index `(trigger_id, time DESC, id DESC)` built per chunk; 038 drop `idx_events_trigger_id` | `ostrakon-api migrate up` | 036 sub-second at 1M; 037 blocks ingest only on the chunk being indexed |
 | d | deploy the binary that reads `id` | normal deploy | none |
 
 - Never run (c) and deploy (d) together: the serving binary refuses to start until the schema is at
@@ -61,7 +61,7 @@ by hour (same statement with an hourly `time` range) before running it.
 ### Why a subcommand for the backfill
 
 A SQL loop in a migration file runs in golang-migrate's single implicit transaction. A
-`becounted migrate backfill-event-ids` command commits per day, reports progress, is testable
+`ostrakon-api migrate backfill-event-ids` command commits per day, reports progress, is testable
 (integration test), and needs no `psql` access (the dev and prod databases are not reachable from
 the host).
 

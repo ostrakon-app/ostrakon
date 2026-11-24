@@ -2,10 +2,10 @@
     "swagger": "2.0",
     "info": {
         "description": "Event tracking service with OSP (One Single Password) authentication",
-        "title": "Becounted API",
+        "title": "Ostrakon API",
         "termsOfService": "https://becounted.io/terms",
         "contact": {
-            "name": "Becounted Support",
+            "name": "Ostrakon Support",
             "email": "support@becounted.io"
         },
         "license": {

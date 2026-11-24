@@ -1,6 +1,6 @@
 # Real-time Events
 
-BeCounted supports real-time event streaming through Server-Sent Events (SSE).
+Ostrakon supports real-time event streaming through Server-Sent Events (SSE).
 
 ## What is SSE?
 

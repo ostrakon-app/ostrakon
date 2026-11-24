@@ -43,7 +43,7 @@ The `chore(release): vX.Y.Z` commit R = released commit (the dispatched SHA, `AP
 | Tag already exists (local or remote) | Fails before committing. No image pushed. |
 | Image push fails (phase 2) | Tag and changelog are already on the remote, `:prod` unchanged. The run is red. Recovery: delete the tag (`git push origin :refs/tags/vX.Y.Z`; the changelog commit stays, a rerun regenerates the file) and re-run the release. Otherwise the next run computes the following version and skips this one. |
 | `:prod` promotion fails | `:vX.Y.Z` is in the registry, `:prod` is not moved. Re-run `docker buildx imagetools create -t <image>:prod <image>:vX.Y.Z` by hand or deploy via `deploy.yml`. |
-| Two releases dispatched together | The `becounted-release` concurrency group (`cancel-in-progress: false`) queues the second run behind the first. It then recomputes the version from the tags, so it releases the next one. GitHub keeps only one pending run per group: a third dispatch replaces the queued second. |
+| Two releases dispatched together | The `ostrakon-release` concurrency group (`cancel-in-progress: false`) queues the second run behind the first. It then recomputes the version from the tags, so it releases the next one. GitHub keeps only one pending run per group: a third dispatch replaces the queued second. |
 
 The only state left behind by a failure is a tag and a changelog commit with no matching images (phase 2 failure), never images or `:prod` without a tag. `:prod` is only ever pushed after the tag.
 

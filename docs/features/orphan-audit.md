@@ -32,4 +32,4 @@ After reading the dry run:
 ## Reference
 
 - Command: `api/cmd/api/audit.go` (`audit orphans`, flag `--apply`), repository `OrphanAuditRepository` in `api/internal/adapter/storage/postgres`.
-- Configuration: the command loads the same configuration as `serve` (`config.yaml` or `BECOUNTED_*` variables) and connects to that database.
+- Configuration: the command loads the same configuration as `serve` (`config.yaml` or `OSTRAKON_*` variables) and connects to that database.

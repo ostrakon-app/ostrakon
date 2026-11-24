@@ -69,7 +69,7 @@ Open the organization page, **Members** tab.
 - Everyone sees the list: member, role and join date
 - Owners and admins change a role with the selector in the row, and remove a member with the remove icon
 - You cannot change your own role or remove yourself here: use **Leave organization** (below)
-- Each member shows their display name when they set one (account settings, or `bctl account set-name`), with the full account id and a copy button underneath. Without a name, the full id is all you get
+- Each member shows their display name when they set one (account settings, or `ostra account set-name`), with the full account id and a copy button underneath. Without a name, the full id is all you get
 - The API returns `display_name` next to the `account_id`, only to members of the organization, never an email. Names are not unique: two members can share one, the id is what tells them apart
 
 ```bash
@@ -87,7 +87,7 @@ A removed member loses access at once, and their open live streams of this organ
 
 ## Invite people
 
-BeCounted does not send emails. An invitation is a **link** you hand to the person yourself.
+Ostrakon does not send emails. An invitation is a **link** you hand to the person yourself.
 
 1. **Invitations** tab (owners and admins only)
 2. Pick the **Role** and the expiry (**Expires in 1 day**, **Expires in 7 days** or **Expires in 30 days**)
@@ -208,4 +208,4 @@ Also worth knowing:
 
 ## From the terminal
 
-`bctl tenants` creates, updates and deletes organizations and manages their members and invitations from the terminal (see [CLI (bctl)](/docs/guides/cli)).
+`ostra tenants` creates, updates and deletes organizations and manages their members and invitations from the terminal (see [CLI (ostra)](/docs/guides/cli)).

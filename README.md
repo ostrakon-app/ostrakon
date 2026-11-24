@@ -1,10 +1,10 @@
-# BeCounted
+# Ostrakon
 
 Event and counter tracking service. Create triggers, send events to them over HTTP, read counts and breakdowns, follow them live.
 
 - **API** (`api/`) — Go, Fiber, PostgreSQL/TimescaleDB, Redis, Server-Sent Events for real time
 - **Web app** (`web/`) — React/TypeScript, Vite
-- **CLI** (`bctl`) — terminal client for the same API (`api/cmd/bctl`)
+- **CLI** (`ostra`) — terminal client for the same API (`api/cmd/ostra`)
 
 ## Documentation
 
@@ -32,7 +32,7 @@ The API and the web app also have their own Makefiles: `make -C api help`, `make
 curl -fsSL https://ostrakon.dev/install.sh | sh
 ```
 
-Installs `bctl` in `~/.local/bin`. Details: [docs/cli/bctl.md](./docs/cli/bctl.md).
+Installs `ostra` in `~/.local/bin`. Details: [docs/cli/ostra.md](./docs/cli/ostra.md).
 
 ## Licence
 

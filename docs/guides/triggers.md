@@ -1,6 +1,6 @@
 # Triggers & Events
 
-Triggers are the heart of BeCounted. They let you organize and track your events.
+Triggers are the heart of Ostrakon. They let you organize and track your events.
 
 ## What is a Trigger?
 

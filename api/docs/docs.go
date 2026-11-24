@@ -11,7 +11,7 @@ const docTemplate = `{
         "title": "{{.Title}}",
         "termsOfService": "https://becounted.io/terms",
         "contact": {
-            "name": "Becounted Support",
+            "name": "Ostrakon Support",
             "email": "support@becounted.io"
         },
         "license": {
@@ -8372,7 +8372,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "localhost:3000",
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
-	Title:            "Becounted API",
+	Title:            "Ostrakon API",
 	Description:      "Event tracking service with OSP (One Single Password) authentication",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
