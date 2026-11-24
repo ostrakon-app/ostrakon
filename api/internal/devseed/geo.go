@@ -15,7 +15,7 @@ import (
 const (
 	EnvName = "ENV"
 	EnvVar  = "OSTRAKON_" + EnvName
-	EnvDev = "dev"
+	EnvDev  = "dev"
 )
 
 // ErrNotDev is returned when the seed is attempted outside the dev environment.
