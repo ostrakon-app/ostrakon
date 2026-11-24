@@ -21,6 +21,13 @@ type AuthHandler struct {
 	cookieCfg     config.CookieConfig
 	refreshMaxAge int // Cookie max-age in seconds (from Auth.RefreshExpiry)
 	plansDisabled bool
+	signupClosed  bool
+}
+
+// WithSignupClosed makes POST /auth/register answer 403 (signup.enabled=false).
+func (h *AuthHandler) WithSignupClosed() *AuthHandler {
+	h.signupClosed = true
+	return h
 }
 
 // WithPlansDisabled reports unlimited limits on the account (community edition).
@@ -64,9 +71,16 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 // @Accept       json
 // @Produce      json
 // @Success      201  {object}  dto.RegisterResponse  "Account created successfully"
+// @Failure      403  {object}  dto.ErrorResponse     "Registrations are closed (signup.enabled=false)"
 // @Failure      500  {object}  dto.ErrorResponse     "Erreur interne"
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
+	if h.signupClosed {
+		return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+			Error:   "registration_disabled",
+			Message: "registrations are closed on this instance",
+		})
+	}
 	result, err := h.authService.Register(c.Context(), clientInfo(c))
 	if err != nil {
 		slog.Error("registration failed", "error", err)

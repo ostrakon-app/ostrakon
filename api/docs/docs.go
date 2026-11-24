@@ -523,6 +523,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.RegisterResponse"
                         }
                     },
+                    "403": {
+                        "description": "Registrations are closed (signup.enabled=false)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Erreur interne",
                         "schema": {

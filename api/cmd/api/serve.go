@@ -350,6 +350,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 	if !cfg.PlansEnabled() {
 		authHandler.WithPlansDisabled()
 	}
+	if !cfg.Signup.Enabled {
+		authHandler.WithSignupClosed()
+	}
 	authHandler.WithRateLimiter(rateLimiter)                                        // Enable usage RPM tracking
 	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)

@@ -47,6 +47,7 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 |-----|---------|----------------|------|---------|
 | `edition` | `OSTRAKON_EDITION` | `BECOUNTED_EDITION` | string | `community` |
 | `plans.enabled` | `OSTRAKON_PLANS_ENABLED` | `BECOUNTED_PLANS_ENABLED` | boolean | (empty) |
+| `signup.enabled` | `OSTRAKON_SIGNUP_ENABLED` | `BECOUNTED_SIGNUP_ENABLED` | boolean | `true` |
 | `server.host` | `OSTRAKON_SERVER_HOST` | `BECOUNTED_SERVER_HOST` | string | `0.0.0.0` |
 | `server.port` | `OSTRAKON_SERVER_PORT` | `BECOUNTED_SERVER_PORT` | integer | `3000` |
 | `server.read_timeout` | `OSTRAKON_SERVER_READ_TIMEOUT` | `BECOUNTED_SERVER_READ_TIMEOUT` | duration | `5s` |

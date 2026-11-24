@@ -6,6 +6,11 @@
 #   # value always wins. Env: OSTRAKON_PLANS_ENABLED
 #   enabled: false
 
+# Registrations: set to false once the first account (the admin) exists.
+# Env: OSTRAKON_SIGNUP_ENABLED
+# signup:
+#   enabled: true
+
 server:
   host: "0.0.0.0"
   port: 3000

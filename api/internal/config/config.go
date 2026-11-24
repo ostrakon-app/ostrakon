@@ -26,6 +26,7 @@ type Config struct {
 	// plans.enabled and what GET /system/info reports.
 	Edition   string          `koanf:"edition"`
 	Plans     PlansConfig     `koanf:"plans"`
+	Signup    SignupConfig    `koanf:"signup"`
 	Server    ServerConfig    `koanf:"server"`
 	Database  DatabaseConfig  `koanf:"database"`
 	Redis     RedisConfig     `koanf:"redis"`
@@ -55,6 +56,12 @@ func (c *Config) PlansEnabled() bool {
 		return *c.Plans.Enabled
 	}
 	return c.Edition == EditionSaaS
+}
+
+type SignupConfig struct {
+	// Enabled lets POST /auth/register create accounts (default true). Set it to
+	// false once the first account (the admin) exists to close registrations.
+	Enabled bool `koanf:"enabled"`
 }
 
 type ServerConfig struct {
@@ -203,6 +210,7 @@ type LogConfig struct {
 func defaultConfig() *Config {
 	return &Config{
 		Edition: EditionCommunity,
+		Signup:  SignupConfig{Enabled: true},
 		Server: ServerConfig{
 			Host:            "0.0.0.0",
 			Port:            3000,

@@ -115,3 +115,17 @@ func TestLoadRefusesUnknownEdition(t *testing.T) {
 	assert.Contains(t, err.Error(), "edition must be one of")
 	assert.NotContains(t, err.Error(), "enterprise")
 }
+
+func TestSignupEnabledByDefaultAndSwitchable(t *testing.T) {
+	cfg, err := loadEdition(t, "", nil)
+	require.NoError(t, err)
+	assert.True(t, cfg.Signup.Enabled)
+
+	cfg, err = loadEdition(t, "signup:\n  enabled: false\n", nil)
+	require.NoError(t, err)
+	assert.False(t, cfg.Signup.Enabled)
+
+	cfg, err = loadEdition(t, "", map[string]string{"OSTRAKON_SIGNUP_ENABLED": "false"})
+	require.NoError(t, err)
+	assert.False(t, cfg.Signup.Enabled)
+}

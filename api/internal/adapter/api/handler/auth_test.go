@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -43,6 +44,22 @@ func setupAuthHandler(accountRepo *mock.MockAccountRepository, refreshTokenRepo 
 	jwtService := service.NewJWTService(cfg)
 	authService := service.NewAuthService(accountRepo, refreshTokenRepo, jwtService, cfg)
 	return handler.NewAuthHandler(authService)
+}
+
+func TestAuthHandler_Register_SignupClosed(t *testing.T) {
+	accountRepo := mock.NewMockAccountRepository()
+	authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository()).WithSignupClosed()
+	app := fiber.New()
+	app.Post("/auth/register", authHandler.Register)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/auth/register", nil))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	testutil.AssertStatus(t, http.StatusForbidden, resp)
+	testutil.AssertErrorResponse(t, resp, "registration_disabled")
+	all, _ := accountRepo.GetAll(context.Background())
+	assert.Empty(t, all, "no account is created")
 }
 
 func TestAuthHandler_Register(t *testing.T) {
