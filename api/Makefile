@@ -1,7 +1,7 @@
 .PHONY: build build-cli run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
         migrate-up-dev migrate-down-dev migrate-status-dev seed-geo \
-        swagger openapi help
+        swagger openapi gen-client help
 
 BINARY_NAME := ostrakon-api
 BINDIR      := ./bin
@@ -84,3 +84,12 @@ swagger: ## Generate Swagger documentation
 # swag output, never edited by hand. CI (openapi-check.yml) fails when it drifts.
 openapi: swagger ## Generate Swagger docs and sync docs/openapi.json (web API reference)
 	@cp docs/swagger.json ../docs/openapi.json
+
+# The ostra client (internal/cli/apiclient) is generated from docs/openapi.json. swag emits
+# OpenAPI 2.0 and oapi-codegen needs 3.x, so tools/swagger2openapi converts on the fly.
+# Generated code is committed; CI (openapi-check.yml) fails when it drifts.
+OAPI_CODEGEN_VERSION := v2.8.2
+gen-client: ## Regenerate the ostra API client from docs/openapi.json
+	@tmp=$$(mktemp) && trap "rm -f $$tmp" EXIT && \
+		(cd tools/swagger2openapi && go run . < ../../../docs/openapi.json) > $$tmp && \
+		go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(OAPI_CODEGEN_VERSION) -config oapi-codegen.yaml $$tmp
