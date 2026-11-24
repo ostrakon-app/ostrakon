@@ -58,7 +58,22 @@ func TestAuthService_Register(t *testing.T) {
 		assert.NotNil(t, account)
 		assert.NotEmpty(t, account.PassphraseHash, "passphrase hash should be stored")
 		assert.NotNil(t, account.PassphraseBlindIndex, "blind index should be stored")
-		assert.Equal(t, domain.PlanFree, account.Plan)
+		assert.Equal(t, domain.PlanAdmin, account.Plan, "the first account of an empty instance is the admin")
+	})
+
+	t.Run("only the first account is admin", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		first, err := svc.Register(context.Background(), domain.ClientInfo{})
+		require.NoError(t, err)
+		second, err := svc.Register(context.Background(), domain.ClientInfo{})
+		require.NoError(t, err)
+
+		a1, _ := accountRepo.GetByID(context.Background(), first.AccountID)
+		a2, _ := accountRepo.GetByID(context.Background(), second.AccountID)
+		assert.Equal(t, domain.PlanAdmin, a1.Plan)
+		assert.Equal(t, domain.PlanFree, a2.Plan)
 	})
 
 	t.Run("returns error on repo failure", func(t *testing.T) {

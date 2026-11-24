@@ -42,6 +42,58 @@ func (r *AccountRepository) Create(ctx context.Context, account *domain.Account)
 	return nil
 }
 
+// bootstrapLockKey is the transaction-level advisory lock that serializes the
+// registrations racing to be the first account of an empty instance.
+const bootstrapLockKey int64 = 0x6f73_7472_6b6e_0001
+
+// CreateBootstrap inserts the account, as the admin when no account exists. The
+// reserved system account (nil UUID, plan admin, no usable credential, created by
+// migration 019 to own the Global Clicker) is not an account for this purpose.
+// The emptiness check and the insert run in one transaction under an advisory lock:
+// without it two concurrent registrations on an empty database would both see no
+// account and both become admin. The lock is only taken while no account
+// exists (checked first without it), so a running instance never contends.
+func (r *AccountRepository) CreateBootstrap(ctx context.Context, account *domain.Account) error {
+	var exists bool
+	if err := r.db.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id <> $1)`, uuid.Nil).Scan(&exists); err != nil {
+		return fmt.Errorf("failed to check for accounts: %w", err)
+	}
+	if exists {
+		return r.Create(ctx, account)
+	}
+
+	tx, err := r.db.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to begin account creation: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, bootstrapLockKey); err != nil {
+		return fmt.Errorf("failed to lock account bootstrap: %w", err)
+	}
+	// Read after the lock: a registration that held it first is committed and
+	// visible now (READ COMMITTED sees it on this new statement).
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id <> $1)`, uuid.Nil).Scan(&exists); err != nil {
+		return fmt.Errorf("failed to check for accounts: %w", err)
+	}
+	plan := account.Plan
+	if !exists {
+		plan = domain.PlanAdmin
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO accounts (id, passphrase_hash, passphrase_blind_index, plan, created_at)
+		VALUES ($1, $2, $3, $4, $5)`,
+		account.ID, account.PassphraseHash, account.PassphraseBlindIndex, plan, account.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("failed to create account: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("failed to commit account creation: %w", err)
+	}
+	account.Plan = plan
+	return nil
+}
+
 func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
 	query := `
 		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at, display_name

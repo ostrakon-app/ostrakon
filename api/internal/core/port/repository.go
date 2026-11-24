@@ -56,6 +56,11 @@ func (e *TransferNameConflictError) Error() string {
 // AccountRepository defines the interface for account persistence
 type AccountRepository interface {
 	Create(ctx context.Context, account *domain.Account) error
+	// CreateBootstrap is Create for a registration: when no account exists yet
+	// the account is stored with the admin plan (account.Plan is updated to
+	// match), so the first account of an empty instance is its admin. Concurrent
+	// calls on an empty instance yield exactly one admin.
+	CreateBootstrap(ctx context.Context, account *domain.Account) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error)
 	GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error)
 	GetAll(ctx context.Context) ([]*domain.Account, error)

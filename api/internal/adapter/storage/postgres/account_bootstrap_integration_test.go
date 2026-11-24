@@ -1,0 +1,94 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
+)
+
+func bootstrapCandidate() *domain.Account {
+	blindIndex := "boot-" + uuid.NewString()
+	return &domain.Account{
+		ID:                   uuid.New(),
+		PassphraseHash:       "bootstrap-hash",
+		PassphraseBlindIndex: &blindIndex,
+		Plan:                 domain.PlanFree,
+		CreatedAt:            time.Now().UTC().Truncate(time.Microsecond),
+	}
+}
+
+// TestAccountRepository_CreateBootstrap_ConcurrentFirstRegistrations runs on a
+// migrated database: the reserved system account (migration 019, plan admin) is
+// already there and must not count as an account.
+func TestAccountRepository_CreateBootstrap_ConcurrentFirstRegistrations(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	// Widen the race window: every insert holds its transaction open for a while
+	// before commit, so without the advisory lock all racers would see an empty
+	// instance before the first one commits.
+	_, err := db.Pool.Exec(ctx, `
+		CREATE FUNCTION slow_account_insert() RETURNS trigger LANGUAGE plpgsql AS
+		$$ BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$;
+		CREATE TRIGGER slow_account_insert BEFORE INSERT ON accounts
+		FOR EACH ROW EXECUTE FUNCTION slow_account_insert();`)
+	require.NoError(t, err)
+
+	const racers = 4
+	accounts := make([]*domain.Account, racers)
+	for i := range accounts {
+		accounts[i] = bootstrapCandidate()
+	}
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	errs := make([]error, racers)
+	for i := range accounts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs[i] = repo.CreateBootstrap(ctx, accounts[i])
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+
+	var admins int
+	require.NoError(t, db.Pool.QueryRow(ctx,
+		`SELECT count(*) FROM accounts WHERE plan = 'admin' AND id <> $1`, uuid.Nil).Scan(&admins))
+	assert.Equal(t, 1, admins, "concurrent first registrations must yield exactly one admin")
+
+	// The in-memory plan matches what was stored.
+	inMemoryAdmins := 0
+	for _, a := range accounts {
+		got, err := repo.GetByID(ctx, a.ID)
+		require.NoError(t, err)
+		assert.Equal(t, a.Plan, got.Plan)
+		if a.Plan == domain.PlanAdmin {
+			inMemoryAdmins++
+		}
+	}
+	assert.Equal(t, 1, inMemoryAdmins)
+
+	// Once an account exists, the next registration is a plain one.
+	later := bootstrapCandidate()
+	require.NoError(t, repo.CreateBootstrap(ctx, later))
+	assert.Equal(t, domain.PlanFree, later.Plan)
+}

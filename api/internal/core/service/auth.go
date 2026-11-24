@@ -102,7 +102,7 @@ func (s *AuthService) register(ctx context.Context, client domain.ClientInfo) (*
 
 	// Create account
 	account := domain.NewAccount(hash, &blindIndex)
-	if err := s.accountRepo.Create(ctx, account); err != nil {
+	if err := s.accountRepo.CreateBootstrap(ctx, account); err != nil {
 		return nil, fmt.Errorf("failed to create account: %w", err)
 	}
 

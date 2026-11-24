@@ -65,6 +65,30 @@ func (m *MockAccountRepository) Create(ctx context.Context, account *domain.Acco
 	return nil
 }
 
+// CreateBootstrap stores the account with the admin plan when the repository is
+// empty, like the postgres implementation.
+func (m *MockAccountRepository) CreateBootstrap(ctx context.Context, account *domain.Account) error {
+	if m.CreateErr != nil {
+		return m.CreateErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	empty := true
+	for id := range m.accounts {
+		if id != uuid.Nil { // the reserved system account does not count
+			empty = false
+		}
+	}
+	if empty {
+		account.Plan = domain.PlanAdmin
+	}
+	m.accounts[account.ID] = account
+	if account.PassphraseBlindIndex != nil {
+		m.byBlindIndex[*account.PassphraseBlindIndex] = account
+	}
+	return nil
+}
+
 func (m *MockAccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
 	if m.GetByIDErr != nil {
 		return nil, m.GetByIDErr
