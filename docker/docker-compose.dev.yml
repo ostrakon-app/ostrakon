@@ -25,18 +25,18 @@ services:
       - api_go_mod:/go/pkg/mod              # Go modules cache (persistent)
       - api_go_build:/root/.cache/go-build  # Build cache (persistent)
     environment:
-      - BECOUNTED_DATABASE_HOST=postgres
-      - BECOUNTED_DATABASE_PORT=5432
-      - BECOUNTED_DATABASE_USER=${POSTGRES_USER:-becounted}
-      - BECOUNTED_DATABASE_PASSWORD=${POSTGRES_PASSWORD:-becounted}
-      - BECOUNTED_DATABASE_DATABASE=${POSTGRES_DB:-becounted}
-      - BECOUNTED_DATABASE_SSL_MODE=disable
-      - BECOUNTED_REDIS_HOST=redis
-      - BECOUNTED_REDIS_PORT=6379
-      - BECOUNTED_AUTH_JWT_SECRET=dev-secret-key-at-least-32-characters-long
-      - BECOUNTED_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
-      - BECOUNTED_LOG_LEVEL=debug
-      - BECOUNTED_ENV=dev  # guard for dev-only commands (seed geo)
+      - OSTRAKON_DATABASE_HOST=postgres
+      - OSTRAKON_DATABASE_PORT=5432
+      - OSTRAKON_DATABASE_USER=${POSTGRES_USER:-becounted}
+      - OSTRAKON_DATABASE_PASSWORD=${POSTGRES_PASSWORD:-becounted}
+      - OSTRAKON_DATABASE_DATABASE=${POSTGRES_DB:-becounted}
+      - OSTRAKON_DATABASE_SSL_MODE=disable
+      - OSTRAKON_REDIS_HOST=redis
+      - OSTRAKON_REDIS_PORT=6379
+      - OSTRAKON_AUTH_JWT_SECRET=dev-secret-key-at-least-32-characters-long
+      - OSTRAKON_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+      - OSTRAKON_LOG_LEVEL=debug
+      - OSTRAKON_ENV=dev  # guard for dev-only commands (seed geo)
     ports:
       - "3001:3000"  # API (host:3001 → container:3000, avoids conflict with gitsint web)
     depends_on:

@@ -1,4 +1,4 @@
--- Becounted Database Initialization Script
+-- Ostrakon Database Initialization Script
 -- This file combines all migrations for Docker initialization
 -- Order: extensions -> accounts -> refresh_tokens -> triggers -> api_keys -> events
 

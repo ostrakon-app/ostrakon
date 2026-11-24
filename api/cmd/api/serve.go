@@ -117,7 +117,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	// once the whole BEC-202 migration chain ran. Refuse to serve before that
 	// (deployment order: docs/features/events-id-cursor.md).
 	if err := postgres.NewEventRepository(db).CheckEventIDsReady(ctx); err != nil {
-		return fmt.Errorf("events schema check failed (run `becounted migrate up`, after `migrate backfill-event-ids` on an existing database): %w", err)
+		return fmt.Errorf("events schema check failed (run `ostrakon-api migrate up`, after `migrate backfill-event-ids` on an existing database): %w", err)
 	}
 
 	// Initialize Redis connection
@@ -365,7 +365,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Security warnings
 	if cfg.Server.MetricsSecret == "" {
-		slog.Warn("SECURITY: /metrics endpoint is unauthenticated. Set server.metrics_secret or BECOUNTED_SERVER_METRICS_SECRET")
+		slog.Warn("SECURITY: /metrics endpoint is unauthenticated. Set server.metrics_secret or OSTRAKON_SERVER_METRICS_SECRET")
 	}
 	if cfg.Database.SSLMode == "disable" {
 		slog.Warn("SECURITY: database SSL is disabled. Set database.ssl_mode to 'require' in production")
@@ -445,10 +445,10 @@ func runServe(cmd *cobra.Command, args []string) error {
 }
 
 // runtimeEnvironment names the deployment environment reported by
-// /api/v1/system/info. BECOUNTED_ENV=dev is set by the dev compose stack;
+// /api/v1/system/info. OSTRAKON_ENV=dev is set by the dev compose stack;
 // anything unset is a production deployment.
 func runtimeEnvironment() string {
-	if env := os.Getenv(devseed.EnvVar); env != "" {
+	if env := config.Getenv(devseed.EnvName); env != "" {
 		return env
 	}
 	return "prod"

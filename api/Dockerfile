@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -X github.com/ostrakon-app/ostrakon/api/internal/buildinfo.Version=${APP_VERSION} \
     -X github.com/ostrakon-app/ostrakon/api/internal/buildinfo.Commit=${APP_COMMIT} \
     -X github.com/ostrakon-app/ostrakon/api/internal/buildinfo.BuildDate=${APP_BUILD_DATE}" \
-    -o /app/bin/api ./cmd/api
+    -o /app/bin/ostrakon-api ./cmd/api
 
 # Runtime stage
 FROM alpine:3.19
@@ -42,7 +42,7 @@ RUN addgroup -g 1000 app && adduser -u 1000 -G app -s /bin/sh -D app
 WORKDIR /app
 
 # Copy binary from builder
-COPY --from=builder /app/bin/api .
+COPY --from=builder /app/bin/ostrakon-api .
 
 # Copy entrypoint script
 COPY entrypoint.sh ./entrypoint.sh

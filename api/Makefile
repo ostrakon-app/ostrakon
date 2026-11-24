@@ -3,7 +3,7 @@
         migrate-up-dev migrate-down-dev migrate-status-dev seed-geo \
         swagger openapi help
 
-BINARY_NAME := becounted
+BINARY_NAME := ostrakon-api
 BINDIR      := ./bin
 COMPOSE_DEV := docker compose -f ../docker/docker-compose.yml -f ../docker/docker-compose.dev.yml
 

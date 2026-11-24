@@ -10,18 +10,20 @@ import (
 	"time"
 )
 
-// EnvVar must be set to EnvDev for the seed to run. docker-compose.dev.yml sets it.
+// EnvName must be set to EnvDev for the seed to run. docker-compose.dev.yml sets
+// it. It is read through config.Getenv, so the deprecated BECOUNTED_ENV works too.
 const (
-	EnvVar = "BECOUNTED_ENV"
+	EnvName = "ENV"
+	EnvVar  = "OSTRAKON_" + EnvName
 	EnvDev = "dev"
 )
 
 // ErrNotDev is returned when the seed is attempted outside the dev environment.
 var ErrNotDev = errors.New("seed geo is dev-only: set " + EnvVar + "=" + EnvDev)
 
-// CheckDev refuses to run unless BECOUNTED_ENV=dev.
+// CheckDev refuses to run unless OSTRAKON_ENV=dev.
 func CheckDev(getenv func(string) string) error {
-	if getenv(EnvVar) != EnvDev {
+	if getenv(EnvName) != EnvDev {
 		return ErrNotDev
 	}
 	return nil

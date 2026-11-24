@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,7 +33,7 @@ var seedGeoCmd = &cobra.Command{
 	Use:   "geo",
 	Short: "Insert geolocated events to preview the GeoMap",
 	Long: `Insert fake events carrying _geo_country/_geo_city/_geo_lat/_geo_lon metadata,
-spread over ~30 countries and the last N days. Refuses to run unless BECOUNTED_ENV=dev.
+spread over ~30 countries and the last N days. Refuses to run unless OSTRAKON_ENV=dev.
 Target either an existing trigger (--trigger <uuid|public slug>) or a "geo-seed"
 trigger created (or reused) for an account (--account <uuid>).`,
 	RunE: runSeedGeo,
@@ -50,7 +49,7 @@ func init() {
 }
 
 func runSeedGeo(cmd *cobra.Command, args []string) error {
-	if err := devseed.CheckDev(os.Getenv); err != nil {
+	if err := devseed.CheckDev(config.Getenv); err != nil {
 		return err
 	}
 	if (seedTrigger == "") == (seedAccount == "") {

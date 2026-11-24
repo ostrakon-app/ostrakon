@@ -58,7 +58,7 @@ func TestConfigValidateRequiresOSPPepperLength(t *testing.T) {
 }
 
 func TestLoadReadsOSPPepperFromEnv(t *testing.T) {
-	t.Setenv("BECOUNTED_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
+	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
 
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
@@ -131,9 +131,9 @@ func TestConfigStatsTimeoutDefaultsToTenSeconds(t *testing.T) {
 
 func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {
 	t.Helper()
-	t.Setenv("BECOUNTED_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
+	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
 	if set {
-		t.Setenv("BECOUNTED_SERVER_PROXY_HEADER", value)
+		t.Setenv("OSTRAKON_SERVER_PROXY_HEADER", value)
 	}
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n"), 0o600))
@@ -156,7 +156,7 @@ func TestConfigCookieSecureDefaultsToTrue(t *testing.T) {
 }
 
 func TestLoadCookieSecureEnvOverride(t *testing.T) {
-	t.Setenv("BECOUNTED_COOKIE_SECURE", "false")
+	t.Setenv("OSTRAKON_COOKIE_SECURE", "false")
 
 	assert.False(t, loadWithProxyEnv(t, false, "").Cookie.Secure)
 }
@@ -195,7 +195,7 @@ func TestLoadReadsEventStreamMaxRateFromYAML(t *testing.T) {
 func TestDSNDefaultsApplicationName(t *testing.T) {
 	t.Setenv("PGAPPNAME", "")
 	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d", SSLMode: "disable"}
-	assert.Contains(t, d.DSN(), "application_name=becounted-api")
+	assert.Contains(t, d.DSN(), "application_name=ostrakon-api")
 }
 
 func TestDSNApplicationNameFromConfig(t *testing.T) {
@@ -209,7 +209,7 @@ func TestDSNApplicationNameFromPGAPPNAME(t *testing.T) {
 	t.Setenv("PGAPPNAME", "fromenv")
 	d := config.DatabaseConfig{Host: "h", Port: 5432, User: "u", Database: "d", SSLMode: "disable"}
 	assert.Contains(t, d.DSN(), "application_name=fromenv")
-	assert.NotContains(t, d.DSN(), "becounted-api")
+	assert.NotContains(t, d.DSN(), "ostrakon-api")
 }
 
 func TestDSNApplicationNameNotDuplicated(t *testing.T) {

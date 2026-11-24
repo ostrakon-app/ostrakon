@@ -103,7 +103,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		// ProxyHeader is deliberately NOT set: fiber would return the leftmost (forgeable)
 		// X-Forwarded-For entry from c.IP(). Client IP comes from middleware.ClientIP.
 		// SECURITY: Only trust proxy headers from known proxies
-		// Configure via server.trusted_proxies in config.yaml or BECOUNTED_SERVER_TRUSTED_PROXIES env var
+		// Configure via server.trusted_proxies in config.yaml or OSTRAKON_SERVER_TRUSTED_PROXIES env var
 		EnableTrustedProxyCheck: true,
 		TrustedProxies:          trustedProxies,
 	})

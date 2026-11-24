@@ -10,7 +10,7 @@ database:
   host: "localhost"
   port: 5432
   user: "becounted"
-  # SECURITY: Password must be set via BECOUNTED_DATABASE_PASSWORD env var
+  # SECURITY: Password must be set via OSTRAKON_DATABASE_PASSWORD env var
   password: "becounted"
   database: "becounted"
   # SECURITY: Use "require" or "verify-full" in production
@@ -24,11 +24,11 @@ redis:
   db: 0
 
 auth:
-  # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
+  # SECURITY: JWT secret MUST be set via OSTRAKON_AUTH_JWT_SECRET env var
   # Must be at least 32 characters
   jwt_secret: "please-change-this-to-a-secure-secret-key-of-at-least-32-characters"
   # Server-side pepper (HMAC key) for the OSP blind index. Dev placeholder only;
-  # in prod set a real secret via BECOUNTED_AUTH_OSP_PEPPER (never stored in DB).
+  # in prod set a real secret via OSTRAKON_AUTH_OSP_PEPPER (never stored in DB).
   osp_pepper: "dev-osp-pepper-at-least-32-characters-long"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days

@@ -38,12 +38,12 @@ type ServerConfig struct {
 	ShutdownTimeout time.Duration `koanf:"shutdown_timeout"`
 	SwaggerHost     string        `koanf:"swagger_host"`
 	MetricsSecret   string        `koanf:"metrics_secret"`  // Bearer token for /metrics endpoint. Empty = no auth (warning logged).
-	TrustedProxies  []string      `koanf:"trusted_proxies"` // CIDR ranges or IPs trusted for X-Forwarded-For. Env: BECOUNTED_SERVER_TRUSTED_PROXIES (comma-separated)
-	ProxyHeader     string        `koanf:"proxy_header"`    // Header carrying the client IP, honoured only from trusted proxies. Empty = disabled. Env: BECOUNTED_SERVER_PROXY_HEADER
+	TrustedProxies  []string      `koanf:"trusted_proxies"` // CIDR ranges or IPs trusted for X-Forwarded-For. Env: OSTRAKON_SERVER_TRUSTED_PROXIES (comma-separated)
+	ProxyHeader     string        `koanf:"proxy_header"`    // Header carrying the client IP, honoured only from trusted proxies. Empty = disabled. Env: OSTRAKON_SERVER_PROXY_HEADER
 }
 
 // defaultApplicationName identifies the API connections in pg_stat_activity.
-const defaultApplicationName = "becounted-api"
+const defaultApplicationName = "ostrakon-api"
 
 type DatabaseConfig struct {
 	Host            string        `koanf:"host"`
@@ -55,7 +55,7 @@ type DatabaseConfig struct {
 	MaxOpenConns    int           `koanf:"max_open_conns"`
 	MaxIdleConns    int           `koanf:"max_idle_conns"`
 	ConnMaxLifetime time.Duration `koanf:"conn_max_lifetime"`
-	// ApplicationName is sent to Postgres as application_name. Empty = PGAPPNAME, then "becounted-api".
+	// ApplicationName is sent to Postgres as application_name. Empty = PGAPPNAME, then "ostrakon-api".
 	ApplicationName string `koanf:"application_name"`
 }
 
@@ -142,7 +142,7 @@ type StatsConfig struct {
 	// Timeout bounds the query of one single-trigger or group stats call
 	// (GET /triggers/:id/stats, GET /groups/:id/stats, the public trigger stats).
 	// Past it the call answers 503 stats_timeout and its pool connection is freed.
-	// Env: BECOUNTED_STATS_TIMEOUT
+	// Env: OSTRAKON_STATS_TIMEOUT
 	Timeout time.Duration `koanf:"timeout"`
 }
 
@@ -276,15 +276,20 @@ func Load(configPaths ...string) (*Config, error) {
 	}
 
 	// 3. Load from environment variables
-	// Format: BECOUNTED_SERVER_PORT -> server.port
-	err := k.Load(env.Provider("BECOUNTED_", ".", func(s string) string {
-		return strings.Replace(
-			strings.ToLower(strings.TrimPrefix(s, "BECOUNTED_")),
-			"_", ".", -1,
-		)
-	}), nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load env vars: %w", err)
+	// Format: OSTRAKON_SERVER_PORT -> server.port. The legacy OSTRAKON_ prefix is
+	// loaded first so that OSTRAKON_ overrides it when both are set.
+	warnLegacyEnv()
+	for _, prefix := range []string{LegacyEnvPrefix, EnvPrefix} {
+		prefix := prefix
+		err := k.Load(env.Provider(prefix, ".", func(s string) string {
+			return strings.Replace(
+				strings.ToLower(strings.TrimPrefix(s, prefix)),
+				"_", ".", -1,
+			)
+		}), nil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load env vars: %w", err)
+		}
 	}
 
 	// 4. Unmarshal into config struct
@@ -293,25 +298,25 @@ func Load(configPaths ...string) (*Config, error) {
 	}
 
 	// 5. Handle env vars with underscores in field names (Koanf converts _ to .)
-	// BECOUNTED_SERVER_TRUSTED_PROXIES -> server.trusted_proxies (not server.trusted.proxies)
-	if v := os.Getenv("BECOUNTED_SERVER_TRUSTED_PROXIES"); v != "" {
+	// OSTRAKON_SERVER_TRUSTED_PROXIES -> server.trusted_proxies (not server.trusted.proxies)
+	if v := Getenv("SERVER_TRUSTED_PROXIES"); v != "" {
 		cfg.Server.TrustedProxies = strings.Split(v, ",")
 	}
-	// BECOUNTED_SERVER_PROXY_HEADER -> server.proxy_header; set-but-empty disables header parsing
-	if v, ok := os.LookupEnv("BECOUNTED_SERVER_PROXY_HEADER"); ok {
+	// OSTRAKON_SERVER_PROXY_HEADER -> server.proxy_header; set-but-empty disables header parsing
+	if v, ok := LookupEnv("SERVER_PROXY_HEADER"); ok {
 		cfg.Server.ProxyHeader = strings.TrimSpace(v)
 	}
 	// Cookie env vars with underscored field names
-	if v := os.Getenv("BECOUNTED_COOKIE_SECURE"); v != "" {
+	if v := Getenv("COOKIE_SECURE"); v != "" {
 		cfg.Cookie.Secure = strings.ToLower(v) == "true"
 	}
-	if v := os.Getenv("BECOUNTED_COOKIE_DOMAIN"); v != "" {
+	if v := Getenv("COOKIE_DOMAIN"); v != "" {
 		cfg.Cookie.Domain = v
 	}
 	// OSP blind-index pepper (HMAC key). Field name contains an underscore, so the
-	// generic BECOUNTED_AUTH_OSP_PEPPER -> auth.osp.pepper mapping would miss it.
+	// generic OSTRAKON_AUTH_OSP_PEPPER -> auth.osp.pepper mapping would miss it.
 	// Secret stays outside the DB; empty is rejected by Validate (fail-closed).
-	if v := os.Getenv("BECOUNTED_AUTH_OSP_PEPPER"); v != "" {
+	if v := Getenv("AUTH_OSP_PEPPER"); v != "" {
 		cfg.Auth.OSPPepper = v
 	}
 

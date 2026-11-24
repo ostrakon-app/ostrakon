@@ -1,9 +1,9 @@
-// @title           Becounted API
+// @title           Ostrakon API
 // @version         1.0
 // @description     Event tracking service with OSP (One Single Password) authentication
 // @termsOfService  https://becounted.io/terms
 
-// @contact.name   Becounted Support
+// @contact.name   Ostrakon Support
 // @contact.email  support@becounted.io
 
 // @license.name  MIT
@@ -73,9 +73,9 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "becounted",
-	Short: "Becounted - Event tracking service",
-	Long:  `Becounted is an event tracking service with OSP (One Single Password) authentication.`,
+	Use:   "ostrakon-api",
+	Short: "Ostrakon - Event tracking service",
+	Long:  `Ostrakon is an event tracking service with OSP (One Single Password) authentication.`,
 }
 
 func main() {
