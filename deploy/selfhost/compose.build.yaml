@@ -1,0 +1,16 @@
+# Build the images from this clone instead of pulling them. Same contexts as
+# docker/docker-compose.prod.yml and the CI: api/ for the API, the repo root for the web
+# image (it bundles docs/).
+#
+# The images are not published yet, so this is the path that works today. .env.example
+# turns it on through COMPOSE_FILE: nothing to pass on the command line.
+
+services:
+  api:
+    build:
+      context: ../../api
+      dockerfile: Dockerfile
+  web:
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
