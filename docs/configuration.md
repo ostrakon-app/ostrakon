@@ -4,10 +4,147 @@
 
 Copy `api/config.yaml.example` → `api/config.yaml`. Override with `OSTRAKON_*` env vars.
 
-Only single-word field names and manually handled vars are supported via env.
-Fields with underscores (e.g. `ssl_mode`) must be set in config.yaml.
-Exceptions handled manually: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `OSTRAKON_SERVER_PROXY_HEADER`, `OSTRAKON_COOKIE_SECURE`,
-`OSTRAKON_COOKIE_DOMAIN`, `OSTRAKON_AUTH_OSP_PEPPER`, `OSTRAKON_AUTH_JWT_SECRET` and `OSTRAKON_SERVER_METRICS_SECRET`.
+### Environment variables
+
+Every config key can be set from the environment. The name is the key path, uppercased, with `.` replaced by `_`:
+`database.ssl_mode` is `OSTRAKON_DATABASE_SSL_MODE`, `server.read_timeout` is `OSTRAKON_SERVER_READ_TIMEOUT`. The name
+comes from the real key (by reflection over the config struct in `api/internal/config`), not from a `_` to `.` replace,
+so keys with underscores work. [Reference table of all keys](#config-key-reference) below.
+
+- Precedence: `OSTRAKON_*`, then legacy `BECOUNTED_*`, then `config.yaml`, then the default.
+- Values: durations as `7s`, `15m`, `168h`; booleans as `true`/`false`/`1`/`0`; lists comma-separated without
+  spaces (`10.0.0.0/8,172.16.0.0/12`, no trimming); integers in decimal. A value that does not parse fails startup.
+- An empty value counts as unset (a compose `${VAR:-}` passes one), so it never blanks a key from `config.yaml`.
+  The one exception is `OSTRAKON_SERVER_PROXY_HEADER`: set but empty disables the header.
+- Two different keys could give the same name (`a.b_c` and `a_b.c` both give `A_B_C`). A test fails when that happens,
+  so a name always resolves to exactly one key. A test also fails when a config field has no env var: add a field with
+  a `koanf` tag and it gets one, add one without a tag or of an unsupported type (`map`, nested slice...) and the build
+  of the table fails.
+- Unknown variable: any `OSTRAKON_*` or `BECOUNTED_*` variable that is neither in the table nor allowlisted logs
+  `unknown environment variable ignored` at startup (name only, never the value) and is otherwise ignored. It never
+  stops the API. Allowlist (carry the prefix, not config keys): `ENV` (guard of the dev-only seed commands, read by the
+  API) and `DOCS_DIR` (web build only). `BCTL_*` is out of scope. Add to `nonConfigEnv` in
+  `api/internal/config/envkeys.go` when a new non-config variable appears.
+- The deprecation warning for `BECOUNTED_*` is unchanged (name and replacement, never the value).
+- No key is handled by hand any more: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `..._PROXY_HEADER`, `..._COOKIE_SECURE`,
+  `..._COOKIE_DOMAIN`, `..._AUTH_OSP_PEPPER`, `..._AUTH_JWT_SECRET` and `..._SERVER_METRICS_SECRET` go through the same
+  generic mapping (their dedicated code was removed).
+
+### Config key reference
+
+Generated from the config struct. `make` does not regenerate it: after changing `api/internal/config/config.go` run
+
+```bash
+cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
+```
+
+`make test` fails (`TestConfigurationDocKeyTable`) when the table is stale. Secrets have no default (empty).
+
+<!-- config-keys:start -->
+| Key | Env var | Legacy env var | Type | Default |
+|-----|---------|----------------|------|---------|
+| `server.host` | `OSTRAKON_SERVER_HOST` | `BECOUNTED_SERVER_HOST` | string | `0.0.0.0` |
+| `server.port` | `OSTRAKON_SERVER_PORT` | `BECOUNTED_SERVER_PORT` | integer | `3000` |
+| `server.read_timeout` | `OSTRAKON_SERVER_READ_TIMEOUT` | `BECOUNTED_SERVER_READ_TIMEOUT` | duration | `5s` |
+| `server.write_timeout` | `OSTRAKON_SERVER_WRITE_TIMEOUT` | `BECOUNTED_SERVER_WRITE_TIMEOUT` | duration | `10s` |
+| `server.shutdown_timeout` | `OSTRAKON_SERVER_SHUTDOWN_TIMEOUT` | `BECOUNTED_SERVER_SHUTDOWN_TIMEOUT` | duration | `30s` |
+| `server.swagger_host` | `OSTRAKON_SERVER_SWAGGER_HOST` | `BECOUNTED_SERVER_SWAGGER_HOST` | string | `localhost:3000` |
+| `server.metrics_secret` | `OSTRAKON_SERVER_METRICS_SECRET` | `BECOUNTED_SERVER_METRICS_SECRET` | string | (empty) |
+| `server.trusted_proxies` | `OSTRAKON_SERVER_TRUSTED_PROXIES` | `BECOUNTED_SERVER_TRUSTED_PROXIES` | string list | `127.0.0.1,::1` |
+| `server.proxy_header` | `OSTRAKON_SERVER_PROXY_HEADER` | `BECOUNTED_SERVER_PROXY_HEADER` | string | `X-Forwarded-For` |
+| `database.host` | `OSTRAKON_DATABASE_HOST` | `BECOUNTED_DATABASE_HOST` | string | `localhost` |
+| `database.port` | `OSTRAKON_DATABASE_PORT` | `BECOUNTED_DATABASE_PORT` | integer | `5432` |
+| `database.user` | `OSTRAKON_DATABASE_USER` | `BECOUNTED_DATABASE_USER` | string | `becounted` |
+| `database.password` | `OSTRAKON_DATABASE_PASSWORD` | `BECOUNTED_DATABASE_PASSWORD` | string | (empty) |
+| `database.database` | `OSTRAKON_DATABASE_DATABASE` | `BECOUNTED_DATABASE_DATABASE` | string | `becounted` |
+| `database.ssl_mode` | `OSTRAKON_DATABASE_SSL_MODE` | `BECOUNTED_DATABASE_SSL_MODE` | string | `disable` |
+| `database.max_open_conns` | `OSTRAKON_DATABASE_MAX_OPEN_CONNS` | `BECOUNTED_DATABASE_MAX_OPEN_CONNS` | integer | `10` |
+| `database.max_idle_conns` | `OSTRAKON_DATABASE_MAX_IDLE_CONNS` | `BECOUNTED_DATABASE_MAX_IDLE_CONNS` | integer | `10` |
+| `database.conn_max_lifetime` | `OSTRAKON_DATABASE_CONN_MAX_LIFETIME` | `BECOUNTED_DATABASE_CONN_MAX_LIFETIME` | duration | `5m0s` |
+| `database.application_name` | `OSTRAKON_DATABASE_APPLICATION_NAME` | `BECOUNTED_DATABASE_APPLICATION_NAME` | string | (empty) |
+| `redis.host` | `OSTRAKON_REDIS_HOST` | `BECOUNTED_REDIS_HOST` | string | `localhost` |
+| `redis.port` | `OSTRAKON_REDIS_PORT` | `BECOUNTED_REDIS_PORT` | integer | `6379` |
+| `redis.password` | `OSTRAKON_REDIS_PASSWORD` | `BECOUNTED_REDIS_PASSWORD` | string | (empty) |
+| `redis.db` | `OSTRAKON_REDIS_DB` | `BECOUNTED_REDIS_DB` | integer | `0` |
+| `auth.jwt_secret` | `OSTRAKON_AUTH_JWT_SECRET` | `BECOUNTED_AUTH_JWT_SECRET` | string | (empty) |
+| `auth.osp_pepper` | `OSTRAKON_AUTH_OSP_PEPPER` | `BECOUNTED_AUTH_OSP_PEPPER` | string | (empty) |
+| `auth.jwt_expiry` | `OSTRAKON_AUTH_JWT_EXPIRY` | `BECOUNTED_AUTH_JWT_EXPIRY` | duration | `15m0s` |
+| `auth.refresh_expiry` | `OSTRAKON_AUTH_REFRESH_EXPIRY` | `BECOUNTED_AUTH_REFRESH_EXPIRY` | duration | `168h0m0s` |
+| `auth.refresh_reuse_grace` | `OSTRAKON_AUTH_REFRESH_REUSE_GRACE` | `BECOUNTED_AUTH_REFRESH_REUSE_GRACE` | duration | `10s` |
+| `auth.osp_length` | `OSTRAKON_AUTH_OSP_LENGTH` | `BECOUNTED_AUTH_OSP_LENGTH` | integer | `16` |
+| `auth.argon_memory` | `OSTRAKON_AUTH_ARGON_MEMORY` | `BECOUNTED_AUTH_ARGON_MEMORY` | integer | `65536` |
+| `auth.argon_iterations` | `OSTRAKON_AUTH_ARGON_ITERATIONS` | `BECOUNTED_AUTH_ARGON_ITERATIONS` | integer | `3` |
+| `auth.argon_parallelism` | `OSTRAKON_AUTH_ARGON_PARALLELISM` | `BECOUNTED_AUTH_ARGON_PARALLELISM` | integer | `2` |
+| `auth.argon_salt_length` | `OSTRAKON_AUTH_ARGON_SALT_LENGTH` | `BECOUNTED_AUTH_ARGON_SALT_LENGTH` | integer | `16` |
+| `auth.argon_key_length` | `OSTRAKON_AUTH_ARGON_KEY_LENGTH` | `BECOUNTED_AUTH_ARGON_KEY_LENGTH` | integer | `32` |
+| `buffer.size` | `OSTRAKON_BUFFER_SIZE` | `BECOUNTED_BUFFER_SIZE` | integer | `10000` |
+| `buffer.batch_size` | `OSTRAKON_BUFFER_BATCH_SIZE` | `BECOUNTED_BUFFER_BATCH_SIZE` | integer | `500` |
+| `buffer.flush_interval` | `OSTRAKON_BUFFER_FLUSH_INTERVAL` | `BECOUNTED_BUFFER_FLUSH_INTERVAL` | duration | `1s` |
+| `buffer.workers` | `OSTRAKON_BUFFER_WORKERS` | `BECOUNTED_BUFFER_WORKERS` | integer | `4` |
+| `geoip.enabled` | `OSTRAKON_GEOIP_ENABLED` | `BECOUNTED_GEOIP_ENABLED` | boolean | `false` |
+| `geoip.database` | `OSTRAKON_GEOIP_DATABASE` | `BECOUNTED_GEOIP_DATABASE` | string | (empty) |
+| `sse.enabled` | `OSTRAKON_SSE_ENABLED` | `BECOUNTED_SSE_ENABLED` | boolean | `true` |
+| `sse.max_clients` | `OSTRAKON_SSE_MAX_CLIENTS` | `BECOUNTED_SSE_MAX_CLIENTS` | integer | `50000` |
+| `sse.max_clients_per_user` | `OSTRAKON_SSE_MAX_CLIENTS_PER_USER` | `BECOUNTED_SSE_MAX_CLIENTS_PER_USER` | integer | `10` |
+| `sse.heartbeat_interval` | `OSTRAKON_SSE_HEARTBEAT_INTERVAL` | `BECOUNTED_SSE_HEARTBEAT_INTERVAL` | duration | `30s` |
+| `sse.client_buffer_size` | `OSTRAKON_SSE_CLIENT_BUFFER_SIZE` | `BECOUNTED_SSE_CLIENT_BUFFER_SIZE` | integer | `1000` |
+| `sse.batch_size` | `OSTRAKON_SSE_BATCH_SIZE` | `BECOUNTED_SSE_BATCH_SIZE` | integer | `100` |
+| `sse.batch_delay` | `OSTRAKON_SSE_BATCH_DELAY` | `BECOUNTED_SSE_BATCH_DELAY` | duration | `10ms` |
+| `sse.event_stream_max_rate` | `OSTRAKON_SSE_EVENT_STREAM_MAX_RATE` | `BECOUNTED_SSE_EVENT_STREAM_MAX_RATE` | integer | `100` |
+| `cors.origins` | `OSTRAKON_CORS_ORIGINS` | `BECOUNTED_CORS_ORIGINS` | string | `http://localhost:3000,http://127.0.0.1:3000` |
+| `cookie.name` | `OSTRAKON_COOKIE_NAME` | `BECOUNTED_COOKIE_NAME` | string | `bc_refresh` |
+| `cookie.domain` | `OSTRAKON_COOKIE_DOMAIN` | `BECOUNTED_COOKIE_DOMAIN` | string | (empty) |
+| `cookie.secure` | `OSTRAKON_COOKIE_SECURE` | `BECOUNTED_COOKIE_SECURE` | boolean | `true` |
+| `cookie.same_site` | `OSTRAKON_COOKIE_SAME_SITE` | `BECOUNTED_COOKIE_SAME_SITE` | string | `lax` |
+| `cookie.path` | `OSTRAKON_COOKIE_PATH` | `BECOUNTED_COOKIE_PATH` | string | `/api/v1/auth` |
+| `log.level` | `OSTRAKON_LOG_LEVEL` | `BECOUNTED_LOG_LEVEL` | string | `info` |
+| `metrics.collect_interval` | `OSTRAKON_METRICS_COLLECT_INTERVAL` | `BECOUNTED_METRICS_COLLECT_INTERVAL` | duration | `5m0s` |
+| `retention.cleanup_interval` | `OSTRAKON_RETENTION_CLEANUP_INTERVAL` | `BECOUNTED_RETENTION_CLEANUP_INTERVAL` | duration | `1h0m0s` |
+| `stats.timeout` | `OSTRAKON_STATS_TIMEOUT` | `BECOUNTED_STATS_TIMEOUT` | duration | `10s` |
+<!-- config-keys:end -->
+
+### Prod impact of the generic mapping (BEC-322)
+
+Before this change an env variable whose key has an underscore was silently ignored (the loader turned every `_` into
+`.`, so `DATABASE_SSL_MODE` looked for `database.ssl.mode`). After it, such a variable takes effect. Reviewed files:
+`docker/docker-compose.prod.yml`, `docker/api/config.prod.yaml`, `docker/docker-compose.dev.yml`,
+`docker/docker-compose.yml`, `.env.example`, `.github/` (no API variable in the last three).
+
+Variables set in `docker/docker-compose.prod.yml` (all `BECOUNTED_*`, still read as the legacy fallback):
+
+| Variable | Value shape | Today effective | After | Behaviour change |
+|----------|-------------|-----------------|-------|------------------|
+| `BECOUNTED_DATABASE_SSL_MODE` | `disable` | ignored: `database.ssl_mode` of the mounted config, or the default `disable` | `disable`, forced over the config | Yes if the mounted config has another `ssl_mode` (e.g. `require`): the DB link would drop to no TLS. No if it is `disable` or absent. In this repo's `config.prod.yaml` the value is the literal text `${BECOUNTED_DATABASE_SSL_MODE:-disable}` (config.yaml is not shell-expanded), which is not a valid `sslmode`: the env now overrides it with `disable`. |
+| `BECOUNTED_DATABASE_HOST`, `_PORT`, `_USER`, `_PASSWORD` (secret, from `POSTGRES_PASSWORD`), `_DATABASE` | `postgres`, `5432`, `${POSTGRES_USER:-becounted}`, secret, `${POSTGRES_DB:-becounted}` | already effective (single-word keys) | same | No |
+| `BECOUNTED_REDIS_HOST`, `_PORT` | `redis`, `6379` | already effective | same | No |
+| `BECOUNTED_AUTH_JWT_SECRET`, `BECOUNTED_AUTH_OSP_PEPPER` (secrets, from `JWT_SECRET`, `OSP_PEPPER`) | 32+ chars | already effective (BEC-321 and earlier explicit overrides) | same | No (empty is now ignored instead of applied, the compose forbids empty with `:?`) |
+| `BECOUNTED_GEOIP_ENABLED`, `_DATABASE` | `true`, `/data/GeoLite2-City.mmdb` | already effective | same | No |
+| `BECOUNTED_CORS_ORIGINS` | `${CORS_ORIGINS:-http://localhost}` | already effective | same | No |
+
+Only one variable of the compose becomes effective: `BECOUNTED_DATABASE_SSL_MODE`. No other underscore key is set in
+the compose, in `config.prod.yaml` comments or in the dev compose (`OSTRAKON_DATABASE_SSL_MODE=disable` matches the dev
+config, no change). The yaml values are unchanged by this work and keep applying where no variable is set.
+
+Other behaviour changes, all small:
+
+- An empty `OSTRAKON_SERVER_TRUSTED_PROXIES`, `..._COOKIE_SECURE`, `..._COOKIE_DOMAIN` and the three secrets was already
+  ignored; an empty value of any other key (e.g. `OSTRAKON_REDIS_PASSWORD=`) used to blank the config value and is now
+  ignored too.
+- `OSTRAKON_COOKIE_SECURE` accepts what Go `ParseBool` accepts (`true`, `TRUE`, `1`, `t`...); an unparsable value now stops
+  startup instead of meaning `false`. `OSTRAKON_SERVER_PROXY_HEADER` is no longer trimmed.
+- `BECOUNTED_*` / `OSTRAKON_*` variables that match no key now log a warning: expect one in the prod log for each
+  typo or leftover variable in the infra stack.
+
+To confirm with infra before the release (the prod API mounts its own `config.yaml` from the infra stack, not the
+repo's, and its container environment may carry more than the compose shows):
+
+1. Which `database.ssl_mode` does the mounted prod `config.yaml` set? Is the DB link meant to be TLS? If it is not
+   `disable`, either change the compose variable or drop it before the release.
+2. Does the infra stack set other `BECOUNTED_*`/`OSTRAKON_*` variables (Komodo stack env, `.env`, overrides) with
+   underscores (`SERVER_READ_TIMEOUT`, `DATABASE_MAX_OPEN_CONNS`, `AUTH_JWT_EXPIRY`, `SSE_*`, `COOKIE_SAME_SITE`...)? Each
+   would become effective: list them with their values and compare with the mounted config.
+3. Does it set a variable with a typo or one that is not a config key? It will now log a warning, which is the point.
+4. Does anything set an empty `OSTRAKON_*`/`BECOUNTED_*` expecting it to blank a key from the config?
 
 ### JWT secret
 
@@ -43,7 +180,7 @@ OSTRAKON_DATABASE_PORT=5432
 OSTRAKON_DATABASE_USER=becounted
 OSTRAKON_DATABASE_PASSWORD=becounted
 OSTRAKON_DATABASE_DATABASE=becounted
-# Pool and identity: multi-word keys, set them in config.yaml (not via env)
+# Pool and identity: also settable in config.yaml (OSTRAKON_DATABASE_MAX_OPEN_CONNS, ..._MAX_IDLE_CONNS, ..._APPLICATION_NAME)
 #   database.max_open_conns (default 10)  pool max. Keep it <= Postgres max_connections - 5: the margin
 #     is left free for psql, pg_dump and the metrics scraper. At startup the API reads
 #     `SHOW max_connections` and logs a warning (never fatal) when the pool max is above that
@@ -68,7 +205,7 @@ OSTRAKON_REDIS_DB=0
 #   broad list lets any host in range spoof its IP. The proxy must overwrite, not append, the header.
 #   This feeds _source_ip, GeoIP, per-IP rate limits, public quotas, sessions and login events.
 
-# Auth (set JWT secret in config.yaml — only single-word fields work via env)
+# Auth (JWT secret: OSTRAKON_AUTH_JWT_SECRET or config.yaml)
 OSTRAKON_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper
 #   Required by ALL entry points (serve, migrate, db) — startup fails closed if missing or <32 chars.
 #   The OSP blind index is HMAC-SHA256 keyed by this pepper. Legacy SHA-256 indexes are lazily
@@ -76,7 +213,7 @@ OSTRAKON_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in co
 #   the legacy index (the fallback path stays as long as any pre-migration account exists).
 # Refresh reuse grace: auth.refresh_reuse_grace in config.yaml (default 10s, 0 disables). A replay of a
 #   just-rotated refresh token inside the window gets an access token only (concurrent tabs);
-#   outside it, reuse detection revokes the session. Multi-word key: not settable via env.
+#   outside it, reuse detection revokes the session. Env: OSTRAKON_AUTH_REFRESH_REUSE_GRACE.
 OSTRAKON_COOKIE_NAME=bc_refresh
 OSTRAKON_COOKIE_DOMAIN=
 OSTRAKON_COOKIE_SECURE=true  # default true; set false only for plain-HTTP local dev (the dev stack config does). Never inferred from X-Forwarded-Proto
@@ -97,11 +234,11 @@ OSTRAKON_LOG_LEVEL=info
 
 See `api/config.yaml.example` for full reference with comments.
 
-`metrics.collect_interval` (default `5m`, minimum `10s`, config.yaml only) sets how often the business gauges of `/metrics` are re-counted. See [Metrics](./features/metrics.md).
+`metrics.collect_interval` (default `5m`, minimum `10s`, config.yaml or `OSTRAKON_METRICS_COLLECT_INTERVAL`) sets how often the business gauges of `/metrics` are re-counted. See [Metrics](./features/metrics.md).
 
 `sse.event_stream_max_rate` (default `100`, minimum `1`) caps, per connection, the events per second of a per-event stream (`?mode=events`). Above the cap events are dropped and counted (a `dropped` message tells the client), and a connection that stays over it for 30 s is closed. It does not apply to the default aggregated stream.
 
-`retention.cleanup_interval` (default `1h`, minimum `1m`, config.yaml only) sets how often the retention worker purges expired data: events, refresh tokens, sessions, and expired unused tenant and trigger invitations. Each run logs the number of deleted tenant invitations (count only). Several replicas can run it at once: the deletes are idempotent.
+`retention.cleanup_interval` (default `1h`, minimum `1m`, config.yaml or `OSTRAKON_RETENTION_CLEANUP_INTERVAL`) sets how often the retention worker purges expired data: events, refresh tokens, sessions, and expired unused tenant and trigger invitations. Each run logs the number of deleted tenant invitations (count only). Several replicas can run it at once: the deletes are idempotent.
 
 `stats.timeout` (default `10s`, minimum `1s`, env `OSTRAKON_STATS_TIMEOUT` or `stats.timeout` in config.yaml) bounds the query of `GET /triggers/:id/stats`, `GET /groups/:id/stats` and `GET /public/triggers/:id/stats`. Past it the query is cancelled, its pool connection is released, a `stats request timed out` warning is logged and the call answers `503` `stats_timeout`. `GET /stats`, `GET /public/stats` and the breakdown, schema and facets calls keep their own fixed 10 s bound.
 
