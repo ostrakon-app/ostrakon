@@ -35,9 +35,10 @@ redis:
   db: 0
 
 auth:
-  # SECURITY: JWT secret MUST be set via BECOUNTED_AUTH_JWT_SECRET env var
-  # Must be at least 32 characters
-  jwt_secret: "${BECOUNTED_AUTH_JWT_SECRET}"
+  # SECURITY: no jwt_secret here on purpose. config.yaml is not shell-expanded, so
+  # a ${...} value would be used literally (and is refused at startup). Set
+  # OSTRAKON_AUTH_JWT_SECRET (legacy BECOUNTED_AUTH_JWT_SECRET) in the environment,
+  # or a real value in the mounted config. At least 32 bytes, startup fails closed.
   # SECURITY: OSP blind-index pepper MUST be set via BECOUNTED_AUTH_OSP_PEPPER env var.
   # No default here on purpose: startup fails closed if it is missing.
   jwt_expiry: 15m

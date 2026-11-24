@@ -319,6 +319,15 @@ func Load(configPaths ...string) (*Config, error) {
 	if v := Getenv("AUTH_OSP_PEPPER"); v != "" {
 		cfg.Auth.OSPPepper = v
 	}
+	// Same underscore issue for OSTRAKON_AUTH_JWT_SECRET -> auth.jwt_secret. The
+	// environment wins over config.yaml; OSTRAKON_ wins over BECOUNTED_.
+	if v := Getenv("AUTH_JWT_SECRET"); v != "" {
+		cfg.Auth.JWTSecret = v
+	}
+	// OSTRAKON_SERVER_METRICS_SECRET -> server.metrics_secret (same reason).
+	if v := Getenv("SERVER_METRICS_SECRET"); v != "" {
+		cfg.Server.MetricsSecret = v
+	}
 
 	// 6. Validate
 	if err := cfg.Validate(); err != nil {
@@ -326,6 +335,34 @@ func Load(configPaths ...string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// placeholderSecrets are well-known stand-in values refused as the JWT secret.
+// Compared case-insensitively on the trimmed value; any unexpanded ${...}
+// reference is refused too (config.yaml is not shell-expanded).
+var placeholderSecrets = map[string]struct{}{
+	"change-me":   {},
+	"changeme":    {},
+	"change_me":   {},
+	"secret":      {},
+	"jwt_secret":  {},
+	"jwt-secret":  {},
+	"your-secret": {},
+	"your_secret": {},
+	"password":    {},
+	"placeholder": {},
+	"please-change-this-to-a-secure-secret-key-of-at-least-32-characters": {},
+	"your-super-secret-jwt-key-at-least-32-characters":                    {},
+	"your-super-secret-jwt-key-at-least-32-chars":                         {},
+	"your-secret-key-at-least-32-chars":                                   {},
+}
+
+func isPlaceholderSecret(v string) bool {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if _, ok := placeholderSecrets[v]; ok {
+		return true
+	}
+	return strings.Contains(v, "${")
 }
 
 func (c *Config) Validate() error {
@@ -348,11 +385,14 @@ func (c *Config) Validate() error {
 	}
 
 	// Auth validation
-	if c.Auth.JWTSecret == "" {
-		errs = append(errs, errors.New("auth.jwt_secret is required"))
-	}
-	if len(c.Auth.JWTSecret) < 32 {
-		errs = append(errs, errors.New("auth.jwt_secret must be at least 32 characters"))
+	// The secret value is never part of these messages.
+	switch {
+	case c.Auth.JWTSecret == "":
+		errs = append(errs, errors.New("auth.jwt_secret is required (set OSTRAKON_AUTH_JWT_SECRET or auth.jwt_secret)"))
+	case isPlaceholderSecret(c.Auth.JWTSecret):
+		errs = append(errs, errors.New("auth.jwt_secret is a placeholder, set a real secret"))
+	case len(c.Auth.JWTSecret) < 32:
+		errs = append(errs, errors.New("auth.jwt_secret must be at least 32 bytes"))
 	}
 	if c.Auth.RefreshReuseGrace < 0 {
 		errs = append(errs, errors.New("auth.refresh_reuse_grace must not be negative (0 disables the grace)"))

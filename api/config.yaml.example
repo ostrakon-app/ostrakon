@@ -33,6 +33,7 @@ redis:
   db: 0
 
 auth:
+  # Placeholder: startup refuses it. Set a real 32+ byte secret or OSTRAKON_AUTH_JWT_SECRET.
   jwt_secret: "your-super-secret-jwt-key-at-least-32-chars"
   # Server-side pepper (HMAC key) for the OSP blind index. Secret, never stored
   # in the DB. Required at startup; also overridable via OSTRAKON_AUTH_OSP_PEPPER.

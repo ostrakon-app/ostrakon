@@ -5,9 +5,30 @@
 Copy `api/config.yaml.example` → `api/config.yaml`. Override with `OSTRAKON_*` env vars.
 
 Only single-word field names and manually handled vars are supported via env.
-Fields with underscores (e.g. `jwt_secret`, `ssl_mode`) must be set in config.yaml.
+Fields with underscores (e.g. `ssl_mode`) must be set in config.yaml.
 Exceptions handled manually: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `OSTRAKON_SERVER_PROXY_HEADER`, `OSTRAKON_COOKIE_SECURE`,
-`OSTRAKON_COOKIE_DOMAIN`, and `OSTRAKON_AUTH_OSP_PEPPER`.
+`OSTRAKON_COOKIE_DOMAIN`, `OSTRAKON_AUTH_OSP_PEPPER`, `OSTRAKON_AUTH_JWT_SECRET` and `OSTRAKON_SERVER_METRICS_SECRET`.
+
+### JWT secret
+
+`auth.jwt_secret` signs the access tokens. Set it with `OSTRAKON_AUTH_JWT_SECRET` (legacy
+`BECOUNTED_AUTH_JWT_SECRET` still works and logs a deprecation warning; `OSTRAKON_` wins when both are set) or in the
+config file. The environment wins over config.yaml. The value is never logged.
+
+The API refuses to start when the secret is:
+
+- empty;
+- shorter than 32 bytes;
+- a known placeholder (`change-me`, `changeme`, `secret`, `password`, the values shipped in the example files...);
+- an unexpanded `${...}` reference. config.yaml is not shell-expanded, so `jwt_secret: "${JWT_SECRET}"` would be used
+  literally.
+
+The error names the key, never the value. Generate one with `openssl rand -base64 48`.
+
+Prod switch plan: the secret comes from the environment or from the mounted config, never from the repo
+(`docker/api/config.prod.yaml` has no `jwt_secret`). Prod today keeps its real secret in the mounted config, so nothing
+changes at deploy. Changing the secret invalidates every session (access tokens, 15m, and refresh tokens, 168h): announce
+it before doing it.
 
 ```bash
 # Server

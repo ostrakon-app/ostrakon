@@ -24,9 +24,10 @@ redis:
   db: 0
 
 auth:
-  # SECURITY: JWT secret MUST be set via OSTRAKON_AUTH_JWT_SECRET env var
-  # Must be at least 32 characters
-  jwt_secret: "please-change-this-to-a-secure-secret-key-of-at-least-32-characters"
+  # Dev-only value (docker-compose.dev.yml also passes it through
+  # OSTRAKON_AUTH_JWT_SECRET, which wins). In prod set a real secret via the
+  # environment; placeholders and values under 32 bytes are refused at startup.
+  jwt_secret: "dev-secret-key-at-least-32-characters-long"
   # Server-side pepper (HMAC key) for the OSP blind index. Dev placeholder only;
   # in prod set a real secret via OSTRAKON_AUTH_OSP_PEPPER (never stored in DB).
   osp_pepper: "dev-osp-pepper-at-least-32-characters-long"
