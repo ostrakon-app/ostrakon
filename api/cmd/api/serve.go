@@ -73,6 +73,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	slog.Info("configuration loaded",
 		"server.host", cfg.Server.Host,
 		"server.port", cfg.Server.Port,
+		"edition", cfg.Edition,
+		"plans.enabled", cfg.PlansEnabled(),
 	)
 
 	// Initialize GeoIP resolver. Fail-open: a missing or unreadable database

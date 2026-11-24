@@ -36,6 +36,16 @@ func leaves(t reflect.Type, prefix string, index []int) []leaf {
 // sample returns an env string and the value it must decode to, different from
 // the current one.
 func sample(cur reflect.Value) (string, any) {
+	if cur.Kind() == reflect.Ptr {
+		// A tri-state key (nil = unset): set it to the opposite of its zero
+		// elem, the result is a pointer to that value.
+		elem := reflect.New(cur.Type().Elem()).Elem()
+		raw, want := sample(elem)
+		elem.Set(reflect.ValueOf(want).Convert(elem.Type()))
+		ptr := reflect.New(elem.Type())
+		ptr.Elem().Set(elem)
+		return raw, ptr.Interface()
+	}
 	switch {
 	case cur.Type() == durationType:
 		d := time.Duration(cur.Int()) + 7*time.Second

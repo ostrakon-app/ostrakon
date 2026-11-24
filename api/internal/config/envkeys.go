@@ -73,6 +73,11 @@ func walkKeys(t reflect.Type, v reflect.Value, prefix string, out *[]Key) error 
 }
 
 func typeName(t reflect.Type) (string, bool) {
+	// A pointer to a supported scalar is a tri-state key: nil means unset, so a
+	// default can follow another setting (plans.enabled follows the edition).
+	if t.Kind() == reflect.Ptr {
+		t = t.Elem()
+	}
 	switch {
 	case t == durationType:
 		return "duration", true
@@ -89,6 +94,12 @@ func typeName(t reflect.Type) (string, bool) {
 }
 
 func formatDefault(v reflect.Value) string {
+	if v.Kind() == reflect.Ptr {
+		if v.IsNil() {
+			return "" // unset: the default is derived, see the key's description
+		}
+		v = v.Elem()
+	}
 	switch {
 	case v.Type() == durationType:
 		return time.Duration(v.Int()).String()

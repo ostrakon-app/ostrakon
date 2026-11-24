@@ -16,7 +16,8 @@ import (
 // validConfig returns a minimal Config that passes all non-pepper validation.
 func validConfig() *config.Config {
 	return &config.Config{
-		Server: config.ServerConfig{Port: 3000},
+		Edition: config.EditionCommunity,
+		Server:  config.ServerConfig{Port: 3000},
 		Database: config.DatabaseConfig{
 			Host:         "localhost",
 			User:         "becounted",

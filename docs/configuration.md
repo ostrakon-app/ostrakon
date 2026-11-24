@@ -45,6 +45,8 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 <!-- config-keys:start -->
 | Key | Env var | Legacy env var | Type | Default |
 |-----|---------|----------------|------|---------|
+| `edition` | `OSTRAKON_EDITION` | `BECOUNTED_EDITION` | string | `community` |
+| `plans.enabled` | `OSTRAKON_PLANS_ENABLED` | `BECOUNTED_PLANS_ENABLED` | boolean | (empty) |
 | `server.host` | `OSTRAKON_SERVER_HOST` | `BECOUNTED_SERVER_HOST` | string | `0.0.0.0` |
 | `server.port` | `OSTRAKON_SERVER_PORT` | `BECOUNTED_SERVER_PORT` | integer | `3000` |
 | `server.read_timeout` | `OSTRAKON_SERVER_READ_TIMEOUT` | `BECOUNTED_SERVER_READ_TIMEOUT` | duration | `5s` |
@@ -63,6 +65,7 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `database.max_open_conns` | `OSTRAKON_DATABASE_MAX_OPEN_CONNS` | `BECOUNTED_DATABASE_MAX_OPEN_CONNS` | integer | `10` |
 | `database.max_idle_conns` | `OSTRAKON_DATABASE_MAX_IDLE_CONNS` | `BECOUNTED_DATABASE_MAX_IDLE_CONNS` | integer | `10` |
 | `database.conn_max_lifetime` | `OSTRAKON_DATABASE_CONN_MAX_LIFETIME` | `BECOUNTED_DATABASE_CONN_MAX_LIFETIME` | duration | `5m0s` |
+| `database.auto_migrate` | `OSTRAKON_DATABASE_AUTO_MIGRATE` | `BECOUNTED_DATABASE_AUTO_MIGRATE` | boolean | `true` |
 | `database.application_name` | `OSTRAKON_DATABASE_APPLICATION_NAME` | `BECOUNTED_DATABASE_APPLICATION_NAME` | string | (empty) |
 | `redis.host` | `OSTRAKON_REDIS_HOST` | `BECOUNTED_REDIS_HOST` | string | `localhost` |
 | `redis.port` | `OSTRAKON_REDIS_PORT` | `BECOUNTED_REDIS_PORT` | integer | `6379` |

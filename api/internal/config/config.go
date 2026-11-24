@@ -13,7 +13,19 @@ import (
 	"github.com/knadh/koanf/v2"
 )
 
+// Edition values. One binary serves both: only the config tells them apart.
+const (
+	// EditionCommunity is the self-hosted edition: no plan limits, no quotas.
+	EditionCommunity = "community"
+	// EditionSaaS is the hosted edition: plan limits and quotas apply.
+	EditionSaaS = "saas"
+)
+
 type Config struct {
+	// Edition is "community" (default) or "saas". It only sets the default of
+	// plans.enabled and what GET /system/info reports.
+	Edition   string          `koanf:"edition"`
+	Plans     PlansConfig     `koanf:"plans"`
 	Server    ServerConfig    `koanf:"server"`
 	Database  DatabaseConfig  `koanf:"database"`
 	Redis     RedisConfig     `koanf:"redis"`
@@ -27,6 +39,22 @@ type Config struct {
 	Metrics   MetricsConfig   `koanf:"metrics"`
 	Retention RetentionConfig `koanf:"retention"`
 	Stats     StatsConfig     `koanf:"stats"`
+}
+
+type PlansConfig struct {
+	// Enabled switches the plan limits and quotas on. Unset (nil) follows the
+	// edition: off for community, on for saas. An explicit value always wins.
+	// It is a pointer so unset and an explicit false stay distinguishable.
+	Enabled *bool `koanf:"enabled"`
+}
+
+// PlansEnabled reports whether plan limits and quotas apply: plans.enabled
+// when set, otherwise true for the saas edition and false for community.
+func (c *Config) PlansEnabled() bool {
+	if c.Plans.Enabled != nil {
+		return *c.Plans.Enabled
+	}
+	return c.Edition == EditionSaaS
 }
 
 type ServerConfig struct {
@@ -54,6 +82,10 @@ type DatabaseConfig struct {
 	MaxOpenConns    int           `koanf:"max_open_conns"`
 	MaxIdleConns    int           `koanf:"max_idle_conns"`
 	ConnMaxLifetime time.Duration `koanf:"conn_max_lifetime"`
+	// AutoMigrate applies the pending migrations when `serve` starts. It is a
+	// no-op when the schema is up to date, safe with several instances (the
+	// migrator takes a Postgres advisory lock) and refuses a dirty schema.
+	AutoMigrate bool `koanf:"auto_migrate"`
 	// ApplicationName is sent to Postgres as application_name. Empty = PGAPPNAME, then "ostrakon-api".
 	ApplicationName string `koanf:"application_name"`
 }
@@ -170,6 +202,7 @@ type LogConfig struct {
 
 func defaultConfig() *Config {
 	return &Config{
+		Edition: EditionCommunity,
 		Server: ServerConfig{
 			Host:            "0.0.0.0",
 			Port:            3000,
@@ -190,6 +223,7 @@ func defaultConfig() *Config {
 			MaxOpenConns:    10,        // Stay well under Postgres max_connections; raise explicitly
 			MaxIdleConns:    10,
 			ConnMaxLifetime: 5 * time.Minute,
+			AutoMigrate:     true,
 		},
 		Redis: RedisConfig{
 			Host:     "localhost",
@@ -337,6 +371,11 @@ func isPlaceholderSecret(v string) bool {
 
 func (c *Config) Validate() error {
 	var errs []error
+
+	// Edition validation. The offending value is not echoed.
+	if c.Edition != EditionCommunity && c.Edition != EditionSaaS {
+		errs = append(errs, fmt.Errorf("edition must be one of: %s, %s", EditionCommunity, EditionSaaS))
+	}
 
 	// Server validation
 	if c.Server.Port < 1 || c.Server.Port > 65535 {
