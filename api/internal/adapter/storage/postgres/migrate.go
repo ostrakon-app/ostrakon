@@ -56,6 +56,10 @@ func (db *DB) MigrateUp() error {
 	defer m.Close()
 
 	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		var dirty migrate.ErrDirty
+		if errors.As(err, &dirty) {
+			return fmt.Errorf("database schema is dirty at version %d, a migration failed half way: fix it by hand, then run `ostrakon-api migrate force <version>`: %w", dirty.Version, err)
+		}
 		return fmt.Errorf("migration up failed: %w", err)
 	}
 

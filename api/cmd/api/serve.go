@@ -102,6 +102,18 @@ func runServe(cmd *cobra.Command, args []string) error {
 	db.WarnIfPoolExceedsServer(ctx, cfg.Database.MaxOpenConns)
 	telemetry.RegisterDBPool(db.Pool)
 
+	// Apply the pending migrations before anything reads the schema. A no-op on
+	// an up-to-date schema, serialized across instances by golang-migrate's
+	// advisory lock, and it refuses to start on a dirty schema. Off with
+	// database.auto_migrate=false, where `ostrakon-api migrate up` is the
+	// operator's job (the Docker image entrypoint runs it before serve).
+	if cfg.Database.AutoMigrate {
+		slog.Info("applying pending database migrations")
+		if err := db.MigrateUp(); err != nil {
+			return fmt.Errorf("database auto-migration failed: %w", err)
+		}
+	}
+
 	// Warn (never fail) when the applied schema is behind the latest embedded
 	// migration, so a stale dev/prod database is visible at startup.
 	if applied, _, err := db.MigrateStatus(); err != nil {
