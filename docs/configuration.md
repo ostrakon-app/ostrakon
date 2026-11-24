@@ -149,6 +149,14 @@ old-image rollback, an old image ignores unknown variables). The prod API mounts
 the repo file: infra must set `edition: saas` (or `OSTRAKON_EDITION=saas`) there. Without it the instance would
 start as a community one and lift every limit.
 
+### Rate limits without plans
+
+The per-account rate limits (`ReadRPM`, `WriteRPM`, `StatsRPM`, `IngestRPM`) come from the plan. With plans disabled
+(the community default) none applies: an account can send as many reads, writes and ingested events as the server
+takes. Only the per-IP limiter of the public routes remains. When the instance
+is reachable beyond a trusted network, put a reverse proxy in front with its own rate limit (Caddy rate limit module,
+Traefik, nginx `limit_req`, a cloud WAF). The self-host stack of `deploy/selfhost` does not add one.
+
 ### First account (bootstrap)
 
 On an empty instance the first account created through `POST /auth/register` is the admin: it is stored with the
@@ -165,7 +173,11 @@ no default account and no default password anywhere: migrations, compose files, 
   Create the first account before exposing the instance. Then set `signup.enabled: false` (`OSTRAKON_SIGNUP_ENABLED`,
   default `true`) and restart to close registrations: `POST /auth/register` answers `403 registration_disabled`. A
   closed instance cannot bootstrap, so leave it open until the admin exists.
-- If every account is later deleted, the next registration is the admin again (the instance is empty again).
+- If every account is later deleted, the next registration is the admin again (the instance is empty again). This holds
+  in `saas` too: the bootstrap does not look at the edition.
+- Setting `signup.enabled: false` before the first account exists locks the instance (nobody can register, and a
+  closed instance cannot bootstrap). Procedure: open, register the admin, set `OSTRAKON_SIGNUP_ENABLED=false`, restart.
+  Undo it by setting `true` and restarting.
 - Registration is open. On a fresh public instance, register your own account before exposing the port to anyone.
 - `seed geo` is dev only: it refuses to run unless `OSTRAKON_ENV=dev`, and nothing in the images or compose files
   except `docker-compose.dev.yml` sets it. It creates events, never accounts.
@@ -337,6 +349,9 @@ See `api/config.yaml.example` for full reference with comments.
 
 ## Docker (root .env)
 
+This is the `.env` of the repo's own compose files (dev and the hosted service). To self-host, use
+[`deploy/selfhost`](../deploy/selfhost/README.md): its own `.env.example`, with `OSTRAKON_*` names.
+
 Copy `.env.example` → `.env`:
 
 ```bash
@@ -365,6 +380,9 @@ Variables read by it:
 - Caddy always overwrites `X-Real-IP` and `X-Forwarded-For` towards the API with that client IP and strips `Cf-Connecting-Ip`.
 - The API end is separate: it honours `X-Forwarded-For` only from the peers in `OSTRAKON_SERVER_TRUSTED_PROXIES` (above), which must contain Caddy (the `becounted-internal` subnet). Both ends must be set for the real client IP to reach the API.
 - Without the Caddy end, behind a proxy every request looks like it comes from that proxy: per-IP rate limits and public quotas share one bucket, GeoIP resolves the proxy, and `_source_ip` is the proxy (INFRA-23, BEC-218).
+
+The self-host stack (`deploy/selfhost`) mounts its own `Caddyfile` over this one: same redaction and proxying, the site
+address from `SITE_ADDRESS` (`:80` or a domain for automatic HTTPS), no Prometheus listener and no `/bctl/` downloads.
 
 Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it. The prod compose does not.
 

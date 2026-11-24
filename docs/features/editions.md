@@ -31,6 +31,10 @@ default to plans enforced, so a missing wiring fails safe for the hosted service
 | `GET /account/usage` maxima (`AuthService.GetUsage`) | plan maxima | `0` (the existing "unlimited" value) |
 | `GET /auth/me` `limits` | plan limits | unlimited: `rpm` 0, `max_triggers` 0, `is_unlimited` true, `retention` `unlimited` |
 
+Retention is decided when an event is stored and never recomputed. Events stored before a switch keep their
+`expires_at`: with plans disabled afterwards, events stored with a 7 day expiry are still purged on schedule, and
+events stored at `9999-12-31` are never purged, even if the instance later becomes a `saas` one.
+
 Not plan limits, so unchanged: the per-IP limiter of the public routes (abuse protection), the export and scoped
 listing concurrency limits, the stats timeout, the buffer. Quotas set by an owner on a trigger stay stored (and
 readable) but are not applied while plans are disabled.
@@ -62,6 +66,19 @@ On an empty instance the first account registered is the admin (plan `admin`), a
 The first-account risk window: an instance exposed before its first account exists can be claimed by whoever
 registers first. Self-hosters create the first account before exposing the instance, then close registrations with
 `signup.enabled: false` (default `true`, `POST /auth/register` then answers `403 registration_disabled`).
+
+Closing registrations before the first account exists locks the instance: nobody can register, and a closed instance
+cannot bootstrap. Procedure for a safe first start: leave `signup.enabled` at `true`, register the admin account
+(before the instance is reachable by anyone else), set `OSTRAKON_SIGNUP_ENABLED=false`, restart. To recover from a
+locked instance, set it back to `true` and restart.
+
+The bootstrap is not specific to the community edition: `CreateBootstrap` runs in `saas` too. A hosted database that
+was emptied (every account deleted) gives `plan=admin` to the next registrant. Keep registrations closed, or the
+database backed up and never reset, on a hosted instance.
+
+An instance that runs without plans has no per-account rate limit at all (read, write, ingestion). Only the per-IP
+limiter of the public routes remains. Put a reverse proxy with its own rate limit in front of an exposed instance, see
+[Configuration](../configuration.md#rate-limits-without-plans).
 
 ## Startup warning and guard
 
