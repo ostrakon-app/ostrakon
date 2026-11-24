@@ -13,6 +13,8 @@ const info: SystemInfo = {
   commit: 'aaaaaaa1111111',
   buildDate: '2026-11-18T10:00:00Z',
   environment: 'prod',
+  edition: 'saas',
+  plansEnabled: true,
   migration: { applied: 13, expected: 13, dirty: false },
   timescaledbVersion: '2.24.0',
 };

@@ -309,6 +309,7 @@
     "all": "All workspaces",
     "allSubtitle": "Everything you can access",
     "personal": "Personal",
+    "personalSubtitle": "Your own triggers",
     "field": "Workspace",
     "organization": "Organization",
     "shared": "Shared",

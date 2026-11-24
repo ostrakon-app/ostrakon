@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SETTINGS_NAVIGATION } from '@/shared/constants/settingsNavigation';
+import { usePlansEnabled } from '@/presentation/hooks/usePlansEnabled';
+import { PLAN_SETTINGS_PATH, SETTINGS_NAVIGATION } from '@/shared/constants/settingsNavigation';
 
 interface SettingsSidebarProps {
   className?: string;
@@ -12,6 +13,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
   const location = useLocation();
+  const { plansEnabled } = usePlansEnabled();
 
   const handleNavigation = (path: string) => {
     navigate(`/settings/${path}`);
@@ -36,7 +38,9 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
               {t(section.titleKey)}
             </div>
             <div className="flex flex-col gap-0.5">
-              {section.items.map((item) => (
+              {section.items
+                .filter((item) => plansEnabled || item.path !== PLAN_SETTINGS_PATH)
+                .map((item) => (
                 <button
                   key={item.path}
                   type="button"
@@ -52,7 +56,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
                   {item.icon}
                   {t(item.titleKey)}
                 </button>
-              ))}
+                ))}
             </div>
           </div>
         );

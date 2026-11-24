@@ -25,6 +25,7 @@ import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { resolveWorkspaceId } from '../../../shared/workspace';
 import { useLogout } from '../../hooks/useAuth';
 import { useGroups } from '../../hooks/useGroups';
+import { usePlansEnabled } from '../../hooks/usePlansEnabled';
 import { useTenantRoles, useTenants } from '../../hooks/useTenants';
 import { useTriggers } from '../../hooks/useTriggers';
 import { useAuthStore } from '../../stores/authStore';
@@ -168,6 +169,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
   const { t } = useTranslation(['common', 'organizations']);
   const navigate = useNavigate();
   const account = useAuthStore((s) => s.account);
+  const { plansEnabled } = usePlansEnabled();
   const { data: tenants = [], isSuccess: tenantsLoaded } = useTenants();
   const roles = useTenantRoles();
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
@@ -205,7 +207,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
       {
         id: PERSONAL_WORKSPACE_ID,
         name: t('workspace.personal'),
-        sub: account?.plan ?? 'free',
+        sub: plansEnabled ? (account?.plan ?? 'free') : t('workspace.personalSubtitle'),
         initial: 'BC' as string | null,
         color: null as string | null,
       },
@@ -214,13 +216,13 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
         return {
           id: tenant.id,
           name: tenant.name,
-          sub: role ? t(`roles.${role}`, { ns: 'organizations' }) : tenant.plan,
+          sub: role ? t(`roles.${role}`, { ns: 'organizations' }) : plansEnabled ? tenant.plan : '',
           initial: (tenant.slug.slice(0, 2) || tenant.name.slice(0, 2)).toUpperCase() as string | null,
           color: tenant.color || null,
         };
       }),
     ],
-    [account?.plan, tenants, roles, t],
+    [account?.plan, plansEnabled, tenants, roles, t],
   );
 
   // Settle the workspace once the tenant list is known (resetting while it
@@ -333,6 +335,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
   const { data: groups = [] } = useGroups();
   const { data: triggers = [] } = useTriggers();
   const account = useAuthStore((s) => s.account);
+  const { plansEnabled } = usePlansEnabled();
   const logout = useLogout();
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
 
@@ -442,22 +445,24 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       </nav>
 
       {/* Usage bar — plan utilization (triggers vs limit until a monthly-events API lands) */}
-      <div className="px-2 pb-2">
-        <button
-          onClick={() => go('/settings/plan')}
-          className={`w-full flex flex-col gap-1.5 rounded-lg border border-border px-2.5 py-2 text-left transition-colors hover:border-border-strong ${focusRing}`}
-        >
-          <span className="flex items-center justify-between text-xs">
-            <span className="text-text-secondary">
-              {planLabel(account?.plan)} · {t('appShell.eventsThisMonth')}
+      {plansEnabled && (
+        <div className="px-2 pb-2">
+          <button
+            onClick={() => go('/settings/plan')}
+            className={`w-full flex flex-col gap-1.5 rounded-lg border border-border px-2.5 py-2 text-left transition-colors hover:border-border-strong ${focusRing}`}
+          >
+            <span className="flex items-center justify-between text-xs">
+              <span className="text-text-secondary">
+                {planLabel(account?.plan)} · {t('appShell.eventsThisMonth')}
+              </span>
+              <span className="font-mono text-text-muted">{usagePct}%</span>
             </span>
-            <span className="font-mono text-text-muted">{usagePct}%</span>
-          </span>
-          <span className="h-1 w-full overflow-hidden rounded-full bg-border">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${usagePct}%` }} />
-          </span>
-        </button>
-      </div>
+            <span className="h-1 w-full overflow-hidden rounded-full bg-border">
+              <span className="block h-full rounded-full bg-primary" style={{ width: `${usagePct}%` }} />
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Account footer */}
       <div className="flex items-center gap-2 border-t border-border px-3 py-2.5">

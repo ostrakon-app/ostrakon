@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { Button } from '@/presentation/components/ui/Button';
 import { useLogout, useUpdateDisplayName } from '@/presentation/hooks/useAuth';
+import { usePlansEnabled } from '@/presentation/hooks/usePlansEnabled';
 import { useAuthStore } from '@/presentation/stores/authStore';
 
 // Mirrors the API limit (domain.MaxDisplayNameLength); the server stays the judge.
@@ -15,6 +16,7 @@ export const AccountPage: React.FC = () => {
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
   const logout = useLogout();
+  const { plansEnabled } = usePlansEnabled();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const account = useAuthStore((state) => state.account);
   const updateDisplayName = useUpdateDisplayName();
@@ -63,7 +65,7 @@ export const AccountPage: React.FC = () => {
             <span className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary">
               {account?.id || t('account.identity.notAvailable')}
             </span>
-            {account?.plan && (
+            {plansEnabled && account?.plan && (
               <button
                 type="button"
                 onClick={() => navigate('/settings/plan')}

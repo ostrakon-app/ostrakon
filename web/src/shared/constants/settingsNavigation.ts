@@ -13,13 +13,16 @@ export interface SettingsNavSection {
   items: SettingsNavItem[];
 }
 
+// The plan page only exists when plans are enabled on the instance.
+export const PLAN_SETTINGS_PATH = 'plan';
+
 export const SETTINGS_NAVIGATION: SettingsNavSection[] = [
   {
     id: 'account',
     titleKey: 'settings:navigation.account.title',
     items: [
       { path: 'account', titleKey: 'settings:navigation.account.profile', icon: React.createElement(User, { className: 'w-4 h-4' }) },
-      { path: 'plan', titleKey: 'settings:navigation.account.plan', icon: React.createElement(CreditCard, { className: 'w-4 h-4' }) },
+      { path: PLAN_SETTINGS_PATH, titleKey: 'settings:navigation.account.plan', icon: React.createElement(CreditCard, { className: 'w-4 h-4' }) },
       { path: 'security', titleKey: 'settings:navigation.account.security', icon: React.createElement(Shield, { className: 'w-4 h-4' }) },
       { path: 'notifications', titleKey: 'settings:navigation.account.notifications', icon: React.createElement(Bell, { className: 'w-4 h-4' }) },
     ],

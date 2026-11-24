@@ -309,6 +309,7 @@
     "all": "Tous les espaces",
     "allSubtitle": "Tout ce à quoi vous avez accès",
     "personal": "Personnel",
+    "personalSubtitle": "Vos propres triggers",
     "field": "Espace de travail",
     "organization": "Organisation",
     "shared": "Partagé",

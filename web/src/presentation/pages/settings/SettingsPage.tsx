@@ -9,7 +9,7 @@ import { AppearancePage } from './AppearancePage';
 import { DangerZonePage } from './DangerZonePage';
 import { DateFormatPage } from './DateFormatPage';
 import { NotificationsPage } from './NotificationsPage';
-import { PlanPage } from './PlanPage';
+import { PlanRoute } from './PlanRoute';
 import { PlaygroundPage } from './PlaygroundPage';
 import { SecurityPage } from './SecurityPage';
 
@@ -54,7 +54,7 @@ export const SettingsPage: React.FC = () => {
             <Routes>
               <Route index element={<Navigate to="account" replace />} />
               <Route path="account" element={<AccountPage />} />
-              <Route path="plan" element={<PlanPage />} />
+              <Route path="plan" element={<PlanRoute />} />
               <Route path="security" element={<SecurityPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="api-keys" element={<ApiKeysPage />} />

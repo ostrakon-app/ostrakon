@@ -29,6 +29,7 @@ import { Select } from '@/presentation/components/ui/Select';
 import { Toggle } from '@/presentation/components/ui/Toggle';
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useInvitations, useCreateInvitation, useDeleteInvitation } from '@/presentation/hooks/useInvitations';
+import { usePlansEnabled } from '@/presentation/hooks/usePlansEnabled';
 import { useTenants } from '@/presentation/hooks/useTenants';
 import {
   useGrantAccess,
@@ -175,6 +176,8 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
 }) => {
   const { t } = useTranslation('triggers');
   const navigate = useNavigate();
+  // The public event quota is a plan limit: not applied, so not offered, when plans are off.
+  const { plansEnabled } = usePlansEnabled();
   const { format: formatDate } = useDateFormatter();
   const triggerId = trigger.id;
 
@@ -761,7 +764,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
               />
             </div>
 
-            {allowPublicEvents && (
+            {allowPublicEvents && plansEnabled && (
               <div className="flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-4">
                 <div>
                   <p className="text-sm font-medium text-text-primary">

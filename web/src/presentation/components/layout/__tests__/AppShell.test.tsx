@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   useTenantInvitations: vi.fn(),
   usePublicTrigger: vi.fn(),
   logout: vi.fn(),
+  systemInfo: undefined as { plansEnabled: boolean } | undefined,
 }));
 
 vi.mock('@/presentation/hooks/useGroups', () => ({
@@ -45,7 +46,7 @@ vi.mock('@/presentation/hooks/usePublicTriggers', () => ({
 }));
 
 vi.mock('@/presentation/hooks/useSystemInfo', () => ({
-  useSystemInfo: () => ({ data: undefined }),
+  useSystemInfo: () => ({ data: mocks.systemInfo, isPending: mocks.systemInfo === undefined }),
 }));
 
 vi.mock('@/presentation/hooks/useAuth', () => ({
@@ -143,6 +144,7 @@ describe('AppShell', () => {
     mocks.useTenantMembers.mockReturnValue({ data: [] });
     mocks.useTenantInvitations.mockReturnValue({ data: [] });
     mocks.usePublicTrigger.mockReturnValue({ data: undefined });
+    mocks.systemInfo = undefined;
     useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: true });
   });
 
@@ -358,6 +360,7 @@ describe('AppShell', () => {
   });
 
   it('lists All, Personal, then organizations with their role, then the manage entry', () => {
+    mocks.systemInfo = { plansEnabled: true };
     mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
     useWorkspaceStore.setState({ activeWorkspaceId: ALL_WORKSPACE_ID, chosen: true });
 
@@ -373,6 +376,49 @@ describe('AppShell', () => {
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
     expect(options[1]).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('button', { name: /Manage organizations/i })).toBeInTheDocument();
+  });
+
+  describe('plan UI', () => {
+    const usageBar = () => screen.queryByText(/events this month/i);
+
+    it('is shown when the instance has plans', () => {
+      mocks.systemInfo = { plansEnabled: true };
+
+      renderShell();
+
+      expect(usageBar()).toBeInTheDocument();
+    });
+
+    it('is hidden on a community instance', () => {
+      mocks.systemInfo = { plansEnabled: false };
+
+      renderShell();
+
+      expect(usageBar()).not.toBeInTheDocument();
+    });
+
+    it('is hidden while the system info has not loaded (no flash of SaaS UI)', () => {
+      mocks.systemInfo = undefined;
+
+      renderShell();
+
+      expect(usageBar()).not.toBeInTheDocument();
+    });
+
+    it('does not label the personal workspace with a plan on a community instance', () => {
+      mocks.systemInfo = { plansEnabled: false };
+      mocks.useTenants.mockReturnValue({ data: [tenant], isSuccess: true });
+      useWorkspaceStore.setState({ activeWorkspaceId: ALL_WORKSPACE_ID, chosen: true });
+
+      renderShell();
+      fireEvent.click(switcherTrigger(/All workspaces/));
+
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'All workspacesEverything you can access',
+        'BCPersonalYour own triggers',
+        'ACAcmeOwner',
+      ]);
+    });
   });
 
   it.each([

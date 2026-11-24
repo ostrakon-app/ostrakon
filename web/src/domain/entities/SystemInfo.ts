@@ -6,11 +6,16 @@ export interface MigrationState {
   dirty: boolean;
 }
 
+export type Edition = 'community' | 'saas';
+
 export interface SystemInfo {
   version: string;
   commit: string;
   buildDate: string;
   environment: string;
+  edition: Edition;
+  // false on a community instance: no plan limits, no quotas, so no plan UI
+  plansEnabled: boolean;
   migration: MigrationState;
   timescaledbVersion: string; // Empty when the extension is not installed
 }

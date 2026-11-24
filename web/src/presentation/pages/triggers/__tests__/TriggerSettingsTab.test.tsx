@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
   updateTrigger: vi.fn(),
   toastError: vi.fn(),
   useGrantCandidates: vi.fn(),
+  plansEnabled: true,
+  allowPublicEvents: false,
+}));
+
+vi.mock('@/presentation/hooks/usePlansEnabled', () => ({
+  usePlansEnabled: () => ({ plansEnabled: mocks.plansEnabled, ready: true }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -53,7 +59,7 @@ vi.mock('@/presentation/viewModels/useEditTriggerViewModel', () => ({
     canSubmit: true,
     isPublic: false,
     setIsPublic: vi.fn(),
-    allowPublicEvents: false,
+    allowPublicEvents: mocks.allowPublicEvents,
     setAllowPublicEvents: vi.fn(),
     hourlyLimit: undefined,
     setHourlyLimit: vi.fn(),
@@ -150,6 +156,8 @@ describe('TriggerSettingsTab', () => {
     mocks.updateTrigger.mockReset();
     mocks.toastError.mockReset();
     mocks.useGrantCandidates.mockReset();
+    mocks.plansEnabled = true;
+    mocks.allowPublicEvents = false;
     mocks.useGrantCandidates.mockImplementation((enabled: boolean) => ({
       candidates: enabled ? candidates : [],
       isLoading: false,
@@ -273,5 +281,24 @@ describe('TriggerSettingsTab', () => {
       screen.queryByRole('button', { name: 'settings.nav.dangerZone' })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'settings.nav.general' })).toBeInTheDocument();
+  });
+
+  describe('public event quota', () => {
+    it('is offered when plans are enabled', () => {
+      mocks.allowPublicEvents = true;
+
+      render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+      expect(screen.getByText('settings.quota.title')).toBeInTheDocument();
+    });
+
+    it('is hidden on a community instance, the API does not apply it', () => {
+      mocks.plansEnabled = false;
+      mocks.allowPublicEvents = true;
+
+      render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+      expect(screen.queryByText('settings.quota.title')).not.toBeInTheDocument();
+    });
   });
 });
