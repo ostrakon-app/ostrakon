@@ -1,3 +1,10 @@
+# Hosted edition: plan limits and quotas apply. The prod API mounts the config of
+# the infra stack, not this file: infra must carry the same two lines (or set
+# OSTRAKON_EDITION=saas), or the instance starts as a community one without limits.
+edition: saas
+plans:
+  enabled: true
+
 server:
   host: "0.0.0.0"
   port: 3000
@@ -27,6 +34,9 @@ database:
   max_open_conns: 15
   max_idle_conns: 5
   conn_max_lifetime: 5m
+  # The image entrypoint (api/entrypoint.sh) already runs `migrate up` before serve,
+  # so serve itself does not migrate in prod.
+  auto_migrate: false
 
 redis:
   host: "redis"

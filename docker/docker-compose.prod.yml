@@ -28,6 +28,9 @@ services:
       - BECOUNTED_GEOIP_ENABLED=true
       - BECOUNTED_GEOIP_DATABASE=/data/GeoLite2-City.mmdb
       - BECOUNTED_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
+      # Hosted edition (BEC-316). An image older than the editions ignores both.
+      - BECOUNTED_EDITION=saas
+      - BECOUNTED_PLANS_ENABLED=true
     depends_on:
       postgres:
         condition: service_healthy
