@@ -11,11 +11,13 @@ Every config key can be set from the environment. The name is the key path, uppe
 comes from the real key (by reflection over the config struct in `api/internal/config`), not from a `_` to `.` replace,
 so keys with underscores work. [Reference table of all keys](#config-key-reference) below.
 
-- Precedence: `OSTRAKON_*`, then legacy `BECOUNTED_*`, then `config.yaml`, then the default.
+- Precedence: the first non-empty of `OSTRAKON_*` then legacy `BECOUNTED_*`, then `config.yaml`, then the default.
+  An empty `OSTRAKON_X` next to a non-empty `BECOUNTED_X` uses the legacy value (and logs the deprecation warning).
 - Values: durations as `7s`, `15m`, `168h`; booleans as `true`/`false`/`1`/`0`; lists comma-separated without
   spaces (`10.0.0.0/8,172.16.0.0/12`, no trimming); integers in decimal. A value that does not parse fails startup.
 - An empty value counts as unset (a compose `${VAR:-}` passes one), so it never blanks a key from `config.yaml`.
-  The one exception is `OSTRAKON_SERVER_PROXY_HEADER`: set but empty disables the header.
+  The one exception is `server.proxy_header`: when neither prefix has a non-empty value and at least one is set
+  (empty), the header is disabled.
 - Two different keys could give the same name (`a.b_c` and `a_b.c` both give `A_B_C`). A test fails when that happens,
   so a name always resolves to exactly one key. A test also fails when a config field has no env var: add a field with
   a `koanf` tag and it gets one, add one without a tag or of an unsupported type (`map`, nested slice...) and the build
@@ -130,8 +132,10 @@ Other behaviour changes, all small:
 - An empty `OSTRAKON_SERVER_TRUSTED_PROXIES`, `..._COOKIE_SECURE`, `..._COOKIE_DOMAIN` and the three secrets was already
   ignored; an empty value of any other key (e.g. `OSTRAKON_REDIS_PASSWORD=`) used to blank the config value and is now
   ignored too.
-- `OSTRAKON_COOKIE_SECURE` accepts what Go `ParseBool` accepts (`true`, `TRUE`, `1`, `t`...); an unparsable value now stops
-  startup instead of meaning `false`. `OSTRAKON_SERVER_PROXY_HEADER` is no longer trimmed.
+- `OSTRAKON_SERVER_PROXY_HEADER` is no longer trimmed.
+- `COOKIE_SECURE` is parsed with `ParseBool`: `1`, `t`, `T`, `TRUE`, `true`, `True` mean true; `0`, `f`, `F`, `FALSE`,
+  `false`, `False` mean false; anything else (`yes`, `on`, spaces) stops startup. `1` used to mean false and now means
+  true: infra must check the real prod value before the release.
 - `BECOUNTED_*` / `OSTRAKON_*` variables that match no key now log a warning: expect one in the prod log for each
   typo or leftover variable in the infra stack.
 

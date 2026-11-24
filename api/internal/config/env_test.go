@@ -88,18 +88,100 @@ func TestLookupEnv(t *testing.T) {
 	t.Setenv("BECOUNTED_LOOKUP_A", "legacy")
 	t.Setenv("BECOUNTED_LOOKUP_B", "legacy")
 	t.Setenv("OSTRAKON_LOOKUP_B", "")
+	t.Setenv("OSTRAKON_LOOKUP_C", "new")
+	t.Setenv("BECOUNTED_LOOKUP_C", "")
+	t.Setenv("OSTRAKON_LOOKUP_D", "")
+	t.Setenv("BECOUNTED_LOOKUP_D", "")
 
 	v, ok := config.LookupEnv("LOOKUP_A")
 	assert.True(t, ok)
 	assert.Equal(t, "legacy", v)
 
-	// A set-but-empty OSTRAKON_ variable still wins.
+	// A set-but-empty OSTRAKON_ variable falls back to a non-empty BECOUNTED_ one.
 	v, ok = config.LookupEnv("LOOKUP_B")
+	assert.True(t, ok)
+	assert.Equal(t, "legacy", v)
+
+	v, ok = config.LookupEnv("LOOKUP_C")
+	assert.True(t, ok)
+	assert.Equal(t, "new", v)
+
+	// Both empty: set, empty.
+	v, ok = config.LookupEnv("LOOKUP_D")
 	assert.True(t, ok)
 	assert.Empty(t, v)
 
 	_, ok = config.LookupEnv("LOOKUP_MISSING")
 	assert.False(t, ok)
+}
+
+func TestLoadEmptyOstrakonFallsBackToNonEmptyBecounted(t *testing.T) {
+	cfg, logs := loadFromEnv(t, map[string]string{
+		"OSTRAKON_DATABASE_SSL_MODE":       "",
+		"BECOUNTED_DATABASE_SSL_MODE":      "require",
+		"OSTRAKON_AUTH_JWT_SECRET":         "",
+		"BECOUNTED_AUTH_JWT_SECRET":        "legacy-jwt-secret-at-least-32-characters-long",
+		"OSTRAKON_CORS_ORIGINS":            "",
+		"BECOUNTED_CORS_ORIGINS":           "https://a.example,https://b.example",
+		"OSTRAKON_SERVER_TRUSTED_PROXIES":  "",
+		"BECOUNTED_SERVER_TRUSTED_PROXIES": "10.0.0.0/8,172.16.0.0/12",
+	})
+
+	assert.Equal(t, "require", cfg.Database.SSLMode)
+	assert.Equal(t, "legacy-jwt-secret-at-least-32-characters-long", cfg.Auth.JWTSecret)
+	assert.Equal(t, "https://a.example,https://b.example", cfg.CORS.Origins)
+	assert.Equal(t, []string{"10.0.0.0/8", "172.16.0.0/12"}, cfg.Server.TrustedProxies)
+	assert.Contains(t, logs, "var=BECOUNTED_DATABASE_SSL_MODE")
+	assert.Contains(t, logs, "deprecated environment variable, rename it")
+	assert.NotContains(t, logs, "takes precedence", "the empty OSTRAKON_ variable does not win")
+	assert.NotContains(t, logs, "legacy-jwt-secret")
+}
+
+func TestLoadNonEmptyOstrakonWinsOverEmptyBecounted(t *testing.T) {
+	cfg, logs := loadFromEnv(t, map[string]string{
+		"OSTRAKON_DATABASE_SSL_MODE":  "require",
+		"BECOUNTED_DATABASE_SSL_MODE": "",
+	})
+
+	assert.Equal(t, "require", cfg.Database.SSLMode)
+	assert.Contains(t, logs, "takes precedence")
+}
+
+func TestLoadBothEmptyFallsBackToYAMLThenDefault(t *testing.T) {
+	t.Setenv("OSTRAKON_DATABASE_SSL_MODE", "")
+	t.Setenv("BECOUNTED_DATABASE_SSL_MODE", "")
+	t.Setenv("OSTRAKON_DATABASE_MAX_OPEN_CONNS", "")
+	t.Setenv("BECOUNTED_DATABASE_MAX_OPEN_CONNS", "")
+	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", envTestPepper)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\ndatabase:\n  ssl_mode: require\n"
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+
+	cfg, err := config.Load(path)
+	require.NoError(t, err)
+	assert.Equal(t, "require", cfg.Database.SSLMode, "yaml value kept")
+	assert.Equal(t, 10, cfg.Database.MaxOpenConns, "default kept")
+}
+
+func TestLoadProxyHeaderEmptyRules(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"empty OSTRAKON_ disables", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": ""}, ""},
+		{"empty BECOUNTED_ disables", map[string]string{"BECOUNTED_SERVER_PROXY_HEADER": ""}, ""},
+		{"both empty disables", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "", "BECOUNTED_SERVER_PROXY_HEADER": ""}, ""},
+		{"empty OSTRAKON_ falls back to non-empty BECOUNTED_", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "", "BECOUNTED_SERVER_PROXY_HEADER": "X-Real-IP"}, "X-Real-IP"},
+		{"non-empty OSTRAKON_ wins over empty BECOUNTED_", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "X-Real-IP", "BECOUNTED_SERVER_PROXY_HEADER": ""}, "X-Real-IP"},
+		{"unset keeps the default", map[string]string{}, "X-Forwarded-For"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, _ := loadFromEnv(t, tc.env)
+			assert.Equal(t, tc.want, cfg.Server.ProxyHeader)
+		})
+	}
 }
 
 func TestLoadReadsUnderscoreKeysFromEnv(t *testing.T) {
