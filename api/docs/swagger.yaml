@@ -1430,11 +1430,20 @@ definitions:
       commit:
         example: bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c
         type: string
+      edition:
+        description: Edition is "community" (self-hosted, no plan limits) or "saas".
+        example: community
+        type: string
       environment:
         example: prod
         type: string
       migration:
         $ref: '#/definitions/dto.MigrationStatusResponse'
+      plans_enabled:
+        description: PlansEnabled tells whether plan limits and quotas apply on this
+          instance.
+        example: false
+        type: boolean
       timescaledb_version:
         example: 2.24.0
         type: string
@@ -1444,8 +1453,10 @@ definitions:
     required:
     - build_date
     - commit
+    - edition
     - environment
     - migration
+    - plans_enabled
     - timescaledb_version
     - version
     type: object
@@ -4337,7 +4348,8 @@ paths:
   /system/info:
     get:
       description: Returns the build identity (version, commit, build date), the environment,
-        the schema migration state and the TimescaleDB version. Available to any authenticated
+        the edition (community or saas) and whether plans are enabled, the schema
+        migration state and the TimescaleDB version. Available to any authenticated
         account.
       produces:
       - application/json

@@ -37,6 +37,16 @@ func TestSystemInfoService_Get(t *testing.T) {
 		assert.Equal(t, "2.24.0", info.TimescaleDBVersion)
 	})
 
+	t.Run("reports the edition and whether plans are enabled", func(t *testing.T) {
+		svc, _ := newSystemInfoTestService(mock.NewMockSystemInfoRepository())
+		svc.WithEdition("saas", true)
+
+		info, err := svc.Get(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, "saas", info.Edition)
+		assert.True(t, info.PlansEnabled)
+	})
+
 	t.Run("a migration lookup failure is an error", func(t *testing.T) {
 		repo := mock.NewMockSystemInfoRepository()
 		repo.MigrationStatusErr = errors.New("boom")

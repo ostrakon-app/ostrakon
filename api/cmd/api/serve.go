@@ -334,7 +334,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	sessionHandler.WithCookieConfig(cfg.Cookie)
 	loginHistoryHandler := handler.NewLoginHistoryHandler(loginEventService)
 	systemInfoHandler := handler.NewSystemInfoHandler(service.NewSystemInfoService(
-		postgres.NewSystemInfoRepository(db), build, runtimeEnvironment()))
+		postgres.NewSystemInfoRepository(db), build, runtimeEnvironment()).WithEdition(cfg.Edition, cfg.PlansEnabled()))
 
 	// Initialize router
 	router := api.NewRouter(api.RouterConfig{

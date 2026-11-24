@@ -21,7 +21,7 @@ func NewSystemInfoHandler(systemInfoService *service.SystemInfoService) *SystemI
 
 // Get handles GET /api/v1/system/info
 // @Summary      System info
-// @Description  Returns the build identity (version, commit, build date), the environment, the schema migration state and the TimescaleDB version. Available to any authenticated account.
+// @Description  Returns the build identity (version, commit, build date), the environment, the edition (community or saas) and whether plans are enabled, the schema migration state and the TimescaleDB version. Available to any authenticated account.
 // @Tags         System
 // @Produce      json
 // @Security     BearerAuth

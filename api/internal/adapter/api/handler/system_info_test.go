@@ -60,7 +60,7 @@ func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
 		Version:   "v0.6.1",
 		Commit:    "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c",
 		BuildDate: "2026-11-18T10:30:00Z",
-	}, "prod"))
+	}, "prod").WithEdition("community", false))
 
 	router := api.NewRouter(api.RouterConfig{
 		AuthMiddleware:    middleware.NewAuthMiddleware(jwtService, apiKeyRepo, accountRepo),
@@ -100,6 +100,8 @@ func TestSystemInfoRoute(t *testing.T) {
 		assert.Equal(t, "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c", result.Commit)
 		assert.Equal(t, "2026-11-18T10:30:00Z", result.BuildDate)
 		assert.Equal(t, "prod", result.Environment)
+		assert.Equal(t, "community", result.Edition)
+		assert.False(t, result.PlansEnabled)
 		assert.EqualValues(t, 42, result.Migration.Applied)
 		assert.EqualValues(t, 42, result.Migration.Expected)
 		assert.False(t, result.Migration.Dirty)

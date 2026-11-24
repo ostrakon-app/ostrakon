@@ -3517,7 +3517,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the build identity (version, commit, build date), the environment, the schema migration state and the TimescaleDB version. Available to any authenticated account.",
+                "description": "Returns the build identity (version, commit, build date), the environment, the edition (community or saas) and whether plans are enabled, the schema migration state and the TimescaleDB version. Available to any authenticated account.",
                 "produces": [
                     "application/json"
                 ],
@@ -8085,8 +8085,10 @@ const docTemplate = `{
             "required": [
                 "build_date",
                 "commit",
+                "edition",
                 "environment",
                 "migration",
+                "plans_enabled",
                 "timescaledb_version",
                 "version"
             ],
@@ -8099,12 +8101,22 @@ const docTemplate = `{
                     "type": "string",
                     "example": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c"
                 },
+                "edition": {
+                    "description": "Edition is \"community\" (self-hosted, no plan limits) or \"saas\".",
+                    "type": "string",
+                    "example": "community"
+                },
                 "environment": {
                     "type": "string",
                     "example": "prod"
                 },
                 "migration": {
                     "$ref": "#/definitions/dto.MigrationStatusResponse"
+                },
+                "plans_enabled": {
+                    "description": "PlansEnabled tells whether plan limits and quotas apply on this instance.",
+                    "type": "boolean",
+                    "example": false
                 },
                 "timescaledb_version": {
                     "type": "string",

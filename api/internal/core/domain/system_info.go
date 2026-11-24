@@ -13,10 +13,14 @@ type MigrationStatus struct {
 // database state. TimescaleDBVersion is empty when the extension is absent or
 // could not be read.
 type SystemInfo struct {
-	Version            string
-	Commit             string
-	BuildDate          string
-	Environment        string
+	Version     string
+	Commit      string
+	BuildDate   string
+	Environment string
+	// Edition is "community" or "saas"; PlansEnabled tells whether plan limits
+	// and quotas apply on this instance.
+	Edition            string
+	PlansEnabled       bool
 	Migration          MigrationStatus
 	TimescaleDBVersion string
 }
