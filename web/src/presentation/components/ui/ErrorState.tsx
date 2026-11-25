@@ -31,7 +31,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       </div>
       <p className="text-lg font-bold text-text-primary">{title}</p>
       {description && <p className="max-w-md text-sm text-text-secondary">{description}</p>}
-      {requestId && <div className="font-mono text-xs text-text-muted">{requestId}</div>}
+      {requestId && <div className="font-mono text-xs text-text-secondary">{requestId}</div>}
       {onRetry && (
         <div className="mt-1">
           <Button variant="primary" icon={<RotateCw className="h-4 w-4" />} onClick={onRetry}>

@@ -42,7 +42,7 @@ export const TriggerEventsTab: React.FC<TriggerEventsTabProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-text-primary">{t('events.title')}</h2>
-          <p className="text-xs text-text-muted">{t('events.subtitle')}</p>
+          <p className="text-xs text-text-secondary">{t('events.subtitle')}</p>
         </div>
         {metadataSchema?.fields && (
           <MetadataFilterSelector

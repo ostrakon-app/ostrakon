@@ -27,7 +27,7 @@ export const ChartTable: React.FC<ChartTableProps> = ({
   className = '',
 }) => (
   <div className={`flex flex-col ${className}`}>
-    <div className="grid grid-cols-[minmax(0,1fr)_70px_60px] gap-3 border-b border-border pb-1.5 text-xs font-medium uppercase tracking-widest text-text-muted">
+    <div className="grid grid-cols-[minmax(0,1fr)_70px_60px] gap-3 border-b border-border pb-1.5 text-xs font-medium uppercase tracking-widest text-text-secondary">
       <span>{valueLabel}</span>
       <span className="text-right">{eventsLabel}</span>
       <span className="text-right">{shareLabel}</span>
@@ -43,7 +43,7 @@ export const ChartTable: React.FC<ChartTableProps> = ({
       >
         <span className="truncate text-left text-text-secondary">{row.label}</span>
         <span className="text-right font-semibold text-text-primary tabular-nums">{formatValue(row.value)}</span>
-        <span className="text-right text-text-muted">{row.share}</span>
+        <span className="text-right text-text-secondary">{row.share}</span>
       </button>
     ))}
   </div>

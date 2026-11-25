@@ -165,7 +165,7 @@ const SessionsSection: React.FC = () => {
 
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <div className="min-w-[660px]">
-            <div className={`grid ${SESSION_GRID} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-muted`}>
+            <div className={`grid ${SESSION_GRID} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-secondary`}>
               <div>{t('settings:security.sessions.columns.device')}</div>
               <div>{t('settings:security.sessions.columns.ip')}</div>
               <div>{t('settings:security.sessions.columns.lastActive')}</div>
@@ -274,7 +274,7 @@ const LoginHistorySection: React.FC = () => {
 
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <div className="min-w-[660px]">
-            <div className={`grid ${HISTORY_GRID} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-muted`}>
+            <div className={`grid ${HISTORY_GRID} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-secondary`}>
               <div>{t('settings:security.loginHistory.columns.date')}</div>
               <div>{t('settings:security.loginHistory.columns.event')}</div>
               <div>{t('settings:security.loginHistory.columns.device')}</div>

@@ -23,7 +23,7 @@ export const VersionBadge: React.FC<VersionBadgeProps> = ({ onNavigate }) => {
       title={t('appShell.versionTooltip')}
       data-mismatch={mismatch ? 'true' : undefined}
       className={`block truncate px-3 pb-2 font-mono text-xs transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-        mismatch ? 'text-warning' : 'text-text-muted'
+        mismatch ? 'text-warning' : 'text-text-secondary'
       }`}
     >
       {versionLabel(WEB_BUILD)}

@@ -19,12 +19,12 @@ export const GeoMap: React.FC<GeoMapProps> = ({ geo, className }) => {
   const { t } = useTranslation('triggers');
 
   if (isGeoEmpty(geo)) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('geo.empty')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('geo.empty')}</p>;
   }
 
   return (
     <Suspense
-      fallback={<p className="py-10 text-center text-sm text-text-muted">{t('geo.loading')}</p>}
+      fallback={<p className="py-10 text-center text-sm text-text-secondary">{t('geo.loading')}</p>}
     >
       <GeoMapCanvas geo={geo} className={className} />
     </Suspense>

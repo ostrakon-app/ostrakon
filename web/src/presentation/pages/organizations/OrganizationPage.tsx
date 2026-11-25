@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, NotFound, Spinner, Tabs } from '@/presentation/components/ui';
 import type { TabItem } from '@/presentation/components/ui';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useTenant, useTenantInvitations, useTenantMembers } from '../../hooks/useTenants';
 import { useWorkspaceStore } from '../../stores/workspaceStore';
 import { InvitationsTab } from './InvitationsTab';
@@ -32,7 +33,7 @@ export const OrganizationPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-16 text-text-muted">
+      <div className="flex justify-center py-16 text-text-secondary">
         <Spinner />
       </div>
     );
@@ -87,9 +88,9 @@ export const OrganizationPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={`flex size-10 flex-none items-center justify-center rounded-lg font-mono text-xl font-semibold ${
-            tenant.color ? 'text-white' : 'bg-primary text-primary-fg'
+            tenant.color ? 'text-primary-fg' : 'bg-primary text-primary-fg'
           }`}
-          style={tenant.color ? { backgroundColor: tenant.color } : undefined}
+          style={tenant.color ? { backgroundColor: resolveChartColor(tenant.color).cssVar } : undefined}
         >
           {initialOf(tenant.name)}
         </span>
@@ -100,9 +101,9 @@ export const OrganizationPage: React.FC = () => {
           </div>
           <div className="text-sm text-text-secondary">
             <span className="font-mono">{tenant.slug}</span>
-            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="mx-1.5 text-text-secondary">·</span>
             <span>{t('detail.membersCount', { count: members.length })}</span>
-            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="mx-1.5 text-text-secondary">·</span>
             <span>{t('detail.triggersCount', { count: triggerCount })}</span>
           </div>
         </div>

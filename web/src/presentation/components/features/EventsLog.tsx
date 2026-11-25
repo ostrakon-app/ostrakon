@@ -210,7 +210,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Spinner size="md" className="text-text-muted" />
+        <Spinner size="md" className="text-text-secondary" />
       </div>
     );
   }
@@ -218,8 +218,8 @@ export const EventsLog: React.FC<EventsLogProps> = ({
   if (isEmpty) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <CalendarOff className="w-8 h-8 text-text-muted mb-2" />
-        <p className="text-text-muted text-sm">
+        <CalendarOff className="w-8 h-8 text-text-secondary mb-2" />
+        <p className="text-text-secondary text-sm">
           {t('details.events.noEvents', 'No events in this time range')}
         </p>
       </div>
@@ -244,7 +244,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border transition-colors ${
                   isActive
                     ? 'bg-primary/20 text-primary-text border-primary/40'
-                    : 'bg-surface border-border text-text-muted hover:text-text-secondary hover:border-border/80'
+                    : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:border-border/80'
                 }`}
               >
                 {facet.label}
@@ -254,7 +254,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
           {hasFacetFilters && (
             <button
               onClick={clearFacets}
-              className="text-xs text-text-muted hover:text-text-primary transition-colors underline underline-offset-2"
+              className="text-xs text-text-secondary hover:text-text-primary transition-colors underline underline-offset-2"
             >
               {tc('eventsLog.clear')}
             </button>
@@ -265,7 +265,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
       {/* Zone 2 — Toolbar */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-text-muted">
+          <span className="text-xs font-mono text-text-secondary">
             {tc('eventsLog.events', { count: filteredEvents.length })}
           </span>
           <span className="w-1.5 h-1.5 rounded-full bg-accent-live animate-pulse" />
@@ -277,12 +277,12 @@ export const EventsLog: React.FC<EventsLogProps> = ({
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={t('eventsLog.searchPlaceholder')}
-              className="h-7 pl-3 pr-3 text-xs font-mono rounded-md border border-border bg-surface text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-primary/40 w-48"
+              className="h-7 pl-3 pr-3 text-xs font-mono rounded-md border border-border bg-surface text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-1 focus:ring-primary/40 w-48"
             />
           </div>
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs border border-border bg-surface text-text-muted hover:text-text-primary hover:border-border/80 transition-colors"
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs border border-border bg-surface text-text-secondary hover:text-text-primary hover:border-border/80 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             {tc('eventsLog.exportCsv')}
@@ -316,8 +316,8 @@ export const EventsLog: React.FC<EventsLogProps> = ({
       {/* Zone 3 — Grouped list */}
       {groups.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-8 text-center">
-          <CalendarOff className="w-6 h-6 text-text-muted mb-2" />
-          <p className="text-text-muted text-sm">{tc('eventsLog.noMatching')}</p>
+          <CalendarOff className="w-6 h-6 text-text-secondary mb-2" />
+          <p className="text-text-secondary text-sm">{tc('eventsLog.noMatching')}</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -327,7 +327,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
               <div key={group.label}>
                 <button
                   onClick={() => toggleGroup(group.label)}
-                  className="flex items-center gap-1.5 w-full text-left py-1 text-xs font-medium text-text-muted uppercase tracking-wider hover:text-text-secondary transition-colors"
+                  className="flex items-center gap-1.5 w-full text-left py-1 text-xs font-medium text-text-secondary uppercase tracking-wider hover:text-text-primary transition-colors"
                 >
                   {isCollapsed
                     ? <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -371,7 +371,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                           style={{ minHeight: '28px' }}
                         >
                           {/* Timestamp */}
-                          <span className="shrink-0 text-xs text-text-muted tabular-nums font-mono w-16">
+                          <span className="shrink-0 text-xs text-text-secondary tabular-nums font-mono w-16">
                             {timeStr}
                           </span>
 
@@ -388,7 +388,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-text-muted/50 italic">{tc('eventsLog.noMetadata')}</span>
+                              <span className="text-xs text-text-secondary/50 italic">{tc('eventsLog.noMetadata')}</span>
                             )}
                           </div>
 
@@ -396,7 +396,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                           <div className="shrink-0 flex items-center gap-1.5">
                             {sourceIp && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-surface border border-border text-text-secondary font-mono">
-                                <Globe className="w-3 h-3 text-text-muted" />
+                                <Globe className="w-3 h-3 text-text-secondary" />
                                 {sourceIp}
                               </span>
                             )}
@@ -405,7 +405,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-surface border border-border text-text-secondary"
                                 title={userAgent}
                               >
-                                <Monitor className="w-3 h-3 text-text-muted" />
+                                <Monitor className="w-3 h-3 text-text-secondary" />
                                 {parsed.browser} · {parsed.os}
                               </span>
                             )}

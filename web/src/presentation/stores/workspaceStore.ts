@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { migrateLegacyStorageKey } from '@/shared/utils/migrateStorageKey';
 import { ALL_WORKSPACE_ID, PERSONAL_WORKSPACE_ID } from '../../shared/workspace';
 
 export { ALL_WORKSPACE_ID, PERSONAL_WORKSPACE_ID };
+
+const WORKSPACE_KEY = 'os-workspace';
+migrateLegacyStorageKey('bc-workspace', WORKSPACE_KEY);
 
 interface WorkspaceState {
   activeWorkspaceId: string;
@@ -33,7 +37,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       },
     }),
     {
-      name: 'bc-workspace',
+      name: WORKSPACE_KEY,
       version: 1,
       // Before v1 the store only held an explicit selection.
       migrate: (persisted) => ({ ...(persisted as object), chosen: true }) as WorkspaceState,

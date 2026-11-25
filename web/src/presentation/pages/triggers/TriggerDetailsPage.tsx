@@ -17,6 +17,7 @@ import { useSSETriggerEvents } from '@/presentation/hooks/useSSE';
 import { useTenants } from '@/presentation/hooks/useTenants';
 import { useTriggerEvents } from '@/presentation/hooks/useTriggerEvents';
 import { useTriggerDetailsViewModel } from '@/presentation/viewModels/useTriggerDetailsViewModel';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { TriggerEventsTab } from './TriggerEventsTab';
 import { TriggerExploreTab } from './TriggerExploreTab';
@@ -163,7 +164,7 @@ export const TriggerDetailsPage: React.FC = () => {
         <TriggerExploreTab
           events={events}
           metadataSchema={metadataSchema}
-          color={trigger.color ?? 'var(--color-primary)'}
+          color={resolveChartColor(trigger.color).cssVar}
           isLoading={isLoadingEvents}
           timeRange={controls.timeRange}
         />
@@ -192,7 +193,7 @@ export const TriggerDetailsPage: React.FC = () => {
             <span
               aria-hidden="true"
               className="size-2.5 rounded-sm"
-              style={{ backgroundColor: trigger.color ?? 'var(--color-primary)' }}
+              style={{ backgroundColor: resolveChartColor(trigger.color).cssVar }}
             />
             <h1 className="font-mono text-xl font-semibold tracking-tight text-text-primary">
               {trigger.name}
@@ -218,7 +219,7 @@ export const TriggerDetailsPage: React.FC = () => {
                 </Badge>
               </Link>
             )}
-            <span className="text-xs text-text-muted">
+            <span className="text-xs text-text-secondary">
               {t('header.context', {
                 group: group?.name ?? t('header.noGroup'),
                 mode: t(`create.eventMode.${trigger.eventMode}`),
@@ -260,7 +261,7 @@ export const TriggerDetailsPage: React.FC = () => {
             {t('header.fireTimes', { count: 10 })}
           </Button>
           {(trigger.eventMode === 'click' || trigger.eventMode === 'batch') && (
-            <span className="w-full text-right text-xs text-text-muted">
+            <span className="w-full text-right text-xs text-text-secondary">
               {trigger.eventMode === 'click'
                 ? t('header.clickOnlyHint')
                 : t('header.batchOnlyHint')}

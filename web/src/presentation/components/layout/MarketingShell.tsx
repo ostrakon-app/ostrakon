@@ -83,7 +83,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           <button
             onClick={toggleTheme}
             aria-label={t("a11y.toggleTheme")}
-            className="p-2 rounded-sm text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
+            className="p-2 rounded-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors"
           >
             {themeId === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -105,19 +105,19 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
       <main className="flex-1 pt-16">{children}</main>
 
       <footer className="border-t border-border px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <span className="text-text-muted text-sm">{t('landing.footer.copyright', { year: new Date().getFullYear() })}</span>
+        <span className="text-text-secondary text-sm">{t('landing.footer.copyright', { year: new Date().getFullYear() })}</span>
         <div className="flex items-center gap-6">
           <a
             href={docsHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-muted text-sm hover:text-text-primary transition-colors"
+            className="text-text-secondary text-sm hover:text-text-primary transition-colors"
           >
             {t('landing.footer.docs')}
           </a>
           <button
             onClick={() => navigate('/explore')}
-            className="text-text-muted text-sm hover:text-text-primary transition-colors"
+            className="text-text-secondary text-sm hover:text-text-primary transition-colors"
           >
             {t('landing.footer.explore')}
           </button>

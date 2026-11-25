@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getThemeById, applyTheme, DEFAULT_THEME_ID } from '@/shared/themes';
+import { migrateLegacyStorageKey } from '@/shared/utils/migrateStorageKey';
 
 const THEME_KEY = 'os-theme';
 const LEGACY_THEME_KEY = 'bc-theme';
@@ -10,20 +11,13 @@ const LEGACY_THEME_KEY = 'bc-theme';
  * The legacy key is always removed; an unreadable or unknown theme is dropped,
  * and an existing `os-theme` is never overwritten.
  */
-export const migrateLegacyThemeKey = (): void => {
-  try {
-    const legacy = localStorage.getItem(LEGACY_THEME_KEY);
-    if (legacy === null) return;
-    localStorage.removeItem(LEGACY_THEME_KEY);
-    if (localStorage.getItem(THEME_KEY) !== null) return;
-    const themeId: unknown = JSON.parse(legacy)?.state?.themeId;
-    if (typeof themeId === 'string' && getThemeById(themeId)) {
-      localStorage.setItem(THEME_KEY, JSON.stringify({ state: { themeId }, version: 0 }));
-    }
-  } catch {
-    // malformed legacy value or storage unavailable: keep the default
-  }
-};
+export const migrateLegacyThemeKey = (): void =>
+  migrateLegacyStorageKey(LEGACY_THEME_KEY, THEME_KEY, (raw) => {
+    const themeId: unknown = JSON.parse(raw)?.state?.themeId;
+    return typeof themeId === 'string' && getThemeById(themeId)
+      ? JSON.stringify({ state: { themeId }, version: 0 })
+      : null;
+  });
 
 migrateLegacyThemeKey();
 

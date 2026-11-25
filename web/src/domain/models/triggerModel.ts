@@ -1,29 +1,10 @@
-import { AVAILABLE_COLORS } from '../../shared/constants/config';
+import { resolveChartColor } from '../../shared/utils/chartColor';
 import { BucketResponse } from '../entities/Stats';
 import { Trigger, TriggerWithStats } from '../entities/Trigger';
 
 export const mapColorToClasses = (color: string | null) => {
-  if (!color) {
-    return {
-      color: 'text-chart-3',
-      bg: 'bg-chart-3/20',
-      stroke: 'var(--color-chart-3)',
-    };
-  }
-  const found = AVAILABLE_COLORS.find(c => c.hex === color);
-  if (found) {
-    return {
-      color: found.tailwind.text,
-      bg: found.tailwind.bg,
-      stroke: found.tailwind.stroke,
-    };
-  }
-  // Default to blue
-  return {
-    color: 'text-chart-3',
-    bg: 'bg-chart-3/20',
-    stroke: 'var(--color-chart-3)',
-  };
+  const resolved = resolveChartColor(color);
+  return { color: resolved.textClass, bg: resolved.bgClass, stroke: resolved.cssVar };
 };
 
 export const enrichTriggerWithStats = (

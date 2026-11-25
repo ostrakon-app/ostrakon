@@ -159,7 +159,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
           </tr>
         ),
         th: ({ children }) => (
-          <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-text-muted">
+          <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-text-secondary">
             {children}
           </th>
         ),

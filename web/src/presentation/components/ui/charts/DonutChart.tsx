@@ -56,7 +56,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           {centerValue !== undefined && (
             <div className="text-lg font-bold text-text-primary tabular-nums">{centerValue}</div>
           )}
-          {centerLabel !== undefined && <div className="text-xs text-text-muted">{centerLabel}</div>}
+          {centerLabel !== undefined && <div className="text-xs text-text-secondary">{centerLabel}</div>}
         </div>
       </div>
       <div className="flex min-w-36 flex-1 flex-col gap-1.5">
@@ -64,7 +64,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           <div key={item.label} className="flex items-center gap-2 font-mono text-xs">
             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
             <span title={item.label} className="flex-1 truncate text-text-secondary">{item.label}</span>
-            <span className="text-text-muted">{Math.round((item.value / safeTotal) * 100)}%</span>
+            <span className="text-text-secondary">{Math.round((item.value / safeTotal) * 100)}%</span>
           </div>
         ))}
       </div>

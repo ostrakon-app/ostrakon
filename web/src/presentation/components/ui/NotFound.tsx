@@ -31,7 +31,7 @@ export const NotFound: React.FC<NotFoundProps> = ({
       <div className="flex size-11 items-center justify-center rounded-lg bg-surface-elevated text-text-secondary">
         <SearchX className="h-5 w-5" />
       </div>
-      <div className="font-mono text-xs text-text-muted">{t('notFound.code')}</div>
+      <div className="font-mono text-xs text-text-secondary">{t('notFound.code')}</div>
       <p className="text-lg font-bold text-text-primary">{title ?? t('notFound.title')}</p>
       {description && <p className="max-w-md text-sm text-text-secondary">{description}</p>}
       <div className="mt-1 flex flex-wrap justify-center gap-2">

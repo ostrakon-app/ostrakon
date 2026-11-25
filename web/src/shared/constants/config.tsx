@@ -15,38 +15,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { CustomDateRange, calculateCustomInterval } from '../types/dateRange';
+import { PICKER_COLORS } from '../utils/chartColor';
 
 export const API_CONFIG = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
 } as const;
 
-export const AVAILABLE_COLORS = [
-  {
-    hex: '#ef4444',
-    name: 'Red',
-    tailwind: { text: 'text-chart-1', bg: 'bg-chart-1/20', stroke: 'var(--color-chart-1)' },
-  },
-  {
-    hex: '#3b82f6',
-    name: 'Blue',
-    tailwind: { text: 'text-chart-3', bg: 'bg-chart-3/20', stroke: 'var(--color-chart-3)' },
-  },
-  {
-    hex: '#22c55e',
-    name: 'Green',
-    tailwind: { text: 'text-chart-6', bg: 'bg-chart-6/20', stroke: 'var(--color-chart-6)' },
-  },
-  {
-    hex: '#a855f7',
-    name: 'Purple',
-    tailwind: { text: 'text-chart-4', bg: 'bg-chart-4/20', stroke: 'var(--color-chart-4)' },
-  },
-  {
-    hex: '#f59e0b',
-    name: 'Amber',
-    tailwind: { text: 'text-chart-2', bg: 'bg-chart-2/20', stroke: 'var(--color-chart-2)' },
-  },
-] as const;
+// Trigger, group and workspace colours the pickers offer; see shared/utils/chartColor.ts.
+export const AVAILABLE_COLORS = [...PICKER_COLORS];
 
 // 12 group icons for the icon picker (BEC-100)
 export const GROUP_ICONS = [

@@ -215,7 +215,7 @@ describe('AppShell', () => {
     const option = screen.getByRole('option', { name: /Acme/ });
     const tile = option.querySelector('span') as HTMLElement;
 
-    expect(tile.style.boxShadow).toBe('inset 0 0 0 2px #f59e0b');
+    expect(tile.style.boxShadow).toBe('inset 0 0 0 2px var(--color-chart-2)');
     expect(tile.className).not.toContain('text-primary-fg');
   });
 

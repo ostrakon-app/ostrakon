@@ -64,7 +64,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
     <div className={`relative overflow-hidden bg-surface ${bordered ? 'rounded-md border border-border' : ''}`}>
       {!isPlain && (title || showCopy) && (
         <div className="flex items-center justify-between border-b border-border bg-surface-hover px-4 py-2">
-          <span className="truncate font-mono text-xs text-text-muted">
+          <span className="truncate font-mono text-xs text-text-secondary">
             {title ?? normalizedLanguage}
           </span>
           {showCopy && (
@@ -97,7 +97,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             {tokens.map((line, i) => (
               <div key={i} {...getLineProps({ line })} className="table-row">
                 {showLineNumbers && (
-                  <span className="table-cell pr-4 text-text-muted select-none text-right">
+                  <span className="table-cell pr-4 text-text-secondary select-none text-right">
                     {i + 1}
                   </span>
                 )}

@@ -149,7 +149,7 @@ requests.post(
             <span className="block text-sm font-medium text-text-primary">{t('overview.guidesLink.title')}</span>
             <span className="block text-xs text-text-secondary">{t('overview.guidesLink.description')}</span>
           </span>
-          <ExternalLink className="size-4 text-text-muted" aria-hidden="true" />
+          <ExternalLink className="size-4 text-text-secondary" aria-hidden="true" />
         </a>
       </section>
 
@@ -168,7 +168,7 @@ requests.post(
               <span className="min-w-0 flex-1 text-sm font-medium text-text-primary">
                 {t(`sidebar.apiSections.${section.tag}`, section.title)}
               </span>
-              <ArrowRight className="size-4 text-text-muted" />
+              <ArrowRight className="size-4 text-text-secondary" />
             </button>
           ))}
         </div>

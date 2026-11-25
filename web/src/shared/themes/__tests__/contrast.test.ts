@@ -44,6 +44,10 @@ const pairs: ReadonlyArray<readonly [string, string]> = [
   ['primary-text', 'surface'],
   ['error-fg', 'error'],
   ['warning-fg', 'warning'],
+  // Series colour used as text or badge label (colorClass of the triggers).
+  ...[1, 2, 3, 4, 5, 6].flatMap((n) =>
+    ['background', 'surface', 'surface-elevated'].map((bg) => [`chart-${n}-text`, bg] as const),
+  ),
 ];
 
 describe.each(themes)('$name theme contrast (WCAG AA, 4.5:1)', ({ tokens }) => {

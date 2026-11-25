@@ -39,7 +39,7 @@ describe('enrichPublicTriggerWithStats', () => {
 
   it('maps color to green classes', () => {
     const result = enrichPublicTriggerWithStats(publicTrigger, buckets);
-    expect(result.colorClass).toBe('text-chart-6');
+    expect(result.colorClass).toBe('text-chart-6-text');
     expect(result.bgClass).toBe('bg-chart-6/20');
   });
 
@@ -89,38 +89,38 @@ describe('enrichPublicTriggerWithStats', () => {
     expect(result.buckets).toEqual(buckets);
   });
 
-  it('handles unknown color by falling back to blue', () => {
+  it('remaps an unknown colour to the nearest chart token', () => {
     const trigger: PublicTrigger = { ...publicTrigger, color: '#ff0000' };
     const result = enrichPublicTriggerWithStats(trigger, buckets);
-    expect(result.colorClass).toBe('text-chart-3');
-    expect(result.bgClass).toBe('bg-chart-3/20');
-    expect(result.strokeColor).toBe('var(--color-chart-3)');
+    expect(result.colorClass).toBe('text-chart-1-text');
+    expect(result.bgClass).toBe('bg-chart-1/20');
+    expect(result.strokeColor).toBe('var(--color-chart-1)');
   });
 });
 
 describe('mapColorToClasses (public)', () => {
   it('falls back for unknown color', () => {
     const result = mapColorToClasses('#999999');
-    expect(result.color).toBe('text-chart-3');
+    expect(result.color).toBe('text-chart-3-text');
   });
 
   it('returns default for empty string color', () => {
     const result = mapColorToClasses('');
-    expect(result.color).toBe('text-chart-3');
+    expect(result.color).toBe('text-chart-3-text');
     expect(result.bg).toBe('bg-chart-3/20');
     expect(result.stroke).toBe('var(--color-chart-3)');
   });
 
   it('returns correct classes for red', () => {
     const result = mapColorToClasses('#ef4444');
-    expect(result.color).toBe('text-chart-1');
+    expect(result.color).toBe('text-chart-1-text');
     expect(result.bg).toBe('bg-chart-1/20');
     expect(result.stroke).toBe('var(--color-chart-1)');
   });
 
   it('returns correct classes for amber', () => {
     const result = mapColorToClasses('#f59e0b');
-    expect(result.color).toBe('text-chart-2');
+    expect(result.color).toBe('text-chart-2-text');
     expect(result.bg).toBe('bg-chart-2/20');
     expect(result.stroke).toBe('var(--color-chart-2)');
   });

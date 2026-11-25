@@ -15,8 +15,8 @@ type CreateTenantRequest struct {
 	Name        string  `json:"name" example:"My Organization"`
 	Slug        string  `json:"slug,omitempty" example:"my-org"`
 	Description *string `json:"description,omitempty" example:"My organization description"`
-	// Color is a user-chosen hex value, stored as-is and fed straight into
-	// style={{backgroundColor}} by the web. It is data, not a bc-* theme token.
+	// Color is a user-chosen hex value, stored as-is. The web remaps it to an
+	// os-* chart token for display; it is data, not an os-* theme token.
 	Color string `json:"color,omitempty" example:"#6366f1"`
 }
 
@@ -65,7 +65,7 @@ type TenantResponse struct {
 	OwnerID     uuid.UUID `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Plan        string    `json:"plan" example:"free"`
 	// Color is a user-chosen hex value (same data as groups.color and
-	// triggers.color), not a bc-* theme token. Empty when the tenant has none.
+	// triggers.color), not an os-* theme token. Empty when the tenant has none.
 	Color        string    `json:"color" example:"#6366f1"`
 	TriggerCount int       `json:"trigger_count" example:"3"`
 	CreatedAt    time.Time `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`

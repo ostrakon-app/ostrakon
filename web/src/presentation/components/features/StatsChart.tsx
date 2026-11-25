@@ -49,7 +49,7 @@ export const StatsChart: React.FC<StatsChartProps> = ({
     dataKey: 'bucket',
     axisLine: false,
     tickLine: false,
-    tick: { fill: 'var(--color-text-muted)', fontSize: 10, fontFamily: 'var(--font-mono)' },
+    tick: { fill: 'var(--color-text-secondary)', fontSize: 10, fontFamily: 'var(--font-mono)' },
     dy: 10,
     tickFormatter: formatBucket,
   };

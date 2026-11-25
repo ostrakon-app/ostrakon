@@ -13,7 +13,7 @@ export const Breadcrumbs: React.FC = () => {
   return (
     <nav
       aria-label={t('a11y.breadcrumb')}
-      className="mb-4 flex items-center gap-1.5 text-xs font-sans text-text-muted"
+      className="mb-4 flex items-center gap-1.5 text-xs font-sans text-text-secondary"
     >
       {items.map((item, index) => {
         const isLast = index === items.length - 1;

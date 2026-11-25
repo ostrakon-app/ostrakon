@@ -232,7 +232,7 @@ requests.post(
           </div>
 
           <label className="flex flex-col gap-1 sm:hidden">
-            <span className="text-xs uppercase tracking-widest text-text-muted">
+            <span className="text-xs uppercase tracking-widest text-text-secondary">
               {t('integrate.ai.caseLabel')}
             </span>
             <Select

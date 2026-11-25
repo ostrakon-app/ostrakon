@@ -73,7 +73,7 @@ export const AppearancePage: React.FC = () => {
       </div>
 
       <section>
-        <h2 className="mb-3 px-1 text-xs font-medium uppercase tracking-widest text-text-muted">
+        <h2 className="mb-3 px-1 text-xs font-medium uppercase tracking-widest text-text-secondary">
           {t('appearance.language.title')}
         </h2>
         <div className="flex flex-wrap gap-3">

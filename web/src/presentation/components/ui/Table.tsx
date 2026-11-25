@@ -72,7 +72,7 @@ export const DataTable: React.FC<DataTableProps> = ({
             {columns.map((column) => (
               <th
                 key={column.id}
-                className={`px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-muted ${
+                className={`px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-secondary ${
                   column.align === 'right' ? 'text-right' : 'text-left'
                 }`}
               >
@@ -173,7 +173,7 @@ export const SparklineCell: React.FC<SparklineCellProps> = ({
   if (unavailable) {
     return (
       <div
-        className={`text-text-muted flex h-6 items-center justify-center text-xs ${className}`}
+        className={`text-text-secondary flex h-6 items-center justify-center text-xs ${className}`}
         title={t('statsUnavailable')}
         aria-label={t('statsUnavailable')}
       >

@@ -160,7 +160,7 @@ export const GeoMapCanvas: React.FC<GeoMapCanvasProps> = ({ geo, className }) =>
         </g>
       </svg>
 
-      <div className="flex items-center gap-2 text-xs text-text-muted">
+      <div className="flex items-center gap-2 text-xs text-text-secondary">
         <span>{t('geo.legendLow')}</span>
         <span
           aria-hidden="true"

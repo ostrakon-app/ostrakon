@@ -64,7 +64,7 @@ describe('OrganizationsPage', () => {
 
     const avatar = screen.getByText('AC');
     expect(avatar).toHaveClass('size-7');
-    expect(avatar.style.backgroundColor).toBe('rgb(59, 130, 246)');
+    expect(avatar.style.backgroundColor).toBe('var(--color-chart-3)');
   });
 
   it('renders the empty state as a row inside the table', () => {

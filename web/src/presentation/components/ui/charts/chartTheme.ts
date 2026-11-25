@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export const CHART_AXIS_TICK = { fill: 'var(--color-text-muted)', fontSize: 10 } as const;
+export const CHART_AXIS_TICK = { fill: 'var(--color-text-secondary)', fontSize: 10 } as const;
 
 export const CHART_TOOLTIP_STYLE: CSSProperties = {
   backgroundColor: 'var(--color-surface-elevated)',

@@ -47,7 +47,7 @@ describe('MembersTab', () => {
     expect(screen.getByText('Ada Lovelace')).toHaveClass('font-medium');
     const id = screen.getByText(accountId);
     expect(id).toHaveClass('font-mono');
-    expect(id).toHaveClass('text-text-muted');
+    expect(id).toHaveClass('text-text-secondary');
     fireEvent.click(screen.getByRole('button', { name: 'Copy account ID' }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(accountId));
   });
@@ -68,7 +68,7 @@ describe('MembersTab', () => {
 
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
     expect(screen.getByText('ada@example.com')).toBeInTheDocument();
-    expect(screen.getByText('account-1')).toHaveClass('text-text-muted');
+    expect(screen.getByText('account-1')).toHaveClass('text-text-secondary');
   });
 
   it('shows the full account id in monospace as the primary identity when the member has no name or email', async () => {

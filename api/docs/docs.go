@@ -6711,7 +6711,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "color": {
-                    "description": "Color is a user-chosen hex value, stored as-is and fed straight into\nstyle={{backgroundColor}} by the web. It is data, not a bc-* theme token.",
+                    "description": "Color is a user-chosen hex value, stored as-is. The web remaps it to an\nos-* chart token for display; it is data, not an os-* theme token.",
                     "type": "string",
                     "example": "#6366f1"
                 },
@@ -8254,7 +8254,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "color": {
-                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not an os-* theme token. Empty when the tenant has none.",
                     "type": "string",
                     "example": "#6366f1"
                 },
@@ -8316,7 +8316,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "color": {
-                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not a bc-* theme token. Empty when the tenant has none.",
+                    "description": "Color is a user-chosen hex value (same data as groups.color and\ntriggers.color), not an os-* theme token. Empty when the tenant has none.",
                     "type": "string",
                     "example": "#6366f1"
                 },

@@ -32,7 +32,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
           <div key={section.id}>
             <div
               className={`px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest ${
-                isDanger ? 'text-error' : 'text-text-muted'
+                isDanger ? 'text-error' : 'text-text-secondary'
               }`}
             >
               {t(section.titleKey)}

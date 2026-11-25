@@ -373,8 +373,8 @@ definitions:
     properties:
       color:
         description: |-
-          Color is a user-chosen hex value, stored as-is and fed straight into
-          style={{backgroundColor}} by the web. It is data, not a bc-* theme token.
+          Color is a user-chosen hex value, stored as-is. The web remaps it to an
+          os-* chart token for display; it is data, not an os-* theme token.
         example: '#6366f1'
         type: string
       description:
@@ -1549,7 +1549,7 @@ definitions:
       color:
         description: |-
           Color is a user-chosen hex value (same data as groups.color and
-          triggers.color), not a bc-* theme token. Empty when the tenant has none.
+          triggers.color), not an os-* theme token. Empty when the tenant has none.
         example: '#6366f1'
         type: string
       created_at:
@@ -1599,7 +1599,7 @@ definitions:
       color:
         description: |-
           Color is a user-chosen hex value (same data as groups.color and
-          triggers.color), not a bc-* theme token. Empty when the tenant has none.
+          triggers.color), not an os-* theme token. Empty when the tenant has none.
         example: '#6366f1'
         type: string
       created_at:

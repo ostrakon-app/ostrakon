@@ -37,7 +37,7 @@ const AcceptInvitationPage = lazy(() => import('./presentation/pages/invitations
 const DocsPage = lazy(() => import('./presentation/pages/docs').then((m) => ({ default: m.DocsPage })));
 
 const RouteFallback: React.FC = () => (
-  <div role="status" className="flex justify-center py-16 text-text-muted">
+  <div role="status" className="flex justify-center py-16 text-text-secondary">
     <Spinner />
   </div>
 );

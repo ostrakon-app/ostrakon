@@ -17,7 +17,7 @@ const itemClass = (active: boolean): string =>
       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
   }`;
 
-const sectionTitleClass = 'px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest text-text-muted';
+const sectionTitleClass = 'px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest text-text-secondary';
 
 export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavigate }) => {
   const { t, i18n } = useTranslation('docs');

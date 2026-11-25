@@ -64,7 +64,7 @@ export function GlobalClickerDemo() {
               <span className="text-xs font-medium text-success uppercase tracking-wide">{t('landing.globalClicker.live')}</span>
             </>
           ) : (
-            <span className="text-xs font-medium text-text-muted uppercase tracking-wide">{t('landing.globalClicker.connecting')}</span>
+            <span className="text-xs font-medium text-text-secondary uppercase tracking-wide">{t('landing.globalClicker.connecting')}</span>
           )}
         </div>
         <span className="text-sm font-medium text-text-secondary">{triggerName}</span>
@@ -78,7 +78,7 @@ export function GlobalClickerDemo() {
         <p className="font-display font-bold text-4xl md:text-5xl text-text-primary tabular-nums">
           {isLoading ? '—' : count.toLocaleString()}
         </p>
-        <p className="text-text-muted text-sm mt-1">{t('landing.globalClicker.totalEventsFired')}</p>
+        <p className="text-text-secondary text-sm mt-1">{t('landing.globalClicker.totalEventsFired')}</p>
       </div>
 
       {/* Fire button */}
@@ -97,10 +97,10 @@ export function GlobalClickerDemo() {
 
       {/* Feed */}
       <div className="mt-5">
-        <p className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2">{t('landing.globalClicker.recentEvents')}</p>
+        <p className="text-xs font-medium text-text-secondary uppercase tracking-wide mb-2">{t('landing.globalClicker.recentEvents')}</p>
         <div className="border-t border-border/40 pt-2 space-y-1.5">
           {feed.length === 0 && isConnected ? (
-            <p className="text-text-muted text-xs">{t('landing.globalClicker.waitingForEvents')}</p>
+            <p className="text-text-secondary text-xs">{t('landing.globalClicker.waitingForEvents')}</p>
           ) : (
             feed.map(item => (
               <motion.div

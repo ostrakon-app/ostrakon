@@ -55,7 +55,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
           >
             {t('auth.brand')}
           </h1>
-          <p className="text-text-muted text-sm font-sans mt-1">
+          <p className="text-text-secondary text-sm font-sans mt-1">
             {t('auth.subtitle')}
           </p>
         </div>
@@ -186,7 +186,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               ) : (
                 <>
                   <div className="flex flex-col gap-2 rounded-md bg-background p-4 border border-border">
-                    <p className="text-text-muted text-xs uppercase tracking-wide font-sans">
+                    <p className="text-text-secondary text-xs uppercase tracking-wide font-sans">
                       {t('auth.generate.yourOsp')}
                     </p>
                     <div className="flex items-center justify-between gap-2">
@@ -223,7 +223,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
         </div>
 
         {/* Back to landing */}
-        <p className="text-center text-text-muted text-sm font-sans">
+        <p className="text-center text-text-secondary text-sm font-sans">
           <button
             onClick={goToLanding}
             className="hover:text-text-primary transition-colors underline"

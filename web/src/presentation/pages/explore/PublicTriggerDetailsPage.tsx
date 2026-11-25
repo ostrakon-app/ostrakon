@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { formatBucketLabel } from '../../../domain/models/statsModel';
@@ -129,7 +130,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
     );
   }
 
-  const triggerColor = trigger.color || 'var(--color-primary)';
+  const triggerColor = resolveChartColor(trigger.color).cssVar;
   const snippet = `curl -X POST "${getApiBaseUrl()}/public/triggers/${trigger.id}/events" \\
   -H "Content-Type: application/json" \\
   -d '{"metadata": {"source": "web"}}'`;
@@ -155,7 +156,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             <p className="text-text-secondary">
               {trigger.description}
               {trigger.owner && (
-                <span className="ml-1.5 font-mono text-xs text-text-muted">
+                <span className="ml-1.5 font-mono text-xs text-text-secondary">
                   {t('explore.byOwner', { owner: trigger.owner })}
                 </span>
               )}
@@ -203,7 +204,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             <h2 className="font-semibold text-text-primary">
               {t('explore.eventsPer', { range: rangeLabel })}
             </h2>
-            <p className="font-mono text-xs text-text-muted">{chartParams}</p>
+            <p className="font-mono text-xs text-text-secondary">{chartParams}</p>
           </div>
           <ChartControls controls={controls} />
         </div>
@@ -228,11 +229,11 @@ export const PublicTriggerDetailsPage: React.FC = () => {
               aria-hidden="true"
             />
             <h2 className="flex-1 font-semibold text-text-primary">{t('explore.recentEvents')}</h2>
-            <span className="text-xs text-text-muted">{t('explore.recentEventsHint')}</span>
+            <span className="text-xs text-text-secondary">{t('explore.recentEventsHint')}</span>
           </div>
 
           {recentEvents.length === 0 ? (
-            <p className="border-t border-border px-4 py-6 text-center text-sm text-text-muted">
+            <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
               {t('explore.noRecentEvents')}
             </p>
           ) : (
@@ -244,7 +245,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
                     key={`${event.time}-${index}`}
                     className="flex items-center gap-3 px-4 py-2 font-mono text-xs"
                   >
-                    <time dateTime={event.time} className="shrink-0 text-text-muted">{formatDate(event.time)}</time>
+                    <time dateTime={event.time} className="shrink-0 text-text-secondary">{formatDate(event.time)}</time>
                     <span
                       className="min-w-0 flex-1 truncate text-right text-text-secondary"
                       title={summary}

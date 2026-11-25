@@ -191,7 +191,7 @@ export const GroupSettingsPage: React.FC = () => {
       {/* The design has no save bar, but name, color and icon are only persisted
           by an explicit PATCH /groups/:id — the member list applies immediately. */}
       <div className="border-border bg-background/90 sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b px-1 py-2.5 backdrop-blur-sm">
-        <p className="text-text-muted text-xs">{t('groups.settings.saveHint')}</p>
+        <p className="text-text-secondary text-xs">{t('groups.settings.saveHint')}</p>
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
@@ -247,7 +247,7 @@ export const GroupSettingsPage: React.FC = () => {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder={t('groups.create.namePlaceholder')}
-                    className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                    className="border-border bg-background text-text-primary placeholder:text-text-secondary focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
                   />
                 </label>
 
@@ -272,11 +272,11 @@ export const GroupSettingsPage: React.FC = () => {
             <SettingsSection title={t('groups.settings.members.title')}>
               <div className="flex flex-col">
                 {isLoadingTriggers ? (
-                  <p className="text-text-muted py-2 text-sm">
+                  <p className="text-text-secondary py-2 text-sm">
                     {t('groups.settings.members.loading')}
                   </p>
                 ) : groupTriggers.length === 0 ? (
-                  <p className="text-text-muted py-2 text-sm">
+                  <p className="text-text-secondary py-2 text-sm">
                     {t('groups.settings.members.empty')}
                   </p>
                 ) : (
@@ -317,7 +317,7 @@ export const GroupSettingsPage: React.FC = () => {
                     </button>
                   ))}
                   {!isLoadingTriggers && addableTriggers.length === 0 && (
-                    <span className="text-text-muted text-xs">
+                    <span className="text-text-secondary text-xs">
                       {t('groups.settings.members.noneAddable')}
                     </span>
                   )}
@@ -328,7 +328,7 @@ export const GroupSettingsPage: React.FC = () => {
 
           <div id="group-settings-danger" className="scroll-mt-20">
             <section>
-              <h2 className="text-text-muted mb-3 px-1 text-xs font-medium tracking-widest uppercase">
+              <h2 className="text-text-secondary mb-3 px-1 text-xs font-medium tracking-widest uppercase">
                 {t('groups.settings.danger.title')}
               </h2>
               <div className="border-error bg-surface flex flex-col rounded-lg border p-4">

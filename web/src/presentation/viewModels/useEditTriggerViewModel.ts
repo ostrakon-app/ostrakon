@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
+import { resolveChartColor } from '../../shared/utils/chartColor';
 import { useTrigger, useUpdateTrigger } from '../hooks/useTriggers';
 import { isValidSlug } from '../pages/triggers/triggerUtils';
 
@@ -167,8 +168,12 @@ export function useEditTriggerViewModel(
     setTagInput('');
   }, [trigger, applyTrigger]);
 
-  const selectedColorStyles =
-    AVAILABLE_COLORS.find((c) => c.hex === color)?.tailwind || AVAILABLE_COLORS[1].tailwind;
+  const selectedChartColor = resolveChartColor(color);
+  const selectedColorStyles = {
+    text: selectedChartColor.textClass,
+    bg: selectedChartColor.bgClass,
+    stroke: selectedChartColor.cssVar,
+  };
 
   // Validate maxBatchSize
   const isMaxBatchSizeValid = !maxBatchSize || (

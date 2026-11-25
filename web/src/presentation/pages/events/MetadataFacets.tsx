@@ -39,7 +39,7 @@ const TYPE_TEXT: Record<MetadataFieldType, string> = {
   boolean: 'text-warning',
   object: 'text-primary-text',
   array: 'text-primary-text',
-  null: 'text-text-muted',
+  null: 'text-text-secondary',
 };
 
 const DEFAULT_OPEN_FIELDS = 4;
@@ -84,9 +84,9 @@ const FacetField: React.FC<FacetFieldProps> = ({
         className="focus-visible:ring-primary flex items-center gap-1.5 rounded text-left outline-none focus-visible:ring-2"
       >
         {expanded ? (
-          <ChevronDown className="text-text-muted size-3 shrink-0" />
+          <ChevronDown className="text-text-secondary size-3 shrink-0" />
         ) : (
-          <ChevronRight className="text-text-muted size-3 shrink-0" />
+          <ChevronRight className="text-text-secondary size-3 shrink-0" />
         )}
         <span className="text-primary-text min-w-0 flex-1 truncate font-mono text-xs font-medium">
           {fieldKey}
@@ -111,7 +111,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
             <div className="bg-border h-[3px] flex-1 rounded-full">
               <div className="bg-primary h-full rounded-full" style={{ width: `${coverage}%` }} />
             </div>
-            <span className="text-text-muted shrink-0 text-right font-mono text-xs">
+            <span className="text-text-secondary shrink-0 text-right font-mono text-xs">
               {t('schema.coverageValue', { percent: coverage })}
             </span>
           </div>
@@ -130,10 +130,10 @@ const FacetField: React.FC<FacetFieldProps> = ({
                   {t('schema.range', { min: facets.min, max: facets.max })}
                 </span>
               ) : (
-                <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+                <span className="text-text-secondary text-xs">{t('schema.notPresent')}</span>
               )
             ) : facets.top.length === 0 ? (
-              <span className="text-text-muted text-xs">{t('schema.notPresent')}</span>
+              <span className="text-text-secondary text-xs">{t('schema.notPresent')}</span>
             ) : (
               facets.top.map((facet) => {
                 const active = isActive(facet.value);
@@ -154,7 +154,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
                     }`}
                   >
                     <span className="min-w-0 truncate">{label}</span>
-                    <span className="text-text-muted">{facet.count}</span>
+                    <span className="text-text-secondary">{facet.count}</span>
                   </button>
                 );
               })
@@ -199,13 +199,13 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
       className="border-border bg-surface flex w-full flex-none flex-col gap-3 rounded-lg border p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:w-[216px] lg:overflow-y-auto"
     >
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-text-muted text-xs font-medium tracking-widest uppercase">
+        <h2 className="text-text-secondary text-xs font-medium tracking-widest uppercase">
           {t('schema.title')}
         </h2>
         <p className="text-text-secondary text-xs">
           {t('schema.analyzed', { count: totalEventsAnalyzed })}
         </p>
-        <p className="text-text-muted font-mono text-xs break-words">{source}</p>
+        <p className="text-text-secondary font-mono text-xs break-words">{source}</p>
       </div>
 
       {isLoading ? (
@@ -218,7 +218,7 @@ export const MetadataFacets: React.FC<MetadataFacetsProps> = ({
           ))}
         </div>
       ) : fieldKeys.length === 0 ? (
-        <p className="text-text-muted text-xs">{t('schema.empty')}</p>
+        <p className="text-text-secondary text-xs">{t('schema.empty')}</p>
       ) : (
         fieldKeys.map((key, index) => (
           <FacetField

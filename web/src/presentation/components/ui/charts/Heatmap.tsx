@@ -46,7 +46,7 @@ export const Heatmap: React.FC<HeatmapProps> = ({
               {column}
             </div>
           ))}
-          <div className="py-1 text-right text-text-muted">{totalLabel}</div>
+          <div className="py-1 text-right text-text-secondary">{totalLabel}</div>
         </div>
         {rows.map((row) => (
           <div key={row.label} className="grid items-center gap-1" style={{ gridTemplateColumns }}>
@@ -71,7 +71,7 @@ export const Heatmap: React.FC<HeatmapProps> = ({
                 </button>
               );
             })}
-            <div className="text-right text-text-muted">
+            <div className="text-right text-text-secondary">
               {formatValue(row.total ?? row.cells.reduce((sum, cell) => sum + cell.value, 0))}
             </div>
           </div>

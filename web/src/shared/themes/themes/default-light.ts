@@ -32,5 +32,11 @@ export const lightTheme: Theme = {
     chart4:         '#6e2a6b',
     chart5:         '#7a6a52',
     chart6:         '#1d7f86',
+    chart1Text:     '#a64822',
+    chart2Text:     '#845d06',
+    chart3Text:     '#3a65a7',
+    chart4Text:     '#6e2a6b',
+    chart5Text:     '#72634d',
+    chart6Text:     '#196f75',
   },
 };

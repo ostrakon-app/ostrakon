@@ -61,7 +61,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
             </span>
           ))}
           {trigger.tags.length > 3 && (
-            <span className="text-text-muted text-xs px-1 self-center">
+            <span className="text-text-secondary text-xs px-1 self-center">
               +{trigger.tags.length - 3}
             </span>
           )}
@@ -71,7 +71,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
       <div className="flex items-end justify-between gap-4 h-12">
         <div>
           {variant === 'explore' && (
-            <p className="text-text-muted text-xs mb-1">
+            <p className="text-text-secondary text-xs mb-1">
               {t('card.totalEventsAllTime', 'All time')}
             </p>
           )}
@@ -91,7 +91,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
       </div>
 
       <div className="mt-auto pt-2 flex items-center justify-between border-t border-border">
-        <span className="text-text-muted text-xs">
+        <span className="text-text-secondary text-xs">
           {t('card.mode', 'Mode')}: {trigger.eventMode}
         </span>
         {variant === 'dashboard' && onTrigger && (
@@ -106,7 +106,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
           </button>
         )}
         {variant === 'explore' && (
-          <span className="text-text-muted text-xs">
+          <span className="text-text-secondary text-xs">
             {t('card.eventsCount', { count: trigger.totalEvents ?? 0 })}
           </span>
         )}

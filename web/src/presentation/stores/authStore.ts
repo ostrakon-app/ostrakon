@@ -1,9 +1,13 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { migrateLegacyStorageKey } from '@/shared/utils/migrateStorageKey';
 import { Account } from '../../domain/entities/Account';
 import { API_CONFIG } from '../../shared/constants/config';
 import { queryClient } from '../providers/queryClient';
 import { ALL_WORKSPACE_ID, useWorkspaceStore } from './workspaceStore';
+
+const AUTH_KEY = 'os-auth';
+migrateLegacyStorageKey('bc-auth', AUTH_KEY);
 
 interface AuthState {
   accessToken: string | null;
@@ -152,7 +156,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'bc-auth',
+      name: AUTH_KEY,
       partialize: (state) => ({
         account: state.account,
       }),

@@ -13,6 +13,7 @@ import { EventsTable } from '@/presentation/pages/events/EventsTable';
 import { MetadataFacets } from '@/presentation/pages/events/MetadataFacets';
 import { useEventsExplorer } from '@/presentation/pages/events/useEventsExplorer';
 import { TIME_RANGE_TO_FROM } from '@/shared/constants/config';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 
 const EVENTS_RANGE = '24h' as const;
 
@@ -64,7 +65,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
   const triggerColors = useMemo(
     () =>
       Object.fromEntries(
-        triggers.map((trigger) => [trigger.id, trigger.color ?? 'var(--color-primary)']),
+        triggers.map((trigger) => [trigger.id, resolveChartColor(trigger.color).cssVar]),
       ),
     [triggers],
   );
@@ -203,7 +204,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
           >
             <label
               htmlFor="group-events-json-filter"
-              className="border-border text-text-muted border-r px-2.5 py-1.5 font-mono text-xs"
+              className="border-border text-text-secondary border-r px-2.5 py-1.5 font-mono text-xs"
             >
               {t('events:filters.jsonLabel')}
             </label>
@@ -218,7 +219,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
               spellCheck={false}
               aria-invalid={jsonError !== null}
               aria-describedby={jsonError ? 'group-events-json-error' : undefined}
-              className="text-text-primary placeholder:text-text-muted focus-visible:ring-primary min-w-0 flex-1 bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
+              className="text-text-primary placeholder:text-text-secondary focus-visible:ring-primary min-w-0 flex-1 bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
             />
           </div>
 
@@ -236,7 +237,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
             {jsonError}
           </p>
         )}
-        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2.5 font-mono text-xs">
+        <div className="text-text-secondary flex flex-wrap items-center justify-between gap-2.5 font-mono text-xs">
           <span className="min-w-[240px] flex-1 break-words">
             {t('events:filters.request', {
               scope: groupName,
@@ -256,7 +257,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
           {t('events:errors.partial', { count: skippedTriggerIds.length })}
         </div>
       )}
-      {truncated && <p className="text-text-muted text-xs">{t('events:errors.truncated')}</p>}
+      {truncated && <p className="text-text-secondary text-xs">{t('events:errors.truncated')}</p>}
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
         <MetadataFacets

@@ -19,7 +19,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
     <section>
       <h2
         className={`text-xs font-medium uppercase tracking-widest mb-3 px-1 ${
-          isDanger ? 'text-error' : 'text-text-muted'
+          isDanger ? 'text-error' : 'text-text-secondary'
         }`}
       >
         {title}

@@ -7,7 +7,7 @@
 - No drop shadows: borders define depth.
 - Green is reserved for live: `--os-accent-live` (and `--os-success`, which shares its value). No chart series, badge or decoration uses it.
 - `--os-primary-fg` is dark (`#15110e`) in dark mode and white in light mode: white on the dark-mode terracotta does not reach 4.5:1.
-- Spaced capitals (Geist 600, uppercase, `0.2em` tracking) are reserved for the wordmark and brand titles. Other labels keep `text-xs uppercase tracking-widest text-text-muted`.
+- Spaced capitals (Geist 600, uppercase, `0.2em` tracking) are reserved for the wordmark and brand titles. Other labels keep `text-xs uppercase tracking-widest text-text-secondary`.
 - No colour scale (50 to 900): hover and badge backgrounds are derived with `color-mix` (Tailwind opacity modifiers such as `bg-primary/10`).
 - Dark and light parity: every token has a value in both themes. AA (4.5:1) is checked by `web/src/shared/themes/__tests__/contrast.test.ts` for the pairs listed below.
 
@@ -31,7 +31,7 @@ All design tokens are CSS custom properties prefixed `--os-*`, defined in `web/s
 | `--os-accent-live` | `#5fd38a` | `#17773f` | Live/real-time indicator |
 | `--os-text-primary` | `#f3e9dd` | `#231a14` | Body text, headings |
 | `--os-text-secondary` | `#b9a898` | `#5e4c3e` | Descriptions, labels |
-| `--os-text-muted` | `#807062` | `#8f7d6d` | Disabled, placeholder (below AA, not for content) |
+| `--os-text-muted` | `#807062` | `#8f7d6d` | Disabled states and disabled placeholders only (below AA, never for content) |
 | `--os-error` | `#f0606a` | `#c62f3c` | Errors, destructive actions |
 | `--os-error-fg` | `#15110e` | `#ffffff` | Text on error bg |
 | `--os-warning` | `#f2b44c` | `#9a5d00` | Warnings |
@@ -52,7 +52,26 @@ Series colours, same order in both themes. They are not required to reach AA; ke
 | `--os-chart-5` | `#ecdcbc` | `#7a6a52` |
 | `--os-chart-6` | `#5cc3c4` | `#1d7f86` |
 
-Trigger colours (`AVAILABLE_COLORS`) keep their stored hex (user data) and map to series tokens for text, badge and stroke: Red to chart-1, Blue to chart-3, Green to chart-6, Purple to chart-4, Amber to chart-2.
+#### Chart text variants
+
+`--os-chart-N-text` (`text-chart-N-text`) is the series colour for text and badges. It starts from `--os-chart-N`, lightened in dark and darkened in light until it reaches 4.5:1 on `--os-background`, `--os-surface` and `--os-surface-elevated` (checked by `contrast.test.ts`, which reads `index.css`). Bars, dots, strokes and fills keep `--os-chart-N` (series, no AA requirement).
+
+| Token | Dark | Light | Min ratio dark | Min ratio light |
+|-------|------|-------|----------------|-----------------|
+| `--os-chart-1-text` | `#e07a4f` | `#a64822` | 5.48 | 4.67 |
+| `--os-chart-2-text` | `#dfab45` | `#845d06` | 7.79 | 4.70 |
+| `--os-chart-3-text` | `#7a9bd4` | `#3a65a7` | 5.79 | 4.64 |
+| `--os-chart-4-text` | `#b672a8` | `#6e2a6b` | 4.62 | 7.56 |
+| `--os-chart-5-text` | `#ecdcbc` | `#72634d` | 12.04 | 4.63 |
+| `--os-chart-6-text` | `#5cc3c4` | `#196f75` | 7.80 | 5.51 |
+
+### Stored colours
+
+Triggers, groups and workspaces store a hex (user data, no migration). The app never draws that hex: `resolveChartColor` (`web/src/shared/utils/chartColor.ts`) remaps it at display time to one `--os-chart-N` token, and every surface (picker swatch, dot, tile, ring, chart, badge) goes through it. Known hex map exactly: `#ef4444` to chart-1, `#f59e0b` to chart-2, `#3b82f6` to chart-3, `#a855f7` to chart-4, `#22c55e` to chart-6. Any other hex maps to the nearest token (RGB distance to the dark palette), a null or malformed value to chart-3. The colour picker shows the tokens and saves the historic hex of the chosen token, because the API only accepts `#rrggbb`.
+
+### Muted text
+
+`text-text-muted` is reserved for disabled states (`disabled:` variants, disabled placeholders, inactive items). Any label, caption, hint or secondary figure that carries information uses `text-text-secondary`.
 
 **shadcn compat:** `--color-foreground`, `--color-card`, `--color-ring` etc. are aliased to `--os-*` tokens, so shadcn components render correctly without modification.
 
@@ -63,7 +82,7 @@ Trigger colours (`AVAILABLE_COLORS`) keep their stored hex (user data) and map t
 | Everything | Geist Variable | 400–700 | `font-sans` |
 | Code, slugs, API keys, timestamps | Geist Mono | 400 | `font-mono` |
 
-Headings use `font-bold` (700). Labels use `text-xs uppercase tracking-widest text-text-muted`. Counter values use `text-3xl font-bold tracking-tight`. No Inter fallback needed — Geist covers both display and body.
+Headings use `font-bold` (700). Labels use `text-xs uppercase tracking-widest text-text-secondary`. Counter values use `text-3xl font-bold tracking-tight`. No Inter fallback needed — Geist covers both display and body.
 
 **Scale:** `text-xs` (labels), `text-sm` (body, nav), `text-base` (card titles), `text-lg` (brand), `text-xl` (section), `text-3xl` (counters), `text-5xl` (hero).
 
@@ -198,7 +217,7 @@ text-text-secondary hover:text-text-primary
 
 ## Theming
 
-Dark is default. Light triggered by `data-theme="light"` on `<html>`. Zustand store persists preference in `localStorage` key `os-theme` (the legacy `bc-theme` key is read once, copied, then removed).
+Dark is default. Light triggered by `data-theme="light"` on `<html>`. Zustand store persists preference in `localStorage` key `os-theme` (the legacy `bc-theme` key is read once, copied, then removed). Every persisted store follows the same scheme through `migrateLegacyStorageKey`: `os-auth`, `os-language`, `os-date-format`, `os-workspace`, `os-notification-preferences`.
 
 **Theme store:** `web/src/presentation/stores/themeStore.ts`
 **Hook:** `web/src/presentation/hooks/useTheme.ts`

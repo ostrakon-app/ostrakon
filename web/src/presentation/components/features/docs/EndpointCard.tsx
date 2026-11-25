@@ -90,9 +90,9 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
           {authLabel}
         </span>
         {isExpanded ? (
-          <ChevronUp className="size-4 shrink-0 text-text-muted" />
+          <ChevronUp className="size-4 shrink-0 text-text-secondary" />
         ) : (
-          <ChevronDown className="size-4 shrink-0 text-text-muted" />
+          <ChevronDown className="size-4 shrink-0 text-text-secondary" />
         )}
       </button>
 
@@ -115,7 +115,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                     <span className="rounded bg-surface-hover px-1 py-0.5 text-xs text-text-secondary">
                       {param.in}
                     </span>
-                    <span className="text-text-muted">
+                    <span className="text-text-secondary">
                       {param.type || getTypeString(param.schema)}
                     </span>
                     {param.required && (
@@ -124,7 +124,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                       </span>
                     )}
                     {param.description && (
-                      <span className="text-text-muted">— {param.description}</span>
+                      <span className="text-text-secondary">— {param.description}</span>
                     )}
                   </div>
                 ))}

@@ -9,6 +9,7 @@ import { Modal } from '@/presentation/components/ui/Modal';
 import { useCreateWorkspace } from '@/presentation/hooks/useCreateWorkspace';
 import { useCreateGroup } from '@/presentation/hooks/useGroups';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { groupIconNode, groupIconOptions } from './groupIcons';
 import { WorkspaceField } from './WorkspaceField';
 
@@ -117,7 +118,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               if (event.key === 'Enter') void handleSubmit();
             }}
             placeholder={t('groups.create.namePlaceholder')}
-            className="border-border bg-background text-text-primary placeholder:text-text-muted focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+            className="border-border bg-background text-text-primary placeholder:text-text-secondary focus-visible:ring-primary rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-2"
           />
         </label>
 
@@ -134,8 +135,8 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         <div className="border-border bg-background flex items-center gap-2.5 rounded-md border p-3">
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-white"
-            style={{ backgroundColor: color }}
+            className="flex size-8 shrink-0 items-center justify-center rounded-md text-primary-fg"
+            style={{ backgroundColor: resolveChartColor(color).cssVar }}
           >
             {groupIconNode(icon)}
           </span>
@@ -143,7 +144,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
             <p className="text-text-primary truncate font-semibold">
               {name.trim() || t('groups.create.previewName')}
             </p>
-            <p className="text-text-muted text-xs">{t('groups.create.previewHint')}</p>
+            <p className="text-text-secondary text-xs">{t('groups.create.previewHint')}</p>
           </div>
         </div>
       </div>

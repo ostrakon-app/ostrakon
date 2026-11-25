@@ -38,7 +38,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
 
   if (depth > 3) {
     return (
-      <span className="text-text-muted text-sm italic">
+      <span className="text-text-secondary text-sm italic">
         {t('schema.maxDepthReached')}
       </span>
     );
@@ -47,7 +47,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
   return (
     <div className={`${depth > 0 ? 'ml-4 pl-4 border-l border-border' : ''}`}>
       {schema.properties.length === 0 ? (
-        <p className="text-text-muted text-sm italic">{t('schema.noProperties')}</p>
+        <p className="text-text-secondary text-sm italic">{t('schema.noProperties')}</p>
       ) : (
         <div className="space-y-2">
           {schema.properties.map((prop) => {
@@ -86,7 +86,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
                           ? t('schema.collapseProperty', { name: prop.name })
                           : t('schema.expandProperty', { name: prop.name })
                       }
-                      className="text-text-muted transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {isExpanded
                         ? <ChevronUp className="size-4" />
@@ -98,7 +98,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
 
                 {/* Description */}
                 {prop.description && (
-                  <p className="text-text-muted text-xs mt-0.5 ml-4">
+                  <p className="text-text-secondary text-xs mt-0.5 ml-4">
                     {prop.description}
                   </p>
                 )}

@@ -32,5 +32,11 @@ export const darkTheme: Theme = {
     chart4:         '#a65696',
     chart5:         '#ecdcbc',
     chart6:         '#5cc3c4',
+    chart1Text:     '#e07a4f',
+    chart2Text:     '#dfab45',
+    chart3Text:     '#7a9bd4',
+    chart4Text:     '#b672a8',
+    chart5Text:     '#ecdcbc',
+    chart6Text:     '#5cc3c4',
   },
 };

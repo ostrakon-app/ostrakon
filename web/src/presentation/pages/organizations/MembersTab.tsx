@@ -33,7 +33,7 @@ interface AccountIdProps {
 const AccountId: React.FC<AccountIdProps> = ({ accountId, onCopy, label, secondary = false }) => (
   <span className="flex min-w-0 items-center gap-1.5">
     <span
-      className={`break-all font-mono text-xs ${secondary ? 'text-text-muted' : 'text-text-primary'}`}
+      className={`break-all font-mono text-xs ${secondary ? 'text-text-secondary' : 'text-text-primary'}`}
     >
       {accountId}
     </span>
@@ -132,7 +132,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
               {isSelf && <Badge variant="primary">{t('members.you')}</Badge>}
             </div>
             {member.name && member.email && (
-              <div className="truncate font-mono text-xs text-text-muted">{member.email}</div>
+              <div className="truncate font-mono text-xs text-text-secondary">{member.email}</div>
             )}
             {/* With a name, the id stays as secondary info, still copyable. */}
             {member.name && (
@@ -193,7 +193,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({ tenantId, role, onInvite
       )}
 
       {isLoading ? (
-        <p className="py-8 text-center text-text-muted">{t('loading')}</p>
+        <p className="py-8 text-center text-text-secondary">{t('loading')}</p>
       ) : (
         <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.memberId)} />
       )}

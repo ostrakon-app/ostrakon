@@ -125,7 +125,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
         {hasFilters && (
           <button
             onClick={handleClearAll}
-            className="flex items-center gap-1 px-2 py-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
+            className="flex items-center gap-1 px-2 py-1.5 text-xs text-text-secondary hover:text-text-primary transition-colors"
           >
             <X className="w-4 h-4" />
             {t('details.filters.clearAll', 'Clear')}
@@ -137,7 +137,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
         <div className="absolute left-0 mt-2 w-72 bg-surface border border-border rounded-xl z-20 overflow-hidden">
           {!selectedField ? (
             <div className="p-2">
-              <div className="px-2 py-1 text-xs font-medium text-text-muted uppercase tracking-wider">
+              <div className="px-2 py-1 text-xs font-medium text-text-secondary uppercase tracking-wider">
                 {t('details.filters.selectField', 'Select field')}
               </div>
               <div className="mt-1 space-y-0.5 max-h-48 overflow-y-auto">
@@ -154,7 +154,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
                       }`}
                     >
                       <span className="font-medium truncate">{field}</span>
-                      <span className="text-xs text-text-muted ml-2">{type}</span>
+                      <span className="text-xs text-text-secondary ml-2">{type}</span>
                     </button>
                   );
                 })}
@@ -174,9 +174,9 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
               </button>
 
               <div>
-                <label className="block text-xs text-text-muted mb-1">
+                <label className="block text-xs text-text-secondary mb-1">
                   {selectedField}
-                  <span className="ml-1 text-text-muted/60">({fields[selectedField]})</span>
+                  <span className="ml-1 text-text-secondary/60">({fields[selectedField]})</span>
                 </label>
                 <input
                   ref={inputRef}
@@ -185,7 +185,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={getPlaceholder()}
-                  className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-md text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full px-3 py-2 text-sm bg-surface-hover border border-border rounded-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 

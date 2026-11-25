@@ -135,7 +135,7 @@ describe('buildChart', () => {
     );
 
     expect(series.map((s) => s.label)).toEqual(['Alpha', 'Ungrouped']);
-    expect(series[0].color).toBe('#ef4444');
+    expect(series[0].color).toBe('var(--color-chart-1)');
     expect(series[1].color).toBe('var(--color-primary)');
     // The bucket that contains `fromMs` is part of the window.
     expect(data.map((datum) => datum.label)).toEqual(['09:00', '10:00', '11:00', '12:00']);

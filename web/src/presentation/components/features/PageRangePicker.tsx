@@ -84,7 +84,7 @@ export const PageRangePicker: React.FC<PageRangePickerProps> = ({ range, classNa
       {showCustom && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5">
-            <span className="text-text-muted text-xs">{t('chartControls.customFrom')}</span>
+            <span className="text-text-secondary text-xs">{t('chartControls.customFrom')}</span>
             <input
               type="date"
               value={from}
@@ -93,7 +93,7 @@ export const PageRangePicker: React.FC<PageRangePickerProps> = ({ range, classNa
             />
           </label>
           <label className="flex items-center gap-1.5">
-            <span className="text-text-muted text-xs">{t('chartControls.customTo')}</span>
+            <span className="text-text-secondary text-xs">{t('chartControls.customTo')}</span>
             <input
               type="date"
               value={to}

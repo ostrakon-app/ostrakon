@@ -159,7 +159,7 @@ export const PlanPage: React.FC = () => {
         })}
       </div>
 
-      <p className="text-xs text-text-muted">{t('plan.managedNote')}</p>
+      <p className="text-xs text-text-secondary">{t('plan.managedNote')}</p>
     </div>
   );
 };

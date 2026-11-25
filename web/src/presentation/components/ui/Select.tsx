@@ -298,13 +298,13 @@ export const Select: React.FC<SelectProps> = ({
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {leading}
-          <span className={`truncate ${selectedLabel ? '' : 'text-text-muted'}`}>
+          <span className={`truncate ${selectedLabel ? '' : 'text-text-secondary'}`}>
             {selectedLabel ?? placeholder ?? ''}
           </span>
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`text-text-muted size-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className={`text-text-secondary size-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -362,7 +362,7 @@ export const Select: React.FC<SelectProps> = ({
                 <div key={group.id} role="group" aria-labelledby={group.id}>
                   <div
                     id={group.id}
-                    className="text-text-muted px-3 py-1 text-xs font-medium tracking-widest uppercase"
+                    className="text-text-secondary px-3 py-1 text-xs font-medium tracking-widest uppercase"
                   >
                     {group.label}
                   </div>

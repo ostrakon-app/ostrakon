@@ -32,8 +32,8 @@ var (
 
 var slugRegex = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
-// colorRegex matches the hex colours the web feeds into style={{backgroundColor}}.
-// Stored as data, not as a bc-* theme token.
+// colorRegex matches the hex colours the API accepts (the web remaps them to chart tokens).
+// Stored as data, not as an os-* theme token.
 var colorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // validateColor accepts an empty colour (unset) or a #rrggbb hex value.

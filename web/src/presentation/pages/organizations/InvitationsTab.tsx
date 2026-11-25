@@ -182,7 +182,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
             <div className="flex items-center gap-2">
               <Link2 className="h-4 w-4 text-primary-text" />
               <span className="flex-1 font-medium text-text-primary">{t('invitations.createdTitle')}</span>
-              <span className="text-xs text-text-muted">{formatDate(fresh.expiresAt)}</span>
+              <span className="text-xs text-text-secondary">{formatDate(fresh.expiresAt)}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 break-all font-mono text-xs text-text-primary">
@@ -192,13 +192,13 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
                 {t('invitations.copy')}
               </Button>
             </div>
-            <p className="text-xs text-text-muted">{t('invitations.notice')}</p>
+            <p className="text-xs text-text-secondary">{t('invitations.notice')}</p>
           </div>
         )}
       </div>
 
       {isLoading ? (
-        <p className="py-8 text-center text-text-muted">{t('loading')}</p>
+        <p className="py-8 text-center text-text-secondary">{t('loading')}</p>
       ) : invitations.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center text-text-secondary">
           {t('invitations.empty')}

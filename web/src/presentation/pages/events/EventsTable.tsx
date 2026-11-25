@@ -85,7 +85,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           <div role="rowgroup">
             <div
               role="row"
-              className={`${GRID_COLUMNS} text-text-muted px-3.5 py-2.5 font-mono text-xs font-medium`}
+              className={`${GRID_COLUMNS} text-text-secondary px-3.5 py-2.5 font-mono text-xs font-medium`}
             >
               <div role="columnheader">{t('table.time')}</div>
               <div role="columnheader">{t('table.trigger')}</div>
@@ -170,7 +170,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                           aria-label={t(expanded ? 'table.collapse' : 'table.expand', {
                             time: formatTime(event.time),
                           })}
-                          className="focus-visible:ring-primary text-text-muted flex items-center gap-1.5 rounded outline-none focus-visible:ring-2"
+                          className="focus-visible:ring-primary text-text-secondary flex items-center gap-1.5 rounded outline-none focus-visible:ring-2"
                         >
                           {expanded ? (
                             <ChevronDown className="size-3 shrink-0" />
@@ -231,7 +231,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
           {t('table.loaded', { count: events.length })}
         </span>
         <span
-          className="text-text-muted min-w-0 flex-1 truncate font-mono text-xs"
+          className="text-text-secondary min-w-0 flex-1 truncate font-mono text-xs"
           title={nextCursor ?? undefined}
         >
           {nextCursor ? t('table.nextCursor', { cursor: nextCursor }) : ''}
@@ -248,7 +248,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
             {isPlaceholderData ? t('table.refreshing') : t('table.loadMore')}
           </Button>
         ) : events.length > 0 ? (
-          <span className="text-text-muted text-xs">{t('table.end')}</span>
+          <span className="text-text-secondary text-xs">{t('table.end')}</span>
         ) : null}
       </div>
     </div>

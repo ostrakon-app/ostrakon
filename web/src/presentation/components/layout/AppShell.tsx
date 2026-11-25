@@ -23,6 +23,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { docsUrl } from '../../../shared/constants/project';
 import { resolveWorkspaceId } from '../../../shared/workspace';
@@ -265,19 +266,19 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
         aria-expanded={isOpen}
         className={`w-full flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-border-strong ${focusRing}`}
       >
-        {/* The workspace colour is user data (any hex), so it is drawn as a ring
+        {/* The workspace colour is user data (any hex), remapped to a chart token and drawn as a ring
             around a neutral tile: the initial keeps its theme foreground. */}
         <span
           className={`flex size-6 flex-none items-center justify-center rounded-sm font-mono text-xs font-semibold ${
             active.color ? 'bg-surface-hover text-text-primary' : 'bg-primary text-primary-fg'
           }`}
-          style={active.color ? { boxShadow: `inset 0 0 0 2px ${active.color}` } : undefined}
+          style={active.color ? { boxShadow: `inset 0 0 0 2px ${resolveChartColor(active.color).cssVar}` } : undefined}
         >
           {active.initial ?? <Layers className="size-3.5" aria-hidden="true" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-text-primary">{active.name}</span>
-          <span className="block truncate text-xs text-text-muted">{active.sub}</span>
+          <span className="block truncate text-xs text-text-secondary">{active.sub}</span>
         </span>
         <ChevronsUpDown className="size-3.5 flex-none text-text-secondary" />
       </button>
@@ -298,13 +299,13 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
             >
               <span
                 className="flex size-5 flex-none items-center justify-center rounded bg-surface-hover font-mono text-xs font-semibold text-text-secondary"
-                style={workspace.color ? { boxShadow: `inset 0 0 0 2px ${workspace.color}` } : undefined}
+                style={workspace.color ? { boxShadow: `inset 0 0 0 2px ${resolveChartColor(workspace.color).cssVar}` } : undefined}
               >
                 {workspace.initial ?? <Layers className="size-3" aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-text-primary">{workspace.name}</span>
-                <span className="block truncate text-xs text-text-muted">{workspace.sub}</span>
+                <span className="block truncate text-xs text-text-secondary">{workspace.sub}</span>
               </span>
               {workspace.id === active.id && <Check className="size-3.5 text-primary-text" />}
             </button>
@@ -394,7 +395,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         <div className="flex flex-col gap-0.5">{MAIN_NAV.map(renderNavItem)}</div>
 
         <div className="mt-4 mb-1 flex items-center px-2.5">
-          <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">
             {t('nav.groups')}
           </span>
           <button
@@ -423,11 +424,11 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
                 >
                   <span
                     className="size-2 flex-none rounded-sm"
-                    style={{ backgroundColor: group.color }}
+                    style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
                     aria-hidden="true"
                   />
                   <span className="flex-1 truncate">{group.name}</span>
-                  <span className="font-mono text-xs text-text-muted">{group.triggerCount}</span>
+                  <span className="font-mono text-xs text-text-secondary">{group.triggerCount}</span>
                 </button>
               );
             })}
@@ -435,13 +436,13 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         ) : (
           <button
             onClick={() => setIsCreateGroupOpen(true)}
-            className={`w-full rounded-md px-2.5 py-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover ${focusRing}`}
+            className={`w-full rounded-md px-2.5 py-1.5 text-left text-xs text-text-secondary transition-colors hover:bg-surface-hover ${focusRing}`}
           >
             {t('nav.noGroups')} · <span className="text-primary-text">{t('nav.createOne')}</span>
           </button>
         )}
 
-        <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-secondary">
           {t('nav.developer')}
         </div>
         <div className="flex flex-col gap-0.5">
@@ -471,7 +472,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
               <span className="text-text-secondary">
                 {planLabel(account?.plan)} · {t('appShell.eventsThisMonth')}
               </span>
-              <span className="font-mono text-text-muted">{usagePct}%</span>
+              <span className="font-mono text-text-secondary">{usagePct}%</span>
             </span>
             <span className="h-1 w-full overflow-hidden rounded-full bg-border">
               <span className="block h-full rounded-full bg-primary" style={{ width: `${usagePct}%` }} />
@@ -491,14 +492,14 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         <button
           onClick={() => void logout()}
           aria-label={t('a11y.logout')}
-          className={`rounded p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+          className={`rounded p-1.5 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
         >
           <LogOut className="size-4" />
         </button>
         <button
           onClick={() => go('/settings')}
           aria-label={t('a11y.settings')}
-          className={`rounded p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+          className={`rounded p-1.5 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
         >
           <Settings className="size-4" />
         </button>
@@ -559,7 +560,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               onClick={closeMobileMenu}
               aria-label={t('a11y.closeMenu')}
-              className={`absolute right-2 top-2 rounded-sm p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+              className={`absolute right-2 top-2 rounded-sm p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
             >
               <X className="size-4" />
             </button>
@@ -584,8 +585,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={openCommandPalette}
             className={`flex h-8 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-left transition-colors hover:border-border-strong md:max-w-[340px] ${focusRing}`}
           >
-            <Search className="size-3.5 flex-none text-text-muted" />
-            <span className="flex-1 truncate text-sm text-text-muted">{t('appShell.searchPlaceholder')}</span>
+            <Search className="size-3.5 flex-none text-text-secondary" />
+            <span className="flex-1 truncate text-sm text-text-secondary">{t('appShell.searchPlaceholder')}</span>
             <kbd className="hidden rounded border border-border px-1.5 font-mono text-xs text-text-secondary sm:inline">
               {t('appShell.commandK')}
             </kbd>

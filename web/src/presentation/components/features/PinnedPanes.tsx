@@ -130,14 +130,14 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
               title={t('pinned.move')}
               aria-label={t('pinned.move')}
               aria-describedby={undefined}
-              className="text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:ring-primary mt-px -ml-1 cursor-grab touch-none rounded p-0.5 transition-colors outline-none focus-visible:ring-2 active:cursor-grabbing"
+              className="text-text-secondary hover:bg-surface-hover hover:text-text-primary focus-visible:ring-primary mt-px -ml-1 cursor-grab touch-none rounded p-0.5 transition-colors outline-none focus-visible:ring-2 active:cursor-grabbing"
             >
               <GripVertical className="size-4" />
             </button>
           )}
           <div className="min-w-0">
             <h3 className="text-text-primary truncate text-sm font-semibold">{pane.name}</h3>
-            <p className="text-text-muted font-mono text-xs">
+            <p className="text-text-secondary font-mono text-xs">
               {isMap
                 ? t('triggers:explore.map.subtitle')
                 : t('pinned.subtitle', {
@@ -286,7 +286,7 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
         <div className="flex items-center gap-2">
           <h2 className="text-text-primary font-semibold">{t('pinned.title')}</h2>
           {visiblePanes.length > 0 && (
-            <span className="text-text-muted font-mono text-xs">{visiblePanes.length}</span>
+            <span className="text-text-secondary font-mono text-xs">{visiblePanes.length}</span>
           )}
         </div>
       )}
@@ -297,7 +297,7 @@ export const PinnedPanes: React.FC<PinnedPanesProps> = ({
           <Skeleton className="h-56 w-full rounded-lg" />
         </div>
       ) : isError ? (
-        <p className="border-border bg-surface text-text-muted rounded-lg border px-4 py-6 text-center text-sm">
+        <p className="border-border bg-surface text-text-secondary rounded-lg border px-4 py-6 text-center text-sm">
           {t('pinned.error')}
         </p>
       ) : visiblePanes.length === 0 ? (

@@ -42,6 +42,7 @@ import { useAuthStore } from '@/presentation/stores/authStore';
 import { useEditTriggerViewModel } from '@/presentation/viewModels/useEditTriggerViewModel';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
 import { DEFAULT_SHARING_PERMISSIONS, SHARING_PERMISSIONS } from '@/shared/constants/permissions';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { isValidSlug, SLUG_MAX_LENGTH, SLUG_MIN_LENGTH } from './triggerUtils';
 
@@ -80,7 +81,7 @@ const GRANTABLE_PERMISSIONS = SHARING_PERMISSIONS.filter((permission) =>
 const quotaTone = (percentage: number): { text: string; bar: string } => {
   if (percentage >= 90) return { text: 'text-error', bar: 'bg-error' };
   if (percentage >= 70) return { text: 'text-warning', bar: 'bg-warning' };
-  return { text: 'text-text-muted', bar: 'bg-primary' };
+  return { text: 'text-text-secondary', bar: 'bg-primary' };
 };
 
 const invitationStatus = (invitation: Invitation): 'used' | 'expired' | 'active' => {
@@ -138,7 +139,7 @@ const QuotaRow: React.FC<QuotaRowProps> = ({ label, field, current, limit, onCha
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-text-primary">
-        {label} <span className="font-mono text-xs text-text-muted">{field}</span>
+        {label} <span className="font-mono text-xs text-text-secondary">{field}</span>
       </span>
       <input
         type="number"
@@ -460,7 +461,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
           grants, invitations, ownership transfer and delete each have their own
           mutation and apply immediately. */}
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/90 px-1 py-2.5 backdrop-blur-sm">
-        <p className="text-xs text-text-muted">{t('settings.saveHint')}</p>
+        <p className="text-xs text-text-secondary">{t('settings.saveHint')}</p>
         <div className="flex items-center gap-2">
           <Button variant="ghost" className="!px-3 !py-1.5 !text-sm" onClick={reset}>
             {t('settings.discard')}
@@ -519,21 +520,21 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder={t('settings.namePlaceholder')}
-                    className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </label>
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-text-primary">
                     {t('settings.general.slug')}{' '}
-                    <span className="font-normal text-text-muted">{t('settings.general.slugHint')}</span>
+                    <span className="font-normal text-text-secondary">{t('settings.general.slugHint')}</span>
                   </span>
                   <div
                     className={`flex items-center overflow-hidden rounded-md border bg-background ${
                       slugError ? 'border-error' : 'border-border'
                     }`}
                   >
-                    <span className="whitespace-nowrap pl-3 font-mono text-xs text-text-muted">
+                    <span className="whitespace-nowrap pl-3 font-mono text-xs text-text-secondary">
                       {t('settings.general.slugPrefix')}
                     </span>
                     <input
@@ -542,7 +543,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                       aria-label={t('settings.general.slug')}
                       placeholder={t('settings.general.slugPlaceholder')}
                       spellCheck={false}
-                      className="min-w-0 flex-1 bg-transparent py-2 pl-1 pr-3 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted"
+                      className="min-w-0 flex-1 bg-transparent py-2 pl-1 pr-3 font-mono text-sm text-text-primary outline-none placeholder:text-text-secondary"
                     />
                   </div>
                   {slugError && (
@@ -555,27 +556,27 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                   )}
                   <p className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono text-text-secondary break-all">{publicUrl}</span>
-                    <span className="text-text-muted">{t('settings.general.publicUrlNote')}</span>
+                    <span className="text-text-secondary">{t('settings.general.publicUrlNote')}</span>
                   </p>
                 </div>
 
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-text-primary">
                     {t('settings.description')}{' '}
-                    <span className="font-normal text-text-muted">{t('settings.optional')}</span>
+                    <span className="font-normal text-text-secondary">{t('settings.optional')}</span>
                   </span>
                   <input
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     placeholder={t('settings.descriptionPlaceholder')}
-                    className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                    className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </label>
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-text-primary">
                     {t('settings.tags')}{' '}
-                    <span className="font-normal text-text-muted">{t('settings.general.tagsHint')}</span>
+                    <span className="font-normal text-text-secondary">{t('settings.general.tagsHint')}</span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5">
                     {tags
@@ -602,7 +603,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                       onBlur={handleAddTag}
                       aria-label={t('settings.tags')}
                       placeholder={t('settings.tagsPlaceholder')}
-                      className="min-w-[120px] flex-1 bg-transparent px-1 py-1 text-sm text-text-primary outline-none placeholder:text-text-muted"
+                      className="min-w-[120px] flex-1 bg-transparent px-1 py-1 text-sm text-text-primary outline-none placeholder:text-text-secondary"
                     />
                   </div>
                 </div>
@@ -638,7 +639,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     )}
                   </label>
                 ) : (
-                  <p className="text-xs text-text-muted">{t('settings.eventMode.batchDisabled')}</p>
+                  <p className="text-xs text-text-secondary">{t('settings.eventMode.batchDisabled')}</p>
                 )}
 
                 <div className="flex flex-col gap-1.5">
@@ -681,7 +682,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                         <span
                           aria-hidden="true"
                           className="size-[7px] rounded-sm"
-                          style={{ backgroundColor: group.color }}
+                          style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
                         />
                         {group.name}
                       </button>
@@ -692,7 +693,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium text-text-primary">
                     {t('settings.color')}{' '}
-                    <span className="font-normal text-text-muted">{t('settings.colorHint')}</span>
+                    <span className="font-normal text-text-secondary">{t('settings.colorHint')}</span>
                   </span>
                   <ColorPicker
                     colors={AVAILABLE_COLORS.map((option) => ({
@@ -849,7 +850,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                       onChange={(event) => setAccessAccountId(event.target.value)}
                       aria-label={t('settings.access.accountId')}
                       placeholder={t('settings.access.accountId')}
-                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   )}
                   {grantCandidates.length > 0 && (
@@ -883,9 +884,9 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                 </div>
 
                 {isAccessLoading ? (
-                  <p className="text-sm text-text-muted">{t('settings.access.loading')}</p>
+                  <p className="text-sm text-text-secondary">{t('settings.access.loading')}</p>
                 ) : accessList.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t('settings.access.empty')}</p>
+                  <p className="text-sm text-text-secondary">{t('settings.access.empty')}</p>
                 ) : (
                   <ul className="flex flex-col">
                     {accessList.map((access) => (
@@ -900,7 +901,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                           <div className="truncate font-mono text-xs font-medium text-text-primary">
                             {access.accountId.slice(0, 8)}
                           </div>
-                          <div className="break-all font-mono text-[11px] text-text-muted">
+                          <div className="break-all font-mono text-[11px] text-text-secondary">
                             {t('settings.access.accountIdLabel', { id: access.accountId })}
                           </div>
                         </div>
@@ -913,7 +914,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                         <span className="rounded-full border border-border px-2 py-px text-[11px] font-semibold text-success">
                           {t('settings.access.active')}
                         </span>
-                        <span className="min-w-[84px] text-xs text-text-muted">
+                        <span className="min-w-[84px] text-xs text-text-secondary">
                           {formatDate(access.grantedAt)}
                         </span>
                         <button
@@ -1006,14 +1007,14 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                           : t('settings.invitations.copy')}
                       </Button>
                     </div>
-                    <p className="text-xs text-text-muted">{t('settings.invitations.shareNote')}</p>
+                    <p className="text-xs text-text-secondary">{t('settings.invitations.shareNote')}</p>
                   </div>
                 )}
 
                 {isInvitationsLoading ? (
-                  <p className="text-sm text-text-muted">{t('settings.invitations.loading')}</p>
+                  <p className="text-sm text-text-secondary">{t('settings.invitations.loading')}</p>
                 ) : invitations.length === 0 ? (
-                  <p className="text-sm text-text-muted">{t('settings.invitations.empty')}</p>
+                  <p className="text-sm text-text-secondary">{t('settings.invitations.empty')}</p>
                 ) : (
                   <ul className="flex flex-col">
                     {invitations.map((invitation) => {
@@ -1043,7 +1044,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                           >
                             {t(`settings.invitations.status.${status}`)}
                           </Badge>
-                          <span className="text-xs text-text-muted">
+                          <span className="text-xs text-text-secondary">
                             {formatDate(invitation.expiresAt)}
                           </span>
                           <button
@@ -1136,7 +1137,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                       onChange={(event) => setTransferAccountId(event.target.value)}
                       aria-label={t('settings.ownership.accountId')}
                       placeholder={t('settings.ownership.accountId')}
-                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                      className="min-w-[180px] flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   )}
 
@@ -1185,7 +1186,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
 
           {canManageAccess && (
           <div id="trigger-settings-danger-zone" className="scroll-mt-20">
-            <h2 className="mb-3 px-1 text-xs font-medium uppercase tracking-widest text-text-muted">
+            <h2 className="mb-3 px-1 text-xs font-medium uppercase tracking-widest text-text-secondary">
               {t('settings.dangerZone.title')}
             </h2>
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-error bg-surface p-4">

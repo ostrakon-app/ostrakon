@@ -52,7 +52,7 @@ export const ApiKeysPage: React.FC = () => {
 
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <div className="min-w-[840px]">
-          <div className={`grid ${GRID_COLUMNS} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-muted`}>
+          <div className={`grid ${GRID_COLUMNS} gap-3 border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-widest text-text-secondary`}>
             <div>{t('settings:apiKeys.columns.name')}</div>
             <div>{t('settings:apiKeys.columns.key')}</div>
             <div>{t('settings:apiKeys.columns.scopes')}</div>

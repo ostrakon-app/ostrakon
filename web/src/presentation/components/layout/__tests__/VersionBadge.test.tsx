@@ -42,7 +42,7 @@ describe('VersionBadge', () => {
   it('stays muted when commits match', () => {
     mocks.useSystemInfo.mockReturnValue({ data: { commit: 'aaaaaaa1111111' } });
     renderBadge();
-    expect(screen.getByRole('link')).toHaveClass('text-text-muted');
+    expect(screen.getByRole('link')).toHaveClass('text-text-secondary');
   });
 
   it('shows dev builds as "dev · short commit"', () => {

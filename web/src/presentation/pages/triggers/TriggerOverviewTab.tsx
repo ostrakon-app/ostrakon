@@ -123,7 +123,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
                 onClick={handleCopyId}
                 title={t('overview.kpi.copyId')}
                 aria-label={t('overview.kpi.copyId')}
-                className="rounded p-0.5 text-text-muted outline-none transition-colors hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded p-0.5 text-text-secondary outline-none transition-colors hover:text-text-primary focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
               </button>
@@ -138,7 +138,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
             <h2 className="text-sm font-semibold text-text-primary">
               {t('overview.chart.titleRange', { range: rangeLabel })}
             </h2>
-            <p className="font-mono text-xs text-text-muted">
+            <p className="font-mono text-xs text-text-secondary">
               {t('overview.chart.params', { from: fromLabel, interval: controls.interval })}
             </p>
           </div>
@@ -165,7 +165,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
             <h2 className="text-sm font-semibold text-text-primary">
               {t('overview.panes.title')}
             </h2>
-            <span className="text-xs text-text-muted">{t('overview.panes.subtitle')}</span>
+            <span className="text-xs text-text-secondary">{t('overview.panes.subtitle')}</span>
             <div className="flex-1" />
             <Link
               to={exploreHref}

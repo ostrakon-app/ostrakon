@@ -24,7 +24,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   <div
     className={`flex flex-col ${SIZES[size].card} rounded-lg border border-border bg-surface ${className}`}
   >
-    <span className="text-xs font-medium uppercase tracking-widest text-text-muted">{label}</span>
+    <span className="text-xs font-medium uppercase tracking-widest text-text-secondary">{label}</span>
     <p
       className={`${SIZES[size].value} font-bold leading-none tracking-tight text-text-primary tabular-nums`}
     >

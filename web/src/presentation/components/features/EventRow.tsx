@@ -31,10 +31,10 @@ export const EventRow: React.FC<EventRowProps> = ({ event, isNew = false }) => {
       <span className="shrink-0 font-mono text-xs px-2 py-0.5 rounded-full bg-surface-hover text-text-secondary">
         {t('eventRow.event')}
       </span>
-      <span className="flex-1 text-text-muted text-xs font-mono truncate min-w-0">
+      <span className="flex-1 text-text-secondary text-xs font-mono truncate min-w-0">
         {metaSummary ?? <span className="italic">{t('eventRow.noMetadata')}</span>}
       </span>
-      <span className="text-text-muted text-xs whitespace-nowrap shrink-0">
+      <span className="text-text-secondary text-xs whitespace-nowrap shrink-0">
         {timeStr}
       </span>
     </div>

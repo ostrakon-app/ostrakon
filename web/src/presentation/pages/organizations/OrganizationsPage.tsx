@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, DataTable, Spinner } from '@/presentation/components/ui';
 import type { TableColumn, TableRow } from '@/presentation/components/ui';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { useCreateTenant, useTenantsOverview } from '../../hooks/useTenants';
 import { RoleBadge } from './RoleBadge';
@@ -52,15 +53,15 @@ export const OrganizationsPage: React.FC = () => {
       <div className="flex min-w-0 items-center gap-3">
         <span
           className={`flex size-7 flex-none items-center justify-center rounded-md font-mono text-base font-semibold ${
-            tenant.color ? 'text-white' : 'bg-primary text-primary-fg'
+            tenant.color ? 'text-primary-fg' : 'bg-primary text-primary-fg'
           }`}
-          style={tenant.color ? { backgroundColor: tenant.color } : undefined}
+          style={tenant.color ? { backgroundColor: resolveChartColor(tenant.color).cssVar } : undefined}
         >
           {initialOf(tenant.name)}
         </span>
         <div className="min-w-0">
           <div className="truncate font-medium text-text-primary">{tenant.name}</div>
-          <div className="truncate text-xs text-text-muted">{tenant.description || tenant.slug}</div>
+          <div className="truncate text-xs text-text-secondary">{tenant.description || tenant.slug}</div>
         </div>
       </div>
     ),
@@ -68,7 +69,7 @@ export const OrganizationsPage: React.FC = () => {
     members: memberCount ?? '—',
     triggers: triggerCount ?? '—',
     created: <span className="whitespace-nowrap">{formatDate(tenant.createdAt)}</span>,
-    actions: <ChevronRight className="ml-auto size-4 text-text-muted" />,
+    actions: <ChevronRight className="ml-auto size-4 text-text-secondary" />,
   }));
 
   return (
@@ -99,7 +100,7 @@ export const OrganizationsPage: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <div className="flex justify-center py-16 text-text-muted">
+        <div className="flex justify-center py-16 text-text-secondary">
           <Spinner />
         </div>
       ) : (

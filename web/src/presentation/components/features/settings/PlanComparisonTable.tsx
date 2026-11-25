@@ -33,7 +33,7 @@ const renderValue = (value: string) => {
     return <CheckCircle2 className="w-5 h-5 text-success mx-auto" />;
   }
   if (value === '-') {
-    return <span className="text-text-muted">—</span>;
+    return <span className="text-text-secondary">—</span>;
   }
   return <span>{value}</span>;
 };
@@ -126,17 +126,17 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
 
         {showDetails && (
           <div className="p-4 border-t border-border">
-            <p className="text-xs text-text-muted mb-3">
+            <p className="text-xs text-text-secondary mb-3">
               {t('plan.table.technicalDetailsDesc')}
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="text-left py-2 px-2 text-text-muted font-medium text-xs">{t('plan.table.requestType')}</th>
-                    <th className="text-center py-2 px-2 text-text-muted font-medium text-xs">{t('plan.planNames.free')}</th>
-                    <th className="text-center py-2 px-2 text-text-muted font-medium text-xs">{t('plan.planNames.premium')}</th>
-                    <th className="text-center py-2 px-2 text-text-muted font-medium text-xs">{t('plan.planNames.enterprise')}</th>
+                    <th className="text-left py-2 px-2 text-text-secondary font-medium text-xs">{t('plan.table.requestType')}</th>
+                    <th className="text-center py-2 px-2 text-text-secondary font-medium text-xs">{t('plan.planNames.free')}</th>
+                    <th className="text-center py-2 px-2 text-text-secondary font-medium text-xs">{t('plan.planNames.premium')}</th>
+                    <th className="text-center py-2 px-2 text-text-secondary font-medium text-xs">{t('plan.planNames.enterprise')}</th>
                   </tr>
                 </thead>
                 <tbody>

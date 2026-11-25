@@ -317,7 +317,7 @@ export const EventsPage: React.FC = () => {
           {t('errors.partial', { count: skippedTriggerIds.length })}
         </div>
       )}
-      {truncated && <p className="text-text-muted text-xs">{t('errors.truncated')}</p>}
+      {truncated && <p className="text-text-secondary text-xs">{t('errors.truncated')}</p>}
 
       <section className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -328,7 +328,7 @@ export const EventsPage: React.FC = () => {
           >
             <label
               htmlFor="events-json-filter"
-              className="border-border text-text-muted border-r px-2.5 py-1.5 font-mono text-xs"
+              className="border-border text-text-secondary border-r px-2.5 py-1.5 font-mono text-xs"
             >
               {t('filters.jsonLabel')}
             </label>
@@ -343,7 +343,7 @@ export const EventsPage: React.FC = () => {
               spellCheck={false}
               aria-invalid={jsonError !== null}
               aria-describedby={jsonError ? 'events-json-error' : undefined}
-              className="text-text-primary placeholder:text-text-muted focus-visible:ring-primary min-w-0 flex-1 bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
+              className="text-text-primary placeholder:text-text-secondary focus-visible:ring-primary min-w-0 flex-1 bg-transparent px-2.5 py-1.5 font-mono text-xs outline-none focus-visible:ring-2"
             />
           </div>
 
@@ -361,7 +361,7 @@ export const EventsPage: React.FC = () => {
             {jsonError}
           </p>
         )}
-        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2.5 font-mono text-xs">
+        <div className="text-text-secondary flex flex-wrap items-center justify-between gap-2.5 font-mono text-xs">
           <span className="min-w-[240px] flex-1 break-words">
             {t('filters.request', {
               scope: scopeLabel,

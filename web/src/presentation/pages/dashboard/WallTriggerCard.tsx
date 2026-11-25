@@ -75,7 +75,7 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
         {count24h === null ? (
           <span
             title={t('common:statsUnavailable')}
-            className="text-kpi-lg font-bold leading-none tracking-tight text-text-muted tabular-nums"
+            className="text-kpi-lg font-bold leading-none tracking-tight text-text-secondary tabular-nums"
           >
             —
           </span>

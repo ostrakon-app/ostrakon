@@ -12,6 +12,7 @@ import { useGroups } from '@/presentation/hooks/useGroups';
 import { useCreateTriggerModalStore } from '@/presentation/stores/createTriggerModalStore';
 import { useCreateTriggerViewModel } from '@/presentation/viewModels/useCreateTriggerViewModel';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { PERSONAL_WORKSPACE_ID } from '@/shared/workspace';
 import { slugify } from './triggerUtils';
 
@@ -130,7 +131,7 @@ export const CreateTriggerModal: React.FC = () => {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder={t('create.namePlaceholder')}
-                className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
               />
             </label>
 
@@ -142,14 +143,14 @@ export const CreateTriggerModal: React.FC = () => {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder={t('create.descriptionPlaceholder')}
-                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
               />
             </label>
 
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">
                 {t('create.tags')}{' '}
-                <span className="font-normal text-text-muted">{t('create.optional')}</span>
+                <span className="font-normal text-text-secondary">{t('create.optional')}</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5">
                 {tags
@@ -175,7 +176,7 @@ export const CreateTriggerModal: React.FC = () => {
                   onKeyDown={handleTagKeyDown}
                   onBlur={handleAddTag}
                   placeholder={t('create.tagsPlaceholder')}
-                  className="min-w-[120px] flex-1 bg-transparent px-1 py-1 text-sm text-text-primary outline-none placeholder:text-text-muted"
+                  className="min-w-[120px] flex-1 bg-transparent px-1 py-1 text-sm text-text-primary outline-none placeholder:text-text-secondary"
                 />
               </div>
             </div>
@@ -195,7 +196,7 @@ export const CreateTriggerModal: React.FC = () => {
                 >
                   {t('create.groupNone')}
                 </button>
-                {groupsLoading && <span className="text-xs text-text-muted">{t('create.loadingGroups')}</span>}
+                {groupsLoading && <span className="text-xs text-text-secondary">{t('create.loadingGroups')}</span>}
                 {workspaceGroups?.map((group) => (
                   <button
                     key={group.id}
@@ -211,7 +212,7 @@ export const CreateTriggerModal: React.FC = () => {
                     <span
                       aria-hidden="true"
                       className="size-1.5 rounded-sm"
-                      style={{ backgroundColor: group.color }}
+                      style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
                     />
                     {group.name}
                   </button>
@@ -324,7 +325,7 @@ export const CreateTriggerModal: React.FC = () => {
           </div>
 
           <div className="flex min-w-[280px] flex-1 flex-col gap-3 border-t border-border bg-surface p-4 sm:border-t-0 sm:border-l">
-            <span className="text-xs uppercase tracking-widest text-text-muted">
+            <span className="text-xs uppercase tracking-widest text-text-secondary">
               {t('create.preview.title')}
             </span>
 
@@ -354,15 +355,15 @@ export const CreateTriggerModal: React.FC = () => {
                 <span className="font-sans text-sm font-semibold tabular-nums text-text-primary">
                   0
                 </span>
-                <span className="font-mono text-xs text-text-muted">
+                <span className="font-mono text-xs text-text-secondary">
                   {t('create.preview.never')}
                 </span>
               </div>
             </div>
 
-            <p className="text-xs text-text-muted">{t('create.preview.hint')}</p>
+            <p className="text-xs text-text-secondary">{t('create.preview.hint')}</p>
 
-            <span className="mt-1.5 text-xs uppercase tracking-widest text-text-muted">
+            <span className="mt-1.5 text-xs uppercase tracking-widest text-text-secondary">
               {t('create.preview.snippetTitle')}
             </span>
             <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-xs leading-relaxed text-text-secondary">

@@ -94,7 +94,7 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
     showPicker ? (
       <div className="space-y-2 p-3">
         <label className="flex flex-col gap-1">
-          <span className="text-text-muted text-xs">{t('chartControls.customFrom')}</span>
+          <span className="text-text-secondary text-xs">{t('chartControls.customFrom')}</span>
           <input
             type="date"
             value={from}
@@ -103,7 +103,7 @@ export const RangeSelector: React.FC<RangeSelectorProps> = ({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-text-muted text-xs">{t('chartControls.customTo')}</span>
+          <span className="text-text-secondary text-xs">{t('chartControls.customTo')}</span>
           <input
             type="date"
             value={to}

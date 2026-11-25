@@ -158,14 +158,14 @@ export const ExplorePage: React.FC = () => {
           <p className="text-sm text-text-secondary">
             {t('explore.subtitle')}
             {total > 0 && (
-              <span className="text-text-muted"> · {t('explore.triggerCount', { count: total })}</span>
+              <span className="text-text-secondary"> · {t('explore.triggerCount', { count: total })}</span>
             )}
           </p>
         </div>
         <div className="relative w-full sm:w-64">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted" />
+          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
           <input
-            className="h-[34px] w-full rounded-md border border-border bg-surface pr-3 pl-8 text-sm text-text-primary placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            className="h-[34px] w-full rounded-md border border-border bg-surface pr-3 pl-8 text-sm text-text-primary placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             placeholder={t('explore.searchPlaceholder')}
             type="text"
             value={searchQuery}
@@ -223,7 +223,7 @@ export const ExplorePage: React.FC = () => {
         <StatsErrorBar message={t('explore.statsError')} onRetry={() => void refetch()} />
       )}
       {!isError && !statsError && statsTruncated && (
-        <p role="status" className="text-xs text-text-muted">
+        <p role="status" className="text-xs text-text-secondary">
           {t('explore.statsPartial')}
         </p>
       )}

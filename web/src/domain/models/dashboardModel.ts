@@ -1,3 +1,4 @@
+import { resolveChartColor } from '../../shared/utils/chartColor';
 import { Group } from '../entities/Group';
 import { BucketResponse } from '../entities/Stats';
 import { TriggerWithStats } from '../entities/Trigger';
@@ -132,7 +133,7 @@ export function buildChartSeries(
 
   const series: DashboardSeries[] = groups
     .filter((group) => triggers.some((trigger) => trigger.groupId === group.id))
-    .map((group) => ({ key: group.id, label: group.name, color: group.color }));
+    .map((group) => ({ key: group.id, label: group.name, color: resolveChartColor(group.color).cssVar }));
 
   const hasUngrouped = triggers.some(
     (trigger) => !trigger.groupId || !groupById.has(trigger.groupId),
@@ -211,7 +212,7 @@ export function buildGroupedRows(
     rows.push({
       group,
       label: group.name,
-      color: group.color,
+      color: resolveChartColor(group.color).cssVar,
       icon: group.icon,
       count24h: sumCount24h(groupTriggers),
       totalEvents: groupTriggers.reduce((sum, trigger) => sum + trigger.totalEvents, 0),

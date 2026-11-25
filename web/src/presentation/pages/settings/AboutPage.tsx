@@ -101,7 +101,7 @@ export const AboutPage: React.FC = () => {
       )}
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-muted">{t('about.webTitle')}</h2>
+        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.webTitle')}</h2>
         <dl className="mt-2">
           <Row label={t('about.version')}>{WEB_BUILD.version}</Row>
           <Row label={t('about.commit')}>{shortCommit(WEB_BUILD.commit)}</Row>
@@ -110,7 +110,7 @@ export const AboutPage: React.FC = () => {
       </section>
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-muted">{t('about.apiTitle')}</h2>
+        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.apiTitle')}</h2>
         {api ? (
           <dl className="mt-2">
             <Row label={t('about.version')}>{api.version}</Row>
@@ -139,7 +139,7 @@ export const AboutPage: React.FC = () => {
       </section>
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-muted">{t('about.cliTitle')}</h2>
+        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.cliTitle')}</h2>
         <p className="mt-2 text-text-secondary">{t('about.cliDescription')}</p>
         <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface-elevated p-2">
           <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-text-primary">
@@ -177,7 +177,7 @@ export const AboutPage: React.FC = () => {
       </section>
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-muted">{t('about.linksTitle')}</h2>
+        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.linksTitle')}</h2>
         <ul className="mt-2 flex flex-col gap-2">
           {changelogUrl && (
             <li>

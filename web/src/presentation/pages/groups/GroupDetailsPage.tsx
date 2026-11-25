@@ -34,6 +34,7 @@ import { useGroup, useGroupStats, useGroupTriggers } from '@/presentation/hooks/
 import { usePageRange } from '@/presentation/hooks/usePageRange';
 import { INTERVAL_MS, TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
 import { formatDateForInput } from '@/shared/types/dateRange';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { GroupEventsTab } from './GroupEventsTab';
 import { GroupExploreTab } from './GroupExploreTab';
@@ -190,7 +191,7 @@ export const GroupDetailsPage: React.FC = () => {
               className="h-1 rounded-sm"
               style={{
                 width: `${share}%`,
-                backgroundColor: trigger.color ?? 'var(--color-primary)',
+                backgroundColor: resolveChartColor(trigger.color).cssVar,
               }}
             />
           </div>
@@ -250,7 +251,7 @@ export const GroupDetailsPage: React.FC = () => {
                 <h2 className="text-text-primary text-sm font-semibold">
                   {t('groups.details.chart.titlePer', { per: rangeLabel })}
                 </h2>
-                <p className="text-text-muted font-mono text-xs">
+                <p className="text-text-secondary font-mono text-xs">
                   {t('groups.details.chart.params', {
                     from: fromLabel,
                     interval: controls.interval,
@@ -262,7 +263,7 @@ export const GroupDetailsPage: React.FC = () => {
             <StatsChart
               data={chartData}
               chartType={controls.chartType}
-              strokeColor={group.color || 'var(--color-primary)'}
+              strokeColor={resolveChartColor(group.color).cssVar}
               isLoading={isLoadingStats}
               formatBucket={formatBucket}
               formatDate={formatDate}
@@ -303,7 +304,7 @@ export const GroupDetailsPage: React.FC = () => {
                 <h2 className="text-text-primary text-sm font-semibold">
                   {t('groups.details.panes.title')}
                 </h2>
-                <span className="text-text-muted text-xs">
+                <span className="text-text-secondary text-xs">
                   {t('groups.details.panes.subtitle')}
                 </span>
                 <div className="flex-1" />
@@ -336,7 +337,7 @@ export const GroupDetailsPage: React.FC = () => {
       id: 'explore',
       label: t('groups.details.explore'),
       content: (
-        <GroupExploreTab groupId={group.id} color={group.color || 'var(--color-primary)'} />
+        <GroupExploreTab groupId={group.id} color={resolveChartColor(group.color).cssVar} />
       ),
     },
     { id: 'settings', label: t('groups.details.settings') },
@@ -363,8 +364,8 @@ export const GroupDetailsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-md text-white"
-          style={{ backgroundColor: group.color }}
+          className="flex size-9 shrink-0 items-center justify-center rounded-md text-primary-fg"
+          style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
         >
           {groupIconNode(group.icon)}
         </span>

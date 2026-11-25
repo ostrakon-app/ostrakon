@@ -143,7 +143,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
 
       <div className="flex min-w-[300px] max-w-[720px] flex-1 flex-col gap-5">
         <section id="org-settings-general" className="scroll-mt-20">
-          <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.general')}</h2>
+          <h2 className="mb-2 text-xs uppercase tracking-widest text-text-secondary">{t('settings.general')}</h2>
           <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">{t('settings.name')}</span>
@@ -198,14 +198,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
         </section>
 
         <section id="org-settings-membership" className="scroll-mt-20">
-          <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.membership')}</h2>
+          <h2 className="mb-2 text-xs uppercase tracking-widest text-text-secondary">{t('settings.membership')}</h2>
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-4">
             <p className="flex min-w-[200px] flex-1 items-center gap-2 text-sm text-text-secondary">
               <span>{t('settings.yourRole')}</span>
               <RoleBadge role={role} />
             </p>
             {owner ? (
-              <span className="text-sm text-text-muted">{t('settings.ownerCannotLeave')}</span>
+              <span className="text-sm text-text-secondary">{t('settings.ownerCannotLeave')}</span>
             ) : (
               <Button variant="outline" icon={<LogOut className="h-4 w-4" />} onClick={() => setConfirmLeave(true)}>
                 {t('settings.leave')}
@@ -216,7 +216,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
 
         {owner && (
           <section id="org-settings-danger" className="scroll-mt-20">
-            <h2 className="mb-2 text-xs uppercase tracking-widest text-text-muted">{t('settings.danger')}</h2>
+            <h2 className="mb-2 text-xs uppercase tracking-widest text-text-secondary">{t('settings.danger')}</h2>
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-error bg-surface p-4">
               <p className="min-w-[200px] flex-1 text-sm text-error">{t('settings.deleteConsequence')}</p>
               <Button variant="destructive" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>

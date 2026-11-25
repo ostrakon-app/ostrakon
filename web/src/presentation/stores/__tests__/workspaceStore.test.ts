@@ -27,7 +27,7 @@ describe('workspaceStore', () => {
 
   it('treats a selection persisted before v1 as a choice', async () => {
     localStorage.setItem(
-      'bc-workspace',
+      'os-workspace',
       JSON.stringify({ state: { activeWorkspaceId: 'personal' }, version: 0 }),
     );
 

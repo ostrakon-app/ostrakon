@@ -33,12 +33,12 @@ const categorize = (name: string): CategoryKey => {
 
 const categoryIcon = (category: CategoryKey): React.ReactNode => {
   const icons: Record<CategoryKey, React.ReactNode> = {
-    authentication: <KeyRound className="size-4 text-text-muted" />,
-    triggers: <Zap className="size-4 text-text-muted" />,
-    events: <Activity className="size-4 text-text-muted" />,
-    tenants: <Building2 className="size-4 text-text-muted" />,
-    apiKeys: <KeyRound className="size-4 text-text-muted" />,
-    other: <Braces className="size-4 text-text-muted" />,
+    authentication: <KeyRound className="size-4 text-text-secondary" />,
+    triggers: <Zap className="size-4 text-text-secondary" />,
+    events: <Activity className="size-4 text-text-secondary" />,
+    tenants: <Building2 className="size-4 text-text-secondary" />,
+    apiKeys: <KeyRound className="size-4 text-text-secondary" />,
+    other: <Braces className="size-4 text-text-secondary" />,
   };
   return icons[category];
 };
@@ -116,18 +116,18 @@ export const SchemasPage: React.FC = () => {
         </div>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
           <input
             type="search"
             aria-label={t('schema.searchPlaceholder')}
             placeholder={t('schema.searchPlaceholder')}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </div>
 
-        <p className="text-xs text-text-muted">
+        <p className="text-xs text-text-secondary">
           {t('schema.totalSchemas', { count: schemas.length })}
           {searchQuery && ` · ${t('schema.matching', { count: filteredSchemas.length })}`}
         </p>
@@ -138,7 +138,7 @@ export const SchemasPage: React.FC = () => {
           <h2 className="flex items-center gap-2 text-base font-semibold text-text-primary">
             {categoryIcon(category)}
             {t(`schema.categories.${category}`)}
-            <span className="text-xs font-normal text-text-muted">
+            <span className="text-xs font-normal text-text-secondary">
               ({groupedSchemas[category].length})
             </span>
           </h2>
@@ -159,9 +159,9 @@ export const SchemasPage: React.FC = () => {
                       <Badge>{t('schema.properties', { count: schema.properties.length })}</Badge>
                     </span>
                     {expanded ? (
-                      <ChevronUp className="size-4 shrink-0 text-text-muted" />
+                      <ChevronUp className="size-4 shrink-0 text-text-secondary" />
                     ) : (
-                      <ChevronDown className="size-4 shrink-0 text-text-muted" />
+                      <ChevronDown className="size-4 shrink-0 text-text-secondary" />
                     )}
                   </button>
 
@@ -179,7 +179,7 @@ export const SchemasPage: React.FC = () => {
 
       {filteredSchemas.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-center">
-          <SearchX className="size-8 text-text-muted" />
+          <SearchX className="size-8 text-text-secondary" />
           <p className="text-text-secondary">{t('schema.noMatch', { query: searchQuery })}</p>
         </div>
       )}

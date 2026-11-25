@@ -99,7 +99,7 @@ export function StatsRow() {
                 />
               )}
             </p>
-            <p className="text-text-muted text-sm mt-1 font-sans">
+            <p className="text-text-secondary text-sm mt-1 font-sans">
               {stat.label}
             </p>
           </motion.div>

@@ -153,7 +153,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       top.push({
         label: t('explore.other'),
         value: rest,
-        color: 'var(--color-text-muted)',
+        color: 'var(--color-text-secondary)',
       });
     }
     return top;
@@ -201,7 +201,7 @@ export const PaneChart: React.FC<PaneChartProps> = ({
       series.push({
         key: 'other',
         label: t('explore.other'),
-        color: 'var(--color-text-muted)',
+        color: 'var(--color-text-secondary)',
       });
     }
 
@@ -237,12 +237,12 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   }
 
   if (isLoading) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('explore.loading')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('explore.loading')}</p>;
   }
 
   const isEmpty = hasCross ? (breakdown?.pairs.length ?? 0) === 0 : buckets.length === 0;
   if (!breakdown || isEmpty) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('explore.noValues')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('explore.noValues')}</p>;
   }
 
   const chart = ((): React.ReactNode => {

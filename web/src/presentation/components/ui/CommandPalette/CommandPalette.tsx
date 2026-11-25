@@ -217,9 +217,9 @@ export const CommandPalette: React.FC = () => {
           <Command.Input
             autoFocus
             placeholder={t('placeholder')}
-            className="flex-1 bg-transparent text-text-primary placeholder:text-text-muted outline-none"
+            className="flex-1 bg-transparent text-text-primary placeholder:text-text-secondary outline-none"
           />
-          <kbd className="px-2 py-1 text-xs bg-surface-hover rounded border border-border text-text-muted">
+          <kbd className="px-2 py-1 text-xs bg-surface-hover rounded border border-border text-text-secondary">
             {t('esc')}
           </kbd>
         </div>
@@ -233,7 +233,7 @@ export const CommandPalette: React.FC = () => {
             <Command.Group
               key={group.id}
               heading={group.name}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-muted"
+              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-text-secondary"
             >
               {group.commands.map((command) => (
                 <Command.Item
@@ -258,7 +258,7 @@ export const CommandPalette: React.FC = () => {
           ))}
         </Command.List>
 
-        <div className="flex items-center justify-between px-4 py-2 border-t border-border text-xs text-text-muted">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-border text-xs text-text-secondary">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 bg-surface-hover rounded border border-border">↑</kbd>

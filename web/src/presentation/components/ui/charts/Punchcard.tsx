@@ -31,7 +31,7 @@ export const Punchcard: React.FC<PunchcardProps> = ({
     <div className={`flex flex-col gap-0.5 ${className}`}>
       {rows.map((row) => (
         <div key={row.day} className="flex items-center gap-0.5">
-          <span className="w-8 shrink-0 font-mono text-xs text-text-muted">{row.day}</span>
+          <span className="w-8 shrink-0 font-mono text-xs text-text-secondary">{row.day}</span>
           {row.cells.map((cell, index) => {
             const pct = max <= 0 ? 0 : Math.round((cell.value / max) * 100);
             const cellName = cell.label ?? `${row.day} · ${index}h: ${cell.value}`;
@@ -54,7 +54,7 @@ export const Punchcard: React.FC<PunchcardProps> = ({
           })}
         </div>
       ))}
-      <div className="mt-1 flex justify-between pl-8 font-mono text-xs text-text-muted">
+      <div className="mt-1 flex justify-between pl-8 font-mono text-xs text-text-secondary">
         {axisLabels.map((label) => (
           <span key={label}>{label}</span>
         ))}

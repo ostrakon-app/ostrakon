@@ -24,13 +24,13 @@ export const GeoStatsMap: React.FC<GeoStatsMapProps> = ({ scopeType, scopeId, pa
   const { data, error, isLoading, isError } = useGeoStats(scopeType, scopeId, params);
 
   if (isLoading) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('geo.loading')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('geo.loading')}</p>;
   }
   if (isError && isScopeGone(error)) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('geo.empty')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('geo.empty')}</p>;
   }
   if (isError || !data) {
-    return <p className="py-10 text-center text-sm text-text-muted">{t('geo.error')}</p>;
+    return <p className="py-10 text-center text-sm text-text-secondary">{t('geo.error')}</p>;
   }
 
   return <GeoMap geo={data} />;

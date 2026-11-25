@@ -87,7 +87,7 @@ const ChipRow: React.FC<{ label: string; children: React.ReactNode }> = ({
   children,
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
-    <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-muted">
+    <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-secondary">
       {label}
     </span>
     {children}
@@ -393,7 +393,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-text-primary">{t('explore.title')}</h2>
-            <p className="text-xs text-text-muted">
+            <p className="text-xs text-text-secondary">
               {t('explore.subtitle')}
             </p>
           </div>
@@ -405,7 +405,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         </div>
 
         {paneUnavailable && (
-          <p role="status" className="text-xs text-text-muted">
+          <p role="status" className="text-xs text-text-secondary">
             {t('explore.paneUnavailable')}
           </p>
         )}
@@ -487,7 +487,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
           </ChipRow>
 
           <label className="flex flex-wrap items-center gap-1.5">
-            <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-muted">
+            <span className="w-[84px] shrink-0 text-xs uppercase tracking-wider text-text-secondary">
               {t('explore.name')}
             </span>
             <input
@@ -497,9 +497,9 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
               placeholder={autoTitle}
               aria-label={t('explore.name')}
               maxLength={100}
-              className="min-w-[180px] max-w-sm flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-primary"
+              className="min-w-[180px] max-w-sm flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary outline-none placeholder:text-text-secondary focus-visible:ring-2 focus-visible:ring-primary"
             />
-            <span className="text-xs text-text-muted">{t('explore.nameHint')}</span>
+            <span className="text-xs text-text-secondary">{t('explore.nameHint')}</span>
           </label>
         </div>
       </section>
@@ -508,7 +508,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
         <div className="flex flex-wrap items-start gap-2">
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-semibold text-text-primary">{paneTitle}</h3>
-            <p className="font-mono text-xs text-text-muted">{liveSummary}</p>
+            <p className="font-mono text-xs text-text-secondary">{liveSummary}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {isEditMode && activePane ? (

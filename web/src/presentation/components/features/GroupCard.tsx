@@ -2,6 +2,7 @@ import { Folder } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { Group } from '../../../domain/entities/Group';
 
 interface GroupCardProps {
@@ -28,9 +29,9 @@ export const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <span
             className="shrink-0 size-8 rounded-md flex items-center justify-center"
-            style={{ backgroundColor: group.color }}
+            style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
           >
-            <Folder className="w-4 h-4 text-white" />
+            <Folder className="w-4 h-4 text-primary-fg" />
           </span>
           <p className="font-semibold text-text-primary text-base leading-snug truncate">
             {group.name}
@@ -51,10 +52,10 @@ export const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
       </div>
 
       <div className="mt-auto pt-2 flex items-center justify-between border-t border-border">
-        <span className="text-text-muted text-xs">
+        <span className="text-text-secondary text-xs">
           {t('groups.card.triggers', { count: group.triggerCount })}
         </span>
-        <span className="text-text-muted text-xs">
+        <span className="text-text-secondary text-xs">
           {t('groups.card.totalEvents')}
         </span>
       </div>

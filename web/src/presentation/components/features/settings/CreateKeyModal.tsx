@@ -189,7 +189,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
               onChange={(e) => setKeyName(e.target.value)}
               placeholder={t('settings:apiKeys.create.namePlaceholder')}
               autoFocus
-              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-secondary focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
             />
           </label>
 
@@ -232,7 +232,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     {count > 0 && (
                       <span
                         className={`min-w-4 rounded-full px-1 text-center font-mono text-xs leading-4 ${
-                          selected ? 'bg-background/20 text-text-primary' : 'bg-surface-hover text-text-muted'
+                          selected ? 'bg-background/20 text-text-primary' : 'bg-surface-hover text-text-secondary'
                         }`}
                       >
                         {count}
@@ -295,14 +295,14 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                     ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.name })),
                   ]}
                 />
-                <span className="text-xs text-text-muted">{t('settings:apiKeys.target.tenantHint')}</span>
+                <span className="text-xs text-text-secondary">{t('settings:apiKeys.target.tenantHint')}</span>
               </div>
             )}
 
             {sections.map((section) => (
               <div key={section.resource} className="flex flex-col gap-2">
                 {section.titleKey && (
-                  <div className="pt-1 text-xs font-medium uppercase tracking-widest text-text-muted">
+                  <div className="pt-1 text-xs font-medium uppercase tracking-widest text-text-secondary">
                     {t(`settings:${section.titleKey}`)}
                   </div>
                 )}
@@ -332,7 +332,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                             <span className={option.isDangerous ? 'text-warning' : 'text-text-primary'}>
                               {t(`settings:${option.labelKey}`)}
                             </span>
-                            <span className="font-mono text-xs text-text-muted">
+                            <span className="font-mono text-xs text-text-secondary">
                               {`${section.resource}:${option.action}:${scopeTarget(section.resource, draft, option.action)}`}
                             </span>
                           </span>
@@ -354,7 +354,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
 
           {generatedScopes.length > 0 && (
             <div className="flex min-h-6 flex-wrap items-center gap-1.5">
-              <span className="text-xs text-text-muted">{t('settings:apiKeys.create.generatedScopes')}</span>
+              <span className="text-xs text-text-secondary">{t('settings:apiKeys.create.generatedScopes')}</span>
               {generatedScopes.map((scope) => (
                 <span
                   key={scope}

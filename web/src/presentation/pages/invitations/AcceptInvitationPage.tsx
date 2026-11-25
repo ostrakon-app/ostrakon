@@ -106,7 +106,7 @@ const TriggerInvitationCard: React.FC<{ token: string }> = ({ token }) => {
           <p className="text-text-secondary">{t('invitation.description')}</p>
         </div>
         <div className="rounded-lg border border-border bg-surface p-4">
-          <p className="mb-1 text-xs text-text-muted">{t('invitation.invitationToken')}</p>
+          <p className="mb-1 text-xs text-text-secondary">{t('invitation.invitationToken')}</p>
           <p className="truncate font-mono text-sm text-text-primary">{token}</p>
         </div>
         <div className="flex gap-3">
@@ -197,7 +197,7 @@ export const AcceptInvitationPage: React.FC = () => {
   // send a logged-out visitor to log in or register and back here.
   if (!hasHydrated || isRefreshing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-muted">
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-secondary">
         <Spinner />
       </div>
     );
@@ -238,7 +238,7 @@ export const AcceptInvitationPage: React.FC = () => {
 
   if (preview.isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-muted">
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-text-secondary">
         <Spinner />
       </div>
     );

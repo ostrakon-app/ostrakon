@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 import { PublicTriggerWithStats } from '../../../domain/entities/Trigger';
 import { useCreatePublicEvent } from '../../hooks/usePublicTriggers';
 import { Badge } from '../ui/Badge';
@@ -40,7 +41,7 @@ export const PublicTriggerCard: React.FC<PublicTriggerCardProps> = ({
       <div className="flex items-center gap-2">
         <span
           className="size-2 shrink-0 rounded-sm"
-          style={{ backgroundColor: trigger.color || 'var(--color-primary)' }}
+          style={{ backgroundColor: resolveChartColor(trigger.color).cssVar }}
           aria-hidden="true"
         />
         {/* Stretched link: the pseudo-element covers the card, so the whole
@@ -77,7 +78,7 @@ export const PublicTriggerCard: React.FC<PublicTriggerCardProps> = ({
         <p className="text-3xl font-bold leading-none tracking-tight text-text-primary tabular-nums">
           {trigger.totalEvents.toLocaleString()}
         </p>
-        <span className="text-right font-mono text-xs text-text-muted">
+        <span className="text-right font-mono text-xs text-text-secondary">
           {showInRange && (
             <>
               {trigger.statsUnavailable ? (

@@ -84,7 +84,7 @@ const LiveStream: React.FC<LiveStreamProps> = ({ events, triggers, onOpenExplore
       </div>
       <div className="flex flex-col">
         {events.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-text-muted">{t('stream.empty')}</p>
+          <p className="px-4 py-6 text-center text-sm text-text-secondary">{t('stream.empty')}</p>
         ) : (
           events.slice(0, 8).map((event, index) => {
             const trigger = triggerById.get(event.triggerId);
@@ -95,7 +95,7 @@ const LiveStream: React.FC<LiveStreamProps> = ({ events, triggers, onOpenExplore
                 onClick={() => onOpenTrigger(event.triggerId)}
                 className="flex items-center gap-2.5 border-t border-border px-4 py-1.5 text-left outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <span className="shrink-0 font-mono text-xs text-text-muted tabular-nums">
+                <span className="shrink-0 font-mono text-xs text-text-secondary tabular-nums">
                   {formatClock(event.eventTime, i18n.language)}
                 </span>
                 <span
@@ -139,7 +139,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
   return (
     <section className="overflow-x-auto rounded-lg border border-border bg-surface">
       <div className="min-w-[640px]">
-        <div className={`${gridCols} px-4 py-2.5 text-xs uppercase tracking-widest text-text-muted`}>
+        <div className={`${gridCols} px-4 py-2.5 text-xs uppercase tracking-widest text-text-secondary`}>
           <div>{t('table.trigger')}</div>
           <div>{t('table.trend12h')}</div>
           <div className="text-right">{t('table.count24h')}</div>
@@ -163,9 +163,9 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                   className="rounded outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {isCollapsed ? (
-                    <ChevronRight className="size-3.5 shrink-0 text-text-muted" />
+                    <ChevronRight className="size-3.5 shrink-0 text-text-secondary" />
                   ) : (
-                    <ChevronDown className="size-3.5 shrink-0 text-text-muted" />
+                    <ChevronDown className="size-3.5 shrink-0 text-text-secondary" />
                   )}
                 </button>
                 <span className="shrink-0 text-text-secondary" style={{ color: row.color }}>
@@ -182,7 +182,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                 ) : (
                   <span className="font-semibold text-text-primary">{row.label}</span>
                 )}
-                <span className="font-mono text-xs text-text-muted">{row.triggers.length}</span>
+                <span className="font-mono text-xs text-text-secondary">{row.triggers.length}</span>
                 {isAllWorkspace && row.group && (
                   <WorkspaceBadge
                     ownerType={row.group.ownerType}
@@ -243,7 +243,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                       className="text-right font-semibold tabular-nums"
                       defaultColorClass="text-primary-text"
                     />
-                    <div className="text-right font-mono text-xs text-text-muted">
+                    <div className="text-right font-mono text-xs text-text-secondary">
                       {formatLastSeen(triggerRow.lastEventAt, t, i18n.language)}
                     </div>
                     <button
@@ -294,7 +294,7 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
               ) : (
                 <span className="text-sm font-semibold text-text-primary">{row.label}</span>
               )}
-              <span className="font-mono text-xs text-text-muted">{row.triggers.length}</span>
+              <span className="font-mono text-xs text-text-secondary">{row.triggers.length}</span>
               <div className="h-px flex-1 bg-border" />
               <span className="text-xs text-text-secondary tabular-nums">
                 {row.totalEvents.toLocaleString()}
@@ -401,7 +401,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {isAllWorkspace && triggersTruncated && (
-        <p role="status" className="text-xs text-text-muted">
+        <p role="status" className="text-xs text-text-secondary">
           {t('truncated')}
         </p>
       )}
@@ -410,7 +410,7 @@ export const DashboardPage: React.FC = () => {
         <StatsErrorBar message={t('statsError')} onRetry={refetch} />
       )}
       {!isLoading && !error && hasTriggers && !statsError && statsPartial && (
-        <p role="status" className="text-xs text-text-muted">
+        <p role="status" className="text-xs text-text-secondary">
           {t('statsPartial')}
         </p>
       )}
@@ -572,7 +572,7 @@ export const DashboardPage: React.FC = () => {
                       <h2 className="font-semibold text-text-primary">
                         {t('chart.title', { interval: t(`chart.intervals.${intervalUnit}`) })}
                       </h2>
-                      <p className="text-xs text-text-muted">{chartWindowLabel}</p>
+                      <p className="text-xs text-text-secondary">{chartWindowLabel}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ChartControls controls={controls} />
@@ -594,7 +594,7 @@ export const DashboardPage: React.FC = () => {
                   </div>
                   {chartError ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-                      <p className="text-sm text-text-muted">{t('chart.error')}</p>
+                      <p className="text-sm text-text-secondary">{t('chart.error')}</p>
                       <Button variant="outline" size="sm" onClick={() => void refetchChart()}>
                         {t('chart.retry')}
                       </Button>

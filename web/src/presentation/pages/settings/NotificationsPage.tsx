@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { Toggle } from '@/presentation/components/ui/Toggle';
+import { migrateLegacyStorageKey } from '@/shared/utils/migrateStorageKey';
 
 interface NotificationRowProps {
   label: string;
@@ -10,7 +11,8 @@ interface NotificationRowProps {
   onChange: (enabled: boolean) => void;
 }
 
-const STORAGE_KEY = 'bc-notification-preferences';
+const STORAGE_KEY = 'os-notification-preferences';
+migrateLegacyStorageKey('bc-notification-preferences', STORAGE_KEY);
 
 type NotificationSettings = {
   triggerAlerts: boolean;
@@ -98,7 +100,7 @@ export const NotificationsPage: React.FC = () => {
             enabled={settings.productUpdates}
             onChange={updateSetting('productUpdates')}
           />
-          <p className="pt-2.5 text-xs text-text-muted">{t('notifications.email.note')}</p>
+          <p className="pt-2.5 text-xs text-text-secondary">{t('notifications.email.note')}</p>
         </div>
       </SettingsSection>
 
@@ -108,7 +110,7 @@ export const NotificationsPage: React.FC = () => {
             <p className="text-sm font-semibold text-text-primary">{t('notifications.inApp.subtitle')}</p>
             <p className="text-text-secondary">{t('notifications.inApp.description')}</p>
           </div>
-          <p className="text-xs text-text-muted">{t('notifications.inApp.comingSoon')}</p>
+          <p className="text-xs text-text-secondary">{t('notifications.inApp.comingSoon')}</p>
         </div>
       </SettingsSection>
     </div>
