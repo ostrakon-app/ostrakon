@@ -9,7 +9,7 @@ interface LogoProps {
 /**
  * Ostrakon brand mark: a shard with four strokes and a slash engraved in it
  * (docs/brand). The shard inherits `currentColor`, so the caller picks the
- * colour with a text-* token (`text-brand`). The engraving is a mask, a real
+ * colour with a text-* token (`text-primary`). The engraving is a mask, a real
  * hole, so the mark sits on any surface.
  *
  * Labelled "Ostrakon" by default; pass `aria-hidden` when the brand name is

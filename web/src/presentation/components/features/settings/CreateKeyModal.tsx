@@ -373,7 +373,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
         onOpenChange={() => undefined}
         hideCloseButton
         title={t('settings:apiKeys.reveal.title')}
-        icon={<KeyRound className="size-4 text-primary" />}
+        icon={<KeyRound className="size-4 text-primary-text" />}
         className="max-w-xl!"
         footer={
           <Button variant="primary" onClick={handleDone}>

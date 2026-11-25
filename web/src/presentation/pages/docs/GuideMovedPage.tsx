@@ -18,7 +18,7 @@ export const GuideMovedPage: React.FC = () => {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {t('moved.link')}
         <ExternalLink className="size-3.5" aria-hidden="true" />

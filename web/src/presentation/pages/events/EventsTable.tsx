@@ -93,7 +93,7 @@ export const EventsTable: React.FC<EventsTableProps> = ({
                 <div
                   key={field || `empty-${index}`}
                   role="columnheader"
-                  className={field ? 'text-primary truncate' : undefined}
+                  className={field ? 'text-primary-text truncate' : undefined}
                   title={field || undefined}
                 >
                   {field}

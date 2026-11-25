@@ -58,7 +58,7 @@ export function FeaturesGrid() {
               variants={cardVariants}
               className="bg-surface border border-border rounded-lg p-6 hover:border-primary/30 transition-colors duration-300"
             >
-              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/20 text-primary mb-4">
+              <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/20 text-primary-text mb-4">
                 <Icon className="w-5 h-5" />
               </div>
               <h3 className="font-display font-semibold text-text-primary mb-2">

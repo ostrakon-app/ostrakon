@@ -44,13 +44,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4 bg-background">
       {/* Radial glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.08),transparent_70%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-primary)_8%,transparent),transparent_70%)] pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-sm flex flex-col gap-6">
         {/* Logo */}
         <div className="text-center">
           <h1
-            className="font-display text-3xl font-bold text-text-primary cursor-pointer hover:text-primary transition-colors"
+            className="font-display text-3xl font-bold text-text-primary cursor-pointer hover:text-primary-text transition-colors"
             onClick={goToLanding}
           >
             {t('auth.brand')}
@@ -65,7 +65,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
             role="status"
             className="flex items-start gap-3 rounded-md bg-primary/10 p-4 border border-primary/20"
           >
-            <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+            <Info className="w-4 h-4 text-primary-text shrink-0 mt-0.5" />
             <p className="flex-grow text-text-primary text-sm font-sans leading-relaxed">
               {t('auth.accountDeleted')}
             </p>
@@ -88,7 +88,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               onClick={() => setActiveMode('login')}
               className={`flex-1 py-2 px-3 rounded text-sm font-medium font-sans transition-all ${
                 activeMode === 'login'
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary text-primary-fg'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -98,7 +98,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               onClick={() => setActiveMode('register')}
               className={`flex-1 py-2 px-3 rounded text-sm font-medium font-sans transition-all ${
                 activeMode === 'register'
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary text-primary-fg'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >

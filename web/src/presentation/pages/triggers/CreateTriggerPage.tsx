@@ -189,7 +189,7 @@ export const CreateTriggerModal: React.FC = () => {
                   onClick={() => setGroupId(undefined)}
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                     !groupId
-                      ? 'border-primary bg-primary/10 text-primary'
+                      ? 'border-primary bg-primary/10 text-primary-text'
                       : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
                   }`}
                 >
@@ -204,7 +204,7 @@ export const CreateTriggerModal: React.FC = () => {
                     onClick={() => setGroupId(group.id)}
                     className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
                       groupId === group.id
-                        ? 'border-primary bg-primary/10 text-primary'
+                        ? 'border-primary bg-primary/10 text-primary-text'
                         : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
                     }`}
                   >

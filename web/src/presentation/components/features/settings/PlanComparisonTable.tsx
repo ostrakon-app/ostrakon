@@ -47,7 +47,7 @@ export const PlanComparisonTable: React.FC<PlanComparisonTableProps> = ({
   const getHeaderClass = (plan: string) => {
     if (plan === currentPlan) {
       if (plan === 'premium') return 'text-success bg-success/10';
-      return 'text-primary bg-primary/10';
+      return 'text-primary-text bg-primary/10';
     }
     return 'text-text-secondary';
   };

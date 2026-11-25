@@ -180,7 +180,7 @@ export const InvitationsTab: React.FC<InvitationsTabProps> = ({ tenantId, role: 
         {fresh && (
           <div className="flex flex-col gap-2 rounded-md border border-primary bg-background p-3">
             <div className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-primary" />
+              <Link2 className="h-4 w-4 text-primary-text" />
               <span className="flex-1 font-medium text-text-primary">{t('invitations.createdTitle')}</span>
               <span className="text-xs text-text-muted">{formatDate(fresh.expiresAt)}</span>
             </div>

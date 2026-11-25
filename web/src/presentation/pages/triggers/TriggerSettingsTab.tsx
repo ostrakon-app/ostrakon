@@ -110,7 +110,7 @@ const PermissionChips: React.FC<PermissionChipsProps> = ({ selected, onToggle })
             onClick={() => onToggle(permission.key)}
             className={`rounded-full border px-2 py-0.5 font-mono text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
               active
-                ? 'border-primary bg-primary/10 text-primary'
+                ? 'border-primary bg-primary/10 text-primary-text'
                 : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
             }`}
           >
@@ -658,7 +658,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                       disabled={updateTrigger.isPending}
                       className={`rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
                         !trigger.groupId
-                          ? 'border-primary bg-primary/10 text-primary'
+                          ? 'border-primary bg-primary/10 text-primary-text'
                           : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
                       }`}
                     >
@@ -674,7 +674,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                         disabled={updateTrigger.isPending}
                         className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
                           trigger.groupId === group.id
-                            ? 'border-primary bg-primary/10 text-primary'
+                            ? 'border-primary bg-primary/10 text-primary-text'
                             : 'border-border text-text-secondary hover:border-border-hover hover:text-text-primary'
                         }`}
                       >
@@ -724,7 +724,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                         setActiveSection('ownership');
                         scrollTo('ownership');
                       }}
-                      className="rounded-sm text-xs text-primary outline-none transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-sm text-xs text-primary-text outline-none transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {t('settings.visibility.changeOwnership')}
                     </button>
@@ -859,7 +859,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                         setManualAccountEntry((current) => !current);
                         setAccessAccountId('');
                       }}
-                      className="rounded-sm text-xs text-primary outline-none transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-sm text-xs text-primary-text outline-none transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {manualAccountEntry
                         ? t('settings.access.useList')
@@ -975,7 +975,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                 {freshInvitation && (
                   <div className="flex flex-col gap-2 rounded-md border border-primary bg-background p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link2 className="size-4 text-primary" />
+                      <Link2 className="size-4 text-primary-text" />
                       <span className="flex-1 text-sm font-semibold text-text-primary">
                         {t('settings.invitations.created')}
                       </span>

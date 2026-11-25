@@ -44,7 +44,7 @@ vi.mock('@/presentation/viewModels/useEditTriggerViewModel', () => ({
     setName: vi.fn(),
     slug: 'deploys',
     setSlug: vi.fn(),
-    color: '#6366f1',
+    color: '#3b82f6',
     setColor: vi.fn(),
     description: '',
     setDescription: vi.fn(),

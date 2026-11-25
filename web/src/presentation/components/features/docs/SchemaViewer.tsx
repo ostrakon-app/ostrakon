@@ -28,12 +28,12 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
   };
 
   const getTypeColor = (type: string): string => {
-    if (type.endsWith('[]')) return 'text-primary';
+    if (type.endsWith('[]')) return 'text-primary-text';
     if (type === 'string') return 'text-success';
     if (type === 'number' || type === 'integer') return 'text-warning';
     if (type === 'boolean') return 'text-info';
     if (type === 'object') return 'text-text-secondary';
-    return 'text-primary'; // For referenced types
+    return 'text-primary-text'; // For referenced types
   };
 
   if (depth > 3) {

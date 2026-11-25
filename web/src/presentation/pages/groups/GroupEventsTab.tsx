@@ -167,7 +167,7 @@ export const GroupEventsTab: React.FC<GroupEventsTabProps> = ({ groupId, groupNa
         {chips.map((chip) => (
           <span
             key={chip.key}
-            className="border-primary/40 bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs"
+            className="border-primary/40 bg-primary/10 text-primary-text inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs"
           >
             {chip.label}
             <button

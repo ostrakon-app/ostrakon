@@ -17,7 +17,7 @@ const planConfig: Record<string, { name: string; color: string; bg: string; icon
   },
   pro: {
     name: 'Pro',
-    color: 'text-primary',
+    color: 'text-primary-text',
     bg: 'bg-primary/10',
     icon: <Star className="w-7 h-7" />,
   },

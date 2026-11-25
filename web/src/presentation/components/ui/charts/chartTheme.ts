@@ -22,11 +22,12 @@ export const CHART_TOOLTIP_PROPS = {
   labelStyle: CHART_TOOLTIP_LABEL_STYLE,
 } as const;
 
-/** Fallback series palette (token-based, no hex) for callers without their own colors. */
+/** Fallback series palette (Figures rouges chart tokens, no hex). Green stays reserved for live. */
 export const CHART_SERIES_COLORS = [
-  'var(--color-primary)',
-  'var(--color-info)',
-  'var(--color-success)',
-  'var(--color-warning)',
-  'var(--color-error)',
+  'var(--color-chart-1)',
+  'var(--color-chart-3)',
+  'var(--color-chart-2)',
+  'var(--color-chart-4)',
+  'var(--color-chart-6)',
+  'var(--color-chart-5)',
 ] as const;

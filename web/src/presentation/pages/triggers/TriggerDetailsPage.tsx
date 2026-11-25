@@ -227,7 +227,7 @@ export const TriggerDetailsPage: React.FC = () => {
           </div>
           <p
             className={`text-display font-bold tracking-tight tabular-nums transition-colors ${
-              isFlashing ? 'text-success' : 'text-primary'
+              isFlashing ? 'text-success' : 'text-primary-text'
             }`}
           >
             {isLoading ? '…' : trigger.totalEvents.toLocaleString()}

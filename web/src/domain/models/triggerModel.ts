@@ -5,9 +5,9 @@ import { Trigger, TriggerWithStats } from '../entities/Trigger';
 export const mapColorToClasses = (color: string | null) => {
   if (!color) {
     return {
-      color: 'text-blue-400',
-      bg: 'bg-blue-500/20',
-      stroke: '#60a5fa',
+      color: 'text-chart-3',
+      bg: 'bg-chart-3/20',
+      stroke: 'var(--color-chart-3)',
     };
   }
   const found = AVAILABLE_COLORS.find(c => c.hex === color);
@@ -20,9 +20,9 @@ export const mapColorToClasses = (color: string | null) => {
   }
   // Default to blue
   return {
-    color: 'text-blue-400',
-    bg: 'bg-blue-500/20',
-    stroke: '#60a5fa',
+    color: 'text-chart-3',
+    bg: 'bg-chart-3/20',
+    stroke: 'var(--color-chart-3)',
   };
 };
 

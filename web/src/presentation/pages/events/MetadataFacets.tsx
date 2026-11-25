@@ -37,8 +37,8 @@ const TYPE_TEXT: Record<MetadataFieldType, string> = {
   string: 'text-text-secondary',
   number: 'text-success',
   boolean: 'text-warning',
-  object: 'text-primary',
-  array: 'text-primary',
+  object: 'text-primary-text',
+  array: 'text-primary-text',
   null: 'text-text-muted',
 };
 
@@ -88,7 +88,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
         ) : (
           <ChevronRight className="text-text-muted size-3 shrink-0" />
         )}
-        <span className="text-primary min-w-0 flex-1 truncate font-mono text-xs font-medium">
+        <span className="text-primary-text min-w-0 flex-1 truncate font-mono text-xs font-medium">
           {fieldKey}
         </span>
         <span
@@ -149,7 +149,7 @@ const FacetField: React.FC<FacetFieldProps> = ({
                     title={label}
                     className={`focus-visible:ring-primary flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 ${
                       active
-                        ? 'bg-primary/15 text-primary'
+                        ? 'bg-primary/15 text-primary-text'
                         : 'text-text-secondary hover:bg-surface-hover'
                     }`}
                   >

@@ -98,7 +98,7 @@ const TriggerInvitationCard: React.FC<{ token: string }> = ({ token }) => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-6 text-center">
-        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary-text">
           <Mail className="h-8 w-8" />
         </div>
         <div>
@@ -208,7 +208,7 @@ export const AcceptInvitationPage: React.FC = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <div className="w-full max-w-md space-y-6 text-center">
-          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary/10 text-primary-text">
             <Mail className="h-8 w-8" />
           </div>
           <div>

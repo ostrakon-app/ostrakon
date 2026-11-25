@@ -175,7 +175,7 @@ export const GroupSettingsPage: React.FC = () => {
             {t('groups.card.triggers', { count: group.triggerCount })}
           </p>
         </div>
-        <p className="text-primary text-4xl leading-none font-bold tracking-tight tabular-nums">
+        <p className="text-primary-text text-4xl leading-none font-bold tracking-tight tabular-nums">
           {group.totalEvents.toLocaleString()}
         </p>
       </div>

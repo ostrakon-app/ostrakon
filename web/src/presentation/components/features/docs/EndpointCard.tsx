@@ -13,7 +13,7 @@ interface EndpointCardProps {
 
 const methodColors: Record<string, string> = {
   get: 'text-success',
-  post: 'text-primary',
+  post: 'text-primary-text',
   put: 'text-warning',
   patch: 'text-warning',
   delete: 'text-error',

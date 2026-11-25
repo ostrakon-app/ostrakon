@@ -12,7 +12,7 @@ interface BadgeProps {
 
 const variantStyles: Record<BadgeVariant, string> = {
   neutral: 'border-border text-text-secondary',
-  primary: 'border-primary/40 text-primary',
+  primary: 'border-primary/40 text-primary-text',
   success: 'border-success/40 text-success',
   error: 'border-error/40 text-error',
   warning: 'border-warning/40 text-warning',

@@ -65,7 +65,7 @@ export const WallTriggerCard: React.FC<WallTriggerCardProps> = ({
             event.stopPropagation();
             onFire(trigger);
           }}
-          className="pointer-coarse:opacity-100 relative z-10 inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-primary opacity-0 outline-none transition-opacity hover:bg-surface-elevated hover:text-primary-hover focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 group-focus-within:opacity-100"
+          className="pointer-coarse:opacity-100 relative z-10 inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-primary-text opacity-0 outline-none transition-opacity hover:bg-surface-elevated hover:text-primary-hover focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Zap className="size-3.5" />
         </button>

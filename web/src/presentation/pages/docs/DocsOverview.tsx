@@ -72,7 +72,7 @@ requests.post(
         <ol className="flex flex-col gap-4">
           {QUICK_START_STEPS.map((step, index) => (
             <li key={step} className="flex gap-3.5">
-              <span className="flex size-6 flex-none items-center justify-center rounded-full border border-border font-mono text-xs text-primary">
+              <span className="flex size-6 flex-none items-center justify-center rounded-full border border-border font-mono text-xs text-primary-text">
                 {index + 1}
               </span>
               <div className="flex min-w-0 flex-col gap-1">
@@ -110,7 +110,7 @@ requests.post(
                   onKeyDown={handleTabKeyDown}
                   className={`rounded-sm px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     selected
-                      ? 'bg-primary/15 text-primary'
+                      ? 'bg-primary/15 text-primary-text'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -164,7 +164,7 @@ requests.post(
               onClick={() => navigate(`/docs/api/${encodeURIComponent(section.tag)}`)}
               className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span className="text-primary [&>svg]:size-4">{section.icon}</span>
+              <span className="text-primary-text [&>svg]:size-4">{section.icon}</span>
               <span className="min-w-0 flex-1 text-sm font-medium text-text-primary">
                 {t(`sidebar.apiSections.${section.tag}`, section.title)}
               </span>
@@ -177,7 +177,7 @@ requests.post(
       {/* Base URL */}
       <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
         <h2 className="text-sm font-semibold text-text-primary">{t('overview.baseUrl.title')}</h2>
-        <code className="w-fit rounded-sm bg-background px-2 py-1 font-mono text-sm text-primary">
+        <code className="w-fit rounded-sm bg-background px-2 py-1 font-mono text-sm text-primary-text">
           {base}
         </code>
       </section>

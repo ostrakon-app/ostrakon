@@ -27,7 +27,7 @@ export function HeroSection() {
   return (
     <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden bg-background">
       {/* Radial glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.15),transparent_70%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-primary)_15%,transparent),transparent_70%)] pointer-events-none" />
 
       {/* Grid pattern */}
       <div
@@ -39,7 +39,7 @@ export function HeroSection() {
 
       {/* Gradient orbs */}
       <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute top-1/2 -left-40 w-[400px] h-[400px] bg-purple-500/15 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute top-1/2 -left-40 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] pointer-events-none" />
 
       <motion.div
         className="relative z-10 max-w-3xl text-center px-6 flex flex-col items-center gap-6"
@@ -64,7 +64,7 @@ export function HeroSection() {
           className="font-display text-5xl md:text-7xl font-bold text-text-primary leading-tight tracking-tight"
         >
           {t('landing.hero.headline1')}{' '}
-          <span className="text-primary">{t('landing.hero.headlineHighlight')}</span>
+          <span className="text-primary-text">{t('landing.hero.headlineHighlight')}</span>
         </motion.h1>
 
         {/* Subtitle */}
@@ -79,7 +79,7 @@ export function HeroSection() {
         <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-center gap-3">
           <button
             onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
-            className="px-7 py-3.5 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95"
+            className="px-7 py-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-fg font-semibold text-sm transition-all active:scale-95"
           >
             {t('landing.hero.getStarted')}
           </button>

@@ -187,7 +187,7 @@ export const ExplorePage: React.FC = () => {
                 onClick={() => setSelectedTag(selected ? '' : tag)}
                 className={`rounded-full border px-2.5 py-0.5 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
                   selected
-                    ? 'border-primary text-primary'
+                    ? 'border-primary text-primary-text'
                     : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
                 }`}
               >

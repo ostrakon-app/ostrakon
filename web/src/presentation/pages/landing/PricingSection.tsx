@@ -72,7 +72,7 @@ export function PricingSection() {
               }`}
             >
               {isHighlighted && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-primary text-white text-xs font-bold rounded-full font-sans">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-primary text-primary-fg text-xs font-bold rounded-full font-sans">
                   {t('landing.pricing.popular')}
                 </span>
               )}
@@ -87,7 +87,7 @@ export function PricingSection() {
               <div className="flex items-baseline gap-1 mb-6">
                 <span
                   className={`text-4xl font-display font-bold ${
-                    isHighlighted ? 'text-primary' : 'text-text-primary'
+                    isHighlighted ? 'text-primary-text' : 'text-text-primary'
                   }`}
                 >
                   {t(`landing.pricing.${planKey}.price`)}
@@ -102,7 +102,7 @@ export function PricingSection() {
               <ul className="space-y-3 mb-8 flex-grow">
                 {(t(`landing.pricing.${planKey}.features`, { returnObjects: true }) as string[]).map((feature, j) => (
                   <li key={j} className="flex items-center gap-3 text-sm font-sans">
-                    <Check className="w-4 h-4 text-primary shrink-0" />
+                    <Check className="w-4 h-4 text-primary-text shrink-0" />
                     <span className="text-text-primary">{feature}</span>
                   </li>
                 ))}

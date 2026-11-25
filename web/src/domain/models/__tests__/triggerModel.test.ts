@@ -27,16 +27,16 @@ const buckets: BucketResponse[] = [
 describe('mapColorToClasses', () => {
   it('returns tailwind classes for known color', () => {
     const result = mapColorToClasses('#ef4444');
-    expect(result.color).toBe('text-red-400');
-    expect(result.bg).toBe('bg-red-500/20');
-    expect(result.stroke).toBe('#f87171');
+    expect(result.color).toBe('text-chart-1');
+    expect(result.bg).toBe('bg-chart-1/20');
+    expect(result.stroke).toBe('var(--color-chart-1)');
   });
 
   it('returns blue default for unknown color', () => {
     const result = mapColorToClasses('#000000');
-    expect(result.color).toBe('text-blue-400');
-    expect(result.bg).toBe('bg-blue-500/20');
-    expect(result.stroke).toBe('#60a5fa');
+    expect(result.color).toBe('text-chart-3');
+    expect(result.bg).toBe('bg-chart-3/20');
+    expect(result.stroke).toBe('var(--color-chart-3)');
   });
 
   it('handles all available colors', () => {
@@ -52,30 +52,30 @@ describe('mapColorToClasses', () => {
 
   it('returns default for empty string color', () => {
     const result = mapColorToClasses('');
-    expect(result.color).toBe('text-blue-400');
-    expect(result.bg).toBe('bg-blue-500/20');
-    expect(result.stroke).toBe('#60a5fa');
+    expect(result.color).toBe('text-chart-3');
+    expect(result.bg).toBe('bg-chart-3/20');
+    expect(result.stroke).toBe('var(--color-chart-3)');
   });
 
   it('returns default for null color', () => {
     const result = mapColorToClasses(null);
-    expect(result.color).toBe('text-blue-400');
-    expect(result.bg).toBe('bg-blue-500/20');
-    expect(result.stroke).toBe('#60a5fa');
+    expect(result.color).toBe('text-chart-3');
+    expect(result.bg).toBe('bg-chart-3/20');
+    expect(result.stroke).toBe('var(--color-chart-3)');
   });
 
   it('returns green classes for green hex', () => {
     const result = mapColorToClasses('#22c55e');
-    expect(result.color).toBe('text-green-400');
-    expect(result.bg).toBe('bg-green-500/20');
-    expect(result.stroke).toBe('#4ade80');
+    expect(result.color).toBe('text-chart-6');
+    expect(result.bg).toBe('bg-chart-6/20');
+    expect(result.stroke).toBe('var(--color-chart-6)');
   });
 
   it('returns purple classes for purple hex', () => {
     const result = mapColorToClasses('#a855f7');
-    expect(result.color).toBe('text-purple-400');
-    expect(result.bg).toBe('bg-purple-500/20');
-    expect(result.stroke).toBe('#c084fc');
+    expect(result.color).toBe('text-chart-4');
+    expect(result.bg).toBe('bg-chart-4/20');
+    expect(result.stroke).toBe('var(--color-chart-4)');
   });
 });
 
@@ -105,9 +105,9 @@ describe('enrichTriggerWithStats', () => {
 
   it('maps color to style classes', () => {
     const result = enrichTriggerWithStats(baseTrigger, buckets);
-    expect(result.colorClass).toBe('text-blue-400');
-    expect(result.bgClass).toBe('bg-blue-500/20');
-    expect(result.strokeColor).toBe('#60a5fa');
+    expect(result.colorClass).toBe('text-chart-3');
+    expect(result.bgClass).toBe('bg-chart-3/20');
+    expect(result.strokeColor).toBe('var(--color-chart-3)');
   });
 
   it('sets icon to bolt', () => {

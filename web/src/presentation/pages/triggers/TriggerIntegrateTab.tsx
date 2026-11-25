@@ -30,7 +30,7 @@ const getApiBaseUrl = (): string => {
 const chipClassName = (active: boolean): string =>
   `rounded-full border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary ${
     active
-      ? 'border-primary bg-primary/10 text-primary'
+      ? 'border-primary bg-primary/10 text-primary-text'
       : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
   }`;
 
@@ -198,7 +198,7 @@ requests.post(
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-[240px] flex-1">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-              <Sparkles className="size-4 text-primary" />
+              <Sparkles className="size-4 text-primary-text" />
               {t('integrate.ai.title')}
             </h2>
             <p className="mt-1 text-xs text-text-secondary">{t('integrate.ai.description')}</p>

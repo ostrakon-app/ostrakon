@@ -68,7 +68,7 @@ export function GlobalClickerDemo() {
           )}
         </div>
         <span className="text-sm font-medium text-text-secondary">{triggerName}</span>
-        <div className="px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary tabular-nums">
+        <div className="px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary-text tabular-nums">
           {isLoading ? '—' : count.toLocaleString()}
         </div>
       </div>
@@ -85,7 +85,7 @@ export function GlobalClickerDemo() {
       <button
         onClick={() => increment()}
         disabled={isPending || isLoading}
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md bg-primary hover:bg-primary/90 text-white font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md bg-primary hover:bg-primary/90 text-primary-fg font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
       >
         {isPending ? (
           <Loader2 className="w-4 h-4 animate-spin" />

@@ -247,10 +247,10 @@ export const CommandPalette: React.FC = () => {
                   </span>
                   <span>{command.name}</span>
                   {command.id === `theme-${themeId}` && (
-                    <span className="ml-auto text-xs text-primary">{t('current')}</span>
+                    <span className="ml-auto text-xs text-primary-text">{t('current')}</span>
                   )}
                   {command.id === `lang-${language}` && (
-                    <span className="ml-auto text-xs text-primary">{t('current')}</span>
+                    <span className="ml-auto text-xs text-primary-text">{t('current')}</span>
                   )}
                 </Command.Item>
               ))}

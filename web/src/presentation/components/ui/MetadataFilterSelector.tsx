@@ -108,14 +108,14 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
           onClick={() => setIsOpen(!isOpen)}
           className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${
             hasFilters
-              ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20'
+              ? 'bg-primary/10 border-primary/30 text-primary-text hover:bg-primary/20'
               : 'bg-surface-hover border-border text-text-primary hover:bg-surface'
           }`}
         >
           <ListFilter className="w-4 h-4" />
           <span>{t('details.filters.button', 'Filter')}</span>
           {filterCount > 0 && (
-            <span className="bg-primary text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+            <span className="bg-primary text-primary-fg text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
               {filterCount}
             </span>
           )}
@@ -149,7 +149,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
                       onClick={() => handleFieldSelect(field)}
                       className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-sm transition-all ${
                         isActive
-                          ? 'bg-primary/10 text-primary'
+                          ? 'bg-primary/10 text-primary-text'
                           : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                       }`}
                     >
@@ -192,7 +192,7 @@ export const MetadataFilterSelector: React.FC<MetadataFilterSelectorProps> = ({
               <button
                 onClick={handleAddFilter}
                 disabled={!inputValue.trim()}
-                className="w-full px-3 py-2 text-sm font-medium bg-primary text-white rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full px-3 py-2 text-sm font-medium bg-primary text-primary-fg rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
                 {filters[selectedField] !== undefined
                   ? t('details.filters.updateFilter', 'Update Filter')

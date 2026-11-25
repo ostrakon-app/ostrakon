@@ -78,7 +78,7 @@ const CROSS_ONLY: ExploreVisualization[] = ['heatmap', 'stack'];
 const chipClassName = (active: boolean): string =>
   `rounded-full border px-2.5 py-1 font-mono text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
     active
-      ? 'border-primary bg-primary/10 text-primary'
+      ? 'border-primary bg-primary/10 text-primary-text'
       : 'border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
   }`;
 
@@ -398,7 +398,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
             </p>
           </div>
           {isEditMode && activePane && (
-            <span className="rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-xs text-primary">
+            <span className="rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-xs text-primary-text">
               {t('explore.editing', { name: activePane.name })}
             </span>
           )}

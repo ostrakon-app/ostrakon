@@ -1,34 +1,60 @@
 # Design System — Ostrakon
 
-**Vibe: Austere Indigo.** Dense information density, quiet confidence, zero noise. No decorative flourishes, no drop shadows — borders define depth. Live events use green exclusively.
+**Figures rouges.** Terracotta primary, warm neutrals, dark by default. Dense information density, quiet confidence, zero noise. Palette and brand: [brand files](./brand/README.md). The design source is the "Figures rouges" board; this page lists the values the app uses.
+
+## Rules
+
+- No drop shadows: borders define depth.
+- Green is reserved for live: `--os-accent-live` (and `--os-success`, which shares its value). No chart series, badge or decoration uses it.
+- `--os-primary-fg` is dark (`#15110e`) in dark mode and white in light mode: white on the dark-mode terracotta does not reach 4.5:1.
+- Spaced capitals (Geist 600, uppercase, `0.2em` tracking) are reserved for the wordmark and brand titles. Other labels keep `text-xs uppercase tracking-widest text-text-muted`.
+- No colour scale (50 to 900): hover and badge backgrounds are derived with `color-mix` (Tailwind opacity modifiers such as `bg-primary/10`).
+- Dark and light parity: every token has a value in both themes. AA (4.5:1) is checked by `web/src/shared/themes/__tests__/contrast.test.ts` for the pairs listed below.
 
 ## Tokens
 
-All design tokens are CSS custom properties prefixed `--bc-*`, defined in `web/src/index.css`. Tailwind v4 maps them via `@theme`.
+All design tokens are CSS custom properties prefixed `--os-*`, defined in `web/src/index.css`. Tailwind v4 maps them via `@theme` (`--color-*`).
 
 | Token | Dark | Light | Role |
 |-------|------|-------|------|
-| `--bc-background` | `#0f1117` | `#ffffff` | Page background |
-| `--bc-surface` | `#161b27` | `#f8fafc` | Cards, sidebar, panels |
-| `--bc-surface-elevated` | `#1c2333` | `#f1f5f9` | Modals, dropdowns, popovers |
-| `--bc-surface-hover` | `#1e2535` | `#e2e8f0` | Hover state on surfaces |
-| `--bc-border` | `#2a3347` | `#e2e8f0` | Default borders |
-| `--bc-border-strong` | `#3d4f6b` | `#cbd5e1` | Interactive borders |
-| `--bc-border-hover` | `#4a5f7a` | `#94a3b8` | Border on hover |
-| `--bc-primary` | `#6366f1` | `#4f46e5` | CTAs, links, focus rings |
-| `--bc-primary-hover` | `#818cf8` | `#4338ca` | Primary hover state |
-| `--bc-primary-fg` | `#ffffff` | `#ffffff` | Text on primary bg |
-| `--bc-accent-live` | `#4ade80` | `#16a34a` | Live/real-time indicator |
-| `--bc-brand` | `#e07a4f` | `#b14d24` | Ostrakon brand mark only (`text-brand`), not a UI accent |
-| `--bc-text-primary` | `#f1f5f9` | `#0f172a` | Body text, headings |
-| `--bc-text-secondary` | `#94a3b8` | `#475569` | Descriptions, labels |
-| `--bc-text-muted` | `#475569` | `#94a3b8` | Disabled, placeholder |
-| `--bc-error` | `#f87171` | `#dc2626` | Errors, destructive actions |
-| `--bc-warning` | `#fb923c` | `#d97706` | Warnings |
-| `--bc-success` | `#4ade80` | `#16a34a` | Success states (same as live) |
-| `--bc-info` | `#60a5fa` | `#2563eb` | Info accents |
+| `--os-background` | `#15110e` | `#fbf7f2` | Page background |
+| `--os-surface` | `#1d1814` | `#f4ede4` | Cards, sidebar, panels |
+| `--os-surface-elevated` | `#251f1a` | `#ede4d8` | Modals, dropdowns, popovers |
+| `--os-surface-hover` | `#2a231d` | `#e6dbcc` | Hover state on surfaces |
+| `--os-border` | `#3a3029` | `#e3d6c6` | Default borders |
+| `--os-border-strong` | `#54463b` | `#cdbba6` | Interactive borders |
+| `--os-border-hover` | `#6a5949` | `#a8937c` | Border on hover |
+| `--os-primary` | `#e07a4f` | `#b14d24` | CTAs, focus rings, the logo (there is no separate brand token) |
+| `--os-primary-hover` | `#ec9470` | `#933d1a` | Primary hover state |
+| `--os-primary-fg` | `#15110e` | `#ffffff` | Text on primary bg |
+| `--os-primary-text` | `#e07a4f` | `#933d1a` | Terracotta text and links (`text-primary-text`) |
+| `--os-accent-live` | `#5fd38a` | `#17773f` | Live/real-time indicator |
+| `--os-text-primary` | `#f3e9dd` | `#231a14` | Body text, headings |
+| `--os-text-secondary` | `#b9a898` | `#5e4c3e` | Descriptions, labels |
+| `--os-text-muted` | `#807062` | `#8f7d6d` | Disabled, placeholder (below AA, not for content) |
+| `--os-error` | `#f0606a` | `#c62f3c` | Errors, destructive actions |
+| `--os-error-fg` | `#15110e` | `#ffffff` | Text on error bg |
+| `--os-warning` | `#f2b44c` | `#9a5d00` | Warnings |
+| `--os-warning-fg` | `#15110e` | `#ffffff` | Text on warning bg |
+| `--os-success` | `#5fd38a` | `#17773f` | Success states (same as live) |
+| `--os-info` | `#7fb3e6` | `#2d6aa8` | Info accents |
 
-**shadcn compat:** `--color-foreground`, `--color-card`, `--color-ring` etc. are aliased to `--bc-*` tokens — shadcn components render correctly without modification.
+### Chart palette
+
+Series colours, same order in both themes. They are not required to reach AA; keep them legible on `--os-background`. The teal is the series closest to the live green: never use it for a connection indicator.
+
+| Token | Dark | Light |
+|-------|------|-------|
+| `--os-chart-1` | `#e07a4f` | `#b14d24` |
+| `--os-chart-2` | `#dfab45` | `#b07c08` |
+| `--os-chart-3` | `#7a9bd4` | `#3d6bb0` |
+| `--os-chart-4` | `#a65696` | `#6e2a6b` |
+| `--os-chart-5` | `#ecdcbc` | `#7a6a52` |
+| `--os-chart-6` | `#5cc3c4` | `#1d7f86` |
+
+Trigger colours (`AVAILABLE_COLORS`) keep their stored hex (user data) and map to series tokens for text, badge and stroke: Red to chart-1, Blue to chart-3, Green to chart-6, Purple to chart-4, Amber to chart-2.
+
+**shadcn compat:** `--color-foreground`, `--color-card`, `--color-ring` etc. are aliased to `--os-*` tokens, so shadcn components render correctly without modification.
 
 ## Typography
 
@@ -163,7 +189,7 @@ text-text-secondary hover:text-text-primary
 
 - Sidebar: `w-60 bg-surface border-r border-border`
 - Header: `h-14 border-b border-border bg-surface`
-- Brand: the `Logo` component (shard and engraving, docs/brand) in `text-brand`; no gradient
+- Brand: the `Logo` component (shard and engraving, [brand files](./brand/README.md)) in `text-primary`; no gradient
 
 ### MarketingShell (landing, auth, docs)
 
@@ -172,7 +198,7 @@ text-text-secondary hover:text-text-primary
 
 ## Theming
 
-Dark is default. Light triggered by `data-theme="light"` on `<html>`. Zustand store persists preference in `localStorage` key `bc-theme`.
+Dark is default. Light triggered by `data-theme="light"` on `<html>`. Zustand store persists preference in `localStorage` key `os-theme` (the legacy `bc-theme` key is read once, copied, then removed).
 
 **Theme store:** `web/src/presentation/stores/themeStore.ts`
 **Hook:** `web/src/presentation/hooks/useTheme.ts`
@@ -182,11 +208,13 @@ Adding a new theme:
 1. Define colors in `web/src/shared/themes/themes/<name>.ts` (implements `Theme` interface)
 2. Register in `web/src/shared/themes/index.ts`
 
+Only `default-dark` and `default-light` exist today (no catppuccin, dracula or nord). Any theme added later is not covered by the contrast test and its AA contrast is not guaranteed.
+
 ## File Map
 
 | File | Role |
 |------|------|
-| `web/src/index.css` | Design tokens (`--bc-*`), Tailwind v4 `@theme`, base styles, animations |
+| `web/src/index.css` | Design tokens (`--os-*`), Tailwind v4 `@theme`, base styles, animations |
 | `web/src/shared/themes/types.ts` | `ThemeColors` + `Theme` TypeScript interfaces |
 | `web/src/shared/themes/themes/default-dark.ts` | Dark theme color values |
 | `web/src/shared/themes/themes/default-light.ts` | Light theme color values |

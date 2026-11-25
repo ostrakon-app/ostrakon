@@ -55,7 +55,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
           className="flex items-center gap-2 cursor-pointer mr-8 outline-none"
         >
-          <Logo className="size-7 flex-none text-brand" aria-hidden />
+          <Logo className="size-7 flex-none text-primary" aria-hidden />
           <span className="font-bold text-text-primary text-lg">{t('brand')}</span>
         </div>
 

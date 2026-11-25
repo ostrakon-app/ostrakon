@@ -152,7 +152,7 @@ describe('TriggerDetailsPage header', () => {
     render(<TriggerDetailsPage />);
 
     const total = screen.getByText('42');
-    expect(total).toHaveClass('text-primary');
+    expect(total).toHaveClass('text-primary-text');
 
     fireEvent.click(screen.getByRole('button', { name: 'header.fire' }));
 

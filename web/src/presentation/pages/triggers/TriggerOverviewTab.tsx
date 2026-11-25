@@ -169,7 +169,7 @@ export const TriggerOverviewTab: React.FC<TriggerOverviewTabProps> = ({
             <div className="flex-1" />
             <Link
               to={exploreHref}
-              className="rounded text-xs text-primary transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
+              className="rounded text-xs text-primary-text transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
             >
               {t('overview.panes.new')}
             </Link>

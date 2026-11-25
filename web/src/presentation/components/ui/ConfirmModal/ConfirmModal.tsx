@@ -26,7 +26,7 @@ export const ConfirmModal: React.FC = () => {
     info: {
       icon: <HelpCircle className="w-7 h-7" />,
       iconBg: 'bg-primary/10',
-      iconColor: 'text-primary',
+      iconColor: 'text-primary-text',
       confirmVariant: 'primary' as const,
     },
   };

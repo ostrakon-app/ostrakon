@@ -162,7 +162,7 @@ const PinnedPaneCard: React.FC<PinnedPaneCardProps> = ({
             <button
               type="button"
               onClick={editPane}
-              className="text-primary hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
+              className="text-primary-text hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
             >
               {t('pinned.open')} →
             </button>

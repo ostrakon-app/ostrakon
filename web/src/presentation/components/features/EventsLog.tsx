@@ -243,7 +243,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                 onClick={() => toggleFacet(facet.filterKey, facet.filterValue)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border transition-colors ${
                   isActive
-                    ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40'
+                    ? 'bg-primary/20 text-primary-text border-primary/40'
                     : 'bg-surface border-border text-text-muted hover:text-text-secondary hover:border-border/80'
                 }`}
               >
@@ -296,7 +296,7 @@ export const EventsLog: React.FC<EventsLogProps> = ({
           {Object.entries(filters).map(([field, value]) => (
             <span
               key={field}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary border border-primary/20"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary-text border border-primary/20"
             >
               <span className="font-medium">{field}:</span>
               <span>{String(value)}</span>
@@ -381,9 +381,9 @@ export const EventsLog: React.FC<EventsLogProps> = ({
                               Object.entries(customMetadata).slice(0, 4).map(([key, value]) => (
                                 <span
                                   key={key}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 max-w-[180px] truncate"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-primary/10 border border-primary/20 text-primary-text max-w-[180px] truncate"
                                 >
-                                  <span className="text-indigo-400/60 shrink-0">{key}</span>
+                                  <span className="text-primary-text/60 shrink-0">{key}</span>
                                   <span className="font-medium truncate">{String(value)}</span>
                                 </span>
                               ))

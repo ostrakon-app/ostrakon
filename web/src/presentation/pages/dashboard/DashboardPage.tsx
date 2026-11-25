@@ -77,7 +77,7 @@ const LiveStream: React.FC<LiveStreamProps> = ({ events, triggers, onOpenExplore
         <button
           type="button"
           onClick={onOpenExplorer}
-          className="rounded text-xs text-primary transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded text-xs text-primary-text transition-colors hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary"
         >
           {t('stream.openExplorer')} →
         </button>
@@ -241,7 +241,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                     <FlashValue
                       value={triggerRow.trigger.totalEvents}
                       className="text-right font-semibold tabular-nums"
-                      defaultColorClass="text-primary"
+                      defaultColorClass="text-primary-text"
                     />
                     <div className="text-right font-mono text-xs text-text-muted">
                       {formatLastSeen(triggerRow.lastEventAt, t, i18n.language)}
@@ -250,7 +250,7 @@ const OverviewTable: React.FC<OverviewTableProps> = ({
                       type="button"
                       title={t('table.fireTitle', { name: triggerRow.trigger.name })}
                       onClick={() => onFire(triggerRow.trigger)}
-                      className="justify-self-end inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs font-medium text-primary outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+                      className="justify-self-end inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs font-medium text-primary-text outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <Zap className="size-3" />
                       {t('table.fire')}
@@ -512,7 +512,7 @@ export const DashboardPage: React.FC = () => {
       {/* Empty */}
       {!isLoading && !error && !hasTriggers && (
         <div className="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-border-strong bg-surface px-5 py-14 text-center">
-          <div className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary">
+          <div className="grid size-11 place-items-center rounded-xl bg-primary/15 text-primary-text">
             <Zap className="size-5" />
           </div>
           <p className="text-xl font-bold text-text-primary">{t('empty.title')}</p>

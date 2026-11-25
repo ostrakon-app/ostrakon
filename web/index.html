@@ -13,7 +13,8 @@
     <script>
       (function() {
         try {
-          const stored = localStorage.getItem('bc-theme');
+          // os-theme, or the legacy bc-theme until the store migrates it
+          const stored = localStorage.getItem('os-theme') ?? localStorage.getItem('bc-theme');
           if (stored) {
             const { state } = JSON.parse(stored);
             if (state?.themeId === 'light') {

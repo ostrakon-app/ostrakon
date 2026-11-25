@@ -225,7 +225,7 @@ export const GroupDetailsPage: React.FC = () => {
           }}
           title={t('groups.details.table.fireTitle', { name: trigger.name })}
           aria-label={t('groups.details.table.fireTitle', { name: trigger.name })}
-          className="border-border text-primary hover:border-primary focus-visible:ring-primary inline-flex items-center gap-1 justify-self-end rounded-md border px-2 py-0.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
+          className="border-border text-primary-text hover:border-primary focus-visible:ring-primary inline-flex items-center gap-1 justify-self-end rounded-md border px-2 py-0.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
         >
           <Zap className="size-3" />
           {t('groups.details.table.fire')}
@@ -309,7 +309,7 @@ export const GroupDetailsPage: React.FC = () => {
                 <div className="flex-1" />
                 <Link
                   to={exploreHref}
-                  className="text-primary hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
+                  className="text-primary-text hover:text-primary-hover focus-visible:ring-primary rounded text-xs transition-colors focus-visible:ring-2"
                 >
                   {t('groups.details.panes.new')}
                 </Link>
@@ -379,7 +379,7 @@ export const GroupDetailsPage: React.FC = () => {
             })}
           </p>
         </div>
-        <p className="text-primary text-4xl leading-none font-bold tracking-tight tabular-nums">
+        <p className="text-primary-text text-4xl leading-none font-bold tracking-tight tabular-nums">
           {group.totalEvents.toLocaleString()}
         </p>
       </div>

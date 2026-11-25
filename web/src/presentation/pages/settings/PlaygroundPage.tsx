@@ -103,7 +103,7 @@ requests.post(
                 type="button"
                 onClick={() => setLanguage(lang)}
                 className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
-                  language === lang ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:text-text-primary'
+                  language === lang ? 'bg-primary/15 text-primary-text' : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
                 {t(`playground.tabs.${lang}`)}

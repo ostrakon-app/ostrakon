@@ -44,7 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               onClick={() => navigate('/')}
               className="flex items-center gap-2 cursor-pointer"
             >
-              <Logo className="size-8 flex-none text-brand" aria-hidden />
+              <Logo className="size-8 flex-none text-primary" aria-hidden />
               <span className="font-hero text-xl font-bold text-text-primary">
                 {t('brand')}
               </span>
@@ -54,19 +54,19 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
             <nav className="hidden md:flex items-center gap-1 ml-6">
               <button
                 onClick={() => navigate('/dashboard')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/dashboard') ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:text-text-primary'}`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/dashboard') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
               >
                 {t('nav.dashboard')}
               </button>
               <button
                 onClick={() => navigate('/explore')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/explore') ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:text-text-primary'}`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/explore') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
               >
                 {t('nav.explore')}
               </button>
               <button
                 onClick={() => navigate('/docs')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${location.pathname.startsWith('/docs') ? 'bg-primary/20 text-primary' : 'text-text-secondary hover:text-text-primary'}`}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${location.pathname.startsWith('/docs') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
               >
                 {t('nav.docs')}
               </button>

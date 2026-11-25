@@ -306,7 +306,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
                 <span className="block truncate text-sm text-text-primary">{workspace.name}</span>
                 <span className="block truncate text-xs text-text-muted">{workspace.sub}</span>
               </span>
-              {workspace.id === active.id && <Check className="size-3.5 text-primary" />}
+              {workspace.id === active.id && <Check className="size-3.5 text-primary-text" />}
             </button>
           ))}
           <div className="my-0.5 h-px bg-border" />
@@ -359,7 +359,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         aria-current={active ? 'page' : undefined}
         className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
           active
-            ? 'bg-primary/10 text-primary'
+            ? 'bg-primary/10 text-primary-text'
             : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
         } ${focusRing}`}
       >
@@ -384,7 +384,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         onClick={() => go('/dashboard')}
         className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
       >
-        <Logo className="size-6 flex-none text-brand" aria-hidden />
+        <Logo className="size-6 flex-none text-primary" aria-hidden />
         <span className="text-sm font-bold tracking-tight text-text-primary">{t('brand')}</span>
       </button>
 
@@ -417,7 +417,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
                   aria-current={active ? 'page' : undefined}
                   className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left ${
                     active
-                      ? 'bg-primary/10 text-primary'
+                      ? 'bg-primary/10 text-primary-text'
                       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                   } ${focusRing}`}
                 >
@@ -437,7 +437,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
             onClick={() => setIsCreateGroupOpen(true)}
             className={`w-full rounded-md px-2.5 py-1.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-hover ${focusRing}`}
           >
-            {t('nav.noGroups')} · <span className="text-primary">{t('nav.createOne')}</span>
+            {t('nav.noGroups')} · <span className="text-primary-text">{t('nav.createOne')}</span>
           </button>
         )}
 

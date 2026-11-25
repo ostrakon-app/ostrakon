@@ -39,8 +39,8 @@ describe('enrichPublicTriggerWithStats', () => {
 
   it('maps color to green classes', () => {
     const result = enrichPublicTriggerWithStats(publicTrigger, buckets);
-    expect(result.colorClass).toBe('text-green-400');
-    expect(result.bgClass).toBe('bg-green-500/20');
+    expect(result.colorClass).toBe('text-chart-6');
+    expect(result.bgClass).toBe('bg-chart-6/20');
   });
 
   it('preserves original trigger fields', () => {
@@ -92,36 +92,36 @@ describe('enrichPublicTriggerWithStats', () => {
   it('handles unknown color by falling back to blue', () => {
     const trigger: PublicTrigger = { ...publicTrigger, color: '#ff0000' };
     const result = enrichPublicTriggerWithStats(trigger, buckets);
-    expect(result.colorClass).toBe('text-blue-400');
-    expect(result.bgClass).toBe('bg-blue-500/20');
-    expect(result.strokeColor).toBe('#60a5fa');
+    expect(result.colorClass).toBe('text-chart-3');
+    expect(result.bgClass).toBe('bg-chart-3/20');
+    expect(result.strokeColor).toBe('var(--color-chart-3)');
   });
 });
 
 describe('mapColorToClasses (public)', () => {
   it('falls back for unknown color', () => {
     const result = mapColorToClasses('#999999');
-    expect(result.color).toBe('text-blue-400');
+    expect(result.color).toBe('text-chart-3');
   });
 
   it('returns default for empty string color', () => {
     const result = mapColorToClasses('');
-    expect(result.color).toBe('text-blue-400');
-    expect(result.bg).toBe('bg-blue-500/20');
-    expect(result.stroke).toBe('#60a5fa');
+    expect(result.color).toBe('text-chart-3');
+    expect(result.bg).toBe('bg-chart-3/20');
+    expect(result.stroke).toBe('var(--color-chart-3)');
   });
 
   it('returns correct classes for red', () => {
     const result = mapColorToClasses('#ef4444');
-    expect(result.color).toBe('text-red-400');
-    expect(result.bg).toBe('bg-red-500/20');
-    expect(result.stroke).toBe('#f87171');
+    expect(result.color).toBe('text-chart-1');
+    expect(result.bg).toBe('bg-chart-1/20');
+    expect(result.stroke).toBe('var(--color-chart-1)');
   });
 
   it('returns correct classes for amber', () => {
     const result = mapColorToClasses('#f59e0b');
-    expect(result.color).toBe('text-amber-400');
-    expect(result.bg).toBe('bg-amber-500/20');
-    expect(result.stroke).toBe('#fbbf24');
+    expect(result.color).toBe('text-chart-2');
+    expect(result.bg).toBe('bg-chart-2/20');
+    expect(result.stroke).toBe('var(--color-chart-2)');
   });
 });

@@ -32,7 +32,7 @@ const ThemeCard: React.FC<ThemeCardProps> = ({ theme, isSelected, onSelect }) =>
           <div className="flex-1 rounded" style={{ backgroundColor: theme.colors.surface }} />
         </div>
       </div>
-      <span className={`text-sm font-medium ${isSelected ? 'text-primary' : 'text-text-primary'}`}>
+      <span className={`text-sm font-medium ${isSelected ? 'text-primary-text' : 'text-text-primary'}`}>
         {theme.name}
       </span>
     </button>
@@ -93,7 +93,7 @@ export const AppearancePage: React.FC = () => {
                   {lang.code.toUpperCase()}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-sm font-medium ${selected ? 'text-primary' : 'text-text-primary'}`}>
+                  <span className={`block text-sm font-medium ${selected ? 'text-primary-text' : 'text-text-primary'}`}>
                     {lang.name}
                   </span>
                   <span className="block text-xs text-text-secondary">

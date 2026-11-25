@@ -64,7 +64,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
                   className: 'flex gap-2.5',
                   children: (
                     <>
-                      <span className="font-mono text-primary">
+                      <span className="font-mono text-primary-text">
                         {String(index + 1).padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1">{item.props.children}</div>
@@ -84,13 +84,13 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         // Links
         a: ({ href, children }) =>
           isInternalHref(href) ? (
-            <Link to={href as string} className="text-primary hover:underline">
+            <Link to={href as string} className="text-primary-text hover:underline">
               {children}
             </Link>
           ) : (
             <a
               href={href}
-              className="text-primary hover:underline"
+              className="text-primary-text hover:underline"
               target={href?.startsWith('http') ? '_blank' : undefined}
               rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
             >
@@ -103,7 +103,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
         // handled by `pre` below.
         code: ({ children, ...props }) => (
           <code
-            className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs text-primary"
+            className="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-xs text-primary-text"
             {...props}
           >
             {children}

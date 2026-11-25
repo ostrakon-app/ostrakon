@@ -24,27 +24,27 @@ export const AVAILABLE_COLORS = [
   {
     hex: '#ef4444',
     name: 'Red',
-    tailwind: { text: 'text-red-400', bg: 'bg-red-500/20', stroke: '#f87171' },
+    tailwind: { text: 'text-chart-1', bg: 'bg-chart-1/20', stroke: 'var(--color-chart-1)' },
   },
   {
     hex: '#3b82f6',
     name: 'Blue',
-    tailwind: { text: 'text-blue-400', bg: 'bg-blue-500/20', stroke: '#60a5fa' },
+    tailwind: { text: 'text-chart-3', bg: 'bg-chart-3/20', stroke: 'var(--color-chart-3)' },
   },
   {
     hex: '#22c55e',
     name: 'Green',
-    tailwind: { text: 'text-green-400', bg: 'bg-green-500/20', stroke: '#4ade80' },
+    tailwind: { text: 'text-chart-6', bg: 'bg-chart-6/20', stroke: 'var(--color-chart-6)' },
   },
   {
     hex: '#a855f7',
     name: 'Purple',
-    tailwind: { text: 'text-purple-400', bg: 'bg-purple-500/20', stroke: '#c084fc' },
+    tailwind: { text: 'text-chart-4', bg: 'bg-chart-4/20', stroke: 'var(--color-chart-4)' },
   },
   {
     hex: '#f59e0b',
     name: 'Amber',
-    tailwind: { text: 'text-amber-400', bg: 'bg-amber-500/20', stroke: '#fbbf24' },
+    tailwind: { text: 'text-chart-2', bg: 'bg-chart-2/20', stroke: 'var(--color-chart-2)' },
   },
 ] as const;
 

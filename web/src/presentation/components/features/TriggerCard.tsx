@@ -43,7 +43,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
           {trigger.name}
         </p>
         {isLive && (
-          <span className="shrink-0 flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+          <span className="shrink-0 flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary-text">
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
             {t('details.live')}
           </span>
@@ -100,7 +100,7 @@ export const TriggerCard: React.FC<TriggerCardProps> = ({
               e.stopPropagation();
               onTrigger();
             }}
-            className="text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+            className="text-xs text-primary-text hover:text-primary-text/80 transition-colors font-medium"
           >
             {t('card.fireEvent', 'Fire event')}
           </button>

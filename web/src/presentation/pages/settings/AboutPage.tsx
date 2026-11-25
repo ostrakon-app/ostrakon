@@ -40,7 +40,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 );
 
 const linkClass =
-  'inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm';
+  'inline-flex items-center gap-1.5 text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm';
 
 export const AboutPage: React.FC = () => {
   const { t, i18n } = useTranslation('settings');

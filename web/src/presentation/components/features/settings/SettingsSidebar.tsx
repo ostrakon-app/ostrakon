@@ -47,7 +47,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({ className = ''
                   onClick={() => handleNavigation(item.path)}
                   className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
                     isActive(item.path)
-                      ? 'bg-primary/15 text-primary'
+                      ? 'bg-primary/15 text-primary-text'
                       : isDanger
                       ? 'text-error hover:bg-error/10'
                       : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
