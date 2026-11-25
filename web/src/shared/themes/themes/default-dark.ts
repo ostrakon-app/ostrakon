@@ -16,6 +16,7 @@ export const darkTheme: Theme = {
     borderStrong:   '#3d4f6b',
     borderHover:    '#4a5f7a',
     accentLive:     '#4ade80',
+    brand:          '#e07a4f',
     textPrimary:    '#f1f5f9',
     textSecondary:  '#94a3b8',
     textMuted:      '#7a8aa3',

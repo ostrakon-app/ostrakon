@@ -9,6 +9,7 @@ The user guides (getting started, authentication, API keys, triggers, groups, te
 - [Architecture](./architecture.md) — system design, hex archi, data flow
 - [Configuration](./configuration.md) — env vars, config files, deployment, manual account plan change (BEC-299)
 - [Design system](./design.md) — Austere Indigo: `bc-*` tokens, components, dark and light themes
+- [Brand files](./brand/README.md) — symbol, wordmark, lockups, favicons, usage rules and how to regenerate them
 
 ## API
 

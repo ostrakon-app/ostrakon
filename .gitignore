@@ -7,3 +7,5 @@ bin/
 .claude/worktrees/
 .claude/workflows/
 .worktrees/
+__pycache__/
+*.pyc

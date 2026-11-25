@@ -16,6 +16,7 @@ export const lightTheme: Theme = {
     borderStrong:   '#cbd5e1',
     borderHover:    '#94a3b8',
     accentLive:     '#15803d',
+    brand:          '#b14d24',
     textPrimary:    '#0f172a',
     textSecondary:  '#475569',
     textMuted:      '#64748b',

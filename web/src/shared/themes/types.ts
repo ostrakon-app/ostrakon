@@ -10,6 +10,7 @@ export interface ThemeColors {
   borderStrong: string;
   borderHover: string;
   accentLive: string;
+  brand: string;
   textPrimary: string;
   textSecondary: string;
   textMuted: string;

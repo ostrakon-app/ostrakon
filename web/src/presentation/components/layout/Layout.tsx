@@ -44,7 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               onClick={() => navigate('/')}
               className="flex items-center gap-2 cursor-pointer"
             >
-              <Logo className="size-8 flex-none text-primary" />
+              <Logo className="size-8 flex-none text-brand" aria-hidden />
               <span className="font-hero text-xl font-bold text-text-primary">
                 {t('brand')}
               </span>

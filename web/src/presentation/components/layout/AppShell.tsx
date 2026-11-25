@@ -384,7 +384,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         onClick={() => go('/dashboard')}
         className={`flex h-14 items-center gap-2.5 border-b border-border px-4 text-left ${focusRing}`}
       >
-        <Logo className="size-6 flex-none text-primary" />
+        <Logo className="size-6 flex-none text-brand" aria-hidden />
         <span className="text-sm font-bold tracking-tight text-text-primary">{t('brand')}</span>
       </button>
 

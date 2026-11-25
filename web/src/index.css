@@ -57,6 +57,7 @@
   --color-primary-hover:    var(--bc-primary-hover);
   --color-primary-fg:       var(--bc-primary-fg);
   --color-accent-live:      var(--bc-accent-live);
+  --color-brand:            var(--bc-brand);
   --color-text-primary:     var(--bc-text-primary);
   --color-text-secondary:   var(--bc-text-secondary);
   --color-text-muted:       var(--bc-text-muted);
@@ -110,6 +111,7 @@
   --bc-primary-hover:    #818cf8;
   --bc-primary-fg:       #ffffff;
   --bc-accent-live:      #4ade80;
+  --bc-brand:            #e07a4f;
   --bc-text-primary:     #f1f5f9;
   --bc-text-secondary:   #94a3b8;
   --bc-text-muted:       #7a8aa3;
@@ -136,6 +138,7 @@
   --bc-primary-hover:    #4338ca;
   --bc-primary-fg:       #ffffff;
   --bc-accent-live:      #15803d;
+  --bc-brand:            #b14d24;
   --bc-text-primary:     #0f172a;
   --bc-text-secondary:   #475569;
   --bc-text-muted:       #64748b;

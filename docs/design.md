@@ -19,6 +19,7 @@ All design tokens are CSS custom properties prefixed `--bc-*`, defined in `web/s
 | `--bc-primary-hover` | `#818cf8` | `#4338ca` | Primary hover state |
 | `--bc-primary-fg` | `#ffffff` | `#ffffff` | Text on primary bg |
 | `--bc-accent-live` | `#4ade80` | `#16a34a` | Live/real-time indicator |
+| `--bc-brand` | `#e07a4f` | `#b14d24` | Ostrakon brand mark only (`text-brand`), not a UI accent |
 | `--bc-text-primary` | `#f1f5f9` | `#0f172a` | Body text, headings |
 | `--bc-text-secondary` | `#94a3b8` | `#475569` | Descriptions, labels |
 | `--bc-text-muted` | `#475569` | `#94a3b8` | Disabled, placeholder |
@@ -162,7 +163,7 @@ text-text-secondary hover:text-text-primary
 
 - Sidebar: `w-60 bg-surface border-r border-border`
 - Header: `h-14 border-b border-border bg-surface`
-- Brand: `bg-gradient-to-br from-primary to-purple-500` on logo
+- Brand: the `Logo` component (shard and engraving, docs/brand) in `text-brand`; no gradient
 
 ### MarketingShell (landing, auth, docs)
 
