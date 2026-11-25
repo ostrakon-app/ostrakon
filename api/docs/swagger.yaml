@@ -1959,8 +1959,8 @@ info:
     name: Ostrakon
   description: Event tracking service with OSP (One Single Password) authentication
   license:
-    name: MIT
-    url: https://opensource.org/licenses/MIT
+    name: AGPL-3.0
+    url: https://github.com/ostrakon-app/ostrakon/blob/main/LICENSE
   title: Ostrakon API
   version: "1.0"
 paths:

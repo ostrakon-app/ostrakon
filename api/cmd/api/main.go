@@ -5,8 +5,8 @@
 // @contact.name   Ostrakon
 // @contact.email  security@ostrakon.dev
 
-// @license.name  MIT
-// @license.url   https://opensource.org/licenses/MIT
+// @license.name  AGPL-3.0
+// @license.url   https://github.com/ostrakon-app/ostrakon/blob/main/LICENSE
 
 // @host      localhost:3000
 // @BasePath  /api/v1

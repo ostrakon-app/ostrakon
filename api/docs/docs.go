@@ -14,8 +14,8 @@ const docTemplate = `{
             "email": "security@ostrakon.dev"
         },
         "license": {
-            "name": "MIT",
-            "url": "https://opensource.org/licenses/MIT"
+            "name": "AGPL-3.0",
+            "url": "https://github.com/ostrakon-app/ostrakon/blob/main/LICENSE"
         },
         "version": "{{.Version}}"
     },
