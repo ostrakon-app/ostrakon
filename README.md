@@ -17,6 +17,7 @@ Needs Docker with Compose.
 
 ```bash
 make dev        # full stack with hot reload: web on :5173, API on :3001
+                # first run generates a random dev JWT secret in docker/.env (git-ignored)
 make dev-logs   # follow the logs
 make test       # API + web tests
 make build      # API binary + web assets

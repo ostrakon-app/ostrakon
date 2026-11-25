@@ -1,4 +1,4 @@
-.PHONY: help dev dev-logs dev-down dev-clean seed-geo \
+.PHONY: help dev dev-env dev-logs dev-down dev-clean seed-geo \
         build build-api build-web test test-api test-web openapi clean
 
 .DEFAULT_GOAL := help
@@ -28,17 +28,22 @@ help: ## Show this help
 	@echo ""
 	@echo "  clean          Clean everything"
 
-dev: ## Start development environment with hot reload
+dev-env: ## Create docker/.env with a random dev JWT secret if missing (git-ignored)
+	@grep -qs "^OSTRAKON_DEV_JWT_SECRET=." docker/.env || { \
+		echo "OSTRAKON_DEV_JWT_SECRET=$$(openssl rand -hex 32)" >> docker/.env; \
+		echo "Generated OSTRAKON_DEV_JWT_SECRET in docker/.env"; }
+
+dev: dev-env ## Start development environment with hot reload
 	$(COMPOSE_DEV) up -d --build
 	@echo "Dev: http://localhost:$(DEV_WEB_PORT) | API: http://localhost:$(DEV_API_PORT)"
 
-dev-logs: ## Follow development logs
+dev-logs: dev-env ## Follow development logs
 	$(COMPOSE_DEV) logs -f
 
-dev-down: ## Stop development environment
+dev-down: dev-env ## Stop development environment
 	$(COMPOSE_DEV) down
 
-dev-clean: ## Stop and remove development volumes
+dev-clean: dev-env ## Stop and remove development volumes
 	$(COMPOSE_DEV) down -v
 
 seed-geo: ## Seed geolocated dev events (ARGS="--account <uuid>|--trigger <id|slug> --count 500")

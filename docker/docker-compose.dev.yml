@@ -33,7 +33,7 @@ services:
       - OSTRAKON_DATABASE_SSL_MODE=disable
       - OSTRAKON_REDIS_HOST=redis
       - OSTRAKON_REDIS_PORT=6379
-      - OSTRAKON_AUTH_JWT_SECRET=dev-secret-key-at-least-32-characters-long
+      - OSTRAKON_AUTH_JWT_SECRET=${OSTRAKON_DEV_JWT_SECRET:?run make dev, it generates docker/.env}
       - OSTRAKON_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
       - OSTRAKON_LOG_LEVEL=debug
       - OSTRAKON_ENV=dev  # guard for dev-only commands (seed geo)

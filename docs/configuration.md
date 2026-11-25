@@ -255,11 +255,11 @@ The API refuses to start when the secret is:
 
 - empty;
 - shorter than 32 bytes;
-- a known placeholder (`change-me`, `changeme`, `secret`, `password`, the values shipped in the example files...);
+- a known placeholder (`change-me`, `changeme`, `secret`, `password`, the values shipped in the example files, the former dev stack value...);
 - an unexpanded `${...}` reference. config.yaml is not shell-expanded, so `jwt_secret: "${JWT_SECRET}"` would be used
   literally.
 
-The error names the key, never the value. Generate one with `openssl rand -base64 48`.
+The error names the key, never the value. Generate one with `openssl rand -base64 48`. The dev stack gets a random one from `make dev` (`docker/.env`, git-ignored, see above).
 
 Prod switch plan: the secret comes from the environment or from the mounted config, never from the repo
 (`docker/api/config.prod.yaml` has no `jwt_secret`). Prod today keeps its real secret in the mounted config, so nothing
@@ -390,7 +390,7 @@ The prod compose passes `TRUSTED_PROXIES` through (`${TRUSTED_PROXIES:-}`). The 
 
 ## Dev config
 
-Dev config lives at `docker/api/config.yaml`. Docker Compose files in `docker/`.
+Dev config lives at `docker/api/config.yaml`. It has no `jwt_secret`: `make dev` generates a random one in the git-ignored `docker/.env` (`OSTRAKON_DEV_JWT_SECRET`), which `docker-compose.dev.yml` passes as `OSTRAKON_AUTH_JWT_SECRET`. Docker Compose files in `docker/`.
 
 ## Dev seed
 

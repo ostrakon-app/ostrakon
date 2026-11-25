@@ -367,6 +367,7 @@ var placeholderSecrets = map[string]struct{}{
 	"your-super-secret-jwt-key-at-least-32-characters":                    {},
 	"your-super-secret-jwt-key-at-least-32-chars":                         {},
 	"your-secret-key-at-least-32-chars":                                   {},
+	"dev-secret-key-at-least-32-characters-long":                          {},
 }
 
 func isPlaceholderSecret(v string) bool {

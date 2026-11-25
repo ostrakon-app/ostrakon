@@ -27,10 +27,9 @@ redis:
   db: 0
 
 auth:
-  # Dev-only value (docker-compose.dev.yml also passes it through
-  # OSTRAKON_AUTH_JWT_SECRET, which wins). In prod set a real secret via the
-  # environment; placeholders and values under 32 bytes are refused at startup.
-  jwt_secret: "dev-secret-key-at-least-32-characters-long"
+  # No jwt_secret here: docker-compose.dev.yml passes OSTRAKON_AUTH_JWT_SECRET from
+  # the git-ignored docker/.env that `make dev` generates. Placeholders and values
+  # under 32 bytes are refused at startup.
   # Server-side pepper (HMAC key) for the OSP blind index. Dev placeholder only;
   # in prod set a real secret via OSTRAKON_AUTH_OSP_PEPPER (never stored in DB).
   osp_pepper: "dev-osp-pepper-at-least-32-characters-long"

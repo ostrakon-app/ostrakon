@@ -114,6 +114,8 @@ func TestLoadRefusesUnusableJWTSecret(t *testing.T) {
 		"changeme upper":          "ChangeMe",
 		"secret":                  "secret",
 		"shipped example value":   "your-super-secret-jwt-key-at-least-32-chars",
+		"former dev stack value":  "dev-secret-key-at-least-32-characters-long",
+		"former dev stack upper":  "DEV-Secret-Key-At-Least-32-Characters-Long ",
 	}
 	for name, secret := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -134,4 +136,27 @@ func TestConfigValidateAcceptsExactly32ByteJWTSecret(t *testing.T) {
 	cfg.Auth.JWTSecret = "01234567890123456789012345678901"
 
 	require.NoError(t, cfg.Validate())
+}
+
+// The former dev stack secret is refused whichever way it arrives.
+func TestLoadRefusesFormerDevStackJWTSecretFromEveryPath(t *testing.T) {
+	const former = "dev-secret-key-at-least-32-characters-long"
+	cases := map[string]struct {
+		yaml string
+		env  map[string]string
+	}{
+		"yaml":       {yaml: former},
+		"env":        {env: map[string]string{"OSTRAKON_AUTH_JWT_SECRET": former}},
+		"legacy env": {env: map[string]string{"BECOUNTED_AUTH_JWT_SECRET": former}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, logs, err := loadJWT(t, c.yaml, c.env)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "auth.jwt_secret")
+			assert.NotContains(t, err.Error(), former)
+			assert.NotContains(t, logs, former)
+		})
+	}
 }
