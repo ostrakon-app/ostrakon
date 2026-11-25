@@ -10,11 +10,13 @@ Swagger/OpenAPI docs served at `/swagger/` when the API is running.
 http://localhost:3000/api/v1
 ```
 
-Production (the host used by every example in the in-app guides):
+Every example in the in-app guides uses the placeholder host below: replace it with the host of your instance.
 
 ```
-https://ostrakon.dev/api/v1
+https://ostrakon.example.com/api/v1
 ```
+
+The hosted instance is at `https://ostrakon.dev`. TODO(R3): the domain is not in service yet.
 
 ## Endpoints
 

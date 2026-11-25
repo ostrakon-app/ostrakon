@@ -58,7 +58,7 @@ L'interface web ne sait pas filtrer un pane sur des valeurs de métadonnées. Un
 ### Via l'API
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/panes \
+curl -X POST https://ostrakon.example.com/api/v1/panes \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -108,7 +108,7 @@ L'Aperçu a deux colonnes sur grand écran. Un pane prend une demi-ligne ou une 
 L'ordre et la largeur sont enregistrés au fil des changements. Sur un écran étroit la grille n'a qu'une colonne : chaque pane est en pleine largeur, l'ordre est conservé et le bouton de largeur est masqué.
 
 ```bash
-curl -X PUT https://ostrakon.dev/api/v1/triggers/{triggerId}/panes/order \
+curl -X PUT https://ostrakon.example.com/api/v1/triggers/{triggerId}/panes/order \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"pane_ids": ["{paneId1}", "{paneId2}"]}'
@@ -121,7 +121,7 @@ curl -X PUT https://ostrakon.dev/api/v1/triggers/{triggerId}/panes/order \
 Les chiffres d'un pane sont exacts sur toute la période, pas un échantillon d'events récents. Ils viennent de `GET /events/breakdown`, qui compte les events selon une dimension, ou deux avec `cross` :
 
 ```bash
-curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=weekday&cross=hour&tz=Europe/Paris" \
+curl "https://ostrakon.example.com/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=weekday&cross=hour&tz=Europe/Paris" \
   -H "Authorization: Bearer TOKEN"
 ```
 
@@ -142,7 +142,7 @@ Sans `cross`, vous obtenez `buckets` (`key`, `count`) et `total`. Avec `cross`, 
 Avec `measure=sum:<clé>`, chaque bucket et chaque paire porte aussi `value` (la somme), `count` est le nombre d'événements additionnés, et la réponse contient `total_value`. Seuls les événements dont la clé est un nombre JSON sont additionnés : une clé absente, une chaîne ou `null` est ignorée. Les valeurs arrivent triées par somme décroissante. Une mesure invalide (clé vide, préfixe inconnu) donne une `400` avec un `message`. Par exemple, le coût par ticket sur 7 jours :
 
 ```bash
-curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
+curl "https://ostrakon.example.com/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
   -H "Authorization: Bearer TOKEN"
 ```
 

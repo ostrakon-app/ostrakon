@@ -14,7 +14,7 @@ Ostrakon est un service de tracking d'événements avec authentification OSP (On
 L'inscription ne nécessite aucun paramètre. Vous obtenez directement votre premier OSP :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/register
+curl -X POST https://ostrakon.example.com/api/v1/auth/register
 ```
 
 Réponse :
@@ -33,7 +33,7 @@ Réponse :
 Utilisez votre OSP pour obtenir un token d'accès :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/login \
+curl -X POST https://ostrakon.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"osp": "your-osp"}'
 ```
@@ -55,7 +55,7 @@ Le refresh token est aussi stocké dans un cookie HttpOnly pour plus de sécurit
 Pour l'accès programmatique, créez une clé API :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/keys \
+curl -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -73,7 +73,7 @@ Créer un trigger demande `trigger:manage` (`trigger:read` et `trigger:hit` ne s
 Les triggers sont des conteneurs pour vos événements :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers \
+curl -X POST https://ostrakon.example.com/api/v1/triggers \
   -H "X-API-Key: sk_votre_cle_api" \
   -H "Content-Type: application/json" \
   -d '{
@@ -91,7 +91,7 @@ La réponse contient l'`id` du trigger (un UUID) : c'est le `{triggerId}` des é
 Trackez vos premiers événements :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{triggerId}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{triggerId}/events \
   -H "X-API-Key: sk_votre_cle_api" \
   -H "Content-Type: application/json" \
   -d '{
@@ -114,7 +114,7 @@ Réponse `202` : l'événement est accepté, il sera écrit en base dans la seco
 Récupérez les stats de votre trigger (la dernière heure par défaut, `from`, `to` et `interval` ajustent la fenêtre) :
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers/{triggerId}/stats \
+curl https://ostrakon.example.com/api/v1/triggers/{triggerId}/stats \
   -H "X-API-Key: sk_votre_cle_api"
 ```
 

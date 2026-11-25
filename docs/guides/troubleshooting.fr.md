@@ -16,7 +16,7 @@ Réponse `401`, `invalid_credentials`. L'OSP envoyé ne correspond à aucun comp
 L'API répond `401` `invalid token` pour un access token JWT invalide ou expiré (durée de vie : 15 minutes). Utilisez le refresh token :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
+curl -X POST https://ostrakon.example.com/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refresh_token": "your-refresh-token"}'
 ```

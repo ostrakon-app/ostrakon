@@ -70,7 +70,7 @@ docker run --rm "$image" caddy validate --config /etc/caddy/Caddyfile --adapter 
   fail "validate with TRUSTED_PROXIES unset"
 docker run --rm -e TRUSTED_PROXIES= "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile ||
   fail "validate with TRUSTED_PROXIES empty"
-docker run --rm -e "TRUSTED_PROXIES=172.16.0.0/12 10.0.0.0/8 192.0.2.20/32" "$image" \
+docker run --rm -e "TRUSTED_PROXIES=172.16.0.0/12 10.0.0.0/8 192.0.2.10/32" "$image" \
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile ||
   fail "validate with several CIDRs"
 

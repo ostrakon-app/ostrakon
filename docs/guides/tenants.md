@@ -26,7 +26,7 @@ The web interface sends the name only: the slug is generated from it.
 `name` is required. `slug` (3 to 50 characters: lowercase letters, digits and hyphens), `description` and `color` (hex, `#rrggbb`) are optional. Without a `slug`, it is generated from the name.
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/tenants \
+curl -X POST https://ostrakon.example.com/api/v1/tenants \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -73,7 +73,7 @@ Open the organization page, **Members** tab.
 - The API returns `display_name` next to the `account_id`, only to members of the organization, never an email. Names are not unique: two members can share one, the id is what tells them apart
 
 ```bash
-curl https://ostrakon.dev/api/v1/tenants/{tenantId}/members \
+curl https://ostrakon.example.com/api/v1/tenants/{tenantId}/members \
   -H "Authorization: Bearer TOKEN"
 ```
 
@@ -108,17 +108,17 @@ The same flow through the API:
 
 ```bash
 # Create the invitation (owner or admin), expires_in is in hours
-curl -X POST https://ostrakon.dev/api/v1/tenants/{tenantId}/invitations \
+curl -X POST https://ostrakon.example.com/api/v1/tenants/{tenantId}/invitations \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"role": "member", "expires_in": 168}'
 
 # Preview it (needs a logged-in account)
-curl https://ostrakon.dev/api/v1/tenants/invitations/{token} \
+curl https://ostrakon.example.com/api/v1/tenants/invitations/{token} \
   -H "Authorization: Bearer TOKEN"
 
 # Accept it
-curl -X POST https://ostrakon.dev/api/v1/tenants/invitations/{token}/accept \
+curl -X POST https://ostrakon.example.com/api/v1/tenants/invitations/{token}/accept \
   -H "Authorization: Bearer TOKEN"
 ```
 
@@ -143,7 +143,7 @@ The workspace selector in the sidebar filters what you see: **All workspaces**, 
 The creation forms have a **Workspace** field: pick the organization. Viewers cannot create. In the API, `owner` is `"personal"` or `"tenant:<id>"`:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers \
+curl -X POST https://ostrakon.example.com/api/v1/triggers \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{

@@ -25,7 +25,7 @@ A group can also belong to an organization (see [Organizations (Tenants)](/docs/
 A group has a `name`, a `color` (hex, e.g. `#3B82F6`) and an `icon` (icon name), all three required. There is no `description` field.
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/groups \
+curl -X POST https://ostrakon.example.com/api/v1/groups \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -42,7 +42,7 @@ The response contains the group `id`, with `trigger_count` and `total_events`. W
 To add a trigger to a group, edit the trigger settings and select the group from the dropdown.
 
 ```bash
-curl -X PATCH https://ostrakon.dev/api/v1/triggers/{triggerId} \
+curl -X PATCH https://ostrakon.example.com/api/v1/triggers/{triggerId} \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{

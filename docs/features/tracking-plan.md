@@ -15,7 +15,6 @@ Website ID: `00000000-0000-4000-8000-00000000a001`
 
 Script tag with `__UMAMI_SRC__` / `__UMAMI_ID__` placeholders in `index.html`.
 `docker-entrypoint.sh` seds placeholders at container start. If env unset, line is removed.
-Same pattern as example.com.
 
 ## Events
 

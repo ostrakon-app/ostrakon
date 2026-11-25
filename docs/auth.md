@@ -103,7 +103,7 @@ POST /api/v1/auth/login
 Include the access token in the `Authorization` header:
 
 ```bash
-curl -X GET https://ostrakon.dev/api/v1/triggers \
+curl -X GET https://ostrakon.example.com/api/v1/triggers \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
 ```
 
@@ -229,7 +229,7 @@ Authorization: Bearer <access_token>
 Include the API key in the `X-API-Key` header:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/550e8400-e29b-41d4-a716-446655440000/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/550e8400-e29b-41d4-a716-446655440000/events \
   -H "X-API-Key: sk_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6" \
   -H "Content-Type: application/json" \
   -d '{"metadata": {"value": 1}}'
@@ -524,20 +524,20 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 
 ```bash
 # 1. Register
-RESPONSE=$(curl -s -X POST https://ostrakon.dev/api/v1/auth/register)
+RESPONSE=$(curl -s -X POST https://ostrakon.example.com/api/v1/auth/register)
 OSP=$(echo $RESPONSE | jq -r '.osp')
 ACCOUNT_ID=$(echo $RESPONSE | jq -r '.account_id')
 echo "Save your OSP: $OSP"
 
 # 2. Login
-TOKENS=$(curl -s -X POST https://ostrakon.dev/api/v1/auth/login \
+TOKENS=$(curl -s -X POST https://ostrakon.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d "{\"osp\": \"$OSP\"}")
 ACCESS_TOKEN=$(echo $TOKENS | jq -r '.access_token')
 REFRESH_TOKEN=$(echo $TOKENS | jq -r '.refresh_token')
 
 # 3. Use access token
-curl -s https://ostrakon.dev/api/v1/auth/me \
+curl -s https://ostrakon.example.com/api/v1/auth/me \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
@@ -545,14 +545,14 @@ curl -s https://ostrakon.dev/api/v1/auth/me \
 
 ```bash
 # 1. Create API key (requires JWT auth)
-KEY_RESPONSE=$(curl -s -X POST https://ostrakon.dev/api/v1/keys \
+KEY_RESPONSE=$(curl -s -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "My Integration", "scopes": ["trigger:hit:*"]}')
 API_KEY=$(echo $KEY_RESPONSE | jq -r '.key')
 
 # 2. Use API key
-curl -s -X POST https://ostrakon.dev/api/v1/triggers/$TRIGGER_ID/events \
+curl -s -X POST https://ostrakon.example.com/api/v1/triggers/$TRIGGER_ID/events \
   -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"metadata": {"value": 1}}'

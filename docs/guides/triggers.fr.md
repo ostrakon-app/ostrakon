@@ -15,7 +15,7 @@ Exemples de triggers :
 ## Créer un Trigger
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers \
+curl -X POST https://ostrakon.example.com/api/v1/triggers \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -50,7 +50,7 @@ Les noms de champs sont en snake_case. Un champ inconnu est ignoré sans erreur 
 ### Événement simple
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{}'
@@ -59,7 +59,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
 ### Événement avec métadonnées
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -77,7 +77,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
 Pour de meilleures performances, envoyez plusieurs événements à la fois (100 au maximum par requête). Un trigger en `event_mode: "click"` refuse le batch (`403`, `batch_not_allowed`) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events/batch \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events/batch \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -94,14 +94,14 @@ Une réponse `202` signifie que l'événement est accepté en mémoire, pas enco
 ## Récupérer les statistiques
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers/{id}/stats \
+curl https://ostrakon.example.com/api/v1/triggers/{id}/stats \
   -H "X-API-Key: sk_votre_cle"
 ```
 
 Lire les statistiques demande le scope `trigger:stats` sur le trigger. Par défaut, la fenêtre est la dernière heure ; `from`, `to` (ex. `now-24h`), `interval` (ex. `1h`) et `filter` (JSON sur les métadonnées) la changent :
 
 ```bash
-curl "https://ostrakon.dev/api/v1/triggers/{id}/stats?from=now-24h&interval=1h" \
+curl "https://ostrakon.example.com/api/v1/triggers/{id}/stats?from=now-24h&interval=1h" \
   -H "X-API-Key: sk_votre_cle"
 ```
 
@@ -127,7 +127,7 @@ Seuls les intervalles qui contiennent des événements figurent dans `buckets`.
 Rendez un trigger accessible publiquement (sans authentification) :
 
 ```bash
-curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
+curl -X PATCH https://ostrakon.example.com/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -142,16 +142,16 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
 
 ```bash
 # By ID
-curl https://ostrakon.dev/api/v1/public/triggers/{id}
+curl https://ostrakon.example.com/api/v1/public/triggers/{id}
 
 # By slug
-curl https://ostrakon.dev/api/v1/public/trigger/my-public-counter
+curl https://ostrakon.example.com/api/v1/public/trigger/my-public-counter
 ```
 
 Les statistiques publiques sont sur `/public/triggers/{id}/stats`. Un `POST` ne lit rien : il enregistre un événement, et seulement si le trigger a `allow_public_events: true` (à activer avec un `PATCH`, sinon `403`) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/public/trigger/my-public-counter \
+curl -X POST https://ostrakon.example.com/api/v1/public/trigger/my-public-counter \
   -H "Content-Type: application/json" \
   -d '{"metadata": {"source": "widget"}}'
 ```
@@ -161,7 +161,7 @@ curl -X POST https://ostrakon.dev/api/v1/public/trigger/my-public-counter \
 Donnez à un autre compte un accès à un trigger, par son `account_id` (JWT ou clé `trigger:manage`) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/access \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -184,7 +184,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
 Un trigger passe de votre compte personnel à une organisation (tenant) dont vous êtes owner ou admin, ou d'une organisation à un compte. Un trigger personnel ne se transfère pas directement à un autre compte. Il faut un JWT (une clé API ne peut pas transférer).
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/transfer \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -198,7 +198,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
 ## Supprimer un trigger
 
 ```bash
-curl -X DELETE https://ostrakon.dev/api/v1/triggers/{id} \
+curl -X DELETE https://ostrakon.example.com/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle"
 ```
 

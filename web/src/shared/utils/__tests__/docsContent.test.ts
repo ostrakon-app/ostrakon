@@ -23,7 +23,7 @@ const GUIDE_SLUGS = [
   'triggers',
   'troubleshooting',
 ];
-const CANONICAL_HOST = 'https://ostrakon.dev/api/v1';
+const CANONICAL_HOST = 'https://ostrakon.example.com/api/v1';
 
 // Tokens that were wrong against the API (BEC-279) and must not come back.
 // `allowed` strips a legitimate "this does not exist" sentence before matching.
@@ -82,7 +82,9 @@ describe.each(GUIDE_LANGS)('docs freshness guard (BEC-279), %s', (lang) => {
     const hosts = (text.match(/https?:\/\/[^/\s"'`)]+/g) ?? ([] as string[])).filter(
       (h) => !h.includes('github.com')
     );
-    expect(hosts.filter((h) => h !== 'https://ostrakon.dev')).toEqual([]);
+    // The CLI guide still names the current download host (install script, BEC-336 / INFRA-61).
+    const allowed = ['https://ostrakon.example.com', 'https://ostrakon.dev'];
+    expect(hosts.filter((h) => !allowed.includes(h))).toEqual([]);
     expect(text).toContain(CANONICAL_HOST);
   });
 

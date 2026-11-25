@@ -46,7 +46,7 @@ Après connexion, vous recevez deux tokens :
 Ajoutez-le dans le header `Authorization` :
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers \
+curl https://ostrakon.example.com/api/v1/triggers \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
 ```
 
@@ -55,7 +55,7 @@ curl https://ostrakon.dev/api/v1/triggers \
 Quand l'access token expire, utilisez le refresh token :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
+curl -X POST https://ostrakon.example.com/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{
     "refresh_token": "eyJhbGciOiJIUzI1NiIs..."
@@ -81,7 +81,7 @@ Le refresh token est à usage unique : chaque refresh le remplace par un nouveau
 Si vous avez perdu votre OSP, vous pouvez le régénérer (connecté) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/rotate \
+curl -X POST https://ostrakon.example.com/api/v1/auth/rotate \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
@@ -105,7 +105,7 @@ La rotation exige un JWT : une clé API ne peut pas la faire.
 Invalide uniquement le refresh token fourni (le serveur lit d'abord le cookie `bc_refresh`, puis le champ `refresh_token` du corps) :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/logout \
+curl -X POST https://ostrakon.example.com/api/v1/auth/logout \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -118,7 +118,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/logout \
 Invalide tous les refresh tokens de votre compte. Cette route exige un JWT : une clé API reçoit un `403` :
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/logout-all \
+curl -X POST https://ostrakon.example.com/api/v1/auth/logout-all \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 

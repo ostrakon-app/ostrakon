@@ -19,7 +19,7 @@ Le serveur envoie des messages **nommés** (`event: <nom>`), pas des messages an
 Vous pouvez le voir à la main avec `curl -N` :
 
 ```bash
-curl -N https://ostrakon.dev/api/v1/events/stream/{triggerId} \
+curl -N https://ostrakon.example.com/api/v1/events/stream/{triggerId} \
   -H "X-API-Key: sk_votre_cle"
 ```
 
@@ -42,7 +42,7 @@ Pour un trigger public, le `EventSource` natif suffit (par ID, ou par slug avec 
 
 ```javascript
 const eventSource = new EventSource(
-  `https://ostrakon.dev/api/v1/public/events/stream/${publicTriggerId}`
+  `https://ostrakon.example.com/api/v1/public/events/stream/${publicTriggerId}`
 );
 
 eventSource.addEventListener('connected', (e) => {
@@ -68,7 +68,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source';
 
 const controller = new AbortController();
 
-fetchEventSource('https://ostrakon.dev/api/v1/events/stream', {
+fetchEventSource('https://ostrakon.example.com/api/v1/events/stream', {
   headers: { Authorization: `Bearer ${accessToken}` }, // or { 'X-API-Key': apiKey }
   signal: controller.signal,
   onmessage(msg) {
@@ -149,7 +149,7 @@ Par défaut un flux envoie des messages `batch_event` agrégés, ce que consomme
 
 ```bash
 curl -N -H "X-API-Key: $KEY" \
-  "https://ostrakon.dev/api/v1/events/stream/{triggerId}?mode=events"
+  "https://ostrakon.example.com/api/v1/events/stream/{triggerId}?mode=events"
 ```
 
 Chaque événement est une trame, avec son identifiant sur la ligne `id:` :

@@ -14,7 +14,7 @@ Ostrakon is an event tracking service with OSP (One-Shot Password) authenticatio
 Registration takes no parameters. You get your first OSP right away:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/register
+curl -X POST https://ostrakon.example.com/api/v1/auth/register
 ```
 
 Response:
@@ -33,7 +33,7 @@ Response:
 Use your OSP to get an access token:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/login \
+curl -X POST https://ostrakon.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"osp": "your-osp"}'
 ```
@@ -55,7 +55,7 @@ The refresh token is also stored in an HttpOnly cookie for extra safety.
 For programmatic access, create an API key:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/keys \
+curl -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -73,7 +73,7 @@ Creating a trigger requires `trigger:manage` (`trigger:read` and `trigger:hit` a
 Triggers are containers for your events:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers \
+curl -X POST https://ostrakon.example.com/api/v1/triggers \
   -H "X-API-Key: sk_votre_cle_api" \
   -H "Content-Type: application/json" \
   -d '{
@@ -91,7 +91,7 @@ The response contains the trigger `id` (a UUID): it is the `{triggerId}` in the 
 Track your first events:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{triggerId}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{triggerId}/events \
   -H "X-API-Key: sk_votre_cle_api" \
   -H "Content-Type: application/json" \
   -d '{
@@ -114,7 +114,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{triggerId}/events \
 Fetch your trigger's stats (the last hour by default; `from`, `to` and `interval` adjust the window):
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers/{triggerId}/stats \
+curl https://ostrakon.example.com/api/v1/triggers/{triggerId}/stats \
   -H "X-API-Key: sk_votre_cle_api"
 ```
 

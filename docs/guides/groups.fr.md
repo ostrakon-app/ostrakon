@@ -25,7 +25,7 @@ Un groupe peut aussi appartenir à une organisation (voir [Organisations (Tenant
 Un groupe a un `name`, une `color` (hex, ex. `#3B82F6`) et une `icon` (nom d'icône), tous trois requis. Il n'y a pas de champ `description`.
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/groups \
+curl -X POST https://ostrakon.example.com/api/v1/groups \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -42,7 +42,7 @@ La réponse contient l'`id` du groupe, avec `trigger_count` et `total_events`. A
 Pour ajouter un trigger à un groupe, éditez les paramètres du trigger et sélectionnez le groupe depuis la liste déroulante.
 
 ```bash
-curl -X PATCH https://ostrakon.dev/api/v1/triggers/{triggerId} \
+curl -X PATCH https://ostrakon.example.com/api/v1/triggers/{triggerId} \
   -H "Authorization: Bearer VOTRE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{

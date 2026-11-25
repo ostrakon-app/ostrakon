@@ -21,7 +21,7 @@ Les clés API permettent un accès programmatique à Ostrakon sans avoir à gér
 ### Via l'API
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/keys \
+curl -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -49,7 +49,7 @@ Réponse :
 Ajoutez la clé dans le header `X-API-Key` :
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers \
+curl https://ostrakon.example.com/api/v1/triggers \
   -H "X-API-Key: sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 ```
 
@@ -76,13 +76,13 @@ Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur l
 
 ```bash
 # Development
-curl -X POST https://ostrakon.dev/api/v1/keys \
+curl -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "dev-server", "scopes": ["trigger:hit:*"]}'
 
 # Production
-curl -X POST https://ostrakon.dev/api/v1/keys \
+curl -X POST https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "prod-server", "scopes": ["trigger:hit:*"]}'
@@ -120,14 +120,14 @@ Renouvelez vos clés périodiquement :
 ## Lister vos clés
 
 ```bash
-curl https://ostrakon.dev/api/v1/keys \
+curl https://ostrakon.example.com/api/v1/keys \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
 ## Révoquer une clé
 
 ```bash
-curl -X DELETE https://ostrakon.dev/api/v1/keys/{keyId} \
+curl -X DELETE https://ostrakon.example.com/api/v1/keys/{keyId} \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
@@ -142,7 +142,7 @@ const OSTRAKON_API_KEY = process.env.OSTRAKON_API_KEY;
 
 async function trackEvent(triggerId, metadata) {
   const response = await fetch(
-    `https://ostrakon.dev/api/v1/triggers/${triggerId}/events`,
+    `https://ostrakon.example.com/api/v1/triggers/${triggerId}/events`,
     {
       method: 'POST',
       headers: {
@@ -166,7 +166,7 @@ API_KEY = os.environ['OSTRAKON_API_KEY']
 
 def track_event(trigger_id, metadata):
     response = requests.post(
-        f'https://ostrakon.dev/api/v1/triggers/{trigger_id}/events',
+        f'https://ostrakon.example.com/api/v1/triggers/{trigger_id}/events',
         headers={'X-API-Key': API_KEY},
         json={'metadata': metadata}
     )

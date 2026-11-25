@@ -15,7 +15,7 @@ Examples of triggers:
 ## Create a Trigger
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers \
+curl -X POST https://ostrakon.example.com/api/v1/triggers \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -50,7 +50,7 @@ Field names are snake_case. An unknown field is ignored without error: a typo ch
 ### Single event
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{}'
@@ -59,7 +59,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
 ### Event with metadata
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -77,7 +77,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events \
 For better performance, send several events at once (100 at most per request). A trigger with `event_mode: "click"` refuses batches (`403`, `batch_not_allowed`):
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/events/batch \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/events/batch \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -94,14 +94,14 @@ A `202` response means the event is accepted in memory, not yet written to the d
 ## Get statistics
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers/{id}/stats \
+curl https://ostrakon.example.com/api/v1/triggers/{id}/stats \
   -H "X-API-Key: sk_votre_cle"
 ```
 
 Reading statistics requires the `trigger:stats` scope on the trigger. By default, the window is the last hour; `from`, `to` (e.g. `now-24h`), `interval` (e.g. `1h`) and `filter` (JSON on the metadata) change it:
 
 ```bash
-curl "https://ostrakon.dev/api/v1/triggers/{id}/stats?from=now-24h&interval=1h" \
+curl "https://ostrakon.example.com/api/v1/triggers/{id}/stats?from=now-24h&interval=1h" \
   -H "X-API-Key: sk_votre_cle"
 ```
 
@@ -127,7 +127,7 @@ Only the intervals that contain events appear in `buckets`.
 Make a trigger publicly accessible (without authentication):
 
 ```bash
-curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
+curl -X PATCH https://ostrakon.example.com/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle" \
   -H "Content-Type: application/json" \
   -d '{
@@ -142,16 +142,16 @@ curl -X PATCH https://ostrakon.dev/api/v1/triggers/{id} \
 
 ```bash
 # By ID
-curl https://ostrakon.dev/api/v1/public/triggers/{id}
+curl https://ostrakon.example.com/api/v1/public/triggers/{id}
 
 # By slug
-curl https://ostrakon.dev/api/v1/public/trigger/my-public-counter
+curl https://ostrakon.example.com/api/v1/public/trigger/my-public-counter
 ```
 
 Public statistics are at `/public/triggers/{id}/stats`. A `POST` reads nothing: it records an event, and only if the trigger has `allow_public_events: true` (to enable with a `PATCH`, otherwise `403`):
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/public/trigger/my-public-counter \
+curl -X POST https://ostrakon.example.com/api/v1/public/trigger/my-public-counter \
   -H "Content-Type: application/json" \
   -d '{"metadata": {"source": "widget"}}'
 ```
@@ -161,7 +161,7 @@ curl -X POST https://ostrakon.dev/api/v1/public/trigger/my-public-counter \
 Give another account access to a trigger, by its `account_id` (JWT or `trigger:manage` key):
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/access \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -184,7 +184,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/access \
 A trigger moves from your personal account to an organization (tenant) where you are owner or admin, or from an organization to an account. A personal trigger cannot be transferred directly to another account. A JWT is required (an API key cannot transfer).
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
+curl -X POST https://ostrakon.example.com/api/v1/triggers/{id}/transfer \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -198,7 +198,7 @@ curl -X POST https://ostrakon.dev/api/v1/triggers/{id}/transfer \
 ## Delete a trigger
 
 ```bash
-curl -X DELETE https://ostrakon.dev/api/v1/triggers/{id} \
+curl -X DELETE https://ostrakon.example.com/api/v1/triggers/{id} \
   -H "X-API-Key: sk_votre_cle"
 ```
 

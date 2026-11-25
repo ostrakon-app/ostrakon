@@ -16,7 +16,7 @@ Common problems and their solutions.
 The API answers `401` `invalid token` for an invalid or expired JWT access token (lifetime: 15 minutes). Use the refresh token:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
+curl -X POST https://ostrakon.example.com/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refresh_token": "your-refresh-token"}'
 ```

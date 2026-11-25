@@ -46,7 +46,7 @@ After login, you receive two tokens:
 Add it to the `Authorization` header:
 
 ```bash
-curl https://ostrakon.dev/api/v1/triggers \
+curl https://ostrakon.example.com/api/v1/triggers \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
 ```
 
@@ -55,7 +55,7 @@ curl https://ostrakon.dev/api/v1/triggers \
 When the access token expires, use the refresh token:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/refresh \
+curl -X POST https://ostrakon.example.com/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{
     "refresh_token": "eyJhbGciOiJIUzI1NiIs..."
@@ -81,7 +81,7 @@ The refresh token is single-use: each refresh replaces it with a new one, and re
 If you lost your OSP, you can regenerate it (while logged in):
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/rotate \
+curl -X POST https://ostrakon.example.com/api/v1/auth/rotate \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 
@@ -105,7 +105,7 @@ Rotation requires a JWT: an API key cannot do it.
 Invalidates only the refresh token provided (the server reads the `bc_refresh` cookie first, then the `refresh_token` field of the body):
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/logout \
+curl -X POST https://ostrakon.example.com/api/v1/auth/logout \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -118,7 +118,7 @@ curl -X POST https://ostrakon.dev/api/v1/auth/logout \
 Invalidates all the refresh tokens of your account. This route requires a JWT: an API key gets a `403`:
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/auth/logout-all \
+curl -X POST https://ostrakon.example.com/api/v1/auth/logout-all \
   -H "Authorization: Bearer VOTRE_ACCESS_TOKEN"
 ```
 

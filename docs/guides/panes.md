@@ -58,7 +58,7 @@ The web interface cannot filter a pane on metadata values. A pane whose `filters
 ### From the API
 
 ```bash
-curl -X POST https://ostrakon.dev/api/v1/panes \
+curl -X POST https://ostrakon.example.com/api/v1/panes \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -108,7 +108,7 @@ The Overview has two columns on wide screens. A pane takes half a row or a full 
 Order and width are saved as you change them. On a narrow screen the grid has one column: every pane is full width, the order is kept and the width toggle is hidden.
 
 ```bash
-curl -X PUT https://ostrakon.dev/api/v1/triggers/{triggerId}/panes/order \
+curl -X PUT https://ostrakon.example.com/api/v1/triggers/{triggerId}/panes/order \
   -H "Authorization: Bearer TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"pane_ids": ["{paneId1}", "{paneId2}"]}'
@@ -121,7 +121,7 @@ curl -X PUT https://ostrakon.dev/api/v1/triggers/{triggerId}/panes/order \
 The figures of a pane are exact over the whole range, not a sample of recent events. They come from `GET /events/breakdown`, which counts events by one dimension, or by two with `cross`:
 
 ```bash
-curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=weekday&cross=hour&tz=Europe/Paris" \
+curl "https://ostrakon.example.com/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=weekday&cross=hour&tz=Europe/Paris" \
   -H "Authorization: Bearer TOKEN"
 ```
 
@@ -142,7 +142,7 @@ Without `cross`, you get `buckets` (`key`, `count`) and `total`. With `cross`, y
 With `measure=sum:<key>`, each bucket and pair also carries `value` (the sum), `count` is the number of events summed, and the response has `total_value`. Only events whose key is a JSON number are summed: a missing key, a string or `null` is ignored. Values come sorted by descending sum. An invalid measure (empty key, unknown prefix) is a `400` with a `message`. For example, the cost per ticket over 7 days:
 
 ```bash
-curl "https://ostrakon.dev/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
+curl "https://ostrakon.example.com/api/v1/events/breakdown?trigger_ids={triggerId}&dimension=ticket&measure=sum:cost_usd&from=now-168h" \
   -H "Authorization: Bearer TOKEN"
 ```
 

@@ -64,7 +64,7 @@ Not installed by an action, so the runner must provide them. `scripts/ci-require
 | `make`, C compiler (`build-essential`) | `make openapi`, `go test -race` (cgo) |
 | `curl`, `jq`, `python3`, `openssl`, `awk`, `sed` | install.sh tests, site and caddy checks, Komodo webhook |
 | `tar`, `gzip`, `sha256sum`, `cmp` (coreutils, diffutils) | bctl archives and checks |
-| Docker Hub and `registry.example.com` reachable | testcontainers (TimescaleDB image, Ryuk), builds, push |
+| Docker Hub and the private container registry reachable | testcontainers (TimescaleDB image, Ryuk), builds, push |
 
 Provided by setup actions (shared tool cache): Go, Node.js, pnpm. `git-cliff` runs as a container action (docker).
 
