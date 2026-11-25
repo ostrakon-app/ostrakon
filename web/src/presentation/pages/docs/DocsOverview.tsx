@@ -42,19 +42,19 @@ export const DocsOverview: React.FC = () => {
 
   const code: Record<LanguageId, string> = {
     curl: `curl -X POST "${base}/triggers" \\
-  -H "X-API-Key: $BC_KEY" \\
+  -H "X-API-Key: $OSTRAKON_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"name": "backup-done"}'`,
     javascript: `await fetch("${base}/triggers", {
   method: "POST",
-  headers: { "X-API-Key": process.env.BC_KEY, "Content-Type": "application/json" },
+  headers: { "X-API-Key": process.env.OSTRAKON_API_KEY, "Content-Type": "application/json" },
   body: JSON.stringify({ name: "backup-done" }),
 });`,
     python: `import os, requests
 
 requests.post(
     "${base}/triggers",
-    headers={"X-API-Key": os.environ["BC_KEY"]},
+    headers={"X-API-Key": os.environ["OSTRAKON_API_KEY"]},
     json={"name": "backup-done"},
 )`,
   };

@@ -90,7 +90,7 @@ describe('useCreateApiKey', () => {
     const createdKey: APIKeyCreatedResponse = {
       id: 'key-3',
       name: 'New Key',
-      key: 'bc_test_key_123',
+      key: 'os_test_key_123',
       scopes: ['trigger:read:*'],
       createdAt: '2024-01-15T00:00:00Z',
     };

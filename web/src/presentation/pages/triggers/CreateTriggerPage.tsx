@@ -88,7 +88,7 @@ export const CreateTriggerModal: React.FC = () => {
   const selectedGroup = workspaceGroups?.find((group) => group.id === groupId);
   const previewSlug = slugify(name) || t('create.preview.slugPlaceholder');
   const snippet = `curl -X POST "${getApiBaseUrl()}/triggers/<trigger-id>/events" \\
-  -H "X-API-Key: $BC_KEY" \\
+  -H "X-API-Key: $OSTRAKON_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"metadata": {"host": "sekai", "status": "ok"}}'`;
 

@@ -92,3 +92,21 @@ describe('TriggerIntegrateTab', () => {
     expect(promptText(container)).not.toContain('duration_ms');
   });
 });
+
+describe('snippet and prompt API key variable', () => {
+  it('names the key variable OSTRAKON_API_KEY in the snippets', () => {
+    const { container } = render(<TriggerIntegrateTab trigger={trigger} />);
+    const text = container.textContent ?? '';
+
+    expect(text).toContain('$OSTRAKON_API_KEY');
+    expect(text).not.toContain('BC_KEY');
+  });
+
+  it.each(['en', 'fr'])('uses OSTRAKON_API_KEY in the %s prompt template', async (lng) => {
+    const locale = (await import(`@/shared/i18n/locales/${lng}/triggers.json`)).default;
+    const template: string = locale.integrate.ai.promptTemplate;
+
+    expect(template).toContain('OSTRAKON_API_KEY');
+    expect(template).not.toContain('BC_KEY');
+  });
+});

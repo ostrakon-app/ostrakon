@@ -65,19 +65,19 @@ export const TriggerIntegrateTab: React.FC<TriggerIntegrateTabProps> = ({ trigge
   const snippets: Record<IntegrationLanguage, string> = useMemo(
     () => ({
       curl: `curl -X POST "${eventUrl}" \\
-  -H "X-API-Key: $BC_KEY" \\
+  -H "X-API-Key: $OSTRAKON_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"metadata": {"host": "sekai", "status": "ok"}}'`,
       javascript: `await fetch("${eventUrl}", {
   method: "POST",
-  headers: { "X-API-Key": process.env.BC_KEY, "Content-Type": "application/json" },
+  headers: { "X-API-Key": process.env.OSTRAKON_API_KEY, "Content-Type": "application/json" },
   body: JSON.stringify({ metadata: { host: "sekai", status: "ok" } }),
 });`,
       python: `import os, requests
 
 requests.post(
     "${eventUrl}",
-    headers={"X-API-Key": os.environ["BC_KEY"]},
+    headers={"X-API-Key": os.environ["OSTRAKON_API_KEY"]},
     json={"metadata": {"host": "sekai", "status": "ok"}},
 )`,
     }),

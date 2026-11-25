@@ -32,19 +32,19 @@ export const PlaygroundPage: React.FC = () => {
   const snippets: Record<PlaygroundLanguage, string> = useMemo(
     () => ({
       curl: `curl -X POST "${eventUrl}" \\
-  -H "X-API-Key: $BC_KEY" \\
+  -H "X-API-Key: $OSTRAKON_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"metadata": {"source": "playground"}}'`,
       javascript: `await fetch("${eventUrl}", {
   method: "POST",
-  headers: { "X-API-Key": process.env.BC_KEY, "Content-Type": "application/json" },
+  headers: { "X-API-Key": process.env.OSTRAKON_API_KEY, "Content-Type": "application/json" },
   body: JSON.stringify({ metadata: { source: "playground" } }),
 });`,
       python: `import os, requests
 
 requests.post(
     "${eventUrl}",
-    headers={"X-API-Key": os.environ["BC_KEY"]},
+    headers={"X-API-Key": os.environ["OSTRAKON_API_KEY"]},
     json={"metadata": {"source": "playground"}},
 )`,
     }),
