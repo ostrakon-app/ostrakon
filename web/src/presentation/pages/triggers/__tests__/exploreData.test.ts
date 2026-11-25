@@ -5,7 +5,9 @@ import {
   defaultVisualization,
   dimensionLabelKey,
   gridFromBreakdown,
+  classifyKey,
   pairKey,
+  rankExploreKeys,
   visualizationsFor,
 } from '../exploreData';
 
@@ -219,5 +221,120 @@ describe('sum measure (BEC-312)', () => {
     expect(visualizationsFor('@country', null, true)).toEqual(['bars', 'line', 'donut', 'table']);
     expect(defaultVisualization('@country', null, true)).toBe('bars');
     expect(visualizationsFor('@country', null)).toContain('map');
+  });
+});
+
+describe('classifyKey', () => {
+  it('types the keys by what the builder can do with them', () => {
+    expect(classifyKey('hour')).toBe('time');
+    expect(classifyKey('weekday')).toBe('time');
+    expect(classifyKey('plan', 'string')).toBe('attribute');
+    expect(classifyKey('paid', 'boolean')).toBe('attribute');
+    expect(classifyKey('tags', 'array')).toBe('attribute');
+    expect(classifyKey('cost', 'number')).toBe('number');
+  });
+
+  it('files `_*` keys and time duplicates as technical, whatever their type', () => {
+    expect(classifyKey('_source_ip', 'string')).toBe('technical');
+    expect(classifyKey('_timestamp', 'string')).toBe('technical');
+    expect(classifyKey('_size', 'number')).toBe('technical');
+    for (const key of ['ts', 'timestamp', 'time', 'datetime', 'created_at', 'TS', 'Created_At']) {
+      expect(classifyKey(key, 'number')).toBe('technical');
+    }
+    // Only an exact duplicate counts, and `_` must be the prefix.
+    expect(classifyKey('timeout', 'number')).toBe('number');
+    expect(classifyKey('ts_offset', 'number')).toBe('number');
+    expect(classifyKey('user_id_', 'string')).toBe('attribute');
+  });
+
+  it('treats a key missing from the schema as an attribute', () => {
+    expect(classifyKey('unknown')).toBe('attribute');
+  });
+});
+
+describe('rankExploreKeys', () => {
+  const order = (keys: { key: string }[]) => keys.map((entry) => entry.key);
+
+  it('lists time, attributes, numbers then technical keys', () => {
+    const ranked = rankExploreKeys({
+      fields: { _ua: 'string', cost: 'number', plan: 'string', ts: 'number' },
+    });
+
+    expect(order(ranked)).toEqual(['hour', 'weekday', '@country', 'plan', 'cost', '_ua', 'ts']);
+    expect(ranked.map((entry) => entry.group)).toEqual([
+      'time',
+      'time',
+      'attribute',
+      'attribute',
+      'number',
+      'technical',
+      'technical',
+    ]);
+  });
+
+  it('sorts attributes by decreasing coverage, then by name', () => {
+    const ranked = rankExploreKeys({
+      fields: { b: 'string', a: 'string', c: 'string', d: 'string' },
+      stats: { b: { present: 5 }, a: { present: 5 }, c: { present: 9 } },
+      totalEvents: 10,
+    });
+
+    expect(order(ranked.filter((entry) => entry.group === 'attribute'))).toEqual([
+      'c',
+      'a',
+      'b',
+      '@country',
+      'd',
+    ]);
+    expect(ranked.find((entry) => entry.key === 'c')?.coverage).toBe(0.9);
+  });
+
+  it('sorts the numbers the same way and the technical keys by name only', () => {
+    const ranked = rankExploreKeys({
+      fields: { y: 'number', x: 'number', _b: 'string', _a: 'string' },
+      stats: { y: { present: 3 }, x: { present: 1 }, _b: { present: 9 }, _a: { present: 1 } },
+      totalEvents: 10,
+    });
+
+    expect(order(ranked.filter((entry) => entry.group === 'number'))).toEqual(['y', 'x']);
+    expect(order(ranked.filter((entry) => entry.group === 'technical'))).toEqual(['_a', '_b']);
+  });
+
+  it('keeps the time keys in their natural order', () => {
+    expect(order(rankExploreKeys({ fields: {} }).slice(0, 2))).toEqual(['hour', 'weekday']);
+  });
+
+  it('leaves the coverage unknown without `present` or without events, and clamps it', () => {
+    const ranked = rankExploreKeys({
+      fields: { a: 'string', b: 'string' },
+      stats: { a: { present: 50 }, b: { distinct: 4, distinctCapped: true } },
+      totalEvents: 10,
+    });
+
+    expect(ranked.find((entry) => entry.key === 'a')?.coverage).toBe(1);
+    expect(ranked.find((entry) => entry.key === 'b')).toMatchObject({
+      coverage: undefined,
+      distinct: 4,
+      distinctCapped: true,
+    });
+    const empty = rankExploreKeys({ fields: { a: 'string' }, stats: { a: { present: 1 } } });
+    expect(empty.find((entry) => entry.key === 'a')?.coverage).toBeUndefined();
+  });
+
+  it('keeps the keys outside the schema, once', () => {
+    const ranked = rankExploreKeys({
+      fields: { plan: 'string' },
+      extra: ['gone', 'plan', 'hour'],
+    });
+
+    expect(order(ranked).filter((key) => ['gone', 'plan', 'hour'].includes(key))).toEqual([
+      'hour',
+      'gone',
+      'plan',
+    ]);
+    expect(ranked.find((entry) => entry.key === 'gone')).toMatchObject({
+      group: 'attribute',
+      type: undefined,
+    });
   });
 });

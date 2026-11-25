@@ -42,9 +42,21 @@ export interface ScopedEventsResponse {
 // jsonb_typeof values the API can return: object, array and null included.
 export type MetadataFieldType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'null';
 
+/**
+ * Per-key figures served next to the schema (BEC-359): `present` events carry the
+ * key, among `distinct` values (`distinctCapped` when the count stopped at the cap).
+ * Optional until the API ships them.
+ */
+export interface MetadataFieldStats {
+  present?: number;
+  distinct?: number;
+  distinctCapped?: boolean;
+}
+
 export interface MetadataSchemaResponse {
   triggerId: string;
   fields: Record<string, MetadataFieldType>;
+  stats?: Record<string, MetadataFieldStats>;
   totalEventsAnalyzed: number;
 }
 
@@ -78,6 +90,7 @@ export interface MetadataFacetsParams {
 /** `GET /events/schema`: the metadata schema merged over a scope. */
 export interface ScopedMetadataSchema {
   fields: Record<string, MetadataFieldType>;
+  stats?: Record<string, MetadataFieldStats>;
   totalEventsAnalyzed: number;
   skippedTriggerIds: string[];
   truncated: boolean;

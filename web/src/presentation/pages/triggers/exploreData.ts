@@ -1,4 +1,9 @@
-import type { BreakdownBucket, BreakdownPair } from '@/domain/entities/Event';
+import type {
+  BreakdownBucket,
+  BreakdownPair,
+  MetadataFieldStats,
+  MetadataFieldType,
+} from '@/domain/entities/Event';
 import type { PunchRow } from '@/presentation/components/ui/charts';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -191,4 +196,70 @@ export const buildPunchcardRows = (
       label: `${day} ${labels.hour(hour)}: ${formatValue(value)}`,
     })),
   }));
+};
+
+export type ExploreKeyGroup = 'time' | 'attribute' | 'number' | 'technical';
+
+/** Keys that only repeat the event time: grouping by them gives one bar per event. */
+const TIME_DUPLICATES = new Set(['ts', 'timestamp', 'time', 'datetime', 'created_at']);
+
+/** Group of a key: derived time keys, `_*` and time duplicates as technical, numbers, then attributes. */
+export const classifyKey = (key: string, type?: MetadataFieldType): ExploreKeyGroup => {
+  if (isBuiltin(key)) return 'time';
+  if (key.startsWith('_') || TIME_DUPLICATES.has(key.toLowerCase())) return 'technical';
+  return type === 'number' ? 'number' : 'attribute';
+};
+
+export interface ExploreKey extends MetadataFieldStats {
+  key: string;
+  group: ExploreKeyGroup;
+  type?: MetadataFieldType;
+  /** Share of the analysed events carrying the key (0-1); unknown until the API serves `present`. */
+  coverage?: number;
+}
+
+interface RankInput {
+  fields: Record<string, MetadataFieldType>;
+  stats?: Record<string, MetadataFieldStats>;
+  totalEvents?: number;
+  /** Keys outside the schema that must stay selectable (those of the applied pane). */
+  extra?: string[];
+}
+
+const GROUP_ORDER: ExploreKeyGroup[] = ['time', 'attribute', 'number', 'technical'];
+
+/**
+ * Every selectable key, typed and ordered: time keys (fixed order), then
+ * attributes and numbers by decreasing coverage (unknown last) then name, then
+ * technical keys by name. `@country` is a derived attribute with no figures.
+ */
+export const rankExploreKeys = ({
+  fields,
+  stats = {},
+  totalEvents = 0,
+  extra = [],
+}: RankInput): ExploreKey[] => {
+  const keys = new Set<string>([
+    ...BUILTIN_DIMENSIONS,
+    COUNTRY_DIMENSION,
+    ...Object.keys(fields),
+    ...extra,
+  ]);
+  const ranked = [...keys].map((key): ExploreKey => {
+    const type = fields[key];
+    const figures = stats[key];
+    const coverage =
+      figures?.present !== undefined && totalEvents > 0
+        ? Math.min(1, Math.max(0, figures.present / totalEvents))
+        : undefined;
+    return { key, group: classifyKey(key, type), type, ...figures, coverage };
+  });
+  const timeOrder = (key: string): number => BUILTIN_DIMENSIONS.indexOf(key as BuiltinDimension);
+  return ranked.sort(
+    (left, right) =>
+      GROUP_ORDER.indexOf(left.group) - GROUP_ORDER.indexOf(right.group) ||
+      (left.group === 'time' ? timeOrder(left.key) - timeOrder(right.key) : 0) ||
+      (left.group === 'technical' ? 0 : (right.coverage ?? -1) - (left.coverage ?? -1)) ||
+      left.key.localeCompare(right.key),
+  );
 };

@@ -155,6 +155,12 @@ const mapPane: Pane = {
 const asRow = () => screen.getByText('explore.as').parentElement as HTMLElement;
 const showRow = () => screen.getByText('explore.show').parentElement as HTMLElement;
 const crossRow = () => screen.getByText('explore.crossWith').parentElement as HTMLElement;
+const pickKey = (row: HTMLElement, name: string) => {
+  fireEvent.click(within(row).getByRole('button'));
+  fireEvent.click(screen.getByRole('option', { name }));
+};
+const pickShow = (name: string) => pickKey(showRow(), name);
+const pickCross = (name: string) => pickKey(crossRow(), name);
 const chipNames = (row: HTMLElement) =>
   within(row)
     .getAllByRole('button')
@@ -169,7 +175,7 @@ describe('TriggerExploreTab map visualization', () => {
     renderTab();
     expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
 
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     expect(chipNames(asRow())).toEqual([
       'explore.visualizations.map',
@@ -183,7 +189,7 @@ describe('TriggerExploreTab map visualization', () => {
   it('selects the map by default when choosing the country dimension', () => {
     renderTab();
 
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
     expect(
@@ -194,41 +200,45 @@ describe('TriggerExploreTab map visualization', () => {
   it('shows the map even when the trigger has no events', () => {
     renderTab({ events: [] });
 
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     expect(screen.queryByText('explore.emptyTitle')).not.toBeInTheDocument();
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
   });
 
-  it('never offers @country as a breakdown', () => {
+  it('lists @country in the breakdown picker, disabled with its reason', () => {
     renderTab();
 
-    expect(
-      within(crossRow()).queryByRole('button', { name: 'explore.dimensions.country' }),
-    ).toBeNull();
-    expect(
-      within(crossRow()).getByRole('button', { name: 'explore.dimensions.weekday' }),
-    ).toBeInTheDocument();
+    fireEvent.click(within(crossRow()).getByRole('button'));
+    const country = screen.getByRole('option', { name: 'explore.dimensions.country' });
+    expect(country).toHaveAttribute('aria-disabled', 'true');
+    expect(country).toHaveTextContent('explore.keys.noBreakdown');
+    fireEvent.click(country);
+
+    expect(liveChart()).toHaveAttribute('data-cross', '');
+    expect(screen.getByRole('option', { name: 'explore.dimensions.weekday' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 
   it('drops the map when a breakdown is added or the dimension changes', () => {
     renderTab();
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
-    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    pickCross('explore.dimensions.weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
     expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
 
-    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.crossNone' }));
+    pickCross('explore.crossNone');
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
 
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    pickShow('explore.dimensions.weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
   });
 
   it('serialises a map pane with the country dimension when pinning', () => {
     renderTab({ timeRange: '7d' });
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     fireEvent.click(screen.getByText('explore.panes.pin'));
 
@@ -242,7 +252,7 @@ describe('TriggerExploreTab map visualization', () => {
 
   it('pins a new map pane in one step', () => {
     renderTab();
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     fireEvent.click(screen.getByText('explore.panes.pin'));
 
@@ -260,9 +270,7 @@ describe('TriggerExploreTab map visualization', () => {
     renderTab();
 
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
-    expect(
-      within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(within(showRow()).getByRole('button')).toHaveTextContent('explore.dimensions.country');
     expect(
       within(asRow()).getByRole('button', { name: 'explore.visualizations.map' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -432,8 +440,7 @@ describe('TriggerExploreTab panes', () => {
   it('crosses two dimensions and unlocks the heatmap', () => {
     renderTab();
 
-    const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
-    fireEvent.click(within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    pickCross('explore.dimensions.weekday');
 
     expect(liveChart()).toHaveAttribute('data-cross', 'weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
@@ -444,15 +451,19 @@ describe('TriggerExploreTab panes', () => {
     ).toBeInTheDocument();
   });
 
-  it('drops a cross-only viz when the cross is cleared through the dimension', () => {
+  it('drops a cross-only viz when the cross is cleared, and locks the crossed key in Show', () => {
     renderTab();
 
-    const crossRow = screen.getByText('explore.crossWith').parentElement as HTMLElement;
-    fireEvent.click(within(crossRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    pickCross('explore.dimensions.weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
 
-    const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
-    fireEvent.click(within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    fireEvent.click(within(showRow()).getByRole('button'));
+    expect(screen.getByRole('option', { name: 'explore.dimensions.weekday' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    pickCross('explore.crossNone');
 
     expect(liveChart()).toHaveAttribute('data-cross', '');
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
@@ -462,8 +473,7 @@ describe('TriggerExploreTab panes', () => {
     mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
     mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
-    const showRow = screen.getByText('explore.show').parentElement as HTMLElement;
-    fireEvent.click(within(showRow).getByRole('button', { name: 'explore.dimensions.weekday' }));
+    pickShow('explore.dimensions.weekday');
     fireEvent.click(screen.getByText('explore.panes.update'));
 
     expect(mocks.updateMutate).toHaveBeenCalledWith(
@@ -520,7 +530,7 @@ describe('TriggerExploreTab edit mode', () => {
   it('keeps updating the same pane after the builder is changed, filters included', () => {
     renderTab();
 
-    fireEvent.click(within(crossRow()).getByRole('button', { name: 'explore.crossNone' }));
+    pickCross('explore.crossNone');
     fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
 
     expect(mocks.updateMutate).toHaveBeenCalledWith(
@@ -663,7 +673,7 @@ describe('TriggerExploreTab measure (BEC-312)', () => {
     renderTab({ fields: { env: 'string', cost_usd: 'number' } });
     fireEvent.click(within(measureRow()).getAllByRole('button')[1]);
 
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
 
     expect(liveChart()).not.toHaveAttribute('data-viz', 'map');
     expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost_usd');
@@ -672,7 +682,7 @@ describe('TriggerExploreTab measure (BEC-312)', () => {
 
   it('drops the map when a sum is chosen on the country dimension', () => {
     renderTab({ fields: { env: 'string', cost_usd: 'number' } });
-    fireEvent.click(within(showRow()).getByRole('button', { name: 'explore.dimensions.country' }));
+    pickShow('explore.dimensions.country');
     expect(liveChart()).toHaveAttribute('data-viz', 'map');
 
     fireEvent.click(within(measureRow()).getAllByRole('button')[1]);

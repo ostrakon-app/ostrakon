@@ -15,6 +15,7 @@ import {
 } from '@/domain/entities/Pane';
 import { pageRangeLabel, pageRangeWindow } from '@/domain/models/pageRange';
 import { EmptyState } from '@/presentation/components/features/EmptyState';
+import { KeyCombobox } from '@/presentation/components/features/explore/KeyCombobox';
 import { PaneChart } from '@/presentation/components/features/PaneChart';
 import { Button, toast } from '@/presentation/components/ui';
 import { useConfirm } from '@/presentation/hooks/useConfirm';
@@ -30,6 +31,7 @@ import {
   COUNTRY_DIMENSION,
   defaultVisualization,
   dimensionLabelKey,
+  rankExploreKeys,
   visualizationsFor,
   type ExploreVisualization,
 } from './exploreData';
@@ -188,10 +190,21 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const activeDimension = dimensions.includes(dimension) ? dimension : 'hour';
   const activeCross =
     cross && dimensions.includes(cross) && cross !== activeDimension ? cross : null;
-  // `@country` is never offered as a breakdown: the map and its sibling views are X-only.
-  const crossOptions = dimensions.filter(
-    (key) => key !== activeDimension && key !== COUNTRY_DIMENSION,
-  );
+  const rankedKeys = rankExploreKeys({
+    fields: metadataSchema?.fields ?? {},
+    stats: metadataSchema?.stats,
+    totalEvents: metadataSchema?.totalEventsAnalyzed,
+    extra: extraDimensions,
+  });
+  // A key serves one axis only. `@country` is never a breakdown: the map and its
+  // sibling views are X-only.
+  const showDisabled: Record<string, string> = activeCross
+    ? { [activeCross]: t('explore.keys.usedAsCross') }
+    : {};
+  const crossDisabled: Record<string, string> = {
+    [COUNTRY_DIMENSION]: t('explore.keys.noBreakdown'),
+    [activeDimension]: t('explore.keys.usedAsShow'),
+  };
 
   const builderViz = VISUALIZATION_TO_VIZ[visualization];
   const builderConfig: PaneConfig = {
@@ -412,30 +425,26 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
         <div className="flex flex-col gap-2">
           <ChipRow label={t('explore.show')}>
-            {dimensions.map((key) => (
-              <Chip
-                key={key}
-                active={activeDimension === key}
-                onClick={() => handleDimensionChange(key)}
-              >
-                {dimensionLabel(key)}
-              </Chip>
-            ))}
+            <KeyCombobox
+              keys={rankedKeys}
+              value={activeDimension}
+              onChange={(key) => key && handleDimensionChange(key)}
+              label={t('explore.show')}
+              keyLabel={dimensionLabel}
+              disabled={showDisabled}
+            />
           </ChipRow>
 
           <ChipRow label={t('explore.crossWith')}>
-            <Chip active={!activeCross} onClick={() => handleCrossChange(null)}>
-              {t('explore.crossNone')}
-            </Chip>
-            {crossOptions.map((key) => (
-              <Chip
-                key={key}
-                active={activeCross === key}
-                onClick={() => handleCrossChange(key)}
-              >
-                {dimensionLabel(key)}
-              </Chip>
-            ))}
+            <KeyCombobox
+              keys={rankedKeys}
+              value={activeCross}
+              onChange={handleCrossChange}
+              label={t('explore.crossWith')}
+              keyLabel={dimensionLabel}
+              disabled={crossDisabled}
+              noneLabel={t('explore.crossNone')}
+            />
           </ChipRow>
 
           {sumKeys.length > 0 && (

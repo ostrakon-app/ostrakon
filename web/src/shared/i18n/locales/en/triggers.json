@@ -173,6 +173,31 @@
       "weekday": "Weekday",
       "country": "Country"
     },
+    "keys": {
+      "escape": "esc",
+      "search": "Search keys",
+      "searchPlaceholder_one": "Search {{count}} key",
+      "searchPlaceholder_other": "Search {{count}} keys",
+      "noMatch": "No key matches “{{query}}”.",
+      "values_one": "{{count}} value",
+      "values_other": "{{count}} values",
+      "valuesCapped": "{{count}}+ values",
+      "technicalToggle": "Technical keys ({{count}})",
+      "usedAsShow": "already used as Show",
+      "usedAsCross": "already used as Cross with",
+      "noBreakdown": "the map and country views take no breakdown",
+      "groups": {
+        "time": "Time",
+        "attribute": "Attributes",
+        "number": "Numbers",
+        "technical": "Technical keys"
+      },
+      "hints": {
+        "attribute": "values · coverage",
+        "number": "each value becomes its own bar",
+        "technical": "added by Ostrakon"
+      }
+    },
     "weekdays": {
       "mon": "Mon",
       "tue": "Tue",

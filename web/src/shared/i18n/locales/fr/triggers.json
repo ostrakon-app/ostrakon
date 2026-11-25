@@ -173,6 +173,31 @@
       "weekday": "Jour de la semaine",
       "country": "Pays"
     },
+    "keys": {
+      "escape": "échap",
+      "search": "Rechercher une clé",
+      "searchPlaceholder_one": "Rechercher parmi {{count}} clé",
+      "searchPlaceholder_other": "Rechercher parmi {{count}} clés",
+      "noMatch": "Aucune clé ne correspond à « {{query}} ».",
+      "values_one": "{{count}} valeur",
+      "values_other": "{{count}} valeurs",
+      "valuesCapped": "{{count}}+ valeurs",
+      "technicalToggle": "Clés techniques ({{count}})",
+      "usedAsShow": "déjà utilisée dans Afficher",
+      "usedAsCross": "déjà utilisée dans Croiser avec",
+      "noBreakdown": "la carte et les vues par pays n'acceptent pas de ventilation",
+      "groups": {
+        "time": "Temps",
+        "attribute": "Attributs",
+        "number": "Nombres",
+        "technical": "Clés techniques"
+      },
+      "hints": {
+        "attribute": "valeurs · couverture",
+        "number": "chaque valeur devient sa propre barre",
+        "technical": "ajoutées par Ostrakon"
+      }
+    },
     "weekdays": {
       "mon": "Lun",
       "tue": "Mar",
