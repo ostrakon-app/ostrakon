@@ -1,7 +1,71 @@
 # Changelog
 
-All notable changes to becounted are documented here.
+All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
+
+## [0.8.8] - 2026-11-25
+
+### Bug Fixes
+- Keep BECOUNTED_* env in the prod compose until cutover (0973729)
+- Honor OSTRAKON_AUTH_JWT_SECRET and refuse placeholder secrets (1e4927d)
+- Satisfy shellcheck in the ostra smoke test (20db2f3)
+- Resolve env vars to the real koanf keys (81efba0)
+- Fall back to BECOUNTED_ when OSTRAKON_ is set but empty (9eca379)
+- Probe the API health on 127.0.0.1 in the self-host stack (8fa5f31)
+
+### Build
+- Generate the ostra API client from docs/openapi.json (4d51cfd)
+- Map OpenAPI integers and numbers to int64 and float64 (e3b2008)
+- Add the self-host compose stack (b3dd462)
+
+### CI/CD
+- Push ostrakon-* images next to the becounted-* ones (c289145)
+
+### Chores
+- Rename Becounted to Ostrakon in the AI conventions (ec79e45)
+- Drop the last Becounted names from messages and tests (9b5ef38)
+- Fix the legacy prefix comment and cover mixed CLI config dirs (4ed1548)
+- Mark required fields and uuid/date-time formats in the OpenAPI spec (586248c)
+- Type event metadata as raw JSON in the OpenAPI spec (a0912e1)
+
+### Documentation
+- Rename Becounted to Ostrakon and document the transition fallbacks (3454f22)
+- Document the generated ostra client and add the MIT licence (3815af7)
+- Document every env var and the prod impact of the mapping (80845a2)
+- Add community files for the ostrakon repo (7a32805)
+- Add community files for the ostra repo (5037431)
+- Add plugin skeleton and org profile files (824d0b0)
+- Document editions, first account and automatic migrations (219de29)
+- Document the plans guard, the WARN and the signup switch (c22b685)
+- Add the self-host install guide (05c2f70)
+- Document retention, rate limits and the first account lock (1f96e11)
+- Replace the self-host and edition TODO markers in the READMEs (2837c2b)
+- Use the official Contributor Covenant 2.1 text in oss/ (0a5a31c)
+- Apply the BEC-332 audit fixes to the oss/ files (796e352)
+- List every field the plugin sends and fix the review findings (fa029f4)
+
+### Features
+- Read OSTRAKON_* env vars, keep BECOUNTED_* as a fallback (2bc496a)
+- Rename the bctl CLI to ostra, keep bctl as a deprecated alias (350a836)
+- Rename the app to Ostrakon (f3840f0)
+- Warn on stderr when the API is older than ostra expects (b0e1303)
+- Add edition, plans.enabled and database.auto_migrate keys (3790154)
+- Report edition and plans_enabled in system info (ffc0a42)
+- Lift plan limits and quotas when plans are disabled (eaff180)
+- Make the first account of an empty instance the admin (fe7d8b7)
+- Apply pending migrations when serve starts (a23f94a)
+- Set edition saas in the prod and dev stacks (7a5b45d)
+- Hide plan UI when the instance has no plans (5465e88)
+- Refuse to start with paid accounts and plans disabled (89d68e1)
+- Add signup.enabled to close registrations (175ab55)
+
+### Refactor
+- Rename the Go module to github.com/ostrakon-app/ostrakon/api (9862e37)
+- Move the ostra CLI to the generated API client (f9c33a4)
+
+### Tests
+- Fail when the ostra CLI imports the API internals again (afbf237)
+- Add a smoke test of ostra against a real local API (fc84b7a)
 
 ## [0.8.7] - 2026-11-23
 
