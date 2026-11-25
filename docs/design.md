@@ -210,7 +210,7 @@ text-text-secondary hover:text-text-primary
 - Header: `h-14 border-b border-border bg-surface`
 - Brand: the `Logo` component (shard and engraving, [brand files](./brand/README.md)) in `text-primary`; no gradient
 
-### MarketingShell (landing, auth, docs)
+### MarketingShell (guest shell of the public explore and docs pages)
 
 - Fixed nav: `h-16 bg-background/80 backdrop-blur-md border-b border-border/50`
 - Content: `pt-16`

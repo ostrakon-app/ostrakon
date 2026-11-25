@@ -53,7 +53,6 @@ export { useLanguage, AVAILABLE_LANGUAGES } from './useLanguage';
 export { useCommandPalette } from './useCommandPalette';
 export { useBatchedTriggerEvent } from './useBatchedTriggerEvent';
 export { useDebouncedInvalidation } from './useDebouncedInvalidation';
-export { useGlobalClicker } from './useGlobalClicker';
 export { useInvitations, useCreateInvitation, useDeleteInvitation, useAcceptInvitation, INVITATIONS_QUERY_KEY } from './useInvitations';
 export { useMetadataSchema, METADATA_SCHEMA_QUERY_KEY } from './useMetadataSchema';
 export { useHasManagePermission, useUserPermissions } from './usePermissions';

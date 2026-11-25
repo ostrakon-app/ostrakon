@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from './presentation/components/layout/AppShell';
-import { MarketingShell } from './presentation/components/layout/MarketingShell';
 import { PublicShell } from './presentation/components/layout/PublicShell';
 import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
@@ -16,7 +15,6 @@ import { isChunkLoadError, reloadOnceForStaleChunk } from './shared/utils/chunkR
 
 // Routes are split per page folder so the first screen only downloads what it
 // renders (map and chart libraries ride along with the pages that use them).
-const LandingPage = lazy(() => import('./presentation/pages/LandingPage').then((m) => ({ default: m.LandingPage })));
 const AuthPage = lazy(() => import('./presentation/pages/auth').then((m) => ({ default: m.AuthPage })));
 const DashboardPage = lazy(() => import('./presentation/pages/dashboard').then((m) => ({ default: m.DashboardPage })));
 const EventsPage = lazy(() => import('./presentation/pages/events').then((m) => ({ default: m.EventsPage })));
@@ -135,12 +133,12 @@ function App() {
         <AuthManager />
         <RouterErrorBoundary>
           <Routes>
-            {/* Marketing / Public Routes */}
-            <Route path="/" element={<MarketingShell><Lazy><LandingPage /></Lazy></MarketingShell>} />
+            {/* The app has no landing page: `/` goes to the dashboard, or to the login when signed out */}
+            <Route path="/" element={<PrivateRoute><Navigate to="/dashboard" replace /></PrivateRoute>} />
             <Route path="/auth/login" element={<PublicRoute><Lazy><AuthPage mode="login" /></Lazy></PublicRoute>} />
             <Route path="/auth/generate" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
 
-            {/* Public pages — AppShell for auth users, MarketingShell for guests */}
+            {/* Public pages: AppShell for auth users, MarketingShell (guest header and footer) for guests */}
             <Route path="/explore" element={<PublicShell><Lazy><ExplorePage /></Lazy></PublicShell>} />
             <Route path="/explore/:id" element={<PublicShell><Lazy><PublicTriggerDetailsPage /></Lazy></PublicShell>} />
             <Route path="/docs/*" element={<PublicShell><Lazy><DocsPage /></Lazy></PublicShell>} />

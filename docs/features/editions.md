@@ -54,10 +54,6 @@ a community instance, a hosted one shows it a beat later. When plans are off the
 
 An API that predates this field (no `plans_enabled`) is read as a hosted one, which always had plans.
 
-Not gated: the landing page pricing section and its nav link. They show before login, and `GET /system/info` needs an
-authenticated account. A community deployment that serves the landing page needs an unauthenticated source for the
-edition (a follow-up, not part of BEC-316).
-
 ## First account
 
 On an empty instance the first account registered is the admin (plan `admin`), atomically. See
@@ -90,8 +86,3 @@ limiter of the public routes remains. Put a reverse proxy with its own rate limi
 - Release prerequisite: infra sets `edition: saas` and `plans.enabled: true` in the mounted prod config (or the env
   forms, `OSTRAKON_`) before the deployment. An omission makes the container restart-loop on the
   guard instead of silently dropping the limits.
-
-## Landing page
-
-The pricing section of the landing page is not gated: see "Front". It needs an unauthenticated edition source, which
-would be a new public endpoint, so it stays a follow-up.

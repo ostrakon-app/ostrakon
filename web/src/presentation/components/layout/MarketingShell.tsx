@@ -1,7 +1,7 @@
 import { Sun, Moon } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { docsUrl } from '@/shared/constants/project';
 import { events, track } from '../../../lib/umami';
 import { useThemeStore } from '../../stores/themeStore';
@@ -11,28 +11,13 @@ interface MarketingShellProps {
   children: React.ReactNode;
 }
 
-const NAV_LINKS = [
-  { labelKey: 'landing.marketing.features', href: '/#features' },
-  { labelKey: 'landing.marketing.pricing', href: '/#pricing' },
-] as const;
-
 export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { t, i18n } = useTranslation('common');
   const docsHref = docsUrl(i18n.language);
   const themeId = useThemeStore((state) => state.themeId);
   const setTheme = useThemeStore((state) => state.setTheme);
   const toggleTheme = () => setTheme(themeId === 'dark' ? 'light' : 'dark');
-
-  const handleNavClick = (link: { labelKey: string; href: string }) => {
-    const hash = link.href.split('#')[1];
-    if (hash && location.pathname === '/') {
-      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      navigate(link.href);
-    }
-  };
 
   return (
     <div
@@ -60,15 +45,6 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
         </div>
 
         <nav className="hidden md:flex items-center gap-1 flex-1">
-          {NAV_LINKS.map((link) => (
-            <button
-              key={link.labelKey}
-              onClick={() => handleNavClick(link)}
-              className="px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary transition-colors"
-            >
-              {t(link.labelKey)}
-            </button>
-          ))}
           <a
             href={docsHref}
             target="_blank"

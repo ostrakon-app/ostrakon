@@ -120,17 +120,6 @@ const mapMetadataSchemaResponse = (api: APIMetadataSchemaResponse): MetadataSche
 });
 
 export const publicTriggerApi = {
-  // Get trigger info by slug (new endpoint)
-  getBySlug: async (slug: string): Promise<PublicTrigger> => {
-    const response = await httpClient.get<APIPublicTriggerResponse>(`/public/trigger/${slug}`, true);
-    return mapApiPublicTriggerToDomain(response);
-  },
-
-  // Create event by slug (new endpoint)
-  createEventBySlug: async (slug: string, metadata?: Record<string, unknown>): Promise<void> => {
-    await httpClient.post(`/public/trigger/${slug}`, { metadata }, true);
-  },
-
   list: async (params?: PublicTriggerListParams): Promise<PublicTriggerListResponse> => {
     const queryParams = new URLSearchParams();
     if (params?.limit !== undefined) queryParams.append('limit', params.limit.toString());

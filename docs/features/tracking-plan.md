@@ -35,8 +35,8 @@ Script tag with `__UMAMI_SRC__` / `__UMAMI_ID__` placeholders in `index.html`.
 | `lang-change` | Language switched | `to` | programmatic | FR/EN ratio |
 | `explore-search` | Search in Explore (debounced) | — | programmatic | Discovery usage |
 | `cmd-palette-open` | Cmd+K fired | — | programmatic | Power user signal |
-| `cta-get-started` | Landing "Get Started" click | — | data-umami-event | Landing → signup conversion |
-| `cta-sign-in` | Landing "Sign In" click | — | data-umami-event | Returning user signal |
+| `cta-get-started` | Guest header "Get Started" click | — | data-umami-event | Guest → signup conversion |
+| `cta-sign-in` | Guest header "Sign In" click | — | data-umami-event | Returning user signal |
 | `time-range-change` | Time range selector | `range` | programmatic | Preferred analysis window |
 | `chart-type-change` | Chart type toggle | `type` | programmatic | Viz preference |
 

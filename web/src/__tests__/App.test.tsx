@@ -7,6 +7,7 @@ const ctl = vi.hoisted(() => ({
   authChunk: Promise.resolve() as Promise<void>,
   triggersChunkError: null as Error | null,
   modalRenderError: null as Error | null,
+  dashboardError: null as Error | null,
 }));
 
 // The auth chunk resolves when the test says so (deterministic spinner assertion).
@@ -26,12 +27,18 @@ vi.mock('@/presentation/pages/triggers', () => ({
   },
 }));
 
-// The landing page is the first route rendered at `/`; making it throw proves
-// the router-level boundary catches a page error, including from a lazy chunk.
-vi.mock('@/presentation/pages/LandingPage', () => ({
-  LandingPage: () => {
-    throw new Error('landing exploded');
+// A dashboard that throws proves the router-level boundary catches a page error, including
+// from a lazy chunk. It is also what `/` lands on for a signed-in user.
+vi.mock('@/presentation/pages/dashboard', () => ({
+  DashboardPage: () => {
+    if (ctl.dashboardError) throw ctl.dashboardError;
+    return <h1>{'Dashboard'}</h1>;
   },
+}));
+
+// The shell around protected pages is not under test here.
+vi.mock('@/presentation/components/layout/AppShell', () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 const reload = vi.fn();
@@ -56,11 +63,19 @@ beforeEach(() => {
   ctl.authChunk = Promise.resolve();
   ctl.triggersChunkError = null;
   ctl.modalRenderError = null;
+  ctl.dashboardError = null;
   reload.mockReset();
   window.sessionStorage.clear();
+  // `hash` stays live: the HashRouter reads and writes it, a plain copy would go stale on
+  // the first redirect. Everything else is a snapshot, with `reload` swapped for a spy.
   Object.defineProperty(window, 'location', {
     configurable: true,
-    value: { ...realLocation, reload },
+    value: Object.defineProperty({ ...realLocation, reload }, 'hash', {
+      get: () => realLocation.hash,
+      set: (value: string) => {
+        realLocation.hash = value;
+      },
+    }),
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -72,7 +87,7 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-async function setup(hash: string) {
+async function setup(hash: string, { signedIn = false } = {}) {
   vi.resetModules();
   await import('@/shared/i18n');
   const rtl = await import('@testing-library/react');
@@ -80,17 +95,40 @@ async function setup(hash: string) {
   const { default: App } = await import('../App');
   rtl.configure({ asyncUtilTimeout: 10_000 });
   cleanup = rtl.cleanup;
+  if (signedIn) {
+    const { useAuthStore } = await import('@/presentation/stores/authStore');
+    useAuthStore.setState({ accessToken: 'token', tokenExpiry: Date.now() + 60_000, _hasHydrated: true });
+  }
   window.location.hash = hash;
   return { ...rtl, App, modal: useCreateTriggerModalStore };
 }
 
 describe('App error boundary', () => {
   it('shows the router-level fallback when a page throws', async () => {
-    const { render, screen, App } = await setup('#/');
+    ctl.dashboardError = new Error('dashboard exploded');
+    const { render, screen, App } = await setup('#/dashboard', { signedIn: true });
     render(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('link', { name: 'Go to dashboard' })).toBeInTheDocument();
+  });
+});
+
+describe('App root route', () => {
+  it('sends a signed-out visitor from / to the login page', async () => {
+    const { render, screen, waitFor, App } = await setup('#/');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.hash).toBe('#/auth/login'));
+  });
+
+  it('sends a signed-in user from / to the dashboard', async () => {
+    const { render, screen, waitFor, App } = await setup('#/', { signedIn: true });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.hash).toBe('#/dashboard'));
   });
 });
 
