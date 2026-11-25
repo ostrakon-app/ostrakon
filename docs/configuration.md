@@ -358,6 +358,19 @@ OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars  # prod compose: ${OSP_PEPPE
 DOMAIN=example.com
 ```
 
+## API image entrypoint
+
+`api/entrypoint.sh` (the image `ENTRYPOINT`) runs `ostrakon-api config check` first, so an invalid
+configuration (placeholder JWT secret, bad value) exits at once with the real message. It then waits
+for the database, runs `migrate up`, and starts `serve`. These variables are read by the script, not
+by the API (no unknown-variable warning):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OSTRAKON_DB_WAIT_TIMEOUT` | `60` | Seconds to wait for the database. On expiry the container exits 1 with `database not reachable after Ns: <last connection error>` (no password, no DSN) |
+| `OSTRAKON_DB_WAIT_INTERVAL` | `2` | Seconds between two attempts |
+| `OSTRAKON_API_BIN` | `./ostrakon-api` | Binary the script runs (used by `scripts/test-entrypoint.sh` to inject a fake one) |
+
 ## Web image (Caddy)
 
 The web image ships `docker/Caddyfile` as `/etc/caddy/Caddyfile` (copied by `web/Dockerfile`, no mount needed).

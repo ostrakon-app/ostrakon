@@ -1,5 +1,5 @@
 .PHONY: help dev dev-env dev-logs dev-down dev-clean seed-geo \
-        build build-api build-web test test-api test-web openapi clean
+        build build-api build-web test test-api test-web test-scripts openapi clean
 
 .DEFAULT_GOAL := help
 
@@ -24,6 +24,7 @@ help: ## Show this help
 	@echo "  test           Run all tests"
 	@echo "  test-api       Run API tests"
 	@echo "  test-web       Run web tests"
+	@echo "  test-scripts   Test the API image entrypoint"
 	@echo "  openapi        Regenerate api/docs + docs/openapi.json"
 	@echo ""
 	@echo "  clean          Clean everything"
@@ -57,13 +58,16 @@ build-api: ## Build API binary
 build-web: ## Build web assets
 	@$(MAKE) -C web build
 
-test: test-api test-web ## Run all tests
+test: test-api test-web test-scripts ## Run all tests
 
 test-api: ## Run API tests
 	@$(MAKE) -C api test
 
 test-web: ## Run web tests
 	@$(MAKE) -C web test
+
+test-scripts: ## Test the API image entrypoint (fake binary, no database)
+	@scripts/test-entrypoint.sh
 
 openapi: ## Regenerate Swagger docs and docs/openapi.json (web API reference)
 	@$(MAKE) -C api openapi

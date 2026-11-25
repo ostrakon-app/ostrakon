@@ -132,8 +132,12 @@ func Keys() []Key {
 // nonConfigEnv lists variables that carry the prefix but are not config keys, so
 // the unknown-variable warning leaves them alone. ENV guards the dev-only seed
 // commands (internal/devseed); DOCS_DIR is a web build variable
-// (web/vite.config.ts), not an API one.
+// (web/vite.config.ts), not an API one. API_BIN, DB_WAIT_TIMEOUT and DB_WAIT_INTERVAL
+// are read by the Docker image entrypoint (api/entrypoint.sh).
 var nonConfigEnv = map[string]struct{}{
-	"ENV":      {},
-	"DOCS_DIR": {},
+	"ENV":              {},
+	"DOCS_DIR":         {},
+	"API_BIN":          {},
+	"DB_WAIT_TIMEOUT":  {},
+	"DB_WAIT_INTERVAL": {},
 }

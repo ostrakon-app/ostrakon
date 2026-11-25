@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -17,10 +18,11 @@ var dbCmd = &cobra.Command{
 }
 
 var dbPingCmd = &cobra.Command{
-	Use:   "ping",
-	Short: "Check database connectivity",
-	Long:  `Ping the database to check if it's ready to accept connections.`,
-	RunE:  runDBPing,
+	Use:          "ping",
+	Short:        "Check database connectivity",
+	Long:         `Ping the database to check if it's ready to accept connections.`,
+	SilenceUsage: true,
+	RunE:         runDBPing,
 }
 
 func init() {
@@ -39,10 +41,23 @@ func runDBPing(cmd *cobra.Command, args []string) error {
 
 	db, err := postgres.New(ctx, cfg.Database)
 	if err != nil {
-		return fmt.Errorf("database ping failed: %w", err)
+		return fmt.Errorf("database ping failed (%s:%d): %s", cfg.Database.Host, cfg.Database.Port, redactDBError(err, cfg.Database))
 	}
 	defer db.Close()
 
 	fmt.Println("Database is ready")
 	return nil
+}
+
+// redactDBError renders a connection error without the password or the DSN,
+// whatever the driver put in the message. The output of this command ends up in
+// container logs.
+func redactDBError(err error, cfg config.DatabaseConfig) string {
+	msg := err.Error()
+	for _, secret := range []string{cfg.DSN(), cfg.Password} {
+		if secret != "" {
+			msg = strings.ReplaceAll(msg, secret, "[redacted]")
+		}
+	}
+	return msg
 }

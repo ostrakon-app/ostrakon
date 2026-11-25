@@ -1,7 +1,8 @@
 name: release script check
 
 # Tests scripts/release-push.sh (BEC-275) against local bare git repos and
-# scripts/ci-green-gate.sh (BEC-289) with a stubbed gh, and shellchecks them. No registry, no network, nothing published.
+# scripts/ci-green-gate.sh (BEC-289) with a stubbed gh, api/entrypoint.sh (BEC-328) with a
+# fake binary, and shellchecks them. No registry, no network, nothing published.
 
 on:
   push:
@@ -25,10 +26,13 @@ jobs:
         run: scripts/ci-require-tools.sh git jq shellcheck
 
       - name: Shellcheck
-        run: shellcheck scripts/release-push.sh scripts/test-release-push.sh scripts/ci-green-gate.sh scripts/test-ci-green-gate.sh
+        run: shellcheck scripts/release-push.sh scripts/test-release-push.sh scripts/ci-green-gate.sh scripts/test-ci-green-gate.sh api/entrypoint.sh scripts/test-entrypoint.sh
 
       - name: Test release-push.sh
         run: scripts/test-release-push.sh
 
       - name: Test ci-green-gate.sh
         run: scripts/test-ci-green-gate.sh
+
+      - name: Test api/entrypoint.sh
+        run: scripts/test-entrypoint.sh

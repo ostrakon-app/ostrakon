@@ -162,10 +162,26 @@ An exported `OSTRA_API_KEY` takes precedence over the login: unset it if the CLI
 ## Troubleshooting
 
 - `required variable ... is missing a value`: a secret of `.env` is empty, or there is no `.env`.
-- The `api` container never gets healthy: read `docker compose logs api`. A JWT secret that is
-  short or a placeholder is refused with `auth.jwt_secret must be at least 32 bytes` or
-  `... is a placeholder`. The image entrypoint then prints `Database is unavailable - sleeping`
-  in a loop, which is misleading: the configuration error above it is the cause.
+- The `api` container never gets healthy: read `docker compose logs api`, then see below.
+
+### The container keeps restarting
+
+The entrypoint of the `api` image checks the configuration first, then waits for the database.
+The last lines of `docker compose logs api` tell which one failed.
+
+- `Error: invalid configuration: ...`: the configuration is refused and the container exits at
+  once, no waiting. The message names the key at fault, never its value. For example
+  `auth.jwt_secret is a placeholder, set a real secret` or `... must be at least 32 bytes`:
+  fix the matching variable in `.env`, then `docker compose up -d`. Unknown `OSTRAKON_*`
+  variables are only reported as warnings, check their spelling.
+- `waiting for database...` then `database not reachable after 60s: ...`: the configuration is
+  fine but PostgreSQL did not answer in time. The text after the colon is the last connection
+  error (host and port included, never the password). Check that the `postgres` container is
+  healthy (`docker compose ps`), that `OSTRAKON_DATABASE_HOST` and the port point at it, and
+  that the credentials match the ones the database was created with.
+- The wait lasts 60 seconds by default. Set `OSTRAKON_DB_WAIT_TIMEOUT` (seconds) on the `api`
+  service for a slower database. Once it expires the container exits with an error and the
+  restart policy tries again.
 
 ## Files
 
