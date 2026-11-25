@@ -3,6 +3,34 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.8.9] - 2026-11-25
+
+### Bug Fixes
+- Keep ostra events send --hook silent with legacy BCTL_ variables (c3e73a7)
+- Refuse the former dev stack JWT secret and generate one in make dev (8b1144a)
+- Drop the hosted instance defaults from ostra, swagger and web (8dfb547)
+- Declare the AGPL-3.0 license in the OpenAPI document (510f83e)
+- Make chart badges and tiles AA, name picker colours in i18n (d303ed2)
+
+### Chores
+- Neutralize personal hosts and IPs in public docs (cf1a4de)
+
+### Documentation
+- Drop the per-repo codes of conduct in favour of the org default (912bf49)
+
+### Features
+- Rename the remaining becounted identifiers (1897bde)
+- Add the trigger:create scope for keys that only create triggers (e90de8a)
+- Replace the logo and favicon with the Ostrakon shard (b2f87ba)
+- Use the Figures rouges --os-* design tokens (ebdfe23)
+- Add a hidden ostra docs command for the Markdown reference (786f7de)
+- Unify stored colours on the chart tokens and fix text contrast (915287f)
+
+### Refactor
+- Move the user guides to the docs site (64b84e3)
+- Drop the becounted fallbacks and rename the dev defaults (383def9)
+- Drop the landing and pricing pages, redirect / to the app (4699184)
+
 ## [0.8.8] - 2026-11-25
 
 ### Bug Fixes
