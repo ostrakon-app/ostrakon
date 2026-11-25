@@ -580,3 +580,64 @@ func TestValidateScopesConsistentWithResourceActions(t *testing.T) {
 		}
 	}
 }
+
+func TestTriggerCreateScope(t *testing.T) {
+	create := ScopeTriggerCreateAll()
+	if create != "trigger:create:*" {
+		t.Fatalf("ScopeTriggerCreateAll() = %q", create)
+	}
+
+	t.Run("create implies nothing else", func(t *testing.T) {
+		for _, required := range []Action{ActionRead, ActionHit, ActionDelete, ActionWrite, ActionStats, ActionShare, ActionTransfer, ActionManage} {
+			if ImpliesAction(ActionCreate, required) {
+				t.Errorf("create must not imply %s", required)
+			}
+			if MatchScope([]string{create}, BuildScope("trigger", string(required), "abc")) {
+				t.Errorf("trigger:create:* must not match trigger:%s:abc", required)
+			}
+			p := &Permission{Resource: ResourceTrigger, Action: ActionCreate, Target: ScopeWildcard}
+			if p.Matches(NewPermission(ResourceTrigger, required, "abc")) {
+				t.Errorf("create permission must not match %s", required)
+			}
+		}
+	})
+
+	t.Run("manage implies create", func(t *testing.T) {
+		if !ImpliesAction(ActionManage, ActionCreate) {
+			t.Error("manage must imply create")
+		}
+		if !MatchScope([]string{ScopeTriggerManage()}, create) {
+			t.Error("trigger:manage:* must match trigger:create:*")
+		}
+		p := &Permission{Resource: ResourceTrigger, Action: ActionManage, Target: ScopeWildcard}
+		if !p.Matches(NewPermission(ResourceTrigger, ActionCreate, ScopeWildcard)) {
+			t.Error("manage permission must match create")
+		}
+	})
+
+	t.Run("nothing but manage and create grants create", func(t *testing.T) {
+		for _, held := range []Action{ActionRead, ActionWrite, ActionDelete, ActionHit, ActionStats, ActionShare, ActionTransfer, ActionAdmin} {
+			if MatchScope([]string{BuildScope("trigger", string(held), ScopeWildcard)}, create) {
+				t.Errorf("trigger:%s:* must not grant trigger:create:*", held)
+			}
+		}
+	})
+
+	t.Run("a specific target never grants the wildcard", func(t *testing.T) {
+		if MatchScope([]string{"trigger:create:abc"}, create) {
+			t.Error("trigger:create:abc must not match trigger:create:*")
+		}
+	})
+
+	t.Run("validation accepts the wildcard only", func(t *testing.T) {
+		if !ValidateScopes([]string{create}) {
+			t.Error("trigger:create:* must be valid")
+		}
+		if ValidateScopes([]string{"trigger:create:123e4567-e89b-12d3-a456-426614174000"}) {
+			t.Error("trigger:create:<id> must be rejected")
+		}
+		if ValidateScopes([]string{"tenant:create:*"}) || ValidateScopes([]string{"group:create:*"}) {
+			t.Error("create is a trigger action only")
+		}
+	})
+}

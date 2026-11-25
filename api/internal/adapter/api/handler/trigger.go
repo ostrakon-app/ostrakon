@@ -234,7 +234,7 @@ func (h *TriggerHandler) listAll(c *fiber.Ctx, auth *domain.AuthContext) error {
 
 // Create handles POST /api/v1/triggers
 // @Summary      Create a trigger
-// @Description  Creates a new trigger. The optional owner ("personal" or "tenant:<id>") attaches the trigger to a tenant, which requires the tenant:write:<id> scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:manage:* for API keys.
+// @Description  Creates a new trigger. The optional owner ("personal" or "tenant:<id>") attaches the trigger to a tenant, which requires the tenant:write:<id> scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:create:* (or trigger:manage:*) for API keys.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json

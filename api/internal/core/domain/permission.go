@@ -15,6 +15,7 @@ const (
 type Action string
 
 const (
+	ActionCreate   Action = "create"
 	ActionRead     Action = "read"
 	ActionWrite    Action = "write"
 	ActionDelete   Action = "delete"
@@ -37,7 +38,7 @@ type Permission struct {
 // ActionHierarchy defines which actions are implied by other actions.
 // If an entity has ActionManage, it automatically has all actions in its slice.
 var ActionHierarchy = map[Action][]Action{
-	ActionManage: {ActionAdmin, ActionShare, ActionDelete, ActionWrite, ActionStats, ActionRead, ActionHit, ActionTransfer},
+	ActionManage: {ActionCreate, ActionAdmin, ActionShare, ActionDelete, ActionWrite, ActionStats, ActionRead, ActionHit, ActionTransfer},
 	ActionAdmin:  {ActionShare, ActionDelete, ActionWrite, ActionStats, ActionRead, ActionHit},
 	ActionDelete: {ActionWrite},
 	ActionWrite:  {ActionRead},
@@ -51,7 +52,7 @@ var ActionHierarchy = map[Action][]Action{
 // a composite action on ResourceTenant and is validated as an explicit special
 // case in ValidateScopes.
 var ResourceActions = map[Resource][]Action{
-	ResourceTrigger: {ActionRead, ActionWrite, ActionDelete, ActionManage, ActionHit, ActionStats, ActionShare, ActionTransfer},
+	ResourceTrigger: {ActionCreate, ActionRead, ActionWrite, ActionDelete, ActionManage, ActionHit, ActionStats, ActionShare, ActionTransfer},
 	ResourceTenant:  {ActionRead, ActionWrite, ActionDelete, ActionAdmin},
 	ResourceAPIKey:  {ActionManage},
 	ResourceGroup:   {ActionRead, ActionWrite, ActionDelete, ActionManage, ActionStats},

@@ -9,6 +9,7 @@ import (
 //   - trigger:write:*          (write to all triggers)
 //   - trigger:write:uuid-123   (write to specific trigger)
 //   - trigger:read:*           (read all triggers)
+//   - trigger:create:*         (create triggers, wildcard target only; implied by manage)
 //   - trigger:manage:*         (create/update/delete triggers)
 //   - trigger:stats:*          (view trigger statistics)
 //   - trigger:share:*          (manage trigger sharing/invitations)
@@ -125,6 +126,10 @@ func ScopeTriggerRead(triggerID string) string {
 
 func ScopeTriggerReadAll() string {
 	return BuildScope("trigger", "read", ScopeWildcard)
+}
+
+func ScopeTriggerCreateAll() string {
+	return BuildScope(string(ResourceTrigger), string(ActionCreate), ScopeWildcard)
 }
 
 func ScopeTriggerManage() string {
@@ -306,6 +311,12 @@ func ValidateScopes(scopes []string) bool {
 		}
 
 		if !actions[Action(action)] {
+			return false
+		}
+
+		// create applies to POST /triggers, which has no trigger id: only the
+		// wildcard target can ever match, a specific id would be a dead scope.
+		if Action(action) == ActionCreate && target != ScopeWildcard {
 			return false
 		}
 	}

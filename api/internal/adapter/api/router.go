@@ -273,7 +273,7 @@ func (r *Router) setupRoutes() {
 	// Triggers routes (JWT or API Key auth)
 	triggers := v1.Group("/triggers", r.authMiddleware.Required())
 	triggers.Get("/", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeTriggerReadAll()), r.triggerHandler.List)
-	triggers.Post("/", r.rateLimiter.Middleware(), middleware.RequireScope(domain.ScopeTriggerManage()), r.triggerHandler.Create)
+	triggers.Post("/", r.rateLimiter.Middleware(), middleware.RequireTriggerCreate(), r.triggerHandler.Create)
 	triggers.Get("/:id", r.rateLimiter.Middleware(), middleware.RequireScopeForTrigger("read"), r.triggerHandler.Get)
 	triggers.Patch("/:id", r.rateLimiter.Middleware(), middleware.RequireScopeForTrigger("manage"), r.triggerHandler.Update)
 	triggers.Delete("/:id", r.rateLimiter.Middleware(), middleware.RequireScopeForTrigger("manage"), r.triggerHandler.Delete)

@@ -60,15 +60,33 @@ curl https://ostrakon.example.com/api/v1/triggers \
 | `trigger:hit:*` | Envoyer des événements à tous les triggers (`trigger:hit:<id>` pour un seul) |
 | `trigger:read:*` | Lister et lire les triggers |
 | `trigger:stats:*` | Lire les événements, statistiques, métadonnées et streams SSE (inclut `read`) |
+| `trigger:create:*` | Créer des triggers (et rien d'autre, cible `*` uniquement) |
 | `trigger:manage:*` | Créer, modifier, supprimer et partager les triggers (inclut tous les droits `trigger:*`, `hit` compris) |
 | `group:read:*` | Lire les groupes et leurs triggers |
 | `group:stats:*` | Lire les statistiques des groupes (inclut `read`) |
 | `group:manage:*` | Créer, modifier et supprimer les groupes |
 | `tenant:read:*` | Lire les organisations |
 
-Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur le trigger visé : `trigger:read` et `trigger:stats` ne suffisent pas (erreur `403`, dont le message nomme le scope manquant). À l'inverse, `trigger:hit` seul ne permet ni de lire ni de créer.
+Pour envoyer des événements, il faut `trigger:hit` (ou `trigger:manage`) sur le trigger visé : `trigger:read` et `trigger:stats` ne suffisent pas (erreur `403`, dont le message nomme le scope manquant). À l'inverse, `trigger:hit` seul ne permet ni de lire ni de créer. `trigger:create` seul permet uniquement `POST /triggers` : ni lister, ni modifier, ni supprimer, ni envoyer d'événements. `trigger:manage` l'inclut.
 
 `trigger:write` et `trigger:delete` existent mais n'ouvrent ni `PATCH` ni `DELETE` : ces routes demandent `trigger:manage`. Le scope `key:manage` n'ouvre rien non plus : créer, lister et révoquer des clés exige un JWT (une clé ne peut pas gérer les clés). Il en va de même pour le transfert de trigger, les sessions et la rotation de l'OSP.
+
+## Clé pour un plugin ou un script qui crée ses triggers
+
+Un plugin ou un script qui crée ses propres triggers puis leur envoie des événements n'a pas besoin de `trigger:manage:*` (qui permet aussi de supprimer, partager et transférer tous les triggers du compte). Donne-lui ces trois scopes :
+
+```json
+{
+  "name": "my-plugin",
+  "scopes": ["trigger:create:*", "trigger:hit:*", "trigger:read:*"]
+}
+```
+
+- `trigger:create:*` : créer des triggers (`POST /triggers`). Seule la cible `*` est acceptée.
+- `trigger:hit:*` : envoyer des événements aux triggers. Il couvre aussi les triggers partagés avec le compte en droit hit.
+- `trigger:read:*` : lister et lire les triggers, pour retrouver ceux qui existent déjà.
+
+Cette clé ne peut ni modifier, ni supprimer, ni partager, ni transférer un trigger, ni lire les événements ou les statistiques (`trigger:stats:*`). Créer un trigger compte toujours dans la limite du plan, et un trigger d'organisation demande aussi `tenant:write:<id>`.
 
 ## Bonnes pratiques
 

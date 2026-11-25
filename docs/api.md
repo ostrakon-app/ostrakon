@@ -225,7 +225,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 | `PATCH /auth/me`, `POST /auth/rotate`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |
 | `GET /triggers` | JWT or key | `trigger:read:*` |
-| `POST /triggers` | JWT or key | `trigger:manage:*` |
+| `POST /triggers` | JWT or key | `trigger:create:*` or `trigger:manage:*` |
 | `GET /triggers/:id` | JWT or key | `trigger:read:<id>` |
 | `PATCH`, `DELETE /triggers/:id`, `/triggers/:id/access*`, `/triggers/:id/invitations*` | JWT or key | `trigger:manage:<id>` |
 | `POST /triggers/:id/events`, `/events/batch` | JWT or key | `trigger:hit:<id>` |

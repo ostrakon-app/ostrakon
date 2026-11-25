@@ -2176,7 +2176,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a new API key with the specified scopes. The full key is shown only once.",
+                "description": "Creates a new API key with the specified scopes. Trigger scopes include trigger:create:* (create triggers only, wildcard target only; implied by trigger:manage:*). The full key is shown only once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4606,7 +4606,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new trigger. The optional owner (\"personal\" or \"tenant:\u003cid\u003e\") attaches the trigger to a tenant, which requires the tenant:write:\u003cid\u003e scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:manage:* for API keys.",
+                "description": "Creates a new trigger. The optional owner (\"personal\" or \"tenant:\u003cid\u003e\") attaches the trigger to a tenant, which requires the tenant:write:\u003cid\u003e scope. Visibility (private by default, or public) is an explicit field, the public tag has no special meaning; allow_public_events requires a public trigger. Requires trigger:create:* (or trigger:manage:*) for API keys.",
                 "consumes": [
                     "application/json"
                 ],

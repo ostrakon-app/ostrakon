@@ -228,6 +228,7 @@
     "presets": {
       "readOnly": "Lecture seule",
       "fireEvents": "Déclencher",
+      "plugin": "Plugin / télémétrie",
       "fullAccess": "Accès complet",
       "clear": "Effacer"
     },
@@ -251,6 +252,12 @@
       "sections": {
         "organization": "Organisation",
         "members": "Membres"
+      },
+      "trigger": {
+        "create": {
+          "label": "Créer",
+          "description": "Créer des triggers, rien d'autre. S'applique toujours à tous les triggers"
+        }
       },
       "key": {
         "manage": {

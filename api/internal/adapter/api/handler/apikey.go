@@ -59,7 +59,7 @@ func (h *APIKeyHandler) List(c *fiber.Ctx) error {
 
 // Create handles POST /api/v1/keys
 // @Summary      Create an API key
-// @Description  Creates a new API key with the specified scopes. The full key is shown only once.
+// @Description  Creates a new API key with the specified scopes. Trigger scopes include trigger:create:* (create triggers only, wildcard target only; implied by trigger:manage:*). The full key is shown only once.
 // @Tags         API Keys
 // @Accept       json
 // @Produce      json

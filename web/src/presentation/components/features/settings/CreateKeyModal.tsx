@@ -36,7 +36,7 @@ const RESOURCE_ICONS: Record<ApiKeyResource, React.ReactNode> = {
 };
 
 const PRESET_IDS: Record<ApiKeyResource, string[]> = {
-  trigger: ['readOnly', 'fireEvents', 'fullAccess', 'clear'],
+  trigger: ['readOnly', 'fireEvents', 'plugin', 'fullAccess', 'clear'],
   group: ['readOnly', 'fullAccess', 'clear'],
   key: ['fullAccess', 'clear'],
   tenant: ['readOnly', 'fullAccess', 'clear'],
@@ -121,6 +121,10 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
       next[resource] = ['read'];
     } else if (preset === 'fireEvents') {
       next.trigger = ['hit'];
+    } else if (preset === 'plugin') {
+      next.trigger = ['create', 'hit', 'read'];
+      setTriggerTarget('all');
+      setTriggerId(undefined);
     } else if (preset === 'fullAccess') {
       sections.forEach((section) => {
         next[section.resource] = allActions(section.resource);
@@ -329,7 +333,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({ open, onOpenChan
                               {t(`settings:${option.labelKey}`)}
                             </span>
                             <span className="font-mono text-xs text-text-muted">
-                              {`${section.resource}:${option.action}:${scopeTarget(section.resource, draft)}`}
+                              {`${section.resource}:${option.action}:${scopeTarget(section.resource, draft, option.action)}`}
                             </span>
                           </span>
                           <span className="mt-0.5 block text-xs text-text-secondary">

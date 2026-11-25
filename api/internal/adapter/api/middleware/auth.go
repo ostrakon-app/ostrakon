@@ -333,6 +333,29 @@ func RequireScope(scope string) fiber.Handler {
 	}
 }
 
+// RequireTriggerCreate guards POST /triggers: trigger:create:* is enough, and
+// trigger:manage:* passes through the action hierarchy (manage implies create).
+func RequireTriggerCreate() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		auth := GetAuthContext(c)
+		if auth == nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+				Error:   "unauthorized",
+				Message: "authentication required",
+			})
+		}
+
+		if !auth.HasScope(domain.ScopeTriggerCreateAll()) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "forbidden",
+				Message: fmt.Sprintf("insufficient permissions (required scope: %s or %s)", domain.ScopeTriggerCreateAll(), domain.ScopeTriggerManage()),
+			})
+		}
+
+		return c.Next()
+	}
+}
+
 // RequireScopeForTrigger checks scope with dynamic trigger ID from params
 func RequireScopeForTrigger(action string) fiber.Handler {
 	return func(c *fiber.Ctx) error {

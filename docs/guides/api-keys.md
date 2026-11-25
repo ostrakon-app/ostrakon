@@ -60,15 +60,33 @@ curl https://ostrakon.example.com/api/v1/triggers \
 | `trigger:hit:*` | Send events to all triggers (`trigger:hit:<id>` for a single one) |
 | `trigger:read:*` | List and read triggers |
 | `trigger:stats:*` | Read events, statistics, metadata and SSE streams (includes `read`) |
+| `trigger:create:*` | Create triggers (and nothing else, wildcard target only) |
 | `trigger:manage:*` | Create, edit, delete and share triggers (includes all `trigger:*` rights, `hit` included) |
 | `group:read:*` | Read groups and their triggers |
 | `group:stats:*` | Read group statistics (includes `read`) |
 | `group:manage:*` | Create, edit and delete groups |
 | `tenant:read:*` | Read organizations |
 
-To send events, you need `trigger:hit` (or `trigger:manage`) on the target trigger: `trigger:read` and `trigger:stats` are not enough (`403` error, whose message names the missing scope). Conversely, `trigger:hit` alone allows neither reading nor creating.
+To send events, you need `trigger:hit` (or `trigger:manage`) on the target trigger: `trigger:read` and `trigger:stats` are not enough (`403` error, whose message names the missing scope). Conversely, `trigger:hit` alone allows neither reading nor creating. `trigger:create` alone only allows `POST /triggers`: no listing, editing, deleting or sending events. `trigger:manage` includes it.
 
 `trigger:write` and `trigger:delete` exist but open neither `PATCH` nor `DELETE`: those routes require `trigger:manage`. The `key:manage` scope opens nothing either: creating, listing and revoking keys requires a JWT (a key cannot manage keys). The same goes for trigger transfer, sessions and OSP rotation.
+
+## Key for a plugin or a script that creates its triggers
+
+A plugin or a script that creates its own triggers, then sends events to them, does not need `trigger:manage:*` (which also allows deleting, sharing and transferring every trigger of the account). Give it these three scopes:
+
+```json
+{
+  "name": "my-plugin",
+  "scopes": ["trigger:create:*", "trigger:hit:*", "trigger:read:*"]
+}
+```
+
+- `trigger:create:*`: create triggers (`POST /triggers`). Only the `*` target is accepted.
+- `trigger:hit:*`: send events to the triggers. It also covers the triggers shared with the account with the hit right.
+- `trigger:read:*`: list and read triggers, to find the ones that already exist.
+
+This key cannot edit, delete, share or transfer a trigger, nor read events or statistics (`trigger:stats:*`). Creating a trigger still counts against the plan limit, and a tenant-owned trigger also needs `tenant:write:<id>`.
 
 ## Best practices
 

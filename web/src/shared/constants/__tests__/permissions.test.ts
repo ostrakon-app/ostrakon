@@ -1,4 +1,5 @@
 import {
+  API_KEY_SCOPE_SECTIONS,
   buildApiKeyScopes,
   apiKeyScopeDraftErrors,
   type ApiKeyScopeDraft,
@@ -83,6 +84,29 @@ describe('buildApiKeyScopes', () => {
     });
 
     expect(scopes).toEqual(['trigger:hit:*', 'trigger:read:*']);
+  });
+});
+
+describe('trigger create scope', () => {
+  test('builds trigger:create:* alone', () => {
+    expect(buildApiKeyScopes({ ...baseDraft, actions: { trigger: ['create'] } })).toEqual(['trigger:create:*']);
+  });
+
+  test('forces the * target for create on a specific trigger', () => {
+    const scopes = buildApiKeyScopes({
+      ...baseDraft,
+      actions: { trigger: ['create', 'hit'] },
+      triggerTarget: 'specific',
+      triggerId: 'trigger-123',
+    });
+
+    expect(scopes).toEqual(['trigger:create:*', 'trigger:hit:trigger-123']);
+  });
+
+  test('lists create among the trigger scope options', () => {
+    const actions = API_KEY_SCOPE_SECTIONS.trigger.flatMap((s) => s.options.map((o) => o.action));
+
+    expect(actions).toContain('create');
   });
 });
 

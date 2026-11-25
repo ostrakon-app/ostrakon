@@ -11,6 +11,7 @@ export type ApiKeyScopeResource = ApiKeyResource | 'tenant:member';
 // Actions available on one API key scope resource. `admin` only exists for
 // tenants, and `remove` maps to `delete` for tenant members.
 export type ApiKeyAction =
+  | 'create'
   | 'read'
   | 'stats'
   | 'hit'
@@ -100,6 +101,7 @@ export const DEFAULT_SHARING_PERMISSIONS: PermissionKey[] = ['read'];
 // --- API key scope builder (resource-first) ---
 
 const triggerScopeOptions: ApiKeyScopeOption[] = [
+  { action: 'create', labelKey: 'apiKeys.permissions.trigger.create.label', descriptionKey: 'apiKeys.permissions.trigger.create.description' },
   { action: 'read', labelKey: 'permissions.read.label', descriptionKey: 'permissions.read.description' },
   { action: 'stats', labelKey: 'permissions.stats.label', descriptionKey: 'permissions.stats.description' },
   { action: 'hit', labelKey: 'permissions.hit.label', descriptionKey: 'permissions.hit.description' },
@@ -156,8 +158,11 @@ export const DEFAULT_KEY_SCOPE_ACTIONS: Partial<Record<ApiKeyScopeResource, ApiK
   trigger: ['read', 'hit'],
 };
 
-export const scopeTarget = (resource: ApiKeyScopeResource, draft: ApiKeyScopeDraft): string => {
+// trigger:create applies to POST /triggers, which has no trigger id: the API only
+// accepts the wildcard target for it, whatever target the draft picks.
+export const scopeTarget = (resource: ApiKeyScopeResource, draft: ApiKeyScopeDraft, action?: ApiKeyAction): string => {
   if (resource === 'trigger') {
+    if (action === 'create') return '*';
     return draft.triggerTarget === 'specific' && draft.triggerId ? draft.triggerId : '*';
   }
   if (resource === 'tenant' || resource === 'tenant:member') {
@@ -172,7 +177,7 @@ export const buildApiKeyScopes = (draft: ApiKeyScopeDraft): string[] => {
   Object.entries(draft.actions).forEach(([resource, actions]) => {
     const scopeResource = resource as ApiKeyScopeResource;
     actions?.forEach((action) => {
-      scopes.push(`${scopeResource}:${action}:${scopeTarget(scopeResource, draft)}`);
+      scopes.push(`${scopeResource}:${action}:${scopeTarget(scopeResource, draft, action)}`);
     });
   });
 

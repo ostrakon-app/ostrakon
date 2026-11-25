@@ -293,6 +293,7 @@ Scopes follow the pattern: `<resource>:<action>:<target>`
 | `trigger:hit:*` | Send events to all triggers |
 | `trigger:hit:<id>` | Send events to a specific trigger |
 | `trigger:write:*`, `trigger:delete:*` | Valid scopes, but no route accepts them: `PATCH` and `DELETE` on a trigger need `trigger:manage` |
+| `trigger:create:*` | Create triggers only (`POST /triggers`). Implies nothing else, wildcard target only |
 | `trigger:manage:*` | Create, update, delete and share triggers (implies every `trigger:*` action, `hit` included) |
 
 #### Group Scopes
@@ -335,7 +336,7 @@ Scopes support wildcard matching:
 
 | Operation | JWT | API Key with `trigger:hit:*` | API Key with `trigger:hit:abc123` |
 |-----------|-----|-------------------------------|-------------------------------------|
-| Create trigger | Yes | No (needs `trigger:manage:*`) | No |
+| Create trigger | Yes | No (needs `trigger:create:*` or `trigger:manage:*`) | No |
 | Send events to any trigger | Yes | Yes | No |
 | Send events to `abc123` | Yes | Yes | Yes |
 | Read trigger stats | Yes | No (needs `trigger:stats:*`) | No |
@@ -347,6 +348,7 @@ Scopes support wildcard matching:
 | Send events to all triggers | `trigger:hit:*` |
 | Send events to one trigger | `trigger:hit:<id>` |
 | Read stats for all triggers | `trigger:stats:*` |
+| Create triggers only | `trigger:create:*` |
 | Full trigger management | `trigger:manage:*` |
 | Manage groups | `group:manage:*` |
 | Read group stats | `group:stats:*` |
@@ -500,7 +502,7 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 | Method | Endpoint | Required Scope | Description |
 |--------|----------|----------------|-------------|
 | `GET` | `/api/v1/triggers` | Any auth | List triggers |
-| `POST` | `/api/v1/triggers` | `trigger:manage:*` | Create trigger |
+| `POST` | `/api/v1/triggers` | `trigger:create:*` or `trigger:manage:*` | Create trigger |
 | `GET` | `/api/v1/triggers/:id` | Any auth | Get trigger |
 | `PATCH` | `/api/v1/triggers/:id` | `trigger:manage:*` | Update trigger |
 | `DELETE` | `/api/v1/triggers/:id` | `trigger:manage:*` | Delete trigger |
