@@ -88,7 +88,7 @@ export const OrganizationPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={`flex size-10 flex-none items-center justify-center rounded-lg font-mono text-xl font-semibold ${
-            tenant.color ? 'text-primary-fg' : 'bg-primary text-primary-fg'
+            tenant.color ? resolveChartColor(tenant.color).tileTextClass : 'bg-primary text-primary-fg'
           }`}
           style={tenant.color ? { backgroundColor: resolveChartColor(tenant.color).cssVar } : undefined}
         >

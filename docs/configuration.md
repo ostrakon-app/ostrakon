@@ -505,4 +505,4 @@ token refresh), so the migration is never forced: move the files yourself with t
 Mixed states work: `config.yaml` in `ostra/` with `auth.json` still in `bctl/`. `config set` is the one exception,
 it saves `config.yaml` to `ostra/`.
 
-Browser storage keys (`bc-auth`...) are unchanged, so sessions and preferences survive. The theme key moved to `os-theme`: the old `bc-theme` value is read once, copied and removed.
+Browser storage keys moved from the `bc-` prefix to `os-` (`os-auth`, `os-language`, `os-date-format`, `os-workspace`, `os-notification-preferences`, `os-theme`). Each old `bc-*` value is read once on first load, copied to the new key and removed, so sessions and preferences survive.

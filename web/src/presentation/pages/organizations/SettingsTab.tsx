@@ -1,10 +1,10 @@
 import { LogOut, Trash2 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button, ColorPicker, ConfirmDialog } from '@/presentation/components/ui';
-import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { Tenant, TenantRole, UpdateTenantRequest } from '../../../domain/entities/Tenant';
 import type { HttpError } from '../../../infrastructure/api/httpClient';
 import { useDeleteTenant, useLeaveTenant, useUpdateTenant } from '../../hooks/useTenants';
@@ -50,15 +50,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ tenantId, tenant, role
   const canManage = isAdmin(role);
   const owner = role === 'owner';
 
-  const colorOptions = useMemo(
-    () =>
-      AVAILABLE_COLORS.map((option) => ({
-        value: option.hex,
-        label: t(`settings.colors.${option.name.toLowerCase()}`),
-        hex: option.hex,
-      })),
-    [t],
-  );
+  const colorOptions = useColorOptions();
 
   const sections = SECTIONS.filter((section) => section.id !== 'danger' || owner);
 

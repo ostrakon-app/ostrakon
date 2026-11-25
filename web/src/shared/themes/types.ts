@@ -32,6 +32,12 @@ export interface ThemeColors {
   chart4Text: string;
   chart5Text: string;
   chart6Text: string;
+  chart1Fg: string;
+  chart2Fg: string;
+  chart3Fg: string;
+  chart4Fg: string;
+  chart5Fg: string;
+  chart6Fg: string;
 }
 
 export interface Theme {

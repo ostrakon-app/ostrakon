@@ -27,6 +27,7 @@ import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { Select } from '@/presentation/components/ui/Select';
 import { Toggle } from '@/presentation/components/ui/Toggle';
+import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useInvitations, useCreateInvitation, useDeleteInvitation } from '@/presentation/hooks/useInvitations';
 import { usePlansEnabled } from '@/presentation/hooks/usePlansEnabled';
@@ -40,7 +41,6 @@ import {
 import { useDeleteTrigger, useTransferTrigger, useUpdateTrigger } from '@/presentation/hooks/useTriggers';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { useEditTriggerViewModel } from '@/presentation/viewModels/useEditTriggerViewModel';
-import { AVAILABLE_COLORS } from '@/shared/constants/config';
 import { DEFAULT_SHARING_PERMISSIONS, SHARING_PERMISSIONS } from '@/shared/constants/permissions';
 import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
@@ -176,6 +176,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
   canManageAccess,
 }) => {
   const { t } = useTranslation('triggers');
+  const colorOptions = useColorOptions();
   const navigate = useNavigate();
   // The public event quota is a plan limit: not applied, so not offered, when plans are off.
   const { plansEnabled } = usePlansEnabled();
@@ -696,11 +697,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                     <span className="font-normal text-text-secondary">{t('settings.colorHint')}</span>
                   </span>
                   <ColorPicker
-                    colors={AVAILABLE_COLORS.map((option) => ({
-                      value: option.hex,
-                      label: option.name,
-                      hex: option.hex,
-                    }))}
+                    colors={colorOptions}
                     value={color}
                     onChange={setColor}
                   />

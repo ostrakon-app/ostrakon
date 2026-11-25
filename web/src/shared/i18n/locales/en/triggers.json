@@ -15,13 +15,6 @@
       "heart": "Heart",
       "star": "Star"
     },
-    "colors": {
-      "red": "Red",
-      "blue": "Blue",
-      "green": "Green",
-      "purple": "Purple",
-      "amber": "Amber"
-    },
     "create": {
       "title": "New Group",
       "name": "Group Name",

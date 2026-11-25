@@ -15,13 +15,6 @@
       "heart": "Cœur",
       "star": "Étoile"
     },
-    "colors": {
-      "red": "Rouge",
-      "blue": "Bleu",
-      "green": "Vert",
-      "purple": "Violet",
-      "amber": "Ambre"
-    },
     "create": {
       "title": "Nouveau groupe",
       "name": "Nom du groupe",

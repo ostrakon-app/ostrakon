@@ -72,9 +72,9 @@ describe('SettingsTab', () => {
   it('shows the organization colour picker and saves the picked colour', async () => {
     renderTab();
 
-    expect(screen.getByRole('radio', { name: 'Blue' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Slate' })).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Purple' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>

@@ -14,20 +14,22 @@ export interface ChartColor {
   cssVar: string;
   /** Text and badge label colour (AA on the surfaces, see `--os-chart-N-text`). */
   textClass: string;
-  /** Tinted badge background. */
+  /** Tinted badge background (10 %: the `--os-chart-N-text` labels reach AA on it, see contrast.test.ts). */
   bgClass: string;
   /** Solid fill (dots, tiles). */
   fillClass: string;
+  /** Text and icon colour on a solid `fillClass` tile (AA in both themes, see `--os-chart-N-fg`). */
+  tileTextClass: string;
 }
 
 // Full class names on purpose: Tailwind only generates classes it can read in the source.
 const CHART_COLORS: Record<ChartToken, ChartColor> = {
-  1: { token: 1, cssVar: 'var(--color-chart-1)', textClass: 'text-chart-1-text', bgClass: 'bg-chart-1/20', fillClass: 'bg-chart-1' },
-  2: { token: 2, cssVar: 'var(--color-chart-2)', textClass: 'text-chart-2-text', bgClass: 'bg-chart-2/20', fillClass: 'bg-chart-2' },
-  3: { token: 3, cssVar: 'var(--color-chart-3)', textClass: 'text-chart-3-text', bgClass: 'bg-chart-3/20', fillClass: 'bg-chart-3' },
-  4: { token: 4, cssVar: 'var(--color-chart-4)', textClass: 'text-chart-4-text', bgClass: 'bg-chart-4/20', fillClass: 'bg-chart-4' },
-  5: { token: 5, cssVar: 'var(--color-chart-5)', textClass: 'text-chart-5-text', bgClass: 'bg-chart-5/20', fillClass: 'bg-chart-5' },
-  6: { token: 6, cssVar: 'var(--color-chart-6)', textClass: 'text-chart-6-text', bgClass: 'bg-chart-6/20', fillClass: 'bg-chart-6' },
+  1: { token: 1, cssVar: 'var(--color-chart-1)', textClass: 'text-chart-1-text', bgClass: 'bg-chart-1/10', fillClass: 'bg-chart-1', tileTextClass: 'text-chart-1-fg' },
+  2: { token: 2, cssVar: 'var(--color-chart-2)', textClass: 'text-chart-2-text', bgClass: 'bg-chart-2/10', fillClass: 'bg-chart-2', tileTextClass: 'text-chart-2-fg' },
+  3: { token: 3, cssVar: 'var(--color-chart-3)', textClass: 'text-chart-3-text', bgClass: 'bg-chart-3/10', fillClass: 'bg-chart-3', tileTextClass: 'text-chart-3-fg' },
+  4: { token: 4, cssVar: 'var(--color-chart-4)', textClass: 'text-chart-4-text', bgClass: 'bg-chart-4/10', fillClass: 'bg-chart-4', tileTextClass: 'text-chart-4-fg' },
+  5: { token: 5, cssVar: 'var(--color-chart-5)', textClass: 'text-chart-5-text', bgClass: 'bg-chart-5/10', fillClass: 'bg-chart-5', tileTextClass: 'text-chart-5-fg' },
+  6: { token: 6, cssVar: 'var(--color-chart-6)', textClass: 'text-chart-6-text', bgClass: 'bg-chart-6/10', fillClass: 'bg-chart-6', tileTextClass: 'text-chart-6-fg' },
 };
 
 const DEFAULT_TOKEN: ChartToken = 3;
@@ -36,12 +38,12 @@ const DEFAULT_TOKEN: ChartToken = 3;
  * The colours the picker offers. `hex` is the historic value saved for the token, so the stored
  * data stays what the API accepts and what existing rows already hold.
  */
-export const PICKER_COLORS: ReadonlyArray<{ hex: string; name: string; token: ChartToken }> = [
-  { hex: '#ef4444', name: 'Red', token: 1 },
-  { hex: '#3b82f6', name: 'Blue', token: 3 },
-  { hex: '#22c55e', name: 'Green', token: 6 },
-  { hex: '#a855f7', name: 'Purple', token: 4 },
-  { hex: '#f59e0b', name: 'Amber', token: 2 },
+export const PICKER_COLORS: ReadonlyArray<{ hex: string; name: 'terracotta' | 'ochre' | 'slate' | 'plum' | 'teal'; token: ChartToken }> = [
+  { hex: '#ef4444', name: 'terracotta', token: 1 },
+  { hex: '#3b82f6', name: 'slate', token: 3 },
+  { hex: '#22c55e', name: 'teal', token: 6 },
+  { hex: '#a855f7', name: 'plum', token: 4 },
+  { hex: '#f59e0b', name: 'ochre', token: 2 },
 ];
 
 // Dark chart values, only used to find the nearest token of a hex outside the picker list.

@@ -6,6 +6,7 @@ import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { IconPicker } from '@/presentation/components/ui/IconPicker';
 import { Modal } from '@/presentation/components/ui/Modal';
+import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { useCreateWorkspace } from '@/presentation/hooks/useCreateWorkspace';
 import { useCreateGroup } from '@/presentation/hooks/useGroups';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
@@ -37,15 +38,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const [icon, setIcon] = useState(DEFAULT_ICON);
 
   const iconOptions = useMemo(() => groupIconOptions((key) => t(key)), [t]);
-  const colorOptions = useMemo(
-    () =>
-      AVAILABLE_COLORS.map((option) => ({
-        value: option.hex,
-        label: t(`groups.colors.${option.name.toLowerCase()}`),
-        hex: option.hex,
-      })),
-    [t],
-  );
+  const colorOptions = useColorOptions();
 
   // Reset form when modal opens (adjusted during render, not in an effect, so
   // the stale values are never painted)
@@ -135,7 +128,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         <div className="border-border bg-background flex items-center gap-2.5 rounded-md border p-3">
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-primary-fg"
+            className={`flex size-8 shrink-0 items-center justify-center rounded-md ${resolveChartColor(color).tileTextClass}`}
             style={{ backgroundColor: resolveChartColor(color).cssVar }}
           >
             {groupIconNode(icon)}

@@ -13,6 +13,7 @@ import { IconPicker } from '@/presentation/components/ui/IconPicker';
 import { NotFound } from '@/presentation/components/ui/NotFound';
 import { Skeleton } from '@/presentation/components/ui/Skeleton';
 import { Tabs, type TabItem } from '@/presentation/components/ui/Tabs';
+import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import {
   GROUPS_QUERY_KEY,
   useDeleteGroup,
@@ -21,6 +22,7 @@ import {
 } from '@/presentation/hooks/useGroups';
 import { useTriggers, useUpdateTrigger } from '@/presentation/hooks/useTriggers';
 import { AVAILABLE_COLORS } from '@/shared/constants/config';
+import { resolveChartColor } from '@/shared/utils/chartColor';
 
 const DEFAULT_ICON = 'folder';
 
@@ -59,15 +61,7 @@ export const GroupSettingsPage: React.FC = () => {
   }, [group]);
 
   const iconOptions = useMemo(() => groupIconOptions((key) => t(key)), [t]);
-  const colorOptions = useMemo(
-    () =>
-      AVAILABLE_COLORS.map((option) => ({
-        value: option.hex,
-        label: t(`groups.colors.${option.name.toLowerCase()}`),
-        hex: option.hex,
-      })),
-    [t],
-  );
+  const colorOptions = useColorOptions();
 
   const groupTriggers = useMemo(
     () => (allTriggers ?? []).filter((trigger) => trigger.groupId === id),
@@ -162,8 +156,8 @@ export const GroupSettingsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-md text-white"
-          style={{ backgroundColor: color }}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-md ${resolveChartColor(color).tileTextClass}`}
+          style={{ backgroundColor: resolveChartColor(color).cssVar }}
         >
           {groupIconNode(icon)}
         </span>

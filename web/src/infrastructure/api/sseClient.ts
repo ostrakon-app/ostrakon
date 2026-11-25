@@ -369,8 +369,4 @@ export const createSSEClient = {
   // Stream public events for specific trigger by ID (no auth)
   publicTriggerEvents: (triggerId: string, config: Omit<SSEClientConfig, 'endpoint' | 'triggerId' | 'triggerSlug'>) =>
     new SSEClient({ ...config, endpoint: 'public/stream/{id}', triggerId }),
-
-  // Stream public events for specific trigger by slug (no auth)
-  publicTriggerEventsBySlug: (slug: string, config: Omit<SSEClientConfig, 'endpoint' | 'triggerId' | 'triggerSlug'>) =>
-    new SSEClient({ ...config, endpoint: 'public/stream/trigger/{slug}', triggerSlug: slug }),
 };

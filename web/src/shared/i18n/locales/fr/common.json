@@ -17,7 +17,14 @@
     "description": "La page que vous cherchez n'existe pas ou a été déplacée."
   },
   "colorPicker": {
-    "label": "Choisir une couleur"
+    "label": "Choisir une couleur",
+    "colors": {
+      "terracotta": "Terre cuite",
+      "ochre": "Ocre",
+      "slate": "Ardoise",
+      "plum": "Prune",
+      "teal": "Pétrole"
+    }
   },
   "chartType": {
     "label": "Type de graphique",

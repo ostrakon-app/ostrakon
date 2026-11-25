@@ -32,7 +32,7 @@ describe('CreateGroupModal', () => {
       target: { value: 'Homelab' },
     });
     fireEvent.click(screen.getByRole('radio', { name: 'Zap' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Green' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Teal' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create Group' }));
 
     await waitFor(() =>

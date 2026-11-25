@@ -8,10 +8,10 @@ import { Button } from '@/presentation/components/ui/Button';
 import { ColorPicker } from '@/presentation/components/ui/ColorPicker';
 import { Modal } from '@/presentation/components/ui/Modal';
 import { Toggle } from '@/presentation/components/ui/Toggle';
+import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useCreateTriggerModalStore } from '@/presentation/stores/createTriggerModalStore';
 import { useCreateTriggerViewModel } from '@/presentation/viewModels/useCreateTriggerViewModel';
-import { AVAILABLE_COLORS } from '@/shared/constants/config';
 import { resolveChartColor } from '@/shared/utils/chartColor';
 import { PERSONAL_WORKSPACE_ID } from '@/shared/workspace';
 import { slugify } from './triggerUtils';
@@ -26,6 +26,7 @@ const getApiBaseUrl = (): string => {
 
 export const CreateTriggerModal: React.FC = () => {
   const { t } = useTranslation('triggers');
+  const colorOptions = useColorOptions();
   const { isOpen, close } = useCreateTriggerModalStore();
   const { data: groups, isLoading: groupsLoading } = useGroups();
   const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
@@ -231,11 +232,7 @@ export const CreateTriggerModal: React.FC = () => {
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-text-primary">{t('create.color')}</span>
               <ColorPicker
-                colors={AVAILABLE_COLORS.map((option) => ({
-                  value: option.hex,
-                  label: option.name,
-                  hex: option.hex,
-                }))}
+                colors={colorOptions}
                 value={color}
                 onChange={setColor}
               />

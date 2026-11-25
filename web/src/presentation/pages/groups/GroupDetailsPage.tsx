@@ -364,7 +364,7 @@ export const GroupDetailsPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-md text-primary-fg"
+          className={`flex size-9 shrink-0 items-center justify-center rounded-md ${resolveChartColor(group.color).tileTextClass}`}
           style={{ backgroundColor: resolveChartColor(group.color).cssVar }}
         >
           {groupIconNode(group.icon)}

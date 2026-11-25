@@ -1,4 +1,4 @@
-import { useQueryClient, InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useCallback, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -13,7 +13,7 @@ import {
   TriggerEvent,
 } from '../../domain/entities/SSEEvent';
 import { StatsResponse } from '../../domain/entities/Stats';
-import { TriggerWithStats, PublicTriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
+import { TriggerWithStats, PublicTrigger } from '../../domain/entities/Trigger';
 import { isOwnTabEvent } from '../../infrastructure/api/clientId';
 import { SSEClient, createSSEClient, mapEventToDomain, mapBatchEventToDomain } from '../../infrastructure/api/sseClient';
 import { streamOwnerFromWorkspace } from '../../shared/useCases/workspace';
@@ -22,16 +22,10 @@ import { useSSEStatusStore } from '../stores/sseStatusStore';
 import { useWorkspaceStore } from '../stores/workspaceStore';
 import { useDebouncedInvalidation } from './useDebouncedInvalidation';
 import { GROUPS_QUERY_KEY } from './useGroups';
-import { PUBLIC_TRIGGERS_QUERY_KEY, PUBLIC_TRIGGER_EVENTS_QUERY_KEY } from './usePublicTriggers';
+import { PUBLIC_TRIGGER_EVENTS_QUERY_KEY } from './usePublicTriggers';
 import { TRIGGERS_QUERY_KEY, triggerRangeIncludesNow } from './useTriggers';
 
 const debug = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
-
-// Define the type locally if not available elsewhere
-interface PublicTriggersWithPagination {
-  triggers: PublicTriggerWithStats[];
-  nextCursor?: string;
-}
 
 interface UseSSEOptions {
   enabled?: boolean;
@@ -525,152 +519,5 @@ export function useSSEPublicTriggerEvents(
     [enabled, triggerId, handleBatchEvent],
     onConnectionChange,
     false, // no token refresh for public
-  );
-}
-
-/**
- * Hook for streaming public events for a specific trigger by slug (no auth)
- */
-export function useSSEPublicTriggerBySlug(
-  slug: string | undefined,
-  options: UseSSEOptions = {}
-): UseSSEResult {
-  const { enabled = true, onEvent, onConnectionChange } = options;
-  const queryClient = useQueryClient();
-
-  const handleEvent = useCallback(
-    (data: SSEEventData, base: BaseHandlers) => {
-      const event = mapEventToDomain(data);
-      base.setLastEvent(event);
-      useSSEStatusStore.getState().recordEvent();
-
-      debug('[SSE:Slug] Event received:', {
-        triggerId: event.triggerId,
-        slug,
-        eventTime: event.eventTime,
-      });
-
-      // Update stats cache for this trigger
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['publicTriggerStats', event.triggerId] },
-        (old) => (old ? { ...old, total: old.total + 1 } : old)
-      );
-
-      // Also update globalClickerStats by slug
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['globalClickerStats', slug] },
-        (old) => (old ? { ...old, total: old.total + 1 } : old)
-      );
-
-      queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
-        { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              triggers: page.triggers.map((t: PublicTriggerWithStats) =>
-                t.id === event.triggerId ? { ...t, count: t.count + 1, totalEvents: t.totalEvents + 1 } : t
-              ),
-            })),
-          };
-        }
-      );
-
-      // Update global clicker trigger cache
-      queryClient.setQueriesData<PublicTrigger>(
-        { queryKey: ['globalClickerTrigger'] },
-        (old) => old?.id === event.triggerId
-          ? { ...old, totalEvents: old.totalEvents + 1 }
-          : old
-      );
-
-      onEvent?.(event);
-    },
-    [queryClient, slug, onEvent]
-  );
-
-  const handleBatchEvent = useCallback(
-    (data: SSEBatchEventData, base: BaseHandlers) => {
-      const batchEvent = mapBatchEventToDomain(data);
-      useSSEStatusStore.getState().recordEvent(batchEvent.eventCount);
-
-      debug('[SSE:Slug] Batch event received:', {
-        triggerId: batchEvent.triggerId,
-        eventCount: batchEvent.eventCount,
-        slug,
-      });
-
-      // Update stats cache - increment by event_count
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['publicTriggerStats', batchEvent.triggerId] },
-        (old) => (old ? { ...old, total: old.total + batchEvent.eventCount } : old)
-      );
-
-      // Also update globalClickerStats by slug
-      queryClient.setQueriesData<StatsResponse>(
-        { queryKey: ['globalClickerStats', slug] },
-        (old) => (old ? { ...old, total: old.total + batchEvent.eventCount } : old)
-      );
-
-      queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
-        { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              triggers: page.triggers.map((t: PublicTriggerWithStats) =>
-                t.id === batchEvent.triggerId ? { ...t, count: t.count + batchEvent.eventCount, totalEvents: t.totalEvents + batchEvent.eventCount } : t
-              ),
-            })),
-          };
-        }
-      );
-
-      // Update global clicker trigger cache
-      queryClient.setQueriesData<PublicTrigger>(
-        { queryKey: ['globalClickerTrigger'] },
-        (old) => old?.id === batchEvent.triggerId
-          ? { ...old, totalEvents: old.totalEvents + batchEvent.eventCount }
-          : old
-      );
-
-      // Expose as lastEvent so consumers (e.g. GlobalClickerDemo feed) can react
-      base.setLastEvent({
-        triggerId: batchEvent.triggerId,
-        eventTime: batchEvent.eventTime,
-        metadata: {},
-        source: { type: 'public', accountId: '' },
-      });
-    },
-    [queryClient, slug]
-  );
-
-  const createClientFn = useCallback(
-    (base: BaseHandlers) => {
-      if (!enabled || !slug) {
-        return null;
-      }
-
-      return createSSEClient.publicTriggerEventsBySlug(slug, {
-        onEvent: (data) => handleEvent(data, base),
-        onBatchEvent: (data) => handleBatchEvent(data, base),
-        onHeartbeat: base.onHeartbeat,
-        onConnected: base.onConnected,
-        onStateChange: base.onStateChange,
-        onReconnected: base.onReconnected,
-      });
-    },
-    [enabled, slug, handleEvent, handleBatchEvent]
-  );
-
-  return useSSEBase(
-    createClientFn,
-    [enabled, slug, handleEvent, handleBatchEvent],
-    onConnectionChange,
-    false,
   );
 }

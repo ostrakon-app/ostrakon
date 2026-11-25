@@ -96,13 +96,6 @@
     "description": "Description",
     "color": "Couleur",
     "clearColor": "Aucune couleur",
-    "colors": {
-      "red": "Rouge",
-      "blue": "Bleu",
-      "green": "Vert",
-      "purple": "Violet",
-      "amber": "Ambre"
-    },
     "tenantId": "ID du tenant",
     "slug": "Slug",
     "save": "Enregistrer",

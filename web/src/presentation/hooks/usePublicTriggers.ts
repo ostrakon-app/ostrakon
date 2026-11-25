@@ -98,8 +98,7 @@ export function useCreatePublicEvent() {
       // every source to plain "public" and cannot tell our own Fire from an
       // anonymous one, so a public SSE handler that also bumps this list would
       // count our fire twice. No page mounts both today: ExplorePage fires with
-      // no public SSE, and useSSEPublicTriggerBySlug bumps the list but is not
-      // mounted alongside a Fire. If they ever coexist, the over-count converges
+      // no public SSE. If they ever coexist, the over-count converges
       // on the next list refetch (mount/refocus).
       queryClient.setQueriesData<InfiniteData<PublicTriggersWithPagination>>(
         { queryKey: PUBLIC_TRIGGERS_QUERY_KEY },

@@ -17,7 +17,14 @@
     "description": "The page you're looking for doesn't exist or has moved."
   },
   "colorPicker": {
-    "label": "Pick a color"
+    "label": "Pick a color",
+    "colors": {
+      "terracotta": "Terracotta",
+      "ochre": "Ochre",
+      "slate": "Slate",
+      "plum": "Plum",
+      "teal": "Teal"
+    }
   },
   "chartType": {
     "label": "Chart type",

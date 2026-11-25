@@ -58,12 +58,27 @@ Series colours, same order in both themes. They are not required to reach AA; ke
 
 | Token | Dark | Light | Min ratio dark | Min ratio light |
 |-------|------|-------|----------------|-----------------|
-| `--os-chart-1-text` | `#e07a4f` | `#a64822` | 5.48 | 4.67 |
-| `--os-chart-2-text` | `#dfab45` | `#845d06` | 7.79 | 4.70 |
-| `--os-chart-3-text` | `#7a9bd4` | `#3a65a7` | 5.79 | 4.64 |
-| `--os-chart-4-text` | `#b672a8` | `#6e2a6b` | 4.62 | 7.56 |
-| `--os-chart-5-text` | `#ecdcbc` | `#72634d` | 12.04 | 4.63 |
-| `--os-chart-6-text` | `#5cc3c4` | `#196f75` | 7.80 | 5.51 |
+| `--os-chart-1-text` | `#e07a4f` | `#9c4420` | 5.48 | 5.12 |
+| `--os-chart-2-text` | `#dfab45` | `#7f5906` | 7.79 | 5.01 |
+| `--os-chart-3-text` | `#7a9bd4` | `#365e9b` | 5.79 | 5.17 |
+| `--os-chart-4-text` | `#ba7aad` | `#6e2a6b` | 5.02 | 7.56 |
+| `--os-chart-5-text` | `#ecdcbc` | `#6b5d48` | 12.04 | 5.08 |
+| `--os-chart-6-text` | `#5cc3c4` | `#18696f` | 7.80 | 5.07 |
+
+Tinted badges use `bg-chart-N/10` (`ChartColor.bgClass`) under `text-chart-N-text`: at 20 % the labels fell under 4.5:1 on `--os-surface-elevated`. `contrast.test.ts` checks every label on its tint over the three surfaces.
+
+#### Chart tile text
+
+`--os-chart-N-fg` (`text-chart-N-fg`, `ChartColor.tileTextClass`) is the text and icon colour on a solid `bg-chart-N` tile (group, workspace, organization avatars). White is not readable on every light fill (chart-2 gives 3.66:1) and dark text is not on every dark fill (chart-4 gives 3.93:1), so each token carries its own value, checked at 4.5:1 by `contrast.test.ts`.
+
+| Token | Dark | Light |
+|-------|------|-------|
+| `--os-chart-1-fg` | `#15110e` | `#ffffff` |
+| `--os-chart-2-fg` | `#15110e` | `#231a14` |
+| `--os-chart-3-fg` | `#15110e` | `#ffffff` |
+| `--os-chart-4-fg` | `#ffffff` | `#ffffff` |
+| `--os-chart-5-fg` | `#15110e` | `#ffffff` |
+| `--os-chart-6-fg` | `#15110e` | `#ffffff` |
 
 ### Stored colours
 

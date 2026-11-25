@@ -15,7 +15,8 @@ describe('resolveChartColor', () => {
     expect(color.token).toBe(token);
     expect(color.cssVar).toBe(`var(--color-chart-${token})`);
     expect(color.textClass).toBe(`text-chart-${token}-text`);
-    expect(color.bgClass).toBe(`bg-chart-${token}/20`);
+    expect(color.bgClass).toBe(`bg-chart-${token}/10`);
+    expect(color.tileTextClass).toBe(`text-chart-${token}-fg`);
     expect(color.fillClass).toBe(`bg-chart-${token}`);
   });
 

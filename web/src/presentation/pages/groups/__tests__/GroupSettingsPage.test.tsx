@@ -106,7 +106,7 @@ describe('GroupSettingsPage', () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Server' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Purple' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
