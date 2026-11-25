@@ -1,4 +1,4 @@
-# Tracking Plan — becounted-web (Umami v3)
+# Tracking Plan: ostrakon-web (Umami v3)
 
 Umami self-hosted: `analytics.example.com`
 Website ID: `00000000-0000-4000-8000-00000000a001`

@@ -48,17 +48,14 @@ describe('PlanPage', () => {
     expect(screen.getAllByText('Unlimited').length).toBeGreaterThan(0);
   });
 
-  it('renders a current-plan CTA and a support link per other plan card', () => {
+  it('renders a current-plan CTA on the current plan only, with no support link', () => {
     render(<PlanPage />);
 
     const currentCtas = screen.getAllByRole('button', { name: 'Current plan' });
     expect(currentCtas).toHaveLength(1);
     expect(currentCtas[0]).toBeDisabled();
 
-    const contactLinks = screen.getAllByRole('link', { name: 'Contact support' });
-    expect(contactLinks).toHaveLength(3);
-    contactLinks.forEach((link) => {
-      expect(link).toHaveAttribute('href', 'mailto:support@becounted.io');
-    });
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText(/administrator of this instance/)).toBeInTheDocument();
   });
 });

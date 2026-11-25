@@ -5,9 +5,8 @@ import { Link } from 'react-router-dom';
 import { Button, toastSuccess } from '@/presentation/components/ui';
 import { useSystemInfo } from '@/presentation/hooks/useSystemInfo';
 import { WEB_BUILD } from '@/shared/buildInfo';
-import { CLI_GUIDE_PATH, DEFAULT_ORIGIN, LICENSE_URL, REPO_URL } from '@/shared/constants/project';
+import { CLI_GUIDE_PATH, CLI_INSTALL_COMMAND, CLI_RELEASES_URL, LICENSE_URL, REPO_URL } from '@/shared/constants/project';
 import {
-  bctlDownloads,
   commitsMismatch,
   formatVersionInfo,
   migrationNeedsAttention,
@@ -64,12 +63,8 @@ export const AboutPage: React.FC = () => {
     toastSuccess(t('about.copied'));
   };
 
-  const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : DEFAULT_ORIGIN;
-  const downloads = bctlDownloads(WEB_BUILD.version, origin);
-  const installCommand = `curl -fsSL ${origin}/install.sh | sh`;
-
   const handleCopyInstall = async () => {
-    await copyText(installCommand);
+    await copyText(CLI_INSTALL_COMMAND);
     toastSuccess(t('about.cliCopied'));
   };
 
@@ -149,7 +144,7 @@ export const AboutPage: React.FC = () => {
         <p className="mt-2 text-text-secondary">{t('about.cliDescription')}</p>
         <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface-elevated p-2">
           <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-text-primary">
-            {installCommand}
+            {CLI_INSTALL_COMMAND}
           </code>
           <Button
             variant="secondary"
@@ -161,21 +156,13 @@ export const AboutPage: React.FC = () => {
             {t('about.copy')}
           </Button>
         </div>
-        {downloads && (
-          <div className="mt-3">
-            <h3 className="text-text-secondary">{t('about.cliDownloads', { version: WEB_BUILD.version })}</h3>
-            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono">
-              {downloads.map((file) => (
-                <li key={file.label}>
-                  <a href={file.url} download className={linkClass}>
-                    {file.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         <ul className="mt-3 flex flex-col gap-2">
+          <li>
+            <a href={CLI_RELEASES_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {t('about.cliReleases')}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          </li>
           <li>
             <Link to={CLI_GUIDE_PATH} className={linkClass}>
               {t('about.cliGuide')}

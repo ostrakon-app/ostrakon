@@ -201,7 +201,7 @@ Pour chaque paramètre : **flag CLI → variable d'env (`BCTL_*`) → config fil
 ### Commandes config
 
 ```
-bctl config set endpoint https://becounted.example.com/api/v1
+bctl config set endpoint https://ostrakon.example.com/api/v1
 bctl config get endpoint
 bctl config list
 ```

@@ -8,10 +8,6 @@ import { PLAN_TIERS, type PlanTierDefinition, type PlanTierId } from '@/shared/c
 
 const FALLBACK_TIER = PLAN_TIERS[0];
 
-// Matches info.contact.email in docs/openapi.json. Plans are assigned by the
-// team, so the only action is to reach out — there is no purchase flow.
-const SUPPORT_EMAIL = 'support@becounted.io';
-
 interface UsageBarProps {
   label: string;
   value: string;
@@ -153,17 +149,10 @@ export const PlanPage: React.FC = () => {
                   </div>
                 ))}
               </div>
-              {isCurrent ? (
+              {isCurrent && (
                 <Button variant="outline" size="sm" fullWidth disabled className="mt-1">
                   {t('plan.cta.current')}
                 </Button>
-              ) : (
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}`}
-                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  {t('plan.cta.contactSupport')}
-                </a>
               )}
             </div>
           );

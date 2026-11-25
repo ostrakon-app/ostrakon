@@ -168,8 +168,7 @@
       "onRequest": "On request"
     },
     "cta": {
-      "current": "Current plan",
-      "contactSupport": "Contact support"
+      "current": "Current plan"
     },
     "planNames": {
       "free": "Free",
@@ -196,7 +195,7 @@
       "years_other": "{{count}} years"
     },
     "comparison": "Compare plans",
-    "managedNote": "Plans are assigned by the Ostrakon team. Contact support to change yours.",
+    "managedNote": "Plans are assigned by the administrator of this instance. Ask them to change yours.",
     "table": {
       "days": "days"
     }
@@ -358,7 +357,7 @@
     "cliDescription": "Install ostra, the Ostrakon command line client, with one command (Linux and macOS).",
     "cliCopyLabel": "Copy install command",
     "cliCopied": "Install command copied",
-    "cliDownloads": "Direct downloads, {{version}}",
+    "cliReleases": "CLI releases and checksums",
     "cliGuide": "CLI guide"
   },
   "dateFormat": {

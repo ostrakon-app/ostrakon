@@ -532,7 +532,7 @@ Left on purpose, not part of the rename:
 
 - Postgres database, user and volumes (`becounted`), compose service, container and network names
   (`becounted-api`, `becounted-internal`...), the Komodo stack name and the prod domain
-  (`ostrakon.dev`, also the default CLI endpoint).
+  (`ostrakon.dev`).
 - Browser storage keys (`bc-auth`, `bc-theme`...): they never carried the old name, so sessions and
   preferences survive unchanged.
 - Old migrations (comments mention `ostrakon-api migrate`, now `ostrakon-api migrate`) and the CHANGELOG history.

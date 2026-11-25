@@ -100,5 +100,5 @@ subdirectory module only from tags named `api/vX.Y.Z`; the repo tags are plain `
 
 ## Settings > About
 
-The CLI block shows the install command (origin of the app, fallback `https://ostrakon.dev`) with a copy
-button, direct download links to this site's archives (`/bctl/<version>/`, tagged builds only, built from the version the web bundle was built with) and a link to the in-app CLI guide (`/docs/guides/cli`, source `docs/guides/cli.md`).
+The CLI block shows the install command (`curl -fsSL https://ostrakon.dev/install.sh | sh`) with a copy
+button, a link to the CLI releases (`https://github.com/ostrakon-app/ostra/releases`) and a link to the in-app CLI guide (`/docs/guides/cli`, source `docs/guides/cli.md`).

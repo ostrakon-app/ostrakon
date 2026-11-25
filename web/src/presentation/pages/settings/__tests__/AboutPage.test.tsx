@@ -107,35 +107,24 @@ describe('AboutPage', () => {
     mocks.web.version = 'v0.6.1';
   });
 
-  it('shows the CLI install command and guide link', () => {
+  it('shows the CLI install command, the releases link and the guide link', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'CLI' })).toBeInTheDocument();
-    expect(screen.getByText(`curl -fsSL ${window.location.origin}/install.sh | sh`)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Download release assets/ })).not.toBeInTheDocument();
+    expect(screen.getByText('curl -fsSL https://ostrakon.dev/install.sh | sh')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /CLI releases/ })).toHaveAttribute(
+      'href',
+      'https://github.com/ostrakon-app/ostra/releases',
+    );
     const guideLink = screen.getByRole('link', { name: /CLI guide/ });
     expect(guideLink).toHaveAttribute('href', '/docs/guides/cli');
     expect(guideLink).not.toHaveAttribute('target');
   });
 
-  it('links the bctl downloads of this site for tagged builds only', () => {
-    const { unmount } = renderPage();
-    const origin = window.location.origin;
-    expect(screen.getByText('Direct downloads, v0.6.1')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'linux/amd64' })).toHaveAttribute(
-      'href',
-      `${origin}/bctl/v0.6.1/bctl_v0.6.1_linux_amd64.tar.gz`,
-    );
-    expect(screen.getByRole('link', { name: 'darwin/arm64' })).toHaveAttribute(
-      'href',
-      `${origin}/bctl/v0.6.1/bctl_v0.6.1_darwin_arm64.tar.gz`,
-    );
-    expect(screen.getByRole('link', { name: 'SHA256SUMS' })).toHaveAttribute('href', `${origin}/bctl/v0.6.1/SHA256SUMS`);
-    unmount();
-    mocks.web.version = 'dev';
+  it('never points at this site for the CLI download', () => {
     renderPage();
-    expect(screen.queryByRole('link', { name: 'linux/amd64' })).not.toBeInTheDocument();
-    expect(screen.getByText(`curl -fsSL ${origin}/install.sh | sh`)).toBeInTheDocument();
-    mocks.web.version = 'v0.6.1';
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.some((href) => href.includes('/bctl'))).toBe(false);
+    expect(screen.queryByText(new RegExp(`${window.location.origin}/install.sh`))).not.toBeInTheDocument();
   });
 
   it('copies the install command and confirms with a toast', async () => {
@@ -146,7 +135,7 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy install command' }));
 
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('Install command copied'));
-    expect(writeText).toHaveBeenCalledWith(`curl -fsSL ${window.location.origin}/install.sh | sh`);
+    expect(writeText).toHaveBeenCalledWith('curl -fsSL https://ostrakon.dev/install.sh | sh');
   });
 
   it('copies the info as plain text and confirms with a toast', async () => {

@@ -3,10 +3,9 @@
     "info": {
         "description": "Event tracking service with OSP (One Single Password) authentication",
         "title": "Ostrakon API",
-        "termsOfService": "https://becounted.io/terms",
         "contact": {
-            "name": "Ostrakon Support",
-            "email": "support@becounted.io"
+            "name": "Ostrakon",
+            "email": "security@ostrakon.dev"
         },
         "license": {
             "name": "MIT",

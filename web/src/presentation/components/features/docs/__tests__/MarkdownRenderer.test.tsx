@@ -60,10 +60,10 @@ describe('MarkdownRenderer', () => {
     });
 
     it('keeps external links opening in a new tab', () => {
-      renderInRouter('[Site](https://ostrakon.dev)');
+      renderInRouter('[Site](https://example.com)');
 
       const link = screen.getByRole('link', { name: 'Site' });
-      expect(link).toHaveAttribute('href', 'https://ostrakon.dev');
+      expect(link).toHaveAttribute('href', 'https://example.com');
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });

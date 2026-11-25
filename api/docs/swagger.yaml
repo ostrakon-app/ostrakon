@@ -1955,13 +1955,12 @@ definitions:
 host: localhost:3000
 info:
   contact:
-    email: support@becounted.io
-    name: Ostrakon Support
+    email: security@ostrakon.dev
+    name: Ostrakon
   description: Event tracking service with OSP (One Single Password) authentication
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  termsOfService: https://becounted.io/terms
   title: Ostrakon API
   version: "1.0"
 paths:

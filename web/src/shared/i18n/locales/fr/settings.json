@@ -168,8 +168,7 @@
       "onRequest": "Sur demande"
     },
     "cta": {
-      "current": "Plan actuel",
-      "contactSupport": "Contacter le support"
+      "current": "Plan actuel"
     },
     "planNames": {
       "free": "Free",
@@ -196,7 +195,7 @@
       "years_other": "{{count}} ans"
     },
     "comparison": "Comparer les plans",
-    "managedNote": "Les plans sont attribués par l'équipe Ostrakon. Contactez le support pour changer le vôtre.",
+    "managedNote": "Les plans sont attribués par l'administrateur de cette instance. Demandez-lui de changer le vôtre.",
     "table": {
       "days": "jours"
     }
@@ -358,7 +357,7 @@
     "cliDescription": "Installez ostra, le client en ligne de commande de Ostrakon, en une commande (Linux et macOS).",
     "cliCopyLabel": "Copier la commande d'installation",
     "cliCopied": "Commande d'installation copiée",
-    "cliDownloads": "Téléchargements directs, {{version}}",
+    "cliReleases": "Releases du CLI et checksums",
     "cliGuide": "Guide du CLI"
   },
   "dateFormat": {

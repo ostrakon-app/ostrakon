@@ -1,10 +1,9 @@
 // @title           Ostrakon API
 // @version         1.0
 // @description     Event tracking service with OSP (One Single Password) authentication
-// @termsOfService  https://becounted.io/terms
 
-// @contact.name   Ostrakon Support
-// @contact.email  support@becounted.io
+// @contact.name   Ostrakon
+// @contact.email  security@ostrakon.dev
 
 // @license.name  MIT
 // @license.url   https://opensource.org/licenses/MIT

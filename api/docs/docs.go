@@ -9,10 +9,9 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "termsOfService": "https://becounted.io/terms",
         "contact": {
-            "name": "Ostrakon Support",
-            "email": "support@becounted.io"
+            "name": "Ostrakon",
+            "email": "security@ostrakon.dev"
         },
         "license": {
             "name": "MIT",
