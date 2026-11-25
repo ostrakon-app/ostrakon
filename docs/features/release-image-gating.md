@@ -6,6 +6,10 @@
 
 A `ci.yml` run with conclusion `success` on a SHA therefore means api-unit, api-integration and web all passed on it.
 
+## After the release
+
+The release deploys nothing. It pushes the `ostrakon-api` and `ostrakon-web` images with tag and digest. Infra pins `tag@digest` in its compose and runs the redeploy with `--no-deps api`, then `--no-deps web`, never the whole stack and never the database.
+
 ## Release
 
 `release.yml` does not promote the `:<sha>` images. It:
@@ -17,7 +21,7 @@ Order of a run (two phases, nothing is published before the tag exists):
 3. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha` on hosted runners, the daemon's own cache on self-hosted, see `../ci.md`).
 4. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).
 5. Phase 2, publish: pushes `:vX.Y.Z` for api and web (cache hit on the phase 1 layers), then promotes `:prod` with `docker buildx imagetools create` from `:vX.Y.Z`. `:prod` moves last, only once both `:vX.Y.Z` are in the registry.
-6. GitHub release (with the bctl archives), Komodo redeploy (unchanged).
+6. GitHub release (with the bctl archives). Nothing is deployed (see "After the release").
 
 The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` images from CI are only a CI artifact now. The Docker layer cache (`gha` with the same scopes as `ci.yml` on hosted runners, the daemon's build cache on self-hosted) keeps the build and the push fast.
 
@@ -49,7 +53,7 @@ The only state left behind by a failure is a tag and a changelog commit with no 
 
 ## Tests
 
-`scripts/test-release-push.sh` runs `release-push.sh` against local bare repos (CI: `release-script-check.yml`, with shellcheck): main unmoved, main moved, merge conflict, tag exists, push rejected once, push always rejected. The image push is modelled by a marker file written only after the script succeeds. The YAML wiring, `build-push-action`, the registry and Komodo are only exercised by a real release.
+`scripts/test-release-push.sh` runs `release-push.sh` against local bare repos (CI: `release-script-check.yml`, with shellcheck): main unmoved, main moved, merge conflict, tag exists, push rejected once, push always rejected. The image push is modelled by a marker file written only after the script succeeds. The YAML wiring, `build-push-action` and the registry are only exercised by a real release.
 
 ## Timing
 
@@ -65,7 +69,7 @@ Workaround: land a real commit and wait for its green CI run, or trigger a `ci.y
 
 A failed `api-unit` or `api-integration` means no green run for that SHA. Re-run the failed jobs from the Actions run (same SHA, no new commit), then start the release.
 
-Rollback to a released version does not go through CI: use `deploy.yml`.
+Rollback to a released version does not go through CI: pin the older `tag@digest` in infra, or re-point `:prod` with `deploy.yml`.
 
 ## Known gap: `v0.0.2` has no changelog section
 

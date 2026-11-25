@@ -1,7 +1,8 @@
 name: Deploy a specific version (rollback)
 
-# Re-point :prod at an already-released vX.Y.Z and redeploy — for rollback or
-# re-deploy without cutting a new version. No new tag, no changelog. No PAT.
+# Re-point :prod at an already-released vX.Y.Z, without cutting a new version.
+# No new tag, no changelog. No PAT. Nothing is deployed: infra pins tag@digest
+# and redeploys api then web (docs/features/release-image-gating.md).
 
 on:
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
           sparse-checkout: scripts
 
       - name: Check runner tools
-        run: scripts/ci-require-tools.sh docker openssl awk curl
+        run: scripts/ci-require-tools.sh docker
 
       # Hosted: docker-container builder (gha cache). Self-hosted: the VM's default
       # builder (docker driver, local build cache), nothing to set up (docs/ci.md).
@@ -65,16 +66,3 @@ jobs:
           set -euo pipefail
           docker buildx imagetools create -t ${{ env.API_IMAGE }}:prod ${{ env.API_IMAGE }}:${{ inputs.version }}
           docker buildx imagetools create -t ${{ env.WEB_IMAGE }}:prod ${{ env.WEB_IMAGE }}:${{ inputs.version }}
-
-      - name: Trigger Komodo redeploy
-        env:
-          KOMODO_WEBHOOK_URL: https://webhook.example.com/komodo/listener/github/stack/becounted/deploy
-          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
-          PAYLOAD: '{"ref":"refs/heads/main","repository":{"full_name":"${{ github.repository }}"},"after":"${{ github.sha }}","tag":"${{ inputs.version }}"}'
-        run: |
-          set -euo pipefail
-          SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" -hex | awk '{print $2}')"
-          curl -sSf -X POST "$KOMODO_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-Hub-Signature-256: $SIG" \
-            -d "$PAYLOAD"

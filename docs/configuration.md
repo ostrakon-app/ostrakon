@@ -235,7 +235,7 @@ repo's, and its container environment may carry more than the compose shows):
 
 1. Which `database.ssl_mode` does the mounted prod `config.yaml` set? Is the DB link meant to be TLS? If it is not
    `disable`, either change the compose variable or drop it before the release.
-2. Does the infra stack set other `OSTRAKON_*` variables (Komodo stack env, `.env`, overrides) with
+2. Does the infra stack set other `OSTRAKON_*` variables (stack env, `.env`, overrides) with
    underscores (`SERVER_READ_TIMEOUT`, `DATABASE_MAX_OPEN_CONNS`, `AUTH_JWT_EXPIRY`, `SSE_*`, `COOKIE_SAME_SITE`...)? Each
    would become effective: list them with their values and compare with the mounted config.
 3. Does it set a variable with a typo or one that is not a config key? It will now log a warning, which is the point.

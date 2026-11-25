@@ -5,7 +5,8 @@ name: Release & Deploy
 #   bump version -> check CI is green on this commit -> build both images with
 #   APP_VERSION=vX.Y.Z (no push; the web image carries the bctl downloads) -> git-cliff CHANGELOG -> commit + tag + push
 #   (scripts/release-push.sh) -> push :vX.Y.Z -> promote :prod -> GitHub release
-#   (with the bctl archives) -> Komodo webhook.
+#   (with the bctl archives). Nothing is deployed: infra pins tag@digest and
+#   redeploys api then web (docs/features/release-image-gating.md).
 # Nothing reaches the registry before the tag and the changelog are on the
 # remote, and :prod moves last (docs/features/release-image-gating.md).
 #
@@ -49,7 +50,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check runner tools
-        run: scripts/ci-require-tools.sh git gh docker openssl awk curl tar sha256sum jq
+        run: scripts/ci-require-tools.sh git gh docker tar sha256sum jq
 
       - name: Compute next version
         id: ver
@@ -221,21 +222,8 @@ jobs:
           # `api/vX.Y.Z` tag next to vX.Y.Z (the module lives in api/).
           # Not done: see docs/features/bctl-release.md.
           body: |
-            Deployed images:
+            Published images:
             - `${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}` (api @ ${{ github.sha }})
             - `${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}` (web @ ${{ github.sha }})
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Trigger Komodo redeploy
-        env:
-          KOMODO_WEBHOOK_URL: https://webhook.example.com/komodo/listener/github/stack/becounted/deploy
-          KOMODO_WEBHOOK_SECRET: ${{ secrets.KOMODO_WEBHOOK_SECRET }}
-          PAYLOAD: '{"ref":"refs/heads/main","repository":{"full_name":"${{ github.repository }}"},"after":"${{ github.sha }}","tag":"${{ steps.ver.outputs.new }}"}'
-        run: |
-          set -euo pipefail
-          SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" -hex | awk '{print $2}')"
-          curl -sSf -X POST "$KOMODO_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-Hub-Signature-256: $SIG" \
-            -d "$PAYLOAD"

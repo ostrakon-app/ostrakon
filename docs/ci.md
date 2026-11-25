@@ -62,7 +62,7 @@ Not installed by an action, so the runner must provide them. `scripts/ci-require
 | `docker` with buildx plugin | image builds, bctl site check, `imagetools` |
 | `shellcheck` | `bctl-release-check`, `release-script-check` |
 | `make`, C compiler (`build-essential`) | `make openapi`, `go test -race` (cgo) |
-| `curl`, `jq`, `python3`, `openssl`, `awk`, `sed` | install.sh tests, site and caddy checks, Komodo webhook |
+| `curl`, `jq`, `python3`, `openssl`, `awk`, `sed` | install.sh tests, site and caddy checks |
 | `tar`, `gzip`, `sha256sum`, `cmp` (coreutils, diffutils) | bctl archives and checks |
 | Docker Hub and the private container registry reachable | testcontainers (TimescaleDB image, Ryuk), builds, push |
 
