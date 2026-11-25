@@ -1,6 +1,6 @@
 # Editions: community and saas (BEC-316)
 
-One binary and one web bundle serve the hosted service and the self-hosted one. Only the configuration tells them
+One binary and one web bundle serve the `saas` and community editions. Only the configuration tells them
 apart. The community edition has no crippled feature: it runs the same code, with the plan limits and quotas switched
 off.
 
@@ -88,7 +88,7 @@ limiter of the public routes remains. Put a reverse proxy with its own rate limi
   the reserved system account do not count. A failing check also stops the startup (fail closed). No bypass: the fix
   is `edition: saas` or `plans.enabled: true`. This protects a hosted database from a config that lost its edition.
 - Release prerequisite: infra sets `edition: saas` and `plans.enabled: true` in the mounted prod config (or the env
-  forms, `OSTRAKON_` or `BECOUNTED_`) before the deployment. An omission makes the container restart-loop on the
+  forms, `OSTRAKON_`) before the deployment. An omission makes the container restart-loop on the
   guard instead of silently dropping the limits.
 
 ## Landing page

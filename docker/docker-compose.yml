@@ -6,28 +6,28 @@ services:
     # Keep in sync with TimescaleDBImage in api/internal/testing/testhelpers/db.go.
     # Prod runs the same image, managed by infra (INFRA-25): upgrades go through both.
     image: timescale/timescaledb:2.24.0-pg16@sha256:5db0a2eb9cde672e5ea90336f72d220c016cc5046c61d88d284e7f0aa47ef7db
-    container_name: becounted-db
+    container_name: ostrakon-db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-becounted}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-becounted}
-      POSTGRES_DB: ${POSTGRES_DB:-becounted}
+      POSTGRES_USER: ${POSTGRES_USER:-ostrakon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ostrakon}
+      POSTGRES_DB: ${POSTGRES_DB:-ostrakon}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Note: init.sql désactivé - les migrations gèrent le schéma
       # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-becounted} -d ${POSTGRES_DB:-becounted}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ostrakon} -d ${POSTGRES_DB:-ostrakon}"]
       interval: 5s
       timeout: 5s
       retries: 5
       start_period: 10s
     restart: unless-stopped
     networks:
-      - becounted-internal
+      - ostrakon-internal
 
   redis:
     image: redis:7-alpine
-    container_name: becounted-redis
+    container_name: ostrakon-redis
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
@@ -38,12 +38,12 @@ services:
       retries: 5
     restart: unless-stopped
     networks:
-      - becounted-internal
+      - ostrakon-internal
 
 volumes:
   postgres_data:
   redis_data:
 
 networks:
-  becounted-internal:
+  ostrakon-internal:
     driver: bridge

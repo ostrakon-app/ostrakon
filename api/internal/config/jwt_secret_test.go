@@ -15,16 +15,15 @@ import (
 
 // Obviously fake, 32+ bytes.
 const (
-	jwtFromYAML   = "fake-yaml-jwt-secret-0000000000000000"
-	jwtFromEnv    = "fake-env-jwt-secret-11111111111111111"
-	jwtFromLegacy = "fake-legacy-jwt-secret-222222222222222"
+	jwtFromYAML = "fake-yaml-jwt-secret-0000000000000000"
+	jwtFromEnv  = "fake-env-jwt-secret-11111111111111111"
 )
 
 // loadJWT loads a config from a yaml body with exactly the given env set, and
 // returns the result with the logs Load produced.
 func loadJWT(t *testing.T, yamlSecret string, env map[string]string) (*config.Config, string, error) {
 	t.Helper()
-	for _, k := range []string{"OSTRAKON_AUTH_JWT_SECRET", "BECOUNTED_AUTH_JWT_SECRET"} {
+	for _, k := range []string{"OSTRAKON_AUTH_JWT_SECRET"} {
 		t.Setenv(k, "")
 		require.NoError(t, os.Unsetenv(k))
 	}
@@ -57,29 +56,6 @@ func TestLoadJWTSecretFromOstrakonEnvAlone(t *testing.T) {
 	assert.NotContains(t, logs, jwtFromEnv)
 }
 
-func TestLoadJWTSecretFromLegacyEnvAlone(t *testing.T) {
-	cfg, logs, err := loadJWT(t, "", map[string]string{"BECOUNTED_AUTH_JWT_SECRET": jwtFromLegacy})
-
-	require.NoError(t, err)
-	assert.Equal(t, jwtFromLegacy, cfg.Auth.JWTSecret)
-	assert.Contains(t, logs, "var=BECOUNTED_AUTH_JWT_SECRET")
-	assert.Contains(t, logs, "replacement=OSTRAKON_AUTH_JWT_SECRET")
-	assert.NotContains(t, logs, jwtFromLegacy, "values must never be logged")
-}
-
-func TestLoadJWTSecretOstrakonWinsOverLegacy(t *testing.T) {
-	cfg, logs, err := loadJWT(t, "", map[string]string{
-		"OSTRAKON_AUTH_JWT_SECRET":  jwtFromEnv,
-		"BECOUNTED_AUTH_JWT_SECRET": jwtFromLegacy,
-	})
-
-	require.NoError(t, err)
-	assert.Equal(t, jwtFromEnv, cfg.Auth.JWTSecret)
-	assert.Contains(t, logs, "takes precedence")
-	assert.NotContains(t, logs, jwtFromEnv)
-	assert.NotContains(t, logs, jwtFromLegacy)
-}
-
 func TestLoadJWTSecretFromYAMLOnly(t *testing.T) {
 	cfg, _, err := loadJWT(t, jwtFromYAML, nil)
 
@@ -107,7 +83,6 @@ func TestLoadRefusesUnusableJWTSecret(t *testing.T) {
 		"short":                   "fake-short-secret",
 		"31 bytes":                "0123456789012345678901234567890",
 		"unexpanded ostrakon ref": "${OSTRAKON_AUTH_JWT_SECRET}",
-		"unexpanded legacy ref":   "${BECOUNTED_AUTH_JWT_SECRET}",
 		"unexpanded generic ref":  "${JWT_SECRET}",
 		"long unexpanded ref":     "${SOME_VERY_LONG_VARIABLE_NAME_THAT_PASSES_32}",
 		"change-me":               "change-me",
@@ -145,9 +120,8 @@ func TestLoadRefusesFormerDevStackJWTSecretFromEveryPath(t *testing.T) {
 		yaml string
 		env  map[string]string
 	}{
-		"yaml":       {yaml: former},
-		"env":        {env: map[string]string{"OSTRAKON_AUTH_JWT_SECRET": former}},
-		"legacy env": {env: map[string]string{"BECOUNTED_AUTH_JWT_SECRET": former}},
+		"yaml": {yaml: former},
+		"env":  {env: map[string]string{"OSTRAKON_AUTH_JWT_SECRET": former}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

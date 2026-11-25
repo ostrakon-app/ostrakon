@@ -189,7 +189,7 @@ func (r *Router) setupMiddleware() {
 	r.app.Use(cors.New(cors.Config{
 		AllowOrigins:     corsOrigins,
 		AllowMethods:     "GET,POST,PATCH,DELETE,OPTIONS",
-		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-API-Key,X-Ostrakon-Client-Id,X-Becounted-Client-Id",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-API-Key,X-Ostrakon-Client-Id",
 		AllowCredentials: true, // Required for HttpOnly cookies
 		ExposeHeaders:    "Content-Type, X-Truncated",
 		MaxAge:           86400, // Cache preflight for 24 hours

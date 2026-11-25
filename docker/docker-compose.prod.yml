@@ -3,34 +3,28 @@
 
 services:
   api:
-    # Pre-rename image names on purpose: release.yml pushes both families, and
-    # a rollback to a version older than the rename only exists under these.
-    # The environment below keeps the BECOUNTED_* names for the same reason: an
-    # old image reads nothing else, and the new one falls back to them (it logs
-    # a deprecation warning per variable). Switch both to OSTRAKON_* and
-    # ostrakon-* together at cutover.
-    image: registry.example.com/becounted-api:${TAG:-latest}
-    container_name: becounted-api
+    image: registry.example.com/ostrakon-api:${TAG:-latest}
+    container_name: ostrakon-api
     volumes:
       - ./api/config.prod.yaml:/app/config.yaml:ro
       - ./api/data/GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro
     environment:
-      - BECOUNTED_DATABASE_HOST=postgres
-      - BECOUNTED_DATABASE_PORT=5432
-      - BECOUNTED_DATABASE_USER=${POSTGRES_USER:-becounted}
-      - BECOUNTED_DATABASE_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      - BECOUNTED_DATABASE_DATABASE=${POSTGRES_DB:-becounted}
-      - BECOUNTED_DATABASE_SSL_MODE=disable
-      - BECOUNTED_REDIS_HOST=redis
-      - BECOUNTED_REDIS_PORT=6379
-      - BECOUNTED_AUTH_JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
-      - BECOUNTED_AUTH_OSP_PEPPER=${OSP_PEPPER:?OSP_PEPPER is required}
-      - BECOUNTED_GEOIP_ENABLED=true
-      - BECOUNTED_GEOIP_DATABASE=/data/GeoLite2-City.mmdb
-      - BECOUNTED_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
+      - OSTRAKON_DATABASE_HOST=postgres
+      - OSTRAKON_DATABASE_PORT=5432
+      - OSTRAKON_DATABASE_USER=${POSTGRES_USER:-ostrakon}
+      - OSTRAKON_DATABASE_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - OSTRAKON_DATABASE_DATABASE=${POSTGRES_DB:-ostrakon}
+      - OSTRAKON_DATABASE_SSL_MODE=disable
+      - OSTRAKON_REDIS_HOST=redis
+      - OSTRAKON_REDIS_PORT=6379
+      - OSTRAKON_AUTH_JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - OSTRAKON_AUTH_OSP_PEPPER=${OSP_PEPPER:?OSP_PEPPER is required}
+      - OSTRAKON_GEOIP_ENABLED=true
+      - OSTRAKON_GEOIP_DATABASE=/data/GeoLite2-City.mmdb
+      - OSTRAKON_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
       # Hosted edition (BEC-316). An image older than the editions ignores both.
-      - BECOUNTED_EDITION=saas
-      - BECOUNTED_PLANS_ENABLED=true
+      - OSTRAKON_EDITION=saas
+      - OSTRAKON_PLANS_ENABLED=true
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,12 +36,12 @@ services:
         limits:
           memory: 512M
     networks:
-      - becounted-internal
+      - ostrakon-internal
     # No port exposure - accessed via Caddy reverse proxy
 
   web:
-    image: registry.example.com/becounted-web:${TAG:-latest}
-    container_name: becounted-web
+    image: registry.example.com/ostrakon-web:${TAG:-latest}
+    container_name: ostrakon-web
     ports:
       - "80:80"
       - "443:443"
@@ -67,8 +61,8 @@ services:
         limits:
           memory: 256M
     networks:
-      - becounted-internal
-      - becounted-external
+      - ostrakon-internal
+      - ostrakon-external
 
   postgres:
     deploy:
@@ -83,7 +77,7 @@ volumes:
   caddy_config:
 
 networks:
-  becounted-internal:
+  ostrakon-internal:
     driver: bridge
-  becounted-external:
+  ostrakon-external:
     driver: bridge

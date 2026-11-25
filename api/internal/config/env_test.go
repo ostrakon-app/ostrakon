@@ -37,43 +37,6 @@ func loadFromEnv(t *testing.T, env map[string]string) (*config.Config, string) {
 	return cfg, buf.String()
 }
 
-func TestLoadReadsLegacyBecountedEnvAsFallback(t *testing.T) {
-	cfg, logs := loadFromEnv(t, map[string]string{
-		"BECOUNTED_SERVER_PORT":            "4321",
-		"BECOUNTED_AUTH_OSP_PEPPER":        envTestPepper,
-		"BECOUNTED_COOKIE_SECURE":          "false",
-		"BECOUNTED_SERVER_PROXY_HEADER":    "X-Real-IP",
-		"BECOUNTED_SERVER_TRUSTED_PROXIES": "10.0.0.0/8,172.16.0.0/12",
-	})
-
-	assert.Equal(t, 4321, cfg.Server.Port)
-	assert.Equal(t, envTestPepper, cfg.Auth.OSPPepper)
-	assert.False(t, cfg.Cookie.Secure)
-	assert.Equal(t, "X-Real-IP", cfg.Server.ProxyHeader)
-	assert.Equal(t, []string{"10.0.0.0/8", "172.16.0.0/12"}, cfg.Server.TrustedProxies)
-
-	assert.Contains(t, logs, "deprecated environment variable")
-	assert.Contains(t, logs, "var=BECOUNTED_SERVER_PORT")
-	assert.Contains(t, logs, "replacement=OSTRAKON_SERVER_PORT")
-	assert.NotContains(t, logs, envTestPepper, "values must never be logged")
-}
-
-func TestLoadOstrakonEnvWinsOverBecounted(t *testing.T) {
-	cfg, logs := loadFromEnv(t, map[string]string{
-		"BECOUNTED_SERVER_PORT":         "4321",
-		"OSTRAKON_SERVER_PORT":          "5432",
-		"BECOUNTED_AUTH_OSP_PEPPER":     "legacy-pepper-at-least-32-characters-x",
-		"OSTRAKON_AUTH_OSP_PEPPER":      envTestPepper,
-		"BECOUNTED_SERVER_PROXY_HEADER": "X-Legacy",
-		"OSTRAKON_SERVER_PROXY_HEADER":  "X-Real-IP",
-	})
-
-	assert.Equal(t, 5432, cfg.Server.Port)
-	assert.Equal(t, envTestPepper, cfg.Auth.OSPPepper)
-	assert.Equal(t, "X-Real-IP", cfg.Server.ProxyHeader)
-	assert.Contains(t, logs, "takes precedence")
-}
-
 func TestLoadOstrakonEnvAloneDoesNotWarn(t *testing.T) {
 	cfg, logs := loadFromEnv(t, map[string]string{
 		"OSTRAKON_SERVER_PORT":     "5432",
@@ -85,73 +48,42 @@ func TestLoadOstrakonEnvAloneDoesNotWarn(t *testing.T) {
 }
 
 func TestLookupEnv(t *testing.T) {
-	t.Setenv("BECOUNTED_LOOKUP_A", "legacy")
-	t.Setenv("BECOUNTED_LOOKUP_B", "legacy")
+	t.Setenv("OSTRAKON_LOOKUP_A", "value")
 	t.Setenv("OSTRAKON_LOOKUP_B", "")
-	t.Setenv("OSTRAKON_LOOKUP_C", "new")
-	t.Setenv("BECOUNTED_LOOKUP_C", "")
-	t.Setenv("OSTRAKON_LOOKUP_D", "")
-	t.Setenv("BECOUNTED_LOOKUP_D", "")
+	t.Setenv("LOOKUP_C", "unprefixed")
+	t.Setenv("OTHER_LOOKUP_D", "other prefix")
 
 	v, ok := config.LookupEnv("LOOKUP_A")
 	assert.True(t, ok)
-	assert.Equal(t, "legacy", v)
+	assert.Equal(t, "value", v)
 
-	// A set-but-empty OSTRAKON_ variable falls back to a non-empty BECOUNTED_ one.
+	// Set but empty: set, empty.
 	v, ok = config.LookupEnv("LOOKUP_B")
-	assert.True(t, ok)
-	assert.Equal(t, "legacy", v)
-
-	v, ok = config.LookupEnv("LOOKUP_C")
-	assert.True(t, ok)
-	assert.Equal(t, "new", v)
-
-	// Both empty: set, empty.
-	v, ok = config.LookupEnv("LOOKUP_D")
 	assert.True(t, ok)
 	assert.Empty(t, v)
 
-	_, ok = config.LookupEnv("LOOKUP_MISSING")
-	assert.False(t, ok)
+	// Only OSTRAKON_<name> is read: another prefix or none is not.
+	for _, name := range []string{"LOOKUP_C", "LOOKUP_D", "LOOKUP_MISSING"} {
+		_, ok = config.LookupEnv(name)
+		assert.False(t, ok, name)
+	}
 }
 
-func TestLoadEmptyOstrakonFallsBackToNonEmptyBecounted(t *testing.T) {
+func TestLoadIgnoresVariablesWithoutOstrakonPrefix(t *testing.T) {
 	cfg, logs := loadFromEnv(t, map[string]string{
-		"OSTRAKON_DATABASE_SSL_MODE":       "",
-		"BECOUNTED_DATABASE_SSL_MODE":      "require",
-		"OSTRAKON_AUTH_JWT_SECRET":         "",
-		"BECOUNTED_AUTH_JWT_SECRET":        "legacy-jwt-secret-at-least-32-characters-long",
-		"OSTRAKON_CORS_ORIGINS":            "",
-		"BECOUNTED_CORS_ORIGINS":           "https://a.example,https://b.example",
-		"OSTRAKON_SERVER_TRUSTED_PROXIES":  "",
-		"BECOUNTED_SERVER_TRUSTED_PROXIES": "10.0.0.0/8,172.16.0.0/12",
+		"OTHER_SERVER_PORT":         "4321",
+		"OTHER_SERVER_PROXY_HEADER": "X-Other",
+		"SERVER_PORT":               "4322",
 	})
 
-	assert.Equal(t, "require", cfg.Database.SSLMode)
-	assert.Equal(t, "legacy-jwt-secret-at-least-32-characters-long", cfg.Auth.JWTSecret)
-	assert.Equal(t, "https://a.example,https://b.example", cfg.CORS.Origins)
-	assert.Equal(t, []string{"10.0.0.0/8", "172.16.0.0/12"}, cfg.Server.TrustedProxies)
-	assert.Contains(t, logs, "var=BECOUNTED_DATABASE_SSL_MODE")
-	assert.Contains(t, logs, "deprecated environment variable, rename it")
-	assert.NotContains(t, logs, "takes precedence", "the empty OSTRAKON_ variable does not win")
-	assert.NotContains(t, logs, "legacy-jwt-secret")
+	assert.Equal(t, 3000, cfg.Server.Port)
+	assert.Equal(t, "X-Forwarded-For", cfg.Server.ProxyHeader)
+	assert.NotContains(t, logs, "environment variable")
 }
 
-func TestLoadNonEmptyOstrakonWinsOverEmptyBecounted(t *testing.T) {
-	cfg, logs := loadFromEnv(t, map[string]string{
-		"OSTRAKON_DATABASE_SSL_MODE":  "require",
-		"BECOUNTED_DATABASE_SSL_MODE": "",
-	})
-
-	assert.Equal(t, "require", cfg.Database.SSLMode)
-	assert.Contains(t, logs, "takes precedence")
-}
-
-func TestLoadBothEmptyFallsBackToYAMLThenDefault(t *testing.T) {
+func TestLoadEmptyFallsBackToYAMLThenDefault(t *testing.T) {
 	t.Setenv("OSTRAKON_DATABASE_SSL_MODE", "")
-	t.Setenv("BECOUNTED_DATABASE_SSL_MODE", "")
 	t.Setenv("OSTRAKON_DATABASE_MAX_OPEN_CONNS", "")
-	t.Setenv("BECOUNTED_DATABASE_MAX_OPEN_CONNS", "")
 	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", envTestPepper)
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\ndatabase:\n  ssl_mode: require\n"
@@ -170,10 +102,6 @@ func TestLoadProxyHeaderEmptyRules(t *testing.T) {
 		want string
 	}{
 		{"empty OSTRAKON_ disables", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": ""}, ""},
-		{"empty BECOUNTED_ disables", map[string]string{"BECOUNTED_SERVER_PROXY_HEADER": ""}, ""},
-		{"both empty disables", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "", "BECOUNTED_SERVER_PROXY_HEADER": ""}, ""},
-		{"empty OSTRAKON_ falls back to non-empty BECOUNTED_", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "", "BECOUNTED_SERVER_PROXY_HEADER": "X-Real-IP"}, "X-Real-IP"},
-		{"non-empty OSTRAKON_ wins over empty BECOUNTED_", map[string]string{"OSTRAKON_SERVER_PROXY_HEADER": "X-Real-IP", "BECOUNTED_SERVER_PROXY_HEADER": ""}, "X-Real-IP"},
 		{"unset keeps the default", map[string]string{}, "X-Forwarded-For"},
 	}
 	for _, tc := range cases {
@@ -211,21 +139,6 @@ func TestLoadReadsUnderscoreKeysFromEnv(t *testing.T) {
 	assert.NotContains(t, logs, "unknown environment variable")
 }
 
-func TestLoadUnderscoreKeyOstrakonWinsOverBecounted(t *testing.T) {
-	cfg, logs := loadFromEnv(t, map[string]string{
-		"BECOUNTED_DATABASE_SSL_MODE":   "disable",
-		"OSTRAKON_DATABASE_SSL_MODE":    "require",
-		"BECOUNTED_SERVER_READ_TIMEOUT": "9s",
-	})
-
-	assert.Equal(t, "require", cfg.Database.SSLMode)
-	assert.Equal(t, 9*time.Second, cfg.Server.ReadTimeout, "legacy still applies when OSTRAKON_ is not set")
-	assert.Contains(t, logs, "var=BECOUNTED_DATABASE_SSL_MODE")
-	assert.Contains(t, logs, "takes precedence")
-	assert.Contains(t, logs, "var=BECOUNTED_SERVER_READ_TIMEOUT")
-	assert.Contains(t, logs, "replacement=OSTRAKON_SERVER_READ_TIMEOUT")
-}
-
 func TestLoadEnvOverridesYAMLForUnderscoreKey(t *testing.T) {
 	t.Setenv("OSTRAKON_DATABASE_SSL_MODE", "verify-full")
 	path := filepath.Join(t.TempDir(), "config.yaml")
@@ -259,21 +172,15 @@ func TestLoadEmptyEnvValueCountsAsUnset(t *testing.T) {
 func TestLoadWarnsOnUnknownEnvWithoutValue(t *testing.T) {
 	_, logs := loadFromEnv(t, map[string]string{
 		"OSTRAKON_SERVER_REDAD_TIMEOUT": "super-secret-typo-value",
-		"BECOUNTED_NOPE":                "legacy-typo-value",
 		"OSTRAKON_SERVER_PORT":          "5432",
 		"OSTRAKON_ENV":                  "dev",
 		"OSTRAKON_DOCS_DIR":             "/docs",
-		"BECOUNTED_DOCS_DIR":            "/docs",
 	})
 
 	assert.Contains(t, logs, "unknown environment variable")
 	assert.Contains(t, logs, "var=OSTRAKON_SERVER_REDAD_TIMEOUT")
-	assert.Contains(t, logs, "var=BECOUNTED_NOPE")
 	assert.NotContains(t, logs, "super-secret-typo-value")
-	assert.NotContains(t, logs, "legacy-typo-value")
 	assert.NotContains(t, logs, "var=OSTRAKON_SERVER_PORT")
 	assert.NotContains(t, logs, "var=OSTRAKON_ENV")
 	assert.NotContains(t, logs, "var=OSTRAKON_DOCS_DIR")
-	assert.NotContains(t, logs, "var=BECOUNTED_DOCS_DIR")
-	assert.NotContains(t, logs, "replacement=OSTRAKON_NOPE", "an unknown legacy name gets no rename advice")
 }

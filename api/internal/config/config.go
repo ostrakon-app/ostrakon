@@ -224,9 +224,9 @@ func defaultConfig() *Config {
 		Database: DatabaseConfig{
 			Host:            "localhost",
 			Port:            5432,
-			User:            "becounted",
+			User:            "ostrakon",
 			Password:        "",
-			Database:        "becounted",
+			Database:        "ostrakon",
 			SSLMode:         "disable", // SECURITY: Override to "require" in production via env
 			MaxOpenConns:    10,        // Stay well under Postgres max_connections; raise explicitly
 			MaxIdleConns:    10,
@@ -331,7 +331,7 @@ func loadUnvalidated(configPaths ...string) (*Config, error) {
 		}
 	}
 
-	// 3. Environment: each key is read from OSTRAKON_<PATH> (legacy BECOUNTED_<PATH>),
+	// 3. Environment: each key is read from OSTRAKON_<PATH>,
 	// where the env name comes from the real koanf path (see Keys), not from a
 	// "_" to "." replace. Values stay strings, koanf decodes them like yaml scalars.
 	warnEnv()

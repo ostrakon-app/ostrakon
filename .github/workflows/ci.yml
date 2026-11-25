@@ -70,7 +70,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/ostrakon-api:${{ github.sha }}
-            ${{ env.REGISTRY }}/becounted-api:${{ github.sha }}
+            ${{ env.REGISTRY }}/ostrakon-api:${{ github.sha }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             APP_COMMIT=${{ github.sha }}
@@ -208,7 +208,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/ostrakon-web:${{ github.sha }}
-            ${{ env.REGISTRY }}/becounted-web:${{ github.sha }}
+            ${{ env.REGISTRY }}/ostrakon-web:${{ github.sha }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             APP_COMMIT=${{ github.sha }}

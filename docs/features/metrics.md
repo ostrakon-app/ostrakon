@@ -1,6 +1,6 @@
 # Metrics
 
-`GET /metrics` serves Prometheus metrics (optionally behind `server.metrics_secret`). Every name starts with `ostrakon_` (it was `becounted_` before BEC-335: dashboards and alert rules written against the old prefix must be updated, the old names are not emitted). Source: `api/internal/telemetry`. Dashboards (INFRA-28) are built from this page.
+`GET /metrics` serves Prometheus metrics (optionally behind `server.metrics_secret`). Every name starts with `ostrakon_`. Source: `api/internal/telemetry`. Dashboards (INFRA-28) are built from this page.
 
 ## Cardinality rule
 

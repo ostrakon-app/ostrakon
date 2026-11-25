@@ -12,10 +12,10 @@ server:
 database:
   host: "localhost"
   port: 5432
-  user: "becounted"
+  user: "ostrakon"
   # SECURITY: Password must be set via OSTRAKON_DATABASE_PASSWORD env var
-  password: "becounted"
-  database: "becounted"
+  password: "ostrakon"
+  database: "ostrakon"
   # SECURITY: Use "require" or "verify-full" in production
   ssl_mode: "disable"
   conn_max_lifetime: 5m

@@ -15,22 +15,22 @@ server:
   swagger_host: ""
   # Trusted proxy CIDRs for X-Forwarded-For header parsing.
   # Docker default bridge + user-defined networks use 172.16.0.0/12.
-  # Override via BECOUNTED_SERVER_TRUSTED_PROXIES if Caddy uses a different network.
+  # Override via OSTRAKON_SERVER_TRUSTED_PROXIES if Caddy uses a different network.
   trusted_proxies:
     - "172.16.0.0/12"
     - "192.168.0.0/16"
-  # Header carrying the client IP (Caddy overwrites it). Env: BECOUNTED_SERVER_PROXY_HEADER
+  # Header carrying the client IP (Caddy overwrites it). Env: OSTRAKON_SERVER_PROXY_HEADER
   proxy_header: "X-Forwarded-For"
 
 database:
   host: "postgres"
   port: 5432
-  user: "becounted"
-  # SECURITY: Password MUST be set via BECOUNTED_DATABASE_PASSWORD env var
-  password: "${BECOUNTED_DATABASE_PASSWORD}"
-  database: "becounted"
+  user: "ostrakon"
+  # SECURITY: Password MUST be set via OSTRAKON_DATABASE_PASSWORD env var
+  password: "${OSTRAKON_DATABASE_PASSWORD}"
+  database: "ostrakon"
   # SECURITY: Use "require" or "verify-full" in production with SSL
-  ssl_mode: "${BECOUNTED_DATABASE_SSL_MODE:-disable}"
+  ssl_mode: "${OSTRAKON_DATABASE_SSL_MODE:-disable}"
   max_open_conns: 15
   max_idle_conns: 5
   conn_max_lifetime: 5m
@@ -47,9 +47,9 @@ redis:
 auth:
   # SECURITY: no jwt_secret here on purpose. config.yaml is not shell-expanded, so
   # a ${...} value would be used literally (and is refused at startup). Set
-  # OSTRAKON_AUTH_JWT_SECRET (legacy BECOUNTED_AUTH_JWT_SECRET) in the environment,
+  # OSTRAKON_AUTH_JWT_SECRET in the environment,
   # or a real value in the mounted config. At least 32 bytes, startup fails closed.
-  # SECURITY: OSP blind-index pepper MUST be set via BECOUNTED_AUTH_OSP_PEPPER env var.
+  # SECURITY: OSP blind-index pepper MUST be set via OSTRAKON_AUTH_OSP_PEPPER env var.
   # No default here on purpose: startup fails closed if it is missing.
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days

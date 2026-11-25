@@ -44,18 +44,15 @@ func TestJWTService_GenerateUsesOstrakonIssuer(t *testing.T) {
 func TestJWTService_ValidateIssuers(t *testing.T) {
 	s := newTestJWTService()
 
-	t.Run("accepts a token issued before the rename", func(t *testing.T) {
-		claims, err := s.Validate(signWithIssuer(t, s, "becounted"))
-		require.NoError(t, err)
-		assert.Equal(t, "becounted", claims.Issuer)
-	})
 	t.Run("accepts the current issuer", func(t *testing.T) {
 		_, err := s.Validate(signWithIssuer(t, s, "ostrakon"))
 		require.NoError(t, err)
 	})
-	t.Run("rejects an unknown issuer", func(t *testing.T) {
-		_, err := s.Validate(signWithIssuer(t, s, "someone-else"))
-		assert.ErrorIs(t, err, ErrInvalidToken)
+	t.Run("rejects another issuer", func(t *testing.T) {
+		for _, issuer := range []string{"someone-else", "legacy-issuer", "Ostrakon", "ostrakon "} {
+			_, err := s.Validate(signWithIssuer(t, s, issuer))
+			assert.ErrorIs(t, err, ErrInvalidToken, issuer)
+		}
 	})
 	t.Run("rejects a missing issuer", func(t *testing.T) {
 		_, err := s.Validate(signWithIssuer(t, s, ""))

@@ -31,13 +31,8 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 	return &EventHandler{eventService: eventService}
 }
 
-const (
-	// clientIDHeader carries the per-tab ID a web client sends on authenticated ingestion.
-	clientIDHeader = "X-Ostrakon-Client-Id"
-	// legacyClientIDHeader is the pre-rename name. It is still read when
-	// clientIDHeader is absent, so a web bundle cached from before the upgrade keeps working.
-	legacyClientIDHeader = "X-Becounted-Client-Id"
-)
+// clientIDHeader carries the per-tab ID a web client sends on authenticated ingestion.
+const clientIDHeader = "X-Ostrakon-Client-Id"
 
 // clientIDPattern bounds the accepted tab ID: 8 to 64 URL-safe characters.
 var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
@@ -49,7 +44,7 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 	opts := service.IngestOptions{
 		SourceIP:  middleware.GetClientIP(c),
 		UserAgent: c.Get("User-Agent"),
-		ClientID:  validClientID(clientIDFromRequest(c)),
+		ClientID:  validClientID(c.Get(clientIDHeader)),
 	}
 	if info, ok := middleware.GetGeoIPInfo(c); ok {
 		opts.GeoCountry = info.CountryCode
@@ -58,15 +53,6 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 		opts.GeoLon = info.Longitude
 	}
 	return opts
-}
-
-// clientIDFromRequest returns the raw tab ID header, the current name first and
-// the legacy one as a fallback.
-func clientIDFromRequest(c *fiber.Ctx) string {
-	if v := c.Get(clientIDHeader); v != "" {
-		return v
-	}
-	return c.Get(legacyClientIDHeader)
 }
 
 // validClientID returns the tab ID, or "" when absent or malformed: the header is

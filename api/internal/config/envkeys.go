@@ -13,7 +13,7 @@ type Key struct {
 	// Path is the koanf path, e.g. "database.ssl_mode".
 	Path string
 	// Name is the env suffix, e.g. "DATABASE_SSL_MODE": the path uppercased with
-	// "." replaced by "_". OSTRAKON_<Name> and BECOUNTED_<Name> set the key.
+	// "." replaced by "_". OSTRAKON_<Name> sets the key.
 	Name string
 	// Type is a short human type: string, boolean, integer, duration, string list.
 	Type string
@@ -130,11 +130,10 @@ func Keys() []Key {
 }
 
 // nonConfigEnv lists variables that carry the prefix but are not config keys, so
-// the unknown-variable warning leaves them alone. The value tells whether the API
-// itself reads the variable (through LookupEnv, so its legacy form is deprecated
-// like any other). ENV guards the dev-only seed commands (internal/devseed);
-// DOCS_DIR is a web build variable (web/vite.config.ts), not an API one.
-var nonConfigEnv = map[string]bool{
-	"ENV":      true,
-	"DOCS_DIR": false,
+// the unknown-variable warning leaves them alone. ENV guards the dev-only seed
+// commands (internal/devseed); DOCS_DIR is a web build variable
+// (web/vite.config.ts), not an API one.
+var nonConfigEnv = map[string]struct{}{
+	"ENV":      {},
+	"DOCS_DIR": {},
 }

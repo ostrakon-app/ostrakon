@@ -22,15 +22,15 @@ const (
 
 func renderKeyTable() string {
 	var b strings.Builder
-	b.WriteString("| Key | Env var | Legacy env var | Type | Default |\n")
-	b.WriteString("|-----|---------|----------------|------|---------|\n")
+	b.WriteString("| Key | Env var | Type | Default |\n")
+	b.WriteString("|-----|---------|------|---------|\n")
 	for _, k := range config.Keys() {
 		def := "(empty)"
 		if k.Default != "" {
 			def = "`" + k.Default + "`"
 		}
-		fmt.Fprintf(&b, "| `%s` | `%s%s` | `%s%s` | %s | %s |\n",
-			k.Path, config.EnvPrefix, k.Name, config.LegacyEnvPrefix, k.Name, k.Type, def)
+		fmt.Fprintf(&b, "| `%s` | `%s%s` | %s | %s |\n",
+			k.Path, config.EnvPrefix, k.Name, k.Type, def)
 	}
 	return b.String()
 }

@@ -17,13 +17,8 @@ var (
 	ErrExpiredToken = errors.New("token has expired")
 )
 
-const (
-	// jwtIssuer is the issuer of the tokens this service signs.
-	jwtIssuer = "ostrakon"
-	// legacyJWTIssuer is the issuer of the tokens signed before the rename. It is
-	// still accepted so a session opened before the upgrade stays valid.
-	legacyJWTIssuer = "becounted"
-)
+// jwtIssuer is the issuer of the tokens this service signs and accepts.
+const jwtIssuer = "ostrakon"
 
 // JWTClaims represents the claims stored in a JWT
 type JWTClaims struct {
@@ -90,7 +85,7 @@ func (s *JWTService) Validate(tokenString string) (*JWTClaims, error) {
 	if !ok || !token.Valid {
 		return nil, ErrInvalidToken
 	}
-	if claims.Issuer != jwtIssuer && claims.Issuer != legacyJWTIssuer {
+	if claims.Issuer != jwtIssuer {
 		return nil, fmt.Errorf("%w: unexpected issuer %q", ErrInvalidToken, claims.Issuer)
 	}
 

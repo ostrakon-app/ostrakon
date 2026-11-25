@@ -16,7 +16,7 @@ Every example in the user guides (https://docs.ostrakon.dev) uses the placeholde
 https://ostrakon.example.com/api/v1
 ```
 
-The hosted instance is at `https://ostrakon.dev`. TODO(R3): the domain is not in service yet.
+There is no hosted instance: the base URL is the address of your own deployment.
 
 ## Endpoints
 
@@ -56,7 +56,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 ### Events (nested under triggers)
 - `POST /api/v1/triggers/:id/events` — Track single event
 - `POST /api/v1/triggers/:id/events/batch` — Track multiple events
-  - Optional header `X-Ostrakon-Client-Id` (8-64 characters `[A-Za-z0-9_-]`), sent by the web app on its authenticated requests, with one random ID per page load (kept in memory, so a duplicated tab gets its own). JWT only: ignored with an API key. Absent or not matching `^[A-Za-z0-9_-]{8,64}$`, it is ignored as if it was not sent (never a `400`, the event is still accepted). The pre-rename name `X-Becounted-Client-Id` is still read when `X-Ostrakon-Client-Id` is absent (the new one wins). It is not stored and is not an idempotency key: it only travels in the SSE `source` (see SSE below).
+  - Optional header `X-Ostrakon-Client-Id` (8-64 characters `[A-Za-z0-9_-]`), sent by the web app on its authenticated requests, with one random ID per page load (kept in memory, so a duplicated tab gets its own). JWT only: ignored with an API key. Absent or not matching `^[A-Za-z0-9_-]{8,64}$`, it is ignored as if it was not sent (never a `400`, the event is still accepted). It is not stored and is not an idempotency key: it only travels in the SSE `source` (see SSE below).
   - Hitting someone else's public trigger (access from public visibility alone: not owner, not organization member, not grantee) consumes the same per-trigger public quota as the anonymous routes: `429` `quota_exceeded` once full, a batch is truncated to what remains. Owners, members, grantees and their keys are unaffected
 - `GET /api/v1/triggers/:id/stats` — Get event statistics
   - The query is bounded by `stats.timeout` (default 10 s, see configuration): past it `503` `{"error": "stats_timeout", "message": "stats request timed out, narrow the window or the scope"}`. Same for `GET /groups/:id/stats` and `GET /public/triggers/:id/stats`.

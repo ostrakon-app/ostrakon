@@ -23,7 +23,7 @@ func TestHealthCheck_ServiceName(t *testing.T) {
 	assert.Equal(t, "ostrakon", body["service"])
 }
 
-func TestCORS_AllowsBothClientIDHeaders(t *testing.T) {
+func TestCORS_AllowsClientIDHeader(t *testing.T) {
 	r := NewRouter(RouterConfig{CORSOrigins: "http://localhost:5173"})
 	req := httptest.NewRequest(http.MethodOptions, "/api/v1/triggers", nil)
 	req.Header.Set("Origin", "http://localhost:5173")
@@ -35,5 +35,4 @@ func TestCORS_AllowsBothClientIDHeaders(t *testing.T) {
 
 	allowed := strings.ToLower(resp.Header.Get("Access-Control-Allow-Headers"))
 	assert.Contains(t, allowed, "x-ostrakon-client-id")
-	assert.Contains(t, allowed, "x-becounted-client-id")
 }

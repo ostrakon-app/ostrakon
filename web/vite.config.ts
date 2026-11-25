@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // docs/api.md (API overview page) and docs/openapi.json (tests) come from the repo docs/ folder.
 // Overridable for the production image, where web/ is copied to /app.
-const docsDir = process.env.OSTRAKON_DOCS_DIR ?? process.env.BECOUNTED_DOCS_DIR ?? path.resolve(__dirname, '../docs');
+const docsDir = process.env.OSTRAKON_DOCS_DIR ?? path.resolve(__dirname, '../docs');
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');

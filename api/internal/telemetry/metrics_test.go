@@ -167,8 +167,8 @@ func TestNoIdentifyingLabelNames(t *testing.T) {
 	}
 }
 
-// TestMetricNamesUseOneCoherentPrefix guards the BEC-335 rename: every
-// application metric starts with ostrakon_, none with the old becounted_.
+// TestMetricNamesUseOneCoherentPrefix guards that the application metrics start
+// with ostrakon_.
 func TestMetricNamesUseOneCoherentPrefix(t *testing.T) {
 	RecordSSEBroadcastPanic()
 
@@ -179,9 +179,6 @@ func TestMetricNamesUseOneCoherentPrefix(t *testing.T) {
 	var ours int
 	for _, mf := range families {
 		name := mf.GetName()
-		if strings.HasPrefix(name, "becounted_") {
-			t.Errorf("metric %q still carries the old prefix", name)
-		}
 		if strings.HasPrefix(name, "ostrakon_") {
 			ours++
 		}

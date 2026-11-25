@@ -1,8 +1,7 @@
 # Self-host Ostrakon (community edition)
 
 API, web app behind Caddy, PostgreSQL with TimescaleDB and Redis, from one `docker compose up`.
-The community edition runs the same code as the hosted service, with the plan limits and quotas
-switched off ([editions](../../docs/features/editions.md)).
+The community edition runs the API with the plan limits and quotas switched off ([editions](../../docs/features/editions.md)).
 
 ## Read this first
 
@@ -175,5 +174,5 @@ An exported `OSTRA_API_KEY` takes precedence over the login: unset it if the CLI
 | `compose.yaml` | The stack |
 | `compose.build.yaml` | Builds the images from the clone |
 | `.env.example` | The configuration, copy to `.env` |
-| `Caddyfile` | Caddy config of the web container, replaces the hosted service's |
+| `Caddyfile` | Caddy config of the web container, replaces the image's default (`docker/Caddyfile`) |
 | `geoip/` | Where the optional MaxMind database goes |

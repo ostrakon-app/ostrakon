@@ -11,7 +11,7 @@ import (
 )
 
 // EnvName must be set to EnvDev for the seed to run. docker-compose.dev.yml sets
-// it. It is read through config.Getenv, so the deprecated BECOUNTED_ENV works too.
+// it. It is read through config.Getenv.
 const (
 	EnvName = "ENV"
 	EnvVar  = "OSTRAKON_" + EnvName

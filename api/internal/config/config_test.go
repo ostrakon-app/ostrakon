@@ -20,8 +20,8 @@ func validConfig() *config.Config {
 		Server:  config.ServerConfig{Port: 3000},
 		Database: config.DatabaseConfig{
 			Host:         "localhost",
-			User:         "becounted",
-			Database:     "becounted",
+			User:         "ostrakon",
+			Database:     "ostrakon",
 			MaxOpenConns: 10,
 			MaxIdleConns: 5,
 		},

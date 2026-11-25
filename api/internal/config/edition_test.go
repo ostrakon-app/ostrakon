@@ -55,8 +55,7 @@ func TestValidateRefusesUnknownEditionWithoutEchoingIt(t *testing.T) {
 func loadEdition(t *testing.T, body string, env map[string]string) (*config.Config, error) {
 	t.Helper()
 	for _, k := range []string{
-		"OSTRAKON_EDITION", "BECOUNTED_EDITION", "OSTRAKON_PLANS_ENABLED", "BECOUNTED_PLANS_ENABLED",
-		"OSTRAKON_DATABASE_AUTO_MIGRATE", "BECOUNTED_DATABASE_AUTO_MIGRATE",
+		"OSTRAKON_EDITION", "OSTRAKON_PLANS_ENABLED", "OSTRAKON_DATABASE_AUTO_MIGRATE",
 	} {
 		t.Setenv(k, "")
 		require.NoError(t, os.Unsetenv(k))
@@ -97,12 +96,6 @@ func TestLoadEditionAndPlansFromYAMLAndEnv(t *testing.T) {
 	cfg, err = loadEdition(t, "", map[string]string{"OSTRAKON_EDITION": "saas", "OSTRAKON_PLANS_ENABLED": "false"})
 	require.NoError(t, err)
 	assert.False(t, cfg.PlansEnabled())
-
-	// Legacy prefix fallback (BEC-322), used by the prod compose.
-	cfg, err = loadEdition(t, "", map[string]string{"BECOUNTED_EDITION": "saas", "BECOUNTED_PLANS_ENABLED": "true"})
-	require.NoError(t, err)
-	assert.Equal(t, config.EditionSaaS, cfg.Edition)
-	assert.True(t, cfg.PlansEnabled())
 
 	cfg, err = loadEdition(t, "", map[string]string{"OSTRAKON_DATABASE_AUTO_MIGRATE": "false"})
 	require.NoError(t, err)

@@ -447,15 +447,10 @@ func TestEventHandler_Ingest_CarriesTabClientIDForJWTOnly(t *testing.T) {
 		name     string
 		apiKey   bool
 		header   string
-		legacy   string // value of the pre-rename X-Becounted-Client-Id header
 		batch    bool
 		expected string
 	}{
 		{name: "single JWT with valid header", header: tabID, expected: tabID},
-		{name: "JWT with only the legacy header", legacy: tabID, expected: tabID},
-		{name: "batch JWT with only the legacy header", legacy: tabID, batch: true, expected: tabID},
-		{name: "new header wins over the legacy one", header: tabID, legacy: "legacy-0123456789", expected: tabID},
-		{name: "API key ignores the legacy header", apiKey: true, legacy: tabID, expected: ""},
 		{name: "batch JWT with valid header", header: tabID, batch: true, expected: tabID},
 		{name: "JWT without header", header: "", expected: ""},
 		{name: "JWT with too short header", header: "abc", expected: ""},
@@ -495,9 +490,6 @@ func TestEventHandler_Ingest_CarriesTabClientIDForJWTOnly(t *testing.T) {
 			}
 			if tt.header != "" {
 				req.Header.Set("X-Ostrakon-Client-Id", tt.header)
-			}
-			if tt.legacy != "" {
-				req.Header.Set("X-Becounted-Client-Id", tt.legacy)
 			}
 			resp := testApp.PerformRequestNoError(req)
 			testutil.AssertStatus(t, http.StatusAccepted, resp)

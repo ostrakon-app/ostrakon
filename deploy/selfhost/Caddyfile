@@ -1,5 +1,5 @@
 # Caddyfile of the self-host stack (deploy/selfhost). Mounted over the one baked in the web
-# image, which is the hosted service's (docker/Caddyfile) and stays untouched.
+# image (docker/Caddyfile), which stays untouched.
 #
 # Differences with docker/Caddyfile: the site address comes from SITE_ADDRESS (`:80` for
 # plain HTTP, a domain name for automatic HTTPS), no Prometheus listener, no /bctl/ downloads.

@@ -37,10 +37,6 @@ concurrency:
 env:
   API_IMAGE: registry.example.com/ostrakon-api
   WEB_IMAGE: registry.example.com/ostrakon-web
-  # Pre-rename image names, still pushed during the transition: the prod stack
-  # pulls them until its compose file switches to the ostrakon-* names.
-  LEGACY_API_IMAGE: registry.example.com/becounted-api
-  LEGACY_WEB_IMAGE: registry.example.com/becounted-web
 
 jobs:
   release:
@@ -184,7 +180,6 @@ jobs:
           push: true
           tags: |
             ${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}
-            ${{ env.LEGACY_API_IMAGE }}:${{ steps.ver.outputs.new }}
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -200,7 +195,6 @@ jobs:
           push: true
           tags: |
             ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
-            ${{ env.LEGACY_WEB_IMAGE }}:${{ steps.ver.outputs.new }}
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
@@ -213,8 +207,6 @@ jobs:
           new="${{ steps.ver.outputs.new }}"
           docker buildx imagetools create -t "${API_IMAGE}:prod" "${API_IMAGE}:${new}"
           docker buildx imagetools create -t "${WEB_IMAGE}:prod" "${WEB_IMAGE}:${new}"
-          docker buildx imagetools create -t "${LEGACY_API_IMAGE}:prod" "${LEGACY_API_IMAGE}:${new}"
-          docker buildx imagetools create -t "${LEGACY_WEB_IMAGE}:prod" "${LEGACY_WEB_IMAGE}:${new}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

@@ -7,29 +7,13 @@ import (
 	"strings"
 )
 
-const (
-	// EnvPrefix is the prefix of the environment variables the API reads.
-	EnvPrefix = "OSTRAKON_"
-	// LegacyEnvPrefix is the pre-rename prefix. It is still read as a fallback so
-	// an existing deployment keeps running unchanged; EnvPrefix wins when both
-	// are set for the same variable.
-	LegacyEnvPrefix = "BECOUNTED_"
-)
+// EnvPrefix is the prefix of the environment variables the API reads.
+const EnvPrefix = "OSTRAKON_"
 
-// LookupEnv returns the value of OSTRAKON_<name>, or of BECOUNTED_<name> when the
-// OSTRAKON_ one is unset or empty (a compose "${VAR:-}" passes an empty one next
-// to a real legacy value). The first non-empty value wins; when both are empty
-// or only one is set, it returns "" and true if either variable is set.
+// LookupEnv returns the value of OSTRAKON_<name> and whether it is set. A set but
+// empty variable returns "" and true (a compose "${VAR:-}" passes one).
 func LookupEnv(name string) (string, bool) {
-	v, ok := os.LookupEnv(EnvPrefix + name)
-	if ok && v != "" {
-		return v, true
-	}
-	lv, lok := os.LookupEnv(LegacyEnvPrefix + name)
-	if lok && lv != "" {
-		return lv, true
-	}
-	return "", ok || lok
+	return os.LookupEnv(EnvPrefix + name)
 }
 
 // prefixedEnv returns the sorted names of the environment variables that carry prefix.
@@ -63,39 +47,20 @@ func isConfigEnv(suffix string) bool {
 	return false
 }
 
-// warnEnv logs one warning per OSTRAKON_* or BECOUNTED_* variable present in the
-// environment: a deprecation notice for a legacy one, an unknown-variable notice
-// for one that is neither a config key nor allowlisted (a typo would otherwise
-// be silent). Values are never logged.
+// warnEnv logs one warning per OSTRAKON_* variable present in the environment
+// that is neither a config key nor allowlisted (a typo would otherwise be
+// silent). Values are never logged.
 func warnEnv() {
 	for _, name := range prefixedEnv(EnvPrefix) {
 		if !isKnownEnv(strings.TrimPrefix(name, EnvPrefix)) {
 			slog.Warn("unknown environment variable ignored, check the name", "var", name)
 		}
 	}
-	for _, name := range prefixedEnv(LegacyEnvPrefix) {
-		suffix := strings.TrimPrefix(name, LegacyEnvPrefix)
-		if !isKnownEnv(suffix) {
-			slog.Warn("unknown environment variable ignored, check the name", "var", name)
-			continue
-		}
-		if !nonConfigEnv[suffix] && !isConfigEnv(suffix) {
-			continue // a web build variable, not ours to rename
-		}
-		repl := EnvPrefix + suffix
-		if v, ok := os.LookupEnv(repl); ok && v != "" {
-			slog.Warn("deprecated environment variable ignored, "+repl+" takes precedence", "var", name)
-			continue
-		}
-		slog.Warn("deprecated environment variable, rename it", "var", name, "replacement", repl)
-	}
 }
 
 // envOverrides returns the value of each key set in the environment, by koanf
-// path. The first non-empty of OSTRAKON_ then BECOUNTED_ wins. An empty value
-// counts as unset (a compose "${VAR:-}" passes one), except for
-// server.proxy_header: when neither prefix has a non-empty value and one is set
-// (empty), the header is disabled.
+// path. An empty value counts as unset (a compose "${VAR:-}" passes one), except
+// for server.proxy_header: set to empty, it disables the header.
 func envOverrides() map[string]any {
 	out := map[string]any{}
 	for _, k := range Keys() {
