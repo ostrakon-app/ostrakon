@@ -10,6 +10,10 @@ import (
 // discover its metadata fields, the same sample as GET /triggers/:id/metadata.
 const SchemaSamplePerTrigger = 1000
 
+// MaxScopedDistinct caps the distinct values counted per key in the scoped schema:
+// past it, Distinct equals the cap and DistinctCapped is true.
+const MaxScopedDistinct = 1000
+
 // ScopedSchemaQuery is the metadata schema of several triggers in one query.
 type ScopedSchemaQuery struct {
 	TriggerIDs []uuid.UUID

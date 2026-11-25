@@ -30,11 +30,25 @@ type ScopedFacetsRequest struct {
 	Limit      *int   `query:"limit" example:"5"`                     // nil: default, 0: no top values
 }
 
+// ScopedFieldStats is the coverage and cardinality of one key over the sampled events.
+type ScopedFieldStats struct {
+	// Present is the number of sampled events holding the key.
+	Present int64 `json:"present" example:"14000"`
+	// Distinct is the number of distinct values of the key, at most 1000.
+	Distinct int64 `json:"distinct" example:"12"`
+	// DistinctCapped is true when the key has more than 1000 distinct values:
+	// distinct is then the cap.
+	DistinctCapped bool `json:"distinct_capped" example:"false"`
+}
+
 // ScopedSchemaResponse is the metadata schema merged over a scope of triggers.
 type ScopedSchemaResponse struct {
 	// Fields maps each key found in the sampled events to its type; a key seen
 	// with several types keeps the smallest one in alphabetical order.
 	Fields map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,count:number"`
+	// FieldStats maps each key of fields to its coverage and cardinality over the
+	// same sampled events as total_events_analyzed.
+	FieldStats map[string]ScopedFieldStats `json:"field_stats"`
 	// TotalEventsAnalyzed is the number of events sampled (at most 1000 per trigger,
 	// last 30 days), not the number of events of the triggers.
 	TotalEventsAnalyzed int64 `json:"total_events_analyzed" example:"15234"`
@@ -49,13 +63,15 @@ type ScopedSchemaResponse struct {
 // NewScopedSchemaResponse creates a scoped schema response.
 func NewScopedSchemaResponse(fields []port.MetadataField, sampled int64, skipped []uuid.UUID, truncated bool) *ScopedSchemaResponse {
 	fieldMap := make(map[string]string, len(fields))
+	stats := make(map[string]ScopedFieldStats, len(fields))
 	for _, f := range fields {
 		fieldMap[f.Key] = f.Type
+		stats[f.Key] = ScopedFieldStats{Present: f.Present, Distinct: f.Distinct, DistinctCapped: f.DistinctCapped}
 	}
 	if skipped == nil {
 		skipped = []uuid.UUID{}
 	}
-	return &ScopedSchemaResponse{Fields: fieldMap, TotalEventsAnalyzed: sampled, SkippedTriggerIDs: skipped, Truncated: truncated}
+	return &ScopedSchemaResponse{Fields: fieldMap, FieldStats: stats, TotalEventsAnalyzed: sampled, SkippedTriggerIDs: skipped, Truncated: truncated}
 }
 
 // ScopedFacetsResponse is the facets of one metadata field over a scope of triggers.

@@ -230,6 +230,12 @@ type APIKeyRepository interface {
 type MetadataField struct {
 	Key  string // Field name
 	Type string // Inferred type: "string", "number", "boolean", "array", "object", "null"
+	// Present, Distinct and DistinctCapped are only filled by the scoped schema
+	// (GetScopedMetadataSchema), over its sampled events: events holding the key,
+	// distinct values of the key (at most MaxScopedDistinct), and whether it hit that cap.
+	Present        int64
+	Distinct       int64
+	DistinctCapped bool
 }
 
 // EventRepository defines the interface for event persistence

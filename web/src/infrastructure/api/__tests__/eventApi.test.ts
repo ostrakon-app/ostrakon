@@ -182,7 +182,24 @@ describe('eventApi', () => {
         fields: { source: 'string' },
         totalEventsAnalyzed: 12,
         skippedTriggerIds: [],
+        stats: {},
         truncated: true,
+      });
+    });
+
+    it('maps field_stats to camelCase stats', async () => {
+      mockGet.mockResolvedValue({
+        fields: { source: 'string' },
+        field_stats: { source: { present: 8, distinct: 3, distinct_capped: true } },
+        total_events_analyzed: 12,
+        skipped_trigger_ids: [],
+        truncated: false,
+      });
+
+      const result = await eventApi.getScopedMetadataSchema({ scope: 'all' });
+
+      expect(result.stats).toEqual({
+        source: { present: 8, distinct: 3, distinctCapped: true },
       });
     });
   });

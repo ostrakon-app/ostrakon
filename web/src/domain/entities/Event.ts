@@ -47,6 +47,7 @@ export type MetadataFieldType = 'string' | 'number' | 'boolean' | 'object' | 'ar
  * key, among `distinct` values (`distinctCapped` when the count stopped at the cap).
  * Optional until the API ships them.
  */
+/** Coverage and cardinality of one key over the sampled events of `GET /events/schema` (field_stats). */
 export interface MetadataFieldStats {
   present?: number;
   distinct?: number;

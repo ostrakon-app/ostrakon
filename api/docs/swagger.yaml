@@ -1271,8 +1271,37 @@ definitions:
     - total_events
     - truncated
     type: object
+  dto.ScopedFieldStats:
+    properties:
+      distinct:
+        description: Distinct is the number of distinct values of the key, at most
+          1000.
+        example: 12
+        type: integer
+      distinct_capped:
+        description: |-
+          DistinctCapped is true when the key has more than 1000 distinct values:
+          distinct is then the cap.
+        example: false
+        type: boolean
+      present:
+        description: Present is the number of sampled events holding the key.
+        example: 14000
+        type: integer
+    required:
+    - distinct
+    - distinct_capped
+    - present
+    type: object
   dto.ScopedSchemaResponse:
     properties:
+      field_stats:
+        additionalProperties:
+          $ref: '#/definitions/dto.ScopedFieldStats'
+        description: |-
+          FieldStats maps each key of fields to its coverage and cardinality over the
+          same sampled events as total_events_analyzed.
+        type: object
       fields:
         additionalProperties:
           type: string
@@ -1306,6 +1335,7 @@ definitions:
         example: false
         type: boolean
     required:
+    - field_stats
     - fields
     - skipped_trigger_ids
     - total_events_analyzed
@@ -2725,8 +2755,11 @@ paths:
         30 days; fields is the union of the fields, and a key seen with several types
         keeps the smallest in alphabetical order (array, boolean, null, number, object,
         string), as on a single trigger. total_events_analyzed is the number of sampled
-        events. If a trigger of the scope is only readable through its public visibility
-        (other owner), all _* server fields are removed from the schema.'
+        events. field_stats gives, for each key of fields and over those same sampled
+        events, present (events holding the key) and distinct (distinct values, capped
+        at 1000 with distinct_capped=true), computed in the same single query. If
+        a trigger of the scope is only readable through its public visibility (other
+        owner), all _* server fields are removed from the schema.'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query

@@ -130,6 +130,7 @@ const mapScopedEventsResponse = (api: APIScopedEventsResponse): ScopedEventsResp
 // API response of GET /events/schema
 interface APIScopedSchemaResponse {
   fields: Record<string, string> | null;
+  field_stats?: Record<string, { present: number; distinct: number; distinct_capped: boolean }> | null;
   total_events_analyzed: number;
   skipped_trigger_ids: string[] | null;
   truncated: boolean;
@@ -137,6 +138,12 @@ interface APIScopedSchemaResponse {
 
 const mapScopedSchemaResponse = (api: APIScopedSchemaResponse): ScopedMetadataSchema => ({
   fields: (api.fields ?? {}) as Record<string, MetadataFieldType>,
+  stats: Object.fromEntries(
+    Object.entries(api.field_stats ?? {}).map(([key, s]) => [
+      key,
+      { present: s.present, distinct: s.distinct, distinctCapped: s.distinct_capped },
+    ])
+  ),
   totalEventsAnalyzed: api.total_events_analyzed,
   skippedTriggerIds: api.skipped_trigger_ids ?? [],
   truncated: api.truncated ?? false,

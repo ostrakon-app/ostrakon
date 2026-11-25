@@ -505,3 +505,82 @@ func TestScopedMetadataHandler_ConcurrencyCapPerAccount(t *testing.T) {
 	wg.Wait()
 	testutil.AssertStatus(t, http.StatusOK, env.schema("scope=all"))
 }
+
+// BEC-359: the schema also gives, per key, the events holding it (present) and
+// its distinct values (distinct, capped at 1000 with distinct_capped).
+func TestScopedMetadataHandler_SchemaFieldStats(t *testing.T) {
+	statsSchema := port.ScopedSchemaResult{
+		Fields: []port.MetadataField{
+			{Key: "_source_ip", Type: "string", Present: 40, Distinct: 31},
+			{Key: "id", Type: "string", Present: 2500, Distinct: port.MaxScopedDistinct, DistinctCapped: true},
+			{Key: "plan", Type: "string", Present: 12, Distinct: 3},
+		},
+		SampledEvents: 42,
+	}
+	wantAll := map[string]dto.ScopedFieldStats{
+		"_source_ip": {Present: 40, Distinct: 31},
+		"id":         {Present: 2500, Distinct: 1000, DistinctCapped: true},
+		"plan":       {Present: 12, Distinct: 3},
+	}
+
+	t.Run("trigger", func(t *testing.T) {
+		env := newScopedMetaEnv(t, nil)
+		env.repo.Schema = statsSchema
+		tr := env.trigger(t, env.me)
+		body := readSchema(t, env.schema("trigger_ids="+tr.ID.String()))
+		assert.Equal(t, wantAll, body.FieldStats)
+		assert.Equal(t, 1, env.repo.SchemaCalls, "one query for the types and the stats")
+	})
+
+	t.Run("group", func(t *testing.T) {
+		env := newScopedMetaEnv(t, nil)
+		env.repo.Schema = statsSchema
+		g := domain.NewGroup(env.me, "g", "#ffffff", "i")
+		require.NoError(t, env.groups.Create(context.Background(), g))
+		tr := factory.ValidTrigger(env.me)
+		tr.GroupID = &g.ID
+		require.NoError(t, env.app.TriggerRepo.Create(context.Background(), tr))
+
+		body := readSchema(t, env.schema("group_id="+g.ID.String()))
+		assert.Equal(t, wantAll, body.FieldStats)
+		assert.Equal(t, 1, env.repo.SchemaCalls)
+	})
+
+	t.Run("public trigger hides the _ keys from the stats too", func(t *testing.T) {
+		env := newScopedMetaEnv(t, nil)
+		env.repo.Schema = statsSchema
+		pub := env.publicTrigger(t, uuid.New())
+		body := readSchema(t, env.schema("trigger_ids="+pub.ID.String()))
+		assert.Equal(t, map[string]string{"id": "string", "plan": "string"}, body.Fields)
+		assert.Equal(t, map[string]dto.ScopedFieldStats{
+			"id":   wantAll["id"],
+			"plan": wantAll["plan"],
+		}, body.FieldStats)
+	})
+
+	t.Run("absent key has no stats, empty scope still emits the object", func(t *testing.T) {
+		env := newScopedMetaEnv(t, nil)
+		env.repo.Schema = statsSchema
+		tr := env.trigger(t, env.me)
+		body := readSchema(t, env.schema("trigger_ids="+tr.ID.String()))
+		assert.NotContains(t, body.FieldStats, "nope")
+
+		theirs := env.trigger(t, uuid.New())
+		empty := readSchema(t, env.schema("trigger_ids="+theirs.ID.String()))
+		assert.NotNil(t, empty.FieldStats)
+		assert.Empty(t, empty.FieldStats)
+	})
+
+	t.Run("JSON shape", func(t *testing.T) {
+		env := newScopedMetaEnv(t, nil)
+		env.repo.Schema = statsSchema
+		tr := env.trigger(t, env.me)
+		resp := env.schema("trigger_ids=" + tr.ID.String())
+		var raw struct {
+			FieldStats map[string]map[string]any `json:"field_stats"`
+		}
+		testutil.ParseJSONResponse(t, resp, &raw)
+		assert.Equal(t, map[string]any{"present": float64(2500), "distinct": float64(1000), "distinct_capped": true}, raw.FieldStats["id"])
+		assert.Equal(t, map[string]any{"present": float64(12), "distinct": float64(3), "distinct_capped": false}, raw.FieldStats["plan"])
+	})
+}
