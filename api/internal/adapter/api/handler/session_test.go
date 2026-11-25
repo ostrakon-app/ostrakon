@@ -22,7 +22,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
-const testRefreshCookieName = "bc_refresh"
+const testRefreshCookieName = "os_refresh"
 
 func setupSessionHandler() (*handler.SessionHandler, *mock.MockSessionRepository, *mock.MockRefreshTokenRepository) {
 	sessionRepo := mock.NewMockSessionRepository()

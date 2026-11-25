@@ -563,7 +563,7 @@ func TestAuthHandler_RefreshReuseGrace(t *testing.T) {
 		cfg.RefreshReuseGrace = 10 * time.Second
 		authService := service.NewAuthService(accountRepo, refreshTokenRepo, service.NewJWTService(cfg), cfg)
 		authHandler := handler.NewAuthHandler(authService).
-			WithCookieConfig(config.CookieConfig{Name: "bc_refresh"}, 3600)
+			WithCookieConfig(config.CookieConfig{Name: "os_refresh"}, 3600)
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)

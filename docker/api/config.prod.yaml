@@ -92,7 +92,7 @@ cors:
 # Note: Not using __Host- prefix because we need Path=/api/v1/auth (not /)
 # The restricted path limits cookie exposure to auth endpoints only.
 cookie:
-  name: "bc_refresh"
+  name: "os_refresh"
   secure: true  # Prod uses HTTPS via Caddy
   same_site: "lax"
   path: "/api/v1/auth"

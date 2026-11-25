@@ -31,7 +31,7 @@ func validConfig() *config.Config {
 			OSPLength: 16,
 		},
 		Buffer:    config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
-		Cookie:    config.CookieConfig{Name: "bc_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
+		Cookie:    config.CookieConfig{Name: "os_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
 		Metrics:   config.MetricsConfig{CollectInterval: 5 * time.Minute},
 		Retention: config.RetentionConfig{CleanupInterval: time.Hour},
 		Stats:     config.StatsConfig{Timeout: 10 * time.Second},
@@ -224,4 +224,10 @@ func TestConfigDefaultPoolMaxIsTen(t *testing.T) {
 	cfg := loadWithProxyEnv(t, false, "")
 	assert.Equal(t, 10, cfg.Database.MaxOpenConns)
 	assert.LessOrEqual(t, cfg.Database.MaxIdleConns, cfg.Database.MaxOpenConns)
+}
+
+func TestConfigCookieNameDefaultsToOsRefresh(t *testing.T) {
+	cfg := loadWithProxyEnv(t, false, "")
+
+	assert.Equal(t, "os_refresh", cfg.Cookie.Name)
 }

@@ -96,7 +96,7 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `sse.batch_delay` | `OSTRAKON_SSE_BATCH_DELAY` | duration | `10ms` |
 | `sse.event_stream_max_rate` | `OSTRAKON_SSE_EVENT_STREAM_MAX_RATE` | integer | `100` |
 | `cors.origins` | `OSTRAKON_CORS_ORIGINS` | string | `http://localhost:3000,http://127.0.0.1:3000` |
-| `cookie.name` | `OSTRAKON_COOKIE_NAME` | string | `bc_refresh` |
+| `cookie.name` | `OSTRAKON_COOKIE_NAME` | string | `os_refresh` |
 | `cookie.domain` | `OSTRAKON_COOKIE_DOMAIN` | string | (empty) |
 | `cookie.secure` | `OSTRAKON_COOKIE_SECURE` | boolean | `true` |
 | `cookie.same_site` | `OSTRAKON_COOKIE_SAME_SITE` | string | `lax` |
@@ -308,7 +308,7 @@ OSTRAKON_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in co
 # Refresh reuse grace: auth.refresh_reuse_grace in config.yaml (default 10s, 0 disables). A replay of a
 #   just-rotated refresh token inside the window gets an access token only (concurrent tabs);
 #   outside it, reuse detection revokes the session. Env: OSTRAKON_AUTH_REFRESH_REUSE_GRACE.
-OSTRAKON_COOKIE_NAME=bc_refresh
+OSTRAKON_COOKIE_NAME=os_refresh
 OSTRAKON_COOKIE_DOMAIN=
 OSTRAKON_COOKIE_SECURE=true  # default true; set false only for plain-HTTP local dev (the dev stack config does). Never inferred from X-Forwarded-Proto
 OSTRAKON_COOKIE_PATH=/api/v1/auth
@@ -506,3 +506,5 @@ Mixed states work: `config.yaml` in `ostra/` with `auth.json` still in `bctl/`. 
 it saves `config.yaml` to `ostra/`.
 
 Browser storage keys moved from the `bc-` prefix to `os-` (`os-auth`, `os-language`, `os-date-format`, `os-workspace`, `os-notification-preferences`, `os-theme`). Each old `bc-*` value is read once on first load, copied to the new key and removed, so sessions and preferences survive.
+
+The refresh cookie default changed from `bc_refresh` to `os_refresh` (`cookie.name`). The old cookie is not read: each browser signs in once more after the upgrade. Logout also expires a leftover `bc_refresh`. A `cookie.name` you set yourself is unchanged.

@@ -100,7 +100,7 @@ cors:
 #   TLS-terminating proxy.
 # Env: OSTRAKON_COOKIE_SECURE
 cookie:
-  name: "bc_refresh"
+  name: "os_refresh"
   secure: true
   same_site: "lax"
   path: "/api/v1/auth"

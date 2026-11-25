@@ -29,7 +29,7 @@ func mustRequest(t *testing.T) *http.Request {
 }
 
 func TestRefreshCookieSecureFlag(t *testing.T) {
-	cfg := config.CookieConfig{Name: "bc_refresh", Path: "/api/v1/auth", SameSite: "lax"}
+	cfg := config.CookieConfig{Name: "os_refresh", Path: "/api/v1/auth", SameSite: "lax"}
 
 	set := func(secure bool) []string {
 		cfg.Secure = secure

@@ -71,7 +71,7 @@ cors:
 
 # Cookie configuration for HttpOnly refresh tokens
 cookie:
-  name: "bc_refresh"
+  name: "os_refresh"
   secure: false  # Dev is HTTP
   same_site: "lax"
   path: "/api/v1/auth"

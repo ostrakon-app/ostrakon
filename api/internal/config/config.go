@@ -196,7 +196,7 @@ type CORSConfig struct {
 }
 
 type CookieConfig struct {
-	Name     string `koanf:"name"`      // Cookie name. Default: "bc_refresh". Prod with HTTPS: "__Host-bc_refresh"
+	Name     string `koanf:"name"`      // Cookie name. Default: "os_refresh". Prod with HTTPS: "__Host-os_refresh"
 	Domain   string `koanf:"domain"`    // Cookie domain. Empty = same-origin only
 	Secure   bool   `koanf:"secure"`    // true in prod (HTTPS), false in dev (HTTP)
 	SameSite string `koanf:"same_site"` // "lax" (default), "strict", or "none"
@@ -277,7 +277,7 @@ func defaultConfig() *Config {
 			Origins: "http://localhost:3000,http://127.0.0.1:3000",
 		},
 		Cookie: CookieConfig{
-			Name:     "bc_refresh",
+			Name:     "os_refresh",
 			Secure:   true,
 			SameSite: "lax",
 			Path:     "/api/v1/auth",
