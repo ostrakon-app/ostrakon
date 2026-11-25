@@ -85,6 +85,13 @@
   --color-chart-4-fg:       var(--os-chart-4-fg);
   --color-chart-5-fg:       var(--os-chart-5-fg);
   --color-chart-6-fg:       var(--os-chart-6-fg);
+  --color-code-keyword:    var(--os-code-keyword);
+  --color-code-string:     var(--os-code-string);
+  --color-code-function:   var(--os-code-function);
+  --color-code-number:     var(--os-code-number);
+  --color-code-property:   var(--os-code-property);
+  --color-code-flag:       var(--os-code-flag);
+  --color-code-variable:   var(--os-code-variable);
 
   /* ── shadcn alias tokens (map to os-* so shadcn components render correctly) ── */
   --color-foreground:           var(--os-text-primary);
@@ -159,6 +166,13 @@
   --os-chart-4-fg:       #ffffff;
   --os-chart-5-fg:       #15110e;
   --os-chart-6-fg:       #15110e;
+  --os-code-keyword:    #e07a4f;
+  --os-code-string:     #dfab45;
+  --os-code-function:   #7fb3e6;
+  --os-code-number:     #5cc3c4;
+  --os-code-property:   #7a9bd4;
+  --os-code-flag:       #ec9470;
+  --os-code-variable:   #ecdcbc;
 
   color-scheme: dark;
 }
@@ -206,6 +220,13 @@
   --os-chart-4-fg:       #ffffff;
   --os-chart-5-fg:       #ffffff;
   --os-chart-6-fg:       #ffffff;
+  --os-code-keyword:    #933d1a;
+  --os-code-string:     #9a5d00;
+  --os-code-function:   #2d6aa8;
+  --os-code-number:     #6e2a6b;
+  --os-code-property:   #3d6bb0;
+  --os-code-flag:       #b14d24;
+  --os-code-variable:   #7a6a52;
 
   color-scheme: light;
 }

@@ -96,6 +96,8 @@ export interface ParsedEndpoint {
     schema?: SchemaRef;
   }>;
   security: string[];
+  /** Name of the header that carries the credential (from securityDefinitions), or null for public endpoints. */
+  authHeader: string | null;
 }
 
 export interface ParsedSchema {
@@ -127,6 +129,25 @@ export interface ParsedSpec {
 // Swagger 2.0 has a single global basePath (/api/v1), but these routes are served at
 // the host root. The spec lists them under their root path, so they skip the basePath.
 export const ROOT_PATHS: readonly string[] = ['/health'];
+
+// When an operation accepts several schemes (JWT or API key), the curl example shows the key.
+const PREFERRED_SCHEME = 'ApiKeyAuth';
+
+function resolveAuthHeader(
+  security: string[],
+  definitions: Record<string, SecurityDefinition> | undefined,
+): string | null {
+  const headerOf = (scheme: string): string | null => {
+    const def = definitions?.[scheme];
+    return def?.type === 'apiKey' && def.in === 'header' && def.name ? def.name : null;
+  };
+  const ordered = [...security].sort((a, b) => Number(b === PREFERRED_SCHEME) - Number(a === PREFERRED_SCHEME));
+  for (const scheme of ordered) {
+    const header = headerOf(scheme);
+    if (header) return header;
+  }
+  return null;
+}
 
 // Helper to generate unique endpoint ID
 function generateEndpointId(method: string, path: string): string {
@@ -202,6 +223,7 @@ export function parseOpenAPISpec(spec: SwaggerSpec): ParsedSpec {
         } : undefined,
         responses,
         security,
+        authHeader: resolveAuthHeader(security, spec.securityDefinitions),
       };
 
       endpoints.push(endpoint);

@@ -80,6 +80,22 @@ Tinted badges use `bg-chart-N/10` (`ChartColor.bgClass`) under `text-chart-N-tex
 | `--os-chart-5-fg` | `#15110e` | `#ffffff` |
 | `--os-chart-6-fg` | `#15110e` | `#ffffff` |
 
+### Code block syntax
+
+Code blocks (`CodeBlock`, used by the API reference, the docs guides, the trigger Integrate tab and the public trigger page) sit on `--os-background` with a `--os-surface` header, as in the OsCode board. The tokenizer is `prism-react-renderer`; its colours are not a stock theme but `codeTheme.ts`, which maps Prism token types to `--os-*` variables, so both themes follow the page with no per-theme branch. Plain text is `--os-text-primary`, comments and punctuation `--os-text-secondary`, errors `--os-error`. The rest are the `--os-code-*` tokens, values from the Expressive Code theme of the site (BEC-354):
+
+| Token | Dark | Light | Used for | Ratio dark | Ratio light |
+|-------|------|-------|----------|------------|-------------|
+| `--os-code-keyword` | `#e07a4f` | `#933d1a` | keywords, selectors | 6.32 | 6.74 |
+| `--os-code-string` | `#dfab45` | `#9a5d00` | strings, URLs | 8.98 | 5.00 |
+| `--os-code-function` | `#7fb3e6` | `#2d6aa8` | commands, functions | 8.49 | 5.27 |
+| `--os-code-number` | `#5cc3c4` | `#6e2a6b` | numbers, booleans | 8.99 | 8.92 |
+| `--os-code-property` | `#7a9bd4` | `#3d6bb0` | JSON keys, tags | 6.68 | 5.01 |
+| `--os-code-flag` | `#ec9470` | `#b14d24` | CLI flags, attributes | 8.08 | 4.98 |
+| `--os-code-variable` | `#ecdcbc` | `#7a6a52` | variables | 13.89 | 4.91 |
+
+Ratios are on `--os-background` (the block fill); `contrast.test.ts` also checks `--os-surface` and fails under 4.5:1. The light number colour is the chart-4 purple because the chart-6 teal is 4.44:1 there.
+
 ### Stored colours
 
 Triggers, groups and workspaces store a hex (user data, no migration). The app never draws that hex: `resolveChartColor` (`web/src/shared/utils/chartColor.ts`) remaps it at display time to one `--os-chart-N` token, and every surface (picker swatch, dot, tile, ring, chart, badge) goes through it. Known hex map exactly: `#ef4444` to chart-1, `#f59e0b` to chart-2, `#3b82f6` to chart-3, `#a855f7` to chart-4, `#22c55e` to chart-6. Any other hex maps to the nearest token (RGB distance to the dark palette), a null or malformed value to chart-3. The colour picker shows the tokens and saves the historic hex of the chosen token, because the API only accepts `#rrggbb`.
@@ -192,8 +208,9 @@ Defined in `index.css`:
 ### Code blocks
 
 ```css
-bg-background border border-border rounded-lg font-mono text-sm text-text-secondary
+bg-background border border-border rounded-md font-mono text-sm text-text-primary
 p-4 overflow-x-auto
+/* syntax colours: --os-code-* via codeTheme.ts */
 ```
 
 ### Tab toggles

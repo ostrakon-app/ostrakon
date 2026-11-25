@@ -65,7 +65,7 @@ export const SchemaViewer: React.FC<SchemaViewerProps> = ({
 
                   {/* Required badge */}
                   {prop.required && (
-                    <span className="text-xs px-1 py-0.5 rounded bg-error/20 text-error">
+                    <span className="rounded-sm border border-border bg-surface-elevated px-1 py-0.5 text-xs text-text-secondary">
                       {t('endpoint.required')}
                     </span>
                   )}

@@ -44,5 +44,12 @@ export const lightTheme: Theme = {
     chart4Fg:       '#ffffff',
     chart5Fg:       '#ffffff',
     chart6Fg:       '#ffffff',
+    codeKeyword:    '#933d1a',
+    codeString:     '#9a5d00',
+    codeFunction:   '#2d6aa8',
+    codeNumber:     '#6e2a6b',
+    codeProperty:   '#3d6bb0',
+    codeFlag:       '#b14d24',
+    codeVariable:   '#7a6a52',
   },
 };

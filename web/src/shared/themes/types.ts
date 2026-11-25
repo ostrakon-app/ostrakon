@@ -38,6 +38,13 @@ export interface ThemeColors {
   chart4Fg: string;
   chart5Fg: string;
   chart6Fg: string;
+  codeKeyword: string;
+  codeString: string;
+  codeFunction: string;
+  codeNumber: string;
+  codeProperty: string;
+  codeFlag: string;
+  codeVariable: string;
 }
 
 export interface Theme {

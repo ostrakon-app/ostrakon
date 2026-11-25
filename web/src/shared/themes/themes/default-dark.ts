@@ -44,5 +44,12 @@ export const darkTheme: Theme = {
     chart4Fg:       '#ffffff',
     chart5Fg:       '#15110e',
     chart6Fg:       '#15110e',
+    codeKeyword:    '#e07a4f',
+    codeString:     '#dfab45',
+    codeFunction:   '#7fb3e6',
+    codeNumber:     '#5cc3c4',
+    codeProperty:   '#7a9bd4',
+    codeFlag:       '#ec9470',
+    codeVariable:   '#ecdcbc',
   },
 };

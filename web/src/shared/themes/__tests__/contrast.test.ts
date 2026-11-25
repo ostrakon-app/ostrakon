@@ -98,6 +98,33 @@ describe.each(themes)('$name theme chart badges and tiles (WCAG AA, 4.5:1)', ({ 
   });
 });
 
+// Syntax colours of the code blocks (codeTheme.ts) on the block background.
+const CODE_TOKENS = ['keyword', 'string', 'function', 'number', 'property', 'flag', 'variable'] as const;
+
+describe.each(themes)('$name theme code block syntax (WCAG AA, 4.5:1)', ({ tokens }) => {
+  it.each(CODE_TOKENS.flatMap((n) => ['background', 'surface'].map((bg) => [n, bg] as const)))(
+    'code-%s on %s',
+    (name, bg) => {
+      expect(tokens[`code-${name}`], `--os-code-${name} is defined`).toBeDefined();
+      expect(contrastRatio(tokens[`code-${name}`], tokens[bg])).toBeGreaterThanOrEqual(AA_TEXT);
+    },
+  );
+});
+
+describe('code block theme', () => {
+  const used = [...readFileSync(resolve(process.cwd(), 'src/presentation/components/features/docs/codeTheme.ts'), 'utf8')
+    .matchAll(/var\(--os-([a-z0-9-]+)\)/g)].map((m) => m[1]);
+
+  it.each(themes)('resolves every colour to a defined --os token in the $name theme', ({ tokens }) => {
+    expect(used.length).toBeGreaterThan(0);
+    for (const name of new Set(used)) expect(tokens[name], `--os-${name}`).toBeDefined();
+  });
+
+  it('uses every code-* token declared in index.css', () => {
+    for (const name of CODE_TOKENS) expect(used).toContain(`code-${name}`);
+  });
+});
+
 describe('contrastRatio', () => {
   it('matches the WCAG reference values', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);

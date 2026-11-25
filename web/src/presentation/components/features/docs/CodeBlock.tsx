@@ -1,8 +1,9 @@
 import { Copy, Check } from 'lucide-react';
-import { Highlight, themes } from 'prism-react-renderer';
+import { Highlight } from 'prism-react-renderer';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useThemeStore } from '@/presentation/stores/themeStore';
+import { osCodeTheme } from './codeTheme';
+import './prismBash';
 
 interface CodeBlockProps {
   code: string;
@@ -25,8 +26,6 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const { t } = useTranslation('docs');
-  const themeId = useThemeStore((state) => state.themeId);
-  const prismTheme = themeId === 'light' ? themes.github : themes.nightOwl;
   const resetTimer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -61,9 +60,9 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   const isPlain = variant === 'plain';
 
   return (
-    <div className={`relative overflow-hidden bg-surface ${bordered ? 'rounded-md border border-border' : ''}`}>
+    <div className={`relative overflow-hidden bg-background ${bordered ? 'rounded-md border border-border' : ''}`}>
       {!isPlain && (title || showCopy) && (
-        <div className="flex items-center justify-between border-b border-border bg-surface-hover px-4 py-2">
+        <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2">
           <span className="truncate font-mono text-xs text-text-secondary">
             {title ?? normalizedLanguage}
           </span>
@@ -85,7 +84,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
         </div>
       )}
       <Highlight
-        theme={prismTheme}
+        theme={osCodeTheme}
         code={code.trim()}
         language={normalizedLanguage}
       >

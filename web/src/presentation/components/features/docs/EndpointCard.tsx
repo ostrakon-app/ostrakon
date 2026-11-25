@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getApiOrigin } from '@/shared/utils/apiBaseUrl';
+import { buildCurlExample } from '@/shared/utils/curlExample';
 import type { ParsedEndpoint, ParsedSchema } from '@/shared/utils/openApiParser';
 import { resolveRef, getTypeString } from '@/shared/utils/openApiParser';
 import { CodeBlock } from './CodeBlock';
@@ -32,27 +34,6 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
     : endpoint.security.includes('ApiKeyAuth')
       ? t('endpoint.auth.key')
       : t('endpoint.auth.none');
-
-  // Generate curl example
-  const generateCurlExample = (): string => {
-    let curl = `curl -X ${endpoint.method.toUpperCase()} "${endpoint.fullPath}"`;
-
-    if (endpoint.security.length > 0) {
-      if (endpoint.security.includes('BearerAuth')) {
-        curl += ` \\\n  -H "Authorization: Bearer $TOKEN"`;
-      }
-      if (endpoint.security.includes('ApiKeyAuth')) {
-        curl += ` \\\n  -H "X-API-Key: $BC_KEY"`;
-      }
-    }
-
-    if (endpoint.requestBody) {
-      curl += ` \\\n  -H "Content-Type: application/json"`;
-      curl += ` \\\n  -d '{}'`;
-    }
-
-    return curl;
-  };
 
   // Get request body schema
   const getRequestSchema = (): ParsedSchema | null => {
@@ -119,7 +100,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
                       {param.type || getTypeString(param.schema)}
                     </span>
                     {param.required && (
-                      <span className="rounded bg-error/15 px-1 py-0.5 text-xs text-error">
+                      <span className="rounded-sm border border-border bg-surface-elevated px-1 py-0.5 text-xs text-text-secondary">
                         {t('endpoint.required')}
                       </span>
                     )}
@@ -137,7 +118,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
               <h4 className="mb-1.5 flex items-center gap-2 text-sm font-medium text-text-primary">
                 {t('endpoint.requestBody')}
                 {endpoint.requestBody?.required && (
-                  <span className="rounded bg-error/15 px-1 py-0.5 text-xs text-error">
+                  <span className="rounded-sm border border-border bg-surface-elevated px-1 py-0.5 text-xs text-text-secondary">
                     {t('endpoint.required')}
                   </span>
                 )}
@@ -164,7 +145,7 @@ export const EndpointCard: React.FC<EndpointCardProps> = ({
 
           <div>
             <h4 className="mb-1.5 text-sm font-medium text-text-primary">{t('endpoint.example')}</h4>
-            <CodeBlock code={generateCurlExample()} language="bash" />
+            <CodeBlock code={buildCurlExample(endpoint, getApiOrigin())} language="bash" />
           </div>
 
           <div>
