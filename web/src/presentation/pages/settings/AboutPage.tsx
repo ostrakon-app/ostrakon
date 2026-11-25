@@ -1,11 +1,10 @@
 import { AlertTriangle, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { Button, toastSuccess } from '@/presentation/components/ui';
 import { useSystemInfo } from '@/presentation/hooks/useSystemInfo';
 import { WEB_BUILD } from '@/shared/buildInfo';
-import { CLI_GUIDE_PATH, CLI_INSTALL_COMMAND, CLI_RELEASES_URL, LICENSE_URL, REPO_URL } from '@/shared/constants/project';
+import { CLI_INSTALL_COMMAND, CLI_RELEASES_URL, LICENSE_URL, REPO_URL, docsUrl } from '@/shared/constants/project';
 import {
   commitsMismatch,
   formatVersionInfo,
@@ -44,7 +43,7 @@ const linkClass =
   'inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm';
 
 export const AboutPage: React.FC = () => {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const { data: api, isError, refetch } = useSystemInfo();
 
   // Opening About is the moment someone compares versions: always ask the server.
@@ -164,9 +163,15 @@ export const AboutPage: React.FC = () => {
             </a>
           </li>
           <li>
-            <Link to={CLI_GUIDE_PATH} className={linkClass}>
+            <a
+              href={docsUrl(i18n.language, '/guides/cli/')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
               {t('about.cliGuide')}
-            </Link>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
           </li>
         </ul>
       </section>
@@ -189,9 +194,10 @@ export const AboutPage: React.FC = () => {
             </a>
           </li>
           <li>
-            <Link to="/docs" className={linkClass}>
+            <a href={docsUrl(i18n.language)} target="_blank" rel="noopener noreferrer" className={linkClass}>
               {t('about.documentation')}
-            </Link>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
           </li>
           <li>
             <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>

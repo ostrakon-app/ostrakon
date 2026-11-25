@@ -7,7 +7,7 @@ const Location: React.FC = () => <div data-testid="loc">{useLocation().pathname}
 
 const renderInRouter = (content: string) =>
   render(
-    <MemoryRouter initialEntries={['/docs/guides/getting-started']}>
+    <MemoryRouter initialEntries={['/docs/api-overview']}>
       <Routes>
         <Route
           path="*"
@@ -47,7 +47,7 @@ describe('MarkdownRenderer', () => {
 
   describe('links (BEC-287)', () => {
     it('routes an internal link through the router instead of a page load', () => {
-      renderInRouter('See [Events](/docs/guides/events).');
+      renderInRouter('See [Events](/docs/api/Events).');
 
       const link = screen.getByRole('link', { name: 'Events' });
       // The router resolves the href for the HashRouter; a raw <a href="/docs/...">
@@ -56,7 +56,7 @@ describe('MarkdownRenderer', () => {
       const notPrevented = fireEvent.click(link);
 
       expect(notPrevented).toBe(false);
-      expect(screen.getByTestId('loc')).toHaveTextContent('/docs/guides/events');
+      expect(screen.getByTestId('loc')).toHaveTextContent('/docs/api/Events');
     });
 
     it('keeps external links opening in a new tab', () => {

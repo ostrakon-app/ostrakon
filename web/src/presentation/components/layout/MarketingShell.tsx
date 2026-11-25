@@ -2,6 +2,7 @@ import { Sun, Moon } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { docsUrl } from '@/shared/constants/project';
 import { events, track } from '../../../lib/umami';
 import { useThemeStore } from '../../stores/themeStore';
 import { Logo } from '../ui/Logo';
@@ -13,27 +14,23 @@ interface MarketingShellProps {
 const NAV_LINKS = [
   { labelKey: 'landing.marketing.features', href: '/#features' },
   { labelKey: 'landing.marketing.pricing', href: '/#pricing' },
-  { labelKey: 'nav.docs', path: '/docs' },
 ] as const;
 
 export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const docsHref = docsUrl(i18n.language);
   const themeId = useThemeStore((state) => state.themeId);
   const setTheme = useThemeStore((state) => state.setTheme);
   const toggleTheme = () => setTheme(themeId === 'dark' ? 'light' : 'dark');
 
-  const handleNavClick = (link: { labelKey: string; href?: string; path?: string }) => {
-    if (link.path) {
-      navigate(link.path);
-    } else if (link.href) {
-      const hash = link.href.split('#')[1];
-      if (hash && location.pathname === '/') {
-        document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
-      } else {
-        navigate(link.href);
-      }
+  const handleNavClick = (link: { labelKey: string; href: string }) => {
+    const hash = link.href.split('#')[1];
+    if (hash && location.pathname === '/') {
+      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate(link.href);
     }
   };
 
@@ -72,6 +69,14 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
               {t(link.labelKey)}
             </button>
           ))}
+          <a
+            href={docsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary transition-colors"
+          >
+            {t('nav.docs')}
+          </a>
         </nav>
 
         <div className="flex items-center gap-3 ml-auto">
@@ -102,12 +107,14 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
       <footer className="border-t border-border px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
         <span className="text-text-muted text-sm">{t('landing.footer.copyright', { year: new Date().getFullYear() })}</span>
         <div className="flex items-center gap-6">
-          <button
-            onClick={() => navigate('/docs')}
+          <a
+            href={docsHref}
+            target="_blank"
+            rel="noopener noreferrer"
             className="text-text-muted text-sm hover:text-text-primary transition-colors"
           >
             {t('landing.footer.docs')}
-          </button>
+          </a>
           <button
             onClick={() => navigate('/explore')}
             className="text-text-muted text-sm hover:text-text-primary transition-colors"

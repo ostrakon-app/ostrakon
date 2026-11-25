@@ -1,8 +1,9 @@
-import { BookOpen, Braces, Home } from 'lucide-react';
+import { BookOpen, Braces, ExternalLink, Home, Rocket } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { API_SECTIONS, GUIDES } from '@/shared/constants/docsNavigation';
+import { API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { docsUrl } from '@/shared/constants/project';
 
 interface DocsSidebarProps {
   className?: string;
@@ -19,7 +20,7 @@ const itemClass = (active: boolean): string =>
 const sectionTitleClass = 'px-2.5 pt-3.5 pb-1.5 text-xs font-medium uppercase tracking-widest text-text-muted';
 
 export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavigate }) => {
-  const { t } = useTranslation('docs');
+  const { t, i18n } = useTranslation('docs');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -44,19 +45,17 @@ export const DocsSidebar: React.FC<DocsSidebarProps> = ({ className = '', onNavi
 
       <div>
         <p className={sectionTitleClass}>{t('sidebar.guides')}</p>
-        <div className="flex flex-col gap-0.5">
-          {GUIDES.map((guide) => (
-            <button
-              key={guide.slug}
-              type="button"
-              onClick={() => go(`/docs/guides/${guide.slug}`)}
-              className={itemClass(isActive(`/docs/guides/${guide.slug}`))}
-            >
-              <span className="[&>svg]:size-4">{guide.icon}</span>
-              {t(`sidebar.guidesList.${guide.slug}`, guide.title)}
-            </button>
-          ))}
-        </div>
+        <a
+          href={docsUrl(i18n.language, '/guides/getting-started/')}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onNavigate}
+          className={itemClass(false)}
+        >
+          <Rocket className="size-4" />
+          {t('sidebar.guidesLink')}
+          <ExternalLink className="ml-auto size-3.5" aria-hidden="true" />
+        </a>
       </div>
 
       <div>

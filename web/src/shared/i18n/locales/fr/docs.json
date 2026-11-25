@@ -8,18 +8,6 @@
     "schemas": "Schemas",
     "open": "Ouvrir la navigation de la documentation",
     "close": "Fermer la navigation de la documentation",
-    "guidesList": {
-      "getting-started": "Démarrage",
-      "authentication": "Authentification",
-      "api-keys": "Clés API",
-      "triggers": "Triggers et événements",
-      "events": "Événements en temps réel",
-      "groups": "Groupes",
-      "tenants": "Équipes et organisations",
-      "panes": "Panes",
-      "cli": "CLI (ostra)",
-      "troubleshooting": "Dépannage"
-    },
     "apiSections": {
       "Auth": "Authentification",
       "API Keys": "Clés API",
@@ -35,7 +23,8 @@
       "Public": "API publique",
       "SSE": "Streaming en temps réel",
       "System": "Système"
-    }
+    },
+    "guidesLink": "Guides (site de documentation)"
   },
   "overview": {
     "title": "Documentation Ostrakon",
@@ -63,29 +52,9 @@
     "baseUrl": {
       "title": "URL de base"
     },
-    "guideDescriptions": {
-      "getting-started": "Créez votre premier trigger et commencez à compter",
-      "authentication": "Le système OSP et les tokens JWT",
-      "api-keys": "Accès programmatique et scopes",
-      "triggers": "Créer des triggers, envoyer des événements",
-      "events": "Streaming avec SSE",
-      "groups": "Organiser les triggers en dossiers",
-      "tenants": "Partager des triggers en équipe, rôles et invitations",
-      "panes": "Graphiques enregistrés sur les triggers et groupes",
-      "cli": "curl et ostra, côte à côte",
-      "troubleshooting": "Résoudre les problèmes courants"
-    }
-  },
-  "guide": {
-    "notFound": {
-      "title": "Page introuvable",
-      "description": "La page \"{{slug}}\" n'a pas pu être chargée.",
-      "backLink": "Retour à la documentation"
-    },
-    "breadcrumb": {
-      "docs": "Docs",
-      "guides": "Guides",
-      "api": "Vue d'ensemble de l'API"
+    "guidesLink": {
+      "title": "Guides utilisateur",
+      "description": "Premiers pas, authentification, triggers, CLI et plus, sur le site de documentation."
     }
   },
   "api": {
@@ -156,5 +125,10 @@
     "copy": "Copier",
     "copied": "Copié",
     "copyAria": "Copier le code"
+  },
+  "moved": {
+    "title": "Ce guide a déménagé",
+    "description": "Les guides utilisateur sont désormais sur le site de documentation. La référence API de l'application reste ici.",
+    "link": "Ouvrir le guide"
   }
 }

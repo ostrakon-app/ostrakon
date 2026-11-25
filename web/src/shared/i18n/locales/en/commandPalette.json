@@ -15,7 +15,6 @@
     "themes": "Themes",
     "language": "Language",
     "settingsQuick": "Settings",
-    "docsGuides": "Guides",
     "docsApi": "API Reference"
   },
   "commands": {

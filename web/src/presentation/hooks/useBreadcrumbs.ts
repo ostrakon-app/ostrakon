@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { API_SECTIONS, GUIDES } from '@/shared/constants/docsNavigation';
+import { API_SECTIONS } from '@/shared/constants/docsNavigation';
 import { SETTINGS_NAVIGATION } from '@/shared/constants/settingsNavigation';
 import { useGroup, useGroups } from './useGroups';
 import { usePublicTrigger } from './usePublicTriggers';
@@ -87,15 +87,6 @@ export function useBreadcrumbs(): BreadcrumbItem[] {
       case 'docs': {
         const docsCrumb = { label: t('nav.docs'), path: '/docs' };
         if (!param) return [{ label: t('nav.docs') }];
-        if (param === 'guides' && sub) {
-          const guide = GUIDES.find((entry) => entry.slug === sub);
-          return [
-            docsCrumb,
-            {
-              label: t(`docs:sidebar.guidesList.${sub}`, { defaultValue: guide?.title ?? '' }),
-            },
-          ];
-        }
         if (param === 'api-overview') {
           return [docsCrumb, { label: t('docs:sidebar.apiReference') }];
         }

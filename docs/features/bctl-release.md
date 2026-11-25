@@ -101,4 +101,4 @@ subdirectory module only from tags named `api/vX.Y.Z`; the repo tags are plain `
 ## Settings > About
 
 The CLI block shows the install command (`curl -fsSL https://ostrakon.dev/install.sh | sh`) with a copy
-button, a link to the CLI releases (`https://github.com/ostrakon-app/ostra/releases`) and a link to the in-app CLI guide (`/docs/guides/cli`, source `docs/guides/cli.md`).
+button, a link to the CLI releases (`https://github.com/ostrakon-app/ostra/releases`) and a link to the CLI guide on the docs site (`https://docs.ostrakon.dev/guides/cli/`, `/fr/guides/cli/` in French).

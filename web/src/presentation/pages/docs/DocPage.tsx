@@ -1,95 +1,12 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import apiOverviewMarkdown from '@docs/api.md?raw';
 import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
 import { MarkdownRenderer } from '@/presentation/components/features/docs';
-import { NotFound } from '@/presentation/components/ui';
-import { GUIDES, type GuideItem } from '@/shared/constants/docsNavigation';
-import { getApiOverviewMarkdown, getGuide } from '@/shared/utils/docsContent';
 
-type DocKind = 'guide' | 'api';
-
-interface DocPageProps {
-  kind?: DocKind;
-}
-
-export const DocPage: React.FC<DocPageProps> = ({ kind = 'guide' }) => {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const { t, i18n } = useTranslation('docs');
-
-  const content =
-    kind === 'api'
-      ? getApiOverviewMarkdown()
-      : slug
-        ? getGuide(slug, i18n.language)
-        : null;
-
-  if (!content) {
-    return (
-      <NotFound
-        title={t('guide.notFound.title')}
-        description={t('guide.notFound.description', { slug: slug ?? '' })}
-        onBack={() => navigate('/docs')}
-        backLabel={t('guide.notFound.backLink')}
-      />
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-3.5">
-      <article className="min-w-0">
-        <MarkdownRenderer content={content} />
-      </article>
-
-      {kind === 'guide' && slug && (
-        <nav className="border-t border-border pt-4">
-          <GuideNavigation currentSlug={slug} />
-        </nav>
-      )}
-    </div>
-  );
-};
-
-const GuideNavigation: React.FC<{ currentSlug: string }> = ({ currentSlug }) => {
-  const navigate = useNavigate();
-  const { t } = useTranslation('docs');
-  const currentIndex = GUIDES.findIndex((guide) => guide.slug === currentSlug);
-  const prevGuide = currentIndex > 0 ? GUIDES[currentIndex - 1] : null;
-  const nextGuide = currentIndex >= 0 && currentIndex < GUIDES.length - 1 ? GUIDES[currentIndex + 1] : null;
-
-  const label = (guide: GuideItem) => t(`sidebar.guidesList.${guide.slug}`, guide.title);
-
-  const linkClass =
-    'flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
-
-  return (
-    <div className="flex items-center justify-between gap-4">
-      {prevGuide ? (
-        <button
-          type="button"
-          onClick={() => navigate(`/docs/guides/${prevGuide.slug}`)}
-          className={linkClass}
-        >
-          <ArrowLeft className="size-4" />
-          <span>{label(prevGuide)}</span>
-        </button>
-      ) : (
-        <div />
-      )}
-
-      {nextGuide ? (
-        <button
-          type="button"
-          onClick={() => navigate(`/docs/guides/${nextGuide.slug}`)}
-          className={linkClass}
-        >
-          <span>{label(nextGuide)}</span>
-          <ArrowRight className="size-4" />
-        </button>
-      ) : (
-        <div />
-      )}
-    </div>
-  );
-};
+// The API overview is bundled from docs/api.md; the user guides live on the docs site.
+export const DocPage: React.FC = () => (
+  <div className="flex flex-col gap-3.5">
+    <article className="min-w-0">
+      <MarkdownRenderer content={apiOverviewMarkdown} />
+    </article>
+  </div>
+);

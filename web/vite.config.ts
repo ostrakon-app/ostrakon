@@ -3,7 +3,7 @@ import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// Docs markdown is bundled from the repo docs/ folder (single source of truth).
+// docs/api.md (API overview page) and docs/openapi.json (tests) come from the repo docs/ folder.
 // Overridable for the production image, where web/ is copied to /app.
 const docsDir = process.env.OSTRAKON_DOCS_DIR ?? process.env.BECOUNTED_DOCS_DIR ?? path.resolve(__dirname, '../docs');
 

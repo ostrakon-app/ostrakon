@@ -40,8 +40,8 @@ func receive(t *testing.T, c *sse.Client) []byte {
 }
 
 // The ingest path publishes aggregated batches. The bytes a client gets are the
-// wire format documented in docs/guides/events.md: pin the exact field set so a
-// rename or an added "timestamp"/"data" shows up here.
+// wire format documented in the events guide (https://docs.ostrakon.dev/guides/events/):
+// pin the exact field set so a rename or an added "timestamp"/"data" shows up here.
 func TestWireFormat_BatchEvent(t *testing.T) {
 	mgr := newTestManager()
 	pub := sse.NewLocalPublisher(mgr)

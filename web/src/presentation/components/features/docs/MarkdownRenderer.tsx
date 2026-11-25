@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
 
-// App routes such as `/docs/guides/events`. A plain <a> would leave the HashRouter
+// App routes such as `/docs/api/Events`. A plain <a> would leave the HashRouter
 // and load the real path instead of the `#/docs/...` route.
 const isInternalHref = (href?: string): boolean =>
   !!href && href.startsWith('/') && !href.startsWith('//');

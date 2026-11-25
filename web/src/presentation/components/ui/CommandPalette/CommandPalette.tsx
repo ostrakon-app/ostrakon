@@ -6,7 +6,8 @@ import {
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { GUIDES, API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { docsUrl } from '@/shared/constants/project';
 import { events, track } from '../../../../lib/umami';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useTheme } from '../../../hooks/useTheme';
@@ -84,7 +85,7 @@ export const CommandPalette: React.FC = () => {
           id: 'docs',
           name: t('commands.docs'),
           icon: <FileText className="w-5 h-5" />,
-          action: () => navigate('/docs'),
+          action: () => window.open(docsUrl(language), '_blank', 'noopener,noreferrer'),
           keywords: ['documentation', 'help', 'aide'],
         },
       ],
@@ -180,17 +181,6 @@ export const CommandPalette: React.FC = () => {
           keywords: ['date', 'format', 'time'],
         },
       ],
-    },
-    {
-      id: 'docs-guides',
-      name: t('groups.docsGuides'),
-      commands: GUIDES.map((guide) => ({
-        id: `guide-${guide.slug}`,
-        name: guide.title,
-        icon: guide.icon,
-        action: () => navigate(`/docs/guides/${guide.slug}`),
-        keywords: ['docs', 'documentation', 'guide', guide.slug],
-      })),
     },
     {
       id: 'docs-api',

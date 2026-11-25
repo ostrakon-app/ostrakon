@@ -1,9 +1,10 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { CodeBlock } from '@/presentation/components/features/docs';
-import { API_SECTIONS, GUIDES } from '@/shared/constants/docsNavigation';
+import { API_SECTIONS } from '@/shared/constants/docsNavigation';
+import { docsUrl } from '@/shared/constants/project';
 import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
 
 const QUICK_START_STEPS = ['account', 'trigger', 'event'] as const;
@@ -17,7 +18,7 @@ const LANGUAGES = [
 type LanguageId = (typeof LANGUAGES)[number]['id'];
 
 export const DocsOverview: React.FC = () => {
-  const { t } = useTranslation('docs');
+  const { t, i18n } = useTranslation('docs');
   const navigate = useNavigate();
   const [language, setLanguage] = useState<LanguageId>('curl');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -135,29 +136,21 @@ requests.post(
         </div>
       </section>
 
-      {/* Guides */}
+      {/* Guides (docs site) */}
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-text-primary">{t('overview.guides')}</h2>
-        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
-          {GUIDES.map((guide) => (
-            <button
-              key={guide.slug}
-              type="button"
-              onClick={() => navigate(`/docs/guides/${guide.slug}`)}
-              className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="text-primary [&>svg]:size-4">{guide.icon}</span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-text-primary">
-                  {t(`sidebar.guidesList.${guide.slug}`, guide.title)}
-                </span>
-                <span className="block text-xs text-text-secondary">
-                  {t(`overview.guideDescriptions.${guide.slug}`, '')}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <a
+          href={docsUrl(i18n.language, '/guides/getting-started/')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-text-primary">{t('overview.guidesLink.title')}</span>
+            <span className="block text-xs text-text-secondary">{t('overview.guidesLink.description')}</span>
+          </span>
+          <ExternalLink className="size-4 text-text-muted" aria-hidden="true" />
+        </a>
       </section>
 
       {/* API reference */}

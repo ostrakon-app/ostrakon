@@ -8,18 +8,6 @@
     "schemas": "Schemas",
     "open": "Open documentation navigation",
     "close": "Close documentation navigation",
-    "guidesList": {
-      "getting-started": "Getting started",
-      "authentication": "Authentication",
-      "api-keys": "API keys",
-      "triggers": "Triggers & events",
-      "events": "Real-time events",
-      "groups": "Groups",
-      "tenants": "Teams & organizations",
-      "panes": "Panes",
-      "cli": "CLI (ostra)",
-      "troubleshooting": "Troubleshooting"
-    },
     "apiSections": {
       "Auth": "Authentication",
       "API Keys": "API keys",
@@ -35,7 +23,8 @@
       "Public": "Public API",
       "SSE": "Real-time streaming",
       "System": "System"
-    }
+    },
+    "guidesLink": "Guides (docs site)"
   },
   "overview": {
     "title": "Ostrakon documentation",
@@ -63,29 +52,9 @@
     "baseUrl": {
       "title": "Base URL"
     },
-    "guideDescriptions": {
-      "getting-started": "Create your first trigger and start counting",
-      "authentication": "The OSP system and JWT tokens",
-      "api-keys": "Programmatic access and scopes",
-      "triggers": "Create triggers, send events",
-      "events": "Streaming with SSE",
-      "groups": "Organize triggers into folders",
-      "tenants": "Share triggers with a team, roles and invites",
-      "panes": "Saved charts on triggers and groups",
-      "cli": "curl and ostra, side by side",
-      "troubleshooting": "Fix the common problems"
-    }
-  },
-  "guide": {
-    "notFound": {
-      "title": "Page not found",
-      "description": "The page \"{{slug}}\" could not be loaded.",
-      "backLink": "Back to documentation"
-    },
-    "breadcrumb": {
-      "docs": "Docs",
-      "guides": "Guides",
-      "api": "API overview"
+    "guidesLink": {
+      "title": "User guides",
+      "description": "Getting started, authentication, triggers, CLI and more, on the documentation site."
     }
   },
   "api": {
@@ -156,5 +125,10 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyAria": "Copy code"
+  },
+  "moved": {
+    "title": "This guide has moved",
+    "description": "The user guides now live on the documentation site. The in-app API reference stays here.",
+    "link": "Open the guide"
   }
 }

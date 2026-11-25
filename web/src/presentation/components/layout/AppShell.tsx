@@ -1,11 +1,13 @@
 import {
   Activity,
   BookOpen,
+  BookText,
   Building2,
   Check,
   ChevronsUpDown,
   Code2,
   Compass,
+  ExternalLink,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -22,6 +24,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
+import { docsUrl } from '../../../shared/constants/project';
 import { resolveWorkspaceId } from '../../../shared/workspace';
 import { useLogout } from '../../hooks/useAuth';
 import { useGroups } from '../../hooks/useGroups';
@@ -62,7 +65,7 @@ const MAIN_NAV: NavItem[] = [
 const DEVELOPER_NAV: NavItem[] = [
   { labelKey: 'nav.apiKeys', path: '/settings/api-keys', icon: <KeyRound className="size-4" /> },
   { labelKey: 'nav.playground', path: '/settings/playground', icon: <Code2 className="size-4" /> },
-  { labelKey: 'nav.docs', path: '/docs', icon: <BookOpen className="size-4" /> },
+  { labelKey: 'nav.apiReference', path: '/docs', icon: <BookOpen className="size-4" /> },
 ];
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
@@ -329,7 +332,7 @@ const WorkspaceSwitcher: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }
 // ---------------------------------------------------------------------------
 
 const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
   const location = useLocation();
   const { data: groups = [] } = useGroups();
@@ -441,7 +444,20 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         <div className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
           {t('nav.developer')}
         </div>
-        <div className="flex flex-col gap-0.5">{DEVELOPER_NAV.map(renderNavItem)}</div>
+        <div className="flex flex-col gap-0.5">
+          {DEVELOPER_NAV.map(renderNavItem)}
+          <a
+            href={docsUrl(i18n.language)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onNavigate}
+            className={`w-full flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-left text-text-secondary hover:bg-surface-hover hover:text-text-primary ${focusRing}`}
+          >
+            <span className="flex-none"><BookText className="size-4" /></span>
+            {t('nav.docs')}
+            <ExternalLink className="ml-auto size-3.5" aria-hidden="true" />
+          </a>
+        </div>
       </nav>
 
       {/* Usage bar — plan utilization (triggers vs limit until a monthly-events API lands) */}

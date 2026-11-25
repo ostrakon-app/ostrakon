@@ -1,23 +1,14 @@
 # Ostrakon — Documentation
 
-## Getting started
+## User guides
 
-- [Getting Started](./guides/getting-started.md) ([fr](./guides/getting-started.fr.md)) — onboarding & quickstart
+The user guides (getting started, authentication, API keys, triggers, groups, teams and organizations, panes, CLI, real-time events, troubleshooting) live on the documentation site, in English and French: <https://docs.ostrakon.dev>. This folder holds the contributor documentation only. The in-app API reference stays in the web app and is generated from [openapi.json](./openapi.json).
+
+## Contributing
+
 - [Architecture](./architecture.md) — system design, hex archi, data flow
 - [Configuration](./configuration.md) — env vars, config files, deployment, manual account plan change (BEC-299)
 - [Design system](./design.md) — Austere Indigo: `bc-*` tokens, components, dark and light themes
-
-## Guides
-
-- [Authentication](./guides/authentication.md) ([fr](./guides/authentication.fr.md)) — OSP, JWT, refresh tokens
-- [API Keys](./guides/api-keys.md) ([fr](./guides/api-keys.fr.md)) — create, manage, scope permissions
-- [Triggers & Events](./guides/triggers.md) ([fr](./guides/triggers.fr.md)) — create triggers, send events
-- [Trigger Groups](./guides/groups.md) ([fr](./guides/groups.fr.md)) — organize triggers by project, team, environment
-- [Teams & organizations](./guides/tenants.md) ([fr](./guides/tenants.fr.md)) — tenants: members, roles, invite links, scopes, limits
-- [Panes](./guides/panes.md) ([fr](./guides/panes.fr.md)) — saved charts on triggers and groups: create, layout, breakdown
-- [CLI (ostra)](./guides/cli.md) ([fr](./guides/cli.fr.md)) — curl and ostra side by side: install, API key, send events, hooks
-- [Real-time Events](./guides/events.md) ([fr](./guides/events.fr.md)) — SSE streaming
-- [Troubleshooting](./guides/troubleshooting.md) ([fr](./guides/troubleshooting.fr.md)) — common errors and solutions
 
 ## API
 

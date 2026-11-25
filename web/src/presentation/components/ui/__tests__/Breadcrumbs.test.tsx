@@ -106,11 +106,11 @@ describe('Breadcrumbs', () => {
     expect(screen.getByText('Acme')).toBeInTheDocument();
   });
 
-  it('shows the doc title under Docs', () => {
-    renderAt('/docs/guides/getting-started');
+  it('shows the API section under Docs', () => {
+    renderAt('/docs/api/Triggers');
 
     expect(screen.getByText('Docs')).toBeInTheDocument();
-    expect(screen.getByText('Getting started')).toBeInTheDocument();
+    expect(screen.getByText('Triggers')).toBeInTheDocument();
   });
 
   it('shows the settings sub-page label', () => {

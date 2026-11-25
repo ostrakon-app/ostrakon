@@ -158,7 +158,7 @@ ostra events send <trigger id>
 
 An exported `OSTRA_API_KEY` takes precedence over the login: unset it if the CLI answers
 `invalid API key`. You can also use `curl` with an API key, see the
-[getting started guide](../../docs/guides/getting-started.md).
+[getting started guide](https://docs.ostrakon.dev/guides/getting-started/).
 
 ## Troubleshooting
 

@@ -6,6 +6,7 @@ import { DocsSidebar } from '@/presentation/components/features/docs';
 import { ApiReferencePage } from './ApiReferencePage';
 import { DocPage } from './DocPage';
 import { DocsOverview } from './DocsOverview';
+import { GuideMovedPage } from './GuideMovedPage';
 import { SchemasPage } from './SchemasPage';
 
 const DESKTOP_QUERY = '(min-width: 768px)';
@@ -30,10 +31,8 @@ const useIsDesktop = (): boolean => {
   return isDesktop;
 };
 
-// Docs markdown is bundled at build time from the repo docs/ folder; the API
-// reference is still parsed from the static openapi.json. Only the user-facing
-// guides and API reference are bundled: internal feature specs (docs/features/*)
-// stay out of the public bundle.
+// In-app API reference for the installed version, parsed from the static
+// openapi.json. The user guides live on the docs site (docs.ostrakon.dev).
 export const DocsPage: React.FC = () => {
   const { t } = useTranslation('docs');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -96,9 +95,9 @@ export const DocsPage: React.FC = () => {
         <div className="mx-auto w-full max-w-3xl">
           <Routes>
             <Route index element={<DocsOverview />} />
-            <Route path="api-overview" element={<DocPage kind="api" />} />
+            <Route path="api-overview" element={<DocPage />} />
             <Route path="api/:tag" element={<ApiReferencePage />} />
-            <Route path="guides/:slug" element={<DocPage kind="guide" />} />
+            <Route path="guides/:slug" element={<GuideMovedPage />} />
             <Route path="schemas" element={<SchemasPage />} />
           </Routes>
         </div>

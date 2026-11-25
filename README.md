@@ -8,7 +8,7 @@ Event and counter tracking service. Create triggers, send events to them over HT
 
 ## Documentation
 
-- In-app docs: [ostrakon.dev/#/docs](https://ostrakon.dev/#/docs) (user guides and API reference). TODO(R3): the domain is not in service yet
+- User guides: [docs.ostrakon.dev](https://docs.ostrakon.dev) (English and French). The API reference of the installed version is in the web app, under `#/docs`
 - [docs/](./docs/) — project documentation, entry point [docs/index.md](./docs/index.md)
 
 ## Dev quick start

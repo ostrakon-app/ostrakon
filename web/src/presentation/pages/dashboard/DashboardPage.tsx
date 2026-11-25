@@ -16,6 +16,7 @@ import { TriggerEvent } from '../../../domain/entities/SSEEvent';
 import { TriggerWithStats } from '../../../domain/entities/Trigger';
 import { DashboardGroupRow } from '../../../domain/models/dashboardModel';
 import { GROUP_ICONS } from '../../../shared/constants/config';
+import { docsUrl } from '../../../shared/constants/project';
 import { ChartControls } from '../../components/features/ChartControls';
 import { CreateGroupModal } from '../../components/features/CreateGroupModal';
 import { TriggerOwnerBadge } from '../../components/features/TriggerOwnerBadge';
@@ -318,7 +319,7 @@ const WallGrid: React.FC<WallGridProps> = ({ rows, onFire, onOpenTrigger, onOpen
 };
 
 export const DashboardPage: React.FC = () => {
-  const { t } = useTranslation('dashboard');
+  const { t, i18n } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { open: openCreateTrigger } = useCreateTriggerModal();
   const {
@@ -520,7 +521,7 @@ export const DashboardPage: React.FC = () => {
             <Button icon={<Plus className="size-4" />} onClick={openCreateTrigger}>
               {t('empty.newTrigger')}
             </Button>
-            <Button variant="outline" onClick={() => navigate('/docs')}>
+            <Button variant="outline" onClick={() => window.open(docsUrl(i18n.language), '_blank', 'noopener,noreferrer')}>
               {t('empty.readDocs')}
             </Button>
           </div>

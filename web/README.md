@@ -7,8 +7,7 @@ React/TypeScript frontend — Vite, React Query, Zustand.
 All project docs live in the [docs/](../docs/) directory at the repo root.
 
 - [Architecture](../docs/architecture.md)
-- [Getting Started](../docs/guides/getting-started.md)
-- [Guides](../docs/guides/)
+- [User guides](https://docs.ostrakon.dev/guides/getting-started/) (docs site)
 
 ## Quick start
 

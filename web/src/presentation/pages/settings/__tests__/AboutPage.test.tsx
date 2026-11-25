@@ -116,8 +116,9 @@ describe('AboutPage', () => {
       'https://github.com/ostrakon-app/ostra/releases',
     );
     const guideLink = screen.getByRole('link', { name: /CLI guide/ });
-    expect(guideLink).toHaveAttribute('href', '/docs/guides/cli');
-    expect(guideLink).not.toHaveAttribute('target');
+    expect(guideLink).toHaveAttribute('href', 'https://docs.ostrakon.dev/guides/cli/');
+    expect(guideLink).toHaveAttribute('target', '_blank');
+    expect(guideLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('never points at this site for the CLI download', () => {

@@ -10,7 +10,7 @@ Swagger/OpenAPI docs served at `/swagger/` when the API is running.
 http://localhost:3000/api/v1
 ```
 
-Every example in the in-app guides uses the placeholder host below: replace it with the host of your instance.
+Every example in the user guides (https://docs.ostrakon.dev) uses the placeholder host below: replace it with the host of your instance.
 
 ```
 https://ostrakon.example.com/api/v1

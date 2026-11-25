@@ -79,7 +79,8 @@
     "createOne": "En créer un",
     "developer": "Développeur",
     "apiKeys": "Clés API",
-    "playground": "Playground"
+    "playground": "Playground",
+    "apiReference": "Référence API"
   },
   "brand": "Ostrakon",
   "invitation": {
