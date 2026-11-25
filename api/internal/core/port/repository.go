@@ -230,9 +230,10 @@ type APIKeyRepository interface {
 type MetadataField struct {
 	Key  string // Field name
 	Type string // Inferred type: "string", "number", "boolean", "array", "object", "null"
-	// Present, Distinct and DistinctCapped are only filled by the scoped schema
-	// (GetScopedMetadataSchema), over its sampled events: events holding the key,
-	// distinct values of the key (at most MaxScopedDistinct), and whether it hit that cap.
+	// Present, Distinct and DistinctCapped are only filled by the schema with stats
+	// (GetScopedMetadataSchema, GetMetadataSchemaWithStats), over their sampled events:
+	// events holding the key, distinct values of the key (at most MaxScopedDistinct),
+	// and whether it hit that cap.
 	Present        int64
 	Distinct       int64
 	DistinctCapped bool
@@ -256,6 +257,9 @@ type EventRepository interface {
 	CountByTriggerIDs(ctx context.Context, triggerIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 	// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events
 	GetMetadataSchema(ctx context.Context, triggerID uuid.UUID) ([]MetadataField, int64, error)
+	// GetMetadataSchemaWithStats is GetMetadataSchema with Present, Distinct and
+	// DistinctCapped filled per field, over the same sampled events
+	GetMetadataSchemaWithStats(ctx context.Context, triggerID uuid.UUID) ([]MetadataField, int64, error)
 	// GetGeoStats returns event counts grouped by country and by city for one or more triggers
 	GetGeoStats(ctx context.Context, query GeoQuery) (*GeoStatsResult, error)
 	// GetStatsByTriggerIDs returns aggregated stats across multiple triggers in a single query

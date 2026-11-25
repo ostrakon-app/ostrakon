@@ -7,6 +7,7 @@ import {
   EventMetadata,
   MetadataSchemaResponse,
   MetadataFieldType,
+  MetadataFieldStats,
   MetadataFacets,
   MetadataFacetsParams,
   ScopedEventsResponse,
@@ -127,10 +128,21 @@ const mapScopedEventsResponse = (api: APIScopedEventsResponse): ScopedEventsResp
   truncated: api.truncated ?? false,
 });
 
+// field_stats of GET /events/schema and GET /triggers/:id/metadata
+type APIFieldStats = Record<string, { present: number; distinct: number; distinct_capped: boolean }>;
+
+const mapFieldStats = (api: APIFieldStats | null | undefined): Record<string, MetadataFieldStats> =>
+  Object.fromEntries(
+    Object.entries(api ?? {}).map(([key, s]) => [
+      key,
+      { present: s.present, distinct: s.distinct, distinctCapped: s.distinct_capped },
+    ])
+  );
+
 // API response of GET /events/schema
 interface APIScopedSchemaResponse {
   fields: Record<string, string> | null;
-  field_stats?: Record<string, { present: number; distinct: number; distinct_capped: boolean }> | null;
+  field_stats?: APIFieldStats | null;
   total_events_analyzed: number;
   skipped_trigger_ids: string[] | null;
   truncated: boolean;
@@ -138,12 +150,7 @@ interface APIScopedSchemaResponse {
 
 const mapScopedSchemaResponse = (api: APIScopedSchemaResponse): ScopedMetadataSchema => ({
   fields: (api.fields ?? {}) as Record<string, MetadataFieldType>,
-  stats: Object.fromEntries(
-    Object.entries(api.field_stats ?? {}).map(([key, s]) => [
-      key,
-      { present: s.present, distinct: s.distinct, distinctCapped: s.distinct_capped },
-    ])
-  ),
+  stats: mapFieldStats(api.field_stats),
   totalEventsAnalyzed: api.total_events_analyzed,
   skippedTriggerIds: api.skipped_trigger_ids ?? [],
   truncated: api.truncated ?? false,
@@ -220,6 +227,7 @@ const scopeQueryParams = (scope: EventsScope): URLSearchParams => {
 interface APIMetadataSchemaResponse {
   trigger_id: string;
   fields: Record<string, string>;
+  field_stats?: APIFieldStats | null;
   total_events_analyzed: number;
 }
 
@@ -227,6 +235,7 @@ interface APIMetadataSchemaResponse {
 const mapMetadataSchemaResponse = (api: APIMetadataSchemaResponse): MetadataSchemaResponse => ({
   triggerId: api.trigger_id,
   fields: api.fields as Record<string, MetadataFieldType>,
+  stats: mapFieldStats(api.field_stats),
   totalEventsAnalyzed: api.total_events_analyzed,
 });
 

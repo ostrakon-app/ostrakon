@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
@@ -56,8 +58,30 @@ func (r *EventRepository) GetScopedMetadataSchema(ctx context.Context, query por
 	if err != nil {
 		return nil, fmt.Errorf("invalid since: %w", err)
 	}
+	return r.sampleSchema(ctx, query.TriggerIDs, since)
+}
 
-	rows, err := r.db.Pool.Query(ctx, fmt.Sprintf(scopedSchemaSQL, port.SchemaSamplePerTrigger), query.TriggerIDs, since)
+// GetMetadataSchemaWithStats returns the schema of one trigger as GetMetadataSchema
+// does (same 1000 most recent events, no window, all-time total), with the
+// present and distinct stats of GetScopedMetadataSchema: it runs the same SQL on
+// that single trigger, not a second implementation.
+func (r *EventRepository) GetMetadataSchemaWithStats(ctx context.Context, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	// Events are never older than the epoch: the window of the scoped query is open.
+	res, err := r.sampleSchema(ctx, []uuid.UUID{triggerID}, time.Unix(0, 0))
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	if err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE trigger_id = $1`, triggerID).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("failed to count trigger events: %w", err)
+	}
+	return res.Fields, total, nil
+}
+
+// sampleSchema runs scopedSchemaSQL over the triggers and events since the given time.
+func (r *EventRepository) sampleSchema(ctx context.Context, triggerIDs []uuid.UUID, since time.Time) (*port.ScopedSchemaResult, error) {
+	res := &port.ScopedSchemaResult{Fields: []port.MetadataField{}}
+	rows, err := r.db.Pool.Query(ctx, fmt.Sprintf(scopedSchemaSQL, port.SchemaSamplePerTrigger), triggerIDs, since)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query scoped metadata schema: %w", err)
 	}

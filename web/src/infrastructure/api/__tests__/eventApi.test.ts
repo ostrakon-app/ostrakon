@@ -388,6 +388,20 @@ describe('eventApi', () => {
       expect(mockGet).toHaveBeenCalledWith('/triggers/trig-1/metadata');
       expect(result.triggerId).toBe('trig-1');
       expect(result.totalEventsAnalyzed).toBe(150);
+      expect(result.stats).toEqual({});
+    });
+
+    it('maps field_stats to camelCase stats', async () => {
+      mockGet.mockResolvedValue({
+        trigger_id: 'trig-1',
+        fields: { plan: 'string' },
+        field_stats: { plan: { present: 12, distinct: 1000, distinct_capped: true } },
+        total_events_analyzed: 150,
+      });
+
+      const result = await eventApi.getMetadataSchema('trig-1');
+
+      expect(result.stats).toEqual({ plan: { present: 12, distinct: 1000, distinctCapped: true } });
     });
   });
 

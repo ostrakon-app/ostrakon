@@ -3269,7 +3269,7 @@ const docTemplate = `{
         },
         "/public/triggers/{id}/metadata": {
             "get": {
-                "description": "Returns discovered metadata fields and their inferred types from events of a public trigger",
+                "description": "Returns discovered metadata fields and their inferred types from events of a public trigger. field_stats gives, for each key of fields, present and distinct (capped at 1000 with distinct_capped=true) over the same sampled events; _* server fields are removed from fields and field_stats alike.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5718,7 +5718,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns discovered metadata fields and their inferred types from events of a trigger",
+                "description": "Returns discovered metadata fields and their inferred types from events of a trigger. field_stats gives, for each key of fields and over the same 1000 most recent events sampled for the types, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), same computation as GET /events/schema. If the trigger is only readable through its public visibility (other owner), all _* server fields are removed from fields and field_stats.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7405,11 +7405,19 @@ const docTemplate = `{
         "dto.MetadataSchemaResponse": {
             "type": "object",
             "required": [
+                "field_stats",
                 "fields",
                 "total_events_analyzed",
                 "trigger_id"
             ],
             "properties": {
+                "field_stats": {
+                    "description": "FieldStats maps each key of fields to its coverage and cardinality over the\n1000 most recent events sampled for the types.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/dto.ScopedFieldStats"
+                    }
+                },
                 "fields": {
                     "type": "object",
                     "additionalProperties": {

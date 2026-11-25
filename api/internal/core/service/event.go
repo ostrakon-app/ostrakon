@@ -849,7 +849,7 @@ func (s *EventService) GetMetadataSchema(ctx context.Context, accountID uuid.UUI
 	}
 
 	// Get metadata schema from repository
-	fields, total, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
+	fields, total, err := s.eventRepo.GetMetadataSchemaWithStats(ctx, triggerID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
 	}
@@ -873,7 +873,7 @@ func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uu
 	}
 
 	// Get metadata schema from repository
-	fields, total, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
+	fields, total, err := s.eventRepo.GetMetadataSchemaWithStats(ctx, triggerID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
 	}

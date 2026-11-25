@@ -371,9 +371,12 @@ type UsageResponse struct {
 
 // MetadataSchemaResponse represents discovered metadata fields for a trigger's events
 type MetadataSchemaResponse struct {
-	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
-	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
-	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
+	TriggerID uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	Fields    map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
+	// FieldStats maps each key of fields to its coverage and cardinality over the
+	// 1000 most recent events sampled for the types.
+	FieldStats          map[string]ScopedFieldStats `json:"field_stats"`
+	TotalEventsAnalyzed int64                       `json:"total_events_analyzed" example:"15234"`
 }
 
 // GeoStatsResponse represents event counts grouped by country and by city
@@ -418,12 +421,15 @@ func NewGeoStatsResponse(triggerID uuid.UUID, result *port.GeoStatsResult) *GeoS
 // NewMetadataSchemaResponse creates a metadata schema response from repository fields
 func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField, total int64) *MetadataSchemaResponse {
 	fieldMap := make(map[string]string, len(fields))
+	stats := make(map[string]ScopedFieldStats, len(fields))
 	for _, f := range fields {
 		fieldMap[f.Key] = f.Type
+		stats[f.Key] = ScopedFieldStats{Present: f.Present, Distinct: f.Distinct, DistinctCapped: f.DistinctCapped}
 	}
 	return &MetadataSchemaResponse{
 		TriggerID:           triggerID,
 		Fields:              fieldMap,
+		FieldStats:          stats,
 		TotalEventsAnalyzed: total,
 	}
 }

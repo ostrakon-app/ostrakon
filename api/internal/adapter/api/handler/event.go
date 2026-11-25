@@ -1550,7 +1550,7 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 
 // GetMetadataSchema handles GET /api/v1/triggers/:id/metadata
 // @Summary      Get event metadata schema
-// @Description  Returns discovered metadata fields and their inferred types from events of a trigger
+// @Description  Returns discovered metadata fields and their inferred types from events of a trigger. field_stats gives, for each key of fields and over the same 1000 most recent events sampled for the types, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), same computation as GET /events/schema. If the trigger is only readable through its public visibility (other owner), all _* server fields are removed from fields and field_stats.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
@@ -1718,7 +1718,7 @@ func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
 
 // GetMetadataSchemaPublic handles GET /api/v1/public/triggers/:id/metadata
 // @Summary      Get public event metadata schema
-// @Description  Returns discovered metadata fields and their inferred types from events of a public trigger
+// @Description  Returns discovered metadata fields and their inferred types from events of a public trigger. field_stats gives, for each key of fields, present and distinct (capped at 1000 with distinct_capped=true) over the same sampled events; _* server fields are removed from fields and field_stats alike.
 // @Tags         Public
 // @Accept       json
 // @Produce      json

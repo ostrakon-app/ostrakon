@@ -445,6 +445,11 @@ func (m *MockEventRepository) GetMetadataSchema(ctx context.Context, triggerID u
 	return []port.MetadataField{}, 0, nil
 }
 
+// GetMetadataSchemaWithStats serves the same fixtures as GetMetadataSchema.
+func (m *MockEventRepository) GetMetadataSchemaWithStats(ctx context.Context, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+	return m.GetMetadataSchema(ctx, triggerID)
+}
+
 func (m *MockEventRepository) GetGeoStats(ctx context.Context, query port.GeoQuery) (*port.GeoStatsResult, error) {
 	m.LastGeoQuery = query
 	if m.GetGeoStatsErr != nil {
