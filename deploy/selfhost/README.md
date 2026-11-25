@@ -156,7 +156,7 @@ ostra triggers create my-first-trigger      # prints the trigger id
 ostra events send <trigger id>
 ```
 
-An exported `BCTL_API_KEY` takes precedence over the login: unset it if the CLI answers
+An exported `OSTRA_API_KEY` takes precedence over the login: unset it if the CLI answers
 `invalid API key`. You can also use `curl` with an API key, see the
 [getting started guide](../../docs/guides/getting-started.md).
 

@@ -56,7 +56,7 @@ func newEvents(n int) []*domain.Event {
 func TestIngestWorker_FullBufferCountsDroppedEvents(t *testing.T) {
 	// Workers are not started: nothing drains the channel.
 	w := worker.NewIngestWorker(&stubEventRepo{}, config.BufferConfig{Size: 2, BatchSize: 1, FlushInterval: time.Hour})
-	dropped := counterValue(t, "becounted_events_dropped_total")
+	dropped := counterValue(t, "ostrakon_events_dropped_total")
 
 	accepted := 0
 	for _, e := range newEvents(5) {
@@ -66,7 +66,7 @@ func TestIngestWorker_FullBufferCountsDroppedEvents(t *testing.T) {
 	}
 
 	assert.Equal(t, 2, accepted)
-	assert.Equal(t, 3.0, counterValue(t, "becounted_events_dropped_total")-dropped)
+	assert.Equal(t, 3.0, counterValue(t, "ostrakon_events_dropped_total")-dropped)
 }
 
 func TestIngestWorker_FullBufferWarningIsRateLimited(t *testing.T) {
@@ -97,7 +97,7 @@ func TestIngestWorker_ShutdownTimeoutCountsLostEvents(t *testing.T) {
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 1, FlushInterval: time.Hour, Workers: 1})
 	w.Start()
 	t.Cleanup(func() { close(release) })
-	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+	lost := counterValue(t, "ostrakon_events_lost_shutdown_total")
 
 	// One event is stuck in the blocked insert, four stay queued.
 	require.NoError(t, w.Push(newEvents(1)[0]))
@@ -108,29 +108,29 @@ func TestIngestWorker_ShutdownTimeoutCountsLostEvents(t *testing.T) {
 
 	w.Shutdown(50 * time.Millisecond)
 
-	assert.Equal(t, 5.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+	assert.Equal(t, 5.0, counterValue(t, "ostrakon_events_lost_shutdown_total")-lost)
 }
 
 func TestIngestWorker_GracefulShutdownLosesNothing(t *testing.T) {
 	repo := &stubEventRepo{insert: func([]*domain.Event) error { return nil }}
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 2, FlushInterval: time.Hour, Workers: 1})
 	w.Start()
-	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+	lost := counterValue(t, "ostrakon_events_lost_shutdown_total")
 
 	for _, e := range newEvents(5) {
 		require.NoError(t, w.Push(e))
 	}
 	w.Shutdown(5 * time.Second)
 
-	assert.Equal(t, 0.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+	assert.Equal(t, 0.0, counterValue(t, "ostrakon_events_lost_shutdown_total")-lost)
 }
 
 func TestIngestWorker_FailedInsertCountsEventsOfTheBatch(t *testing.T) {
 	repo := &stubEventRepo{insert: func([]*domain.Event) error { return errors.New("db down") }}
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 3, FlushInterval: time.Hour, Workers: 1})
 	w.Start()
-	failed := counterValue(t, "becounted_events_flush_failed_total")
-	dropped := counterValue(t, "becounted_events_dropped_total")
+	failed := counterValue(t, "ostrakon_events_flush_failed_total")
+	dropped := counterValue(t, "ostrakon_events_dropped_total")
 
 	for _, e := range newEvents(3) {
 		require.NoError(t, w.Push(e))
@@ -138,9 +138,9 @@ func TestIngestWorker_FailedInsertCountsEventsOfTheBatch(t *testing.T) {
 
 	// Three attempts with 100+200+400ms backoff before the batch is given up.
 	require.Eventually(t, func() bool {
-		return counterValue(t, "becounted_events_flush_failed_total")-failed == 3
+		return counterValue(t, "ostrakon_events_flush_failed_total")-failed == 3
 	}, 5*time.Second, 20*time.Millisecond, "the three events of the failed batch are counted")
-	assert.Equal(t, 0.0, counterValue(t, "becounted_events_dropped_total")-dropped, "a failed insert is not a buffer-full drop")
+	assert.Equal(t, 0.0, counterValue(t, "ostrakon_events_dropped_total")-dropped, "a failed insert is not a buffer-full drop")
 	w.Shutdown(5 * time.Second)
 }
 
@@ -154,15 +154,15 @@ func TestIngestWorker_PanicInInsertCountsBatchAndReleasesPending(t *testing.T) {
 	}}
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 3, FlushInterval: time.Hour, Workers: 1})
 	w.Start()
-	failed := counterValue(t, "becounted_events_flush_failed_total")
-	flushed := counterValue(t, "becounted_events_flushed_total")
-	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+	failed := counterValue(t, "ostrakon_events_flush_failed_total")
+	flushed := counterValue(t, "ostrakon_events_flushed_total")
+	lost := counterValue(t, "ostrakon_events_lost_shutdown_total")
 
 	for _, e := range newEvents(3) {
 		require.NoError(t, w.Push(e))
 	}
 	require.Eventually(t, func() bool {
-		return counterValue(t, "becounted_events_flush_failed_total")-failed == 3
+		return counterValue(t, "ostrakon_events_flush_failed_total")-failed == 3
 	}, 5*time.Second, 10*time.Millisecond, "the panicked batch is counted as failed")
 
 	// The worker survived: a second batch is flushed.
@@ -170,12 +170,12 @@ func TestIngestWorker_PanicInInsertCountsBatchAndReleasesPending(t *testing.T) {
 		require.NoError(t, w.Push(e))
 	}
 	require.Eventually(t, func() bool {
-		return counterValue(t, "becounted_events_flushed_total")-flushed == 3
+		return counterValue(t, "ostrakon_events_flushed_total")-flushed == 3
 	}, 5*time.Second, 10*time.Millisecond, "the worker keeps flushing after a panic")
 
 	// pending is back to 0: the shutdown reports nothing lost even on timeout.
 	w.Shutdown(5 * time.Second)
-	assert.Equal(t, 0.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+	assert.Equal(t, 0.0, counterValue(t, "ostrakon_events_lost_shutdown_total")-lost)
 }
 
 func TestIngestWorker_PanicedBatchDoesNotOverReportLostOnShutdownTimeout(t *testing.T) {
@@ -196,12 +196,12 @@ func TestIngestWorker_PanicedBatchDoesNotOverReportLostOnShutdownTimeout(t *test
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 1, FlushInterval: time.Hour, Workers: 1})
 	w.Start()
 	t.Cleanup(func() { close(release) })
-	failed := counterValue(t, "becounted_events_flush_failed_total")
-	lost := counterValue(t, "becounted_events_lost_shutdown_total")
+	failed := counterValue(t, "ostrakon_events_flush_failed_total")
+	lost := counterValue(t, "ostrakon_events_lost_shutdown_total")
 
 	require.NoError(t, w.Push(newEvents(1)[0]))
 	require.Eventually(t, func() bool {
-		return counterValue(t, "becounted_events_flush_failed_total")-failed == 1
+		return counterValue(t, "ostrakon_events_flush_failed_total")-failed == 1
 	}, 5*time.Second, 10*time.Millisecond)
 
 	// One event stuck in a blocked insert, two queued: three lost, not four.
@@ -212,7 +212,7 @@ func TestIngestWorker_PanicedBatchDoesNotOverReportLostOnShutdownTimeout(t *test
 	}
 	w.Shutdown(50 * time.Millisecond)
 
-	assert.Equal(t, 3.0, counterValue(t, "becounted_events_lost_shutdown_total")-lost)
+	assert.Equal(t, 3.0, counterValue(t, "ostrakon_events_lost_shutdown_total")-lost)
 }
 
 func TestIngestWorker_PushAfterShutdownReturnsErrShuttingDown(t *testing.T) {
@@ -270,13 +270,13 @@ func TestIngestWorker_BroadcastPanicIsRecoveredCountedAndKeepsServing(t *testing
 	w := worker.NewIngestWorker(repo, config.BufferConfig{Size: 10, BatchSize: 2, FlushInterval: time.Hour, Workers: 1}).
 		WithBroadcaster(b)
 	w.Start()
-	panics := counterValue(t, "becounted_sse_broadcast_panics_total")
+	panics := counterValue(t, "ostrakon_sse_broadcast_panics_total")
 
 	for _, e := range newEvents(2) {
 		require.NoError(t, w.Push(e))
 	}
 	require.Eventually(t, func() bool {
-		return counterValue(t, "becounted_sse_broadcast_panics_total")-panics == 1
+		return counterValue(t, "ostrakon_sse_broadcast_panics_total")-panics == 1
 	}, 5*time.Second, 10*time.Millisecond, "the broadcast panic is counted")
 
 	// The process and the worker survived: the next flush still broadcasts.

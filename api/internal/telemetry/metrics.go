@@ -16,7 +16,7 @@ var (
 	// HTTP metrics
 	httpRequestsTotal = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_http_requests_total",
+			Name: "ostrakon_http_requests_total",
 			Help: "Total number of HTTP requests",
 		},
 		[]string{"method", "path", "status"},
@@ -24,7 +24,7 @@ var (
 
 	httpRequestDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "becounted_http_request_duration_seconds",
+			Name:    "ostrakon_http_request_duration_seconds",
 			Help:    "HTTP request duration in seconds",
 			Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10},
 		},
@@ -34,49 +34,49 @@ var (
 	// Buffer metrics
 	bufferSize = promauto.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "becounted_event_buffer_size",
+			Name: "ostrakon_event_buffer_size",
 			Help: "Current number of events in the buffer",
 		},
 	)
 
 	bufferCapacity = promauto.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "becounted_event_buffer_capacity",
+			Name: "ostrakon_event_buffer_capacity",
 			Help: "Maximum capacity of the event buffer",
 		},
 	)
 
 	eventsIngested = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_events_ingested_total",
+			Name: "ostrakon_events_ingested_total",
 			Help: "Total number of events ingested",
 		},
 	)
 
 	eventsFlushed = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_events_flushed_total",
+			Name: "ostrakon_events_flushed_total",
 			Help: "Total number of events flushed to database",
 		},
 	)
 
 	eventsDropped = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_events_dropped_total",
+			Name: "ostrakon_events_dropped_total",
 			Help: "Total number of events dropped due to buffer full",
 		},
 	)
 
 	eventsLostShutdown = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_events_lost_shutdown_total",
+			Name: "ostrakon_events_lost_shutdown_total",
 			Help: "Total number of accepted events still queued or in flight when the shutdown timeout fired",
 		},
 	)
 
 	eventsFlushFailed = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_events_flush_failed_total",
+			Name: "ostrakon_events_flush_failed_total",
 			Help: "Total number of events in batches whose insert failed after all retries",
 		},
 	)
@@ -84,35 +84,35 @@ var (
 	// SSE metrics
 	sseActiveConnections = promauto.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "becounted_sse_active_connections",
+			Name: "ostrakon_sse_active_connections",
 			Help: "Current number of active SSE connections",
 		},
 	)
 
 	sseMessagesSent = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_sse_messages_sent_total",
+			Name: "ostrakon_sse_messages_sent_total",
 			Help: "Total number of SSE messages sent",
 		},
 	)
 
 	sseSubscriptions = promauto.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "becounted_sse_subscriptions",
+			Name: "ostrakon_sse_subscriptions",
 			Help: "Current number of SSE client-trigger subscriptions",
 		},
 	)
 
 	sseSubscribedTriggers = promauto.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "becounted_sse_subscribed_triggers",
+			Name: "ostrakon_sse_subscribed_triggers",
 			Help: "Current number of triggers with at least one SSE subscriber",
 		},
 	)
 
 	sseMessagesDropped = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_sse_messages_dropped_total",
+			Name: "ostrakon_sse_messages_dropped_total",
 			Help: "Total number of SSE messages dropped due to slow consumers",
 		},
 	)
@@ -239,7 +239,7 @@ func routeLabel(route *fiber.Route, reqPath string) string {
 
 var sseBroadcastPanics = promauto.NewCounter(
 	prometheus.CounterOpts{
-		Name: "becounted_sse_broadcast_panics_total",
+		Name: "ostrakon_sse_broadcast_panics_total",
 		Help: "Total number of panics recovered in the async SSE broadcast after a flush",
 	},
 )

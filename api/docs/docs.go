@@ -5193,7 +5193,7 @@ const docTemplate = `{
                     {
                         "type": "string",
                         "description": "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id",
-                        "name": "X-Becounted-Client-Id",
+                        "name": "X-Ostrakon-Client-Id",
                         "in": "header"
                     },
                     {
@@ -5289,7 +5289,7 @@ const docTemplate = `{
                     {
                         "type": "string",
                         "description": "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id",
-                        "name": "X-Becounted-Client-Id",
+                        "name": "X-Ostrakon-Client-Id",
                         "in": "header"
                     },
                     {

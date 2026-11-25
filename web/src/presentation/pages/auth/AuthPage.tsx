@@ -115,7 +115,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
               }}
               className="flex flex-col gap-4"
             >
-              <input type="hidden" name="username" autoComplete="username" value="becounted-user" />
+              <input type="hidden" name="username" autoComplete="username" value="ostrakon-user" />
 
               <div className="flex flex-col gap-2">
                 <label

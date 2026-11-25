@@ -62,7 +62,7 @@ func TestAuthMetrics(t *testing.T) {
 
 	t.Run("register", func(t *testing.T) {
 		svc := newSvc()
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_register_total", map[string]string{"result": "ok"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_register_total", map[string]string{"result": "ok"}, func() {
 			_, err := svc.Register(ctx, domain.ClientInfo{})
 			require.NoError(t, err)
 		}))
@@ -72,7 +72,7 @@ func TestAuthMetrics(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		accountRepo.CreateErr = fmt.Errorf("db error")
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_register_total", map[string]string{"result": "error"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_register_total", map[string]string{"result": "error"}, func() {
 			_, err := svc.Register(ctx, domain.ClientInfo{})
 			require.Error(t, err)
 		}))
@@ -83,11 +83,11 @@ func TestAuthMetrics(t *testing.T) {
 		reg, err := svc.Register(ctx, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_login_total", map[string]string{"result": "ok"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "ok"}, func() {
 			_, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
 			require.NoError(t, err)
 		}))
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_login_total", map[string]string{"result": "bad_credentials"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "bad_credentials"}, func() {
 			_, err := svc.Login(ctx, "not-the-osp", domain.ClientInfo{})
 			require.ErrorIs(t, err, ErrInvalidOSP)
 		}))
@@ -100,7 +100,7 @@ func TestAuthMetrics(t *testing.T) {
 		require.NoError(t, err)
 		accountRepo.GetByBlindIndexErr = fmt.Errorf("db down")
 
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_login_total", map[string]string{"result": "error"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "error"}, func() {
 			_, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
 			require.Error(t, err)
 		}))
@@ -115,11 +115,11 @@ func TestAuthMetrics(t *testing.T) {
 		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_refresh_total", map[string]string{"result": "ok"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "ok"}, func() {
 			_, err := svc.Refresh(ctx, login.RefreshToken)
 			require.NoError(t, err)
 		}))
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_refresh_total", map[string]string{"result": "invalid"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "invalid"}, func() {
 			_, err := svc.Refresh(ctx, "unknown-token")
 			require.ErrorIs(t, err, ErrInvalidRefreshToken)
 		}))
@@ -129,7 +129,7 @@ func TestAuthMetrics(t *testing.T) {
 		account := factory.ValidAccount()
 		require.NoError(t, accountRepo.Create(ctx, account))
 		require.NoError(t, refreshRepo.Create(ctx, domain.NewRefreshToken(account.ID, hash, time.Now().Add(-time.Hour))))
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_refresh_total", map[string]string{"result": "expired"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "expired"}, func() {
 			_, err := svc.Refresh(ctx, token)
 			require.ErrorIs(t, err, ErrInvalidRefreshToken)
 		}))
@@ -145,7 +145,7 @@ func TestAuthMetrics(t *testing.T) {
 		require.NoError(t, err)
 
 		// The test config has no grace window: replaying the rotated token is reuse.
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_refresh_total", map[string]string{"result": "reuse"}, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "reuse"}, func() {
 			_, err := svc.Refresh(ctx, login.RefreshToken)
 			require.ErrorIs(t, err, ErrRefreshTokenReuse)
 		}))
@@ -156,10 +156,10 @@ func TestAuthMetrics(t *testing.T) {
 		reg, err := svc.Register(ctx, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_logout_all_total", nil, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_logout_all_total", nil, func() {
 			require.NoError(t, svc.LogoutAll(ctx, reg.AccountID, domain.ClientInfo{}))
 		}))
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_osp_rotations_total", nil, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_osp_rotations_total", nil, func() {
 			_, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
 			require.NoError(t, err)
 		}))
@@ -170,10 +170,10 @@ func TestAuthMetrics(t *testing.T) {
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
 
-		assert.Equal(t, 0.0, delta(t, "becounted_auth_account_deleted_total", nil, func() {
+		assert.Equal(t, 0.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
 			require.ErrorIs(t, svc.DeleteAccount(ctx, account.ID, "wrong-osp-value"), ErrInvalidOSP)
 		}))
-		assert.Equal(t, 1.0, delta(t, "becounted_auth_account_deleted_total", nil, func() {
+		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
 			require.NoError(t, svc.DeleteAccount(ctx, account.ID, "valid-osp-value"))
 		}))
 	})
@@ -185,13 +185,13 @@ func TestQuotaRejectionMetrics(t *testing.T) {
 		caller := jwtCtxStranger()
 
 		labels := map[string]string{"plan": "unknown", "kind": "public_events"}
-		got := delta(t, "becounted_quota_rejections_total", labels, func() {
+		got := delta(t, "ostrakon_quota_rejections_total", labels, func() {
 			_, err := f.svc.IngestBatch(caller.ctx, caller.id, f.trigger.ID, batchOf(5), domain.AuthTypeJWT, IngestOptions{})
 			require.NoError(t, err)
 		})
 		assert.Equal(t, float64(5-publicQuotaLimit), got, "3 of the 5 events do not fit")
 
-		got = delta(t, "becounted_quota_rejections_total", labels, func() {
+		got = delta(t, "ostrakon_quota_rejections_total", labels, func() {
 			err := f.svc.Ingest(caller.ctx, caller.id, f.trigger.ID, nil, domain.AuthTypeJWT, IngestOptions{})
 			require.ErrorIs(t, err, ErrQuotaExceeded)
 		})
@@ -209,7 +209,7 @@ func TestQuotaRejectionMetrics(t *testing.T) {
 			require.NoError(t, triggerRepo.Create(context.Background(), tr))
 		}
 
-		got := delta(t, "becounted_quota_rejections_total", map[string]string{"plan": "free", "kind": "triggers"}, func() {
+		got := delta(t, "ostrakon_quota_rejections_total", map[string]string{"plan": "free", "kind": "triggers"}, func() {
 			_, err := svc.Create(context.Background(), account.ID, nil, "one-too-many",
 				nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
 			require.ErrorIs(t, err, ErrTriggerLimitReached)

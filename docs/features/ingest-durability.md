@@ -27,11 +27,11 @@ A batch insert is retried 3 times (100, 200, 400 ms backoff). If it still fails,
 
 | Metric | Type | Meaning |
 |--------|------|---------|
-| `becounted_events_dropped_total` | counter | Events refused because the buffer was full (client got a 503 or a short `accepted`). |
-| `becounted_events_flush_failed_total` | counter | Events (not batches) in batches whose insert failed after all retries. |
-| `becounted_events_lost_shutdown_total` | counter | Events still queued or in an insert when the shutdown timeout fired. |
+| `ostrakon_events_dropped_total` | counter | Events refused because the buffer was full (client got a 503 or a short `accepted`). |
+| `ostrakon_events_flush_failed_total` | counter | Events (not batches) in batches whose insert failed after all retries. |
+| `ostrakon_events_lost_shutdown_total` | counter | Events still queued or in an insert when the shutdown timeout fired. |
 
-Companions: `becounted_events_ingested_total` (accepted), `becounted_events_flushed_total` (persisted), `becounted_event_buffer_size` / `becounted_event_buffer_capacity` (fill level).
+Companions: `ostrakon_events_ingested_total` (accepted), `ostrakon_events_flushed_total` (persisted), `ostrakon_event_buffer_size` / `ostrakon_event_buffer_capacity` (fill level).
 
 Reading them:
 
@@ -43,7 +43,7 @@ Reading them:
 
 ## Change note (BEC-246)
 
-`becounted_events_dropped_total` also counted failed-insert events before. It now only counts buffer-full drops, as its help text says. Failed inserts moved to `becounted_events_flush_failed_total`. A dashboard summing on `dropped` alone should add the new counters.
+`ostrakon_events_dropped_total` also counted failed-insert events before. It now only counts buffer-full drops, as its help text says. Failed inserts moved to `ostrakon_events_flush_failed_total`. A dashboard summing on `dropped` alone should add the new counters.
 
 ## Not done
 

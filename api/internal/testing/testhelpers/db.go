@@ -85,7 +85,7 @@ func StartTestDB(ctx context.Context) (*TestDB, func(), error) {
 
 func startTestDB(ctx context.Context, version uint) (*TestDB, func(), error) {
 	container, err := tcpostgres.Run(ctx, TimescaleDBImage,
-		tcpostgres.WithDatabase("becounted_test"),
+		tcpostgres.WithDatabase("ostrakon_test"),
 		tcpostgres.WithUsername("postgres"),
 		tcpostgres.WithPassword("postgres"),
 		// The image restarts itself once during init, so wait for the second

@@ -24,7 +24,7 @@ const (
 var (
 	redisErrors = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_redis_errors_total",
+			Name: "ostrakon_redis_errors_total",
 			Help: "Failed Redis operations by op (rate_limit, cache, pubsub); a missing key is not an error",
 		},
 		[]string{"op"},
@@ -32,7 +32,7 @@ var (
 
 	geoipLookups = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_geoip_lookups_total",
+			Name: "ostrakon_geoip_lookups_total",
 			Help: "GeoIP lookups by result (hit, miss, error); not counted when enrichment is disabled",
 		},
 		[]string{"result"},
@@ -78,7 +78,7 @@ type dbPoolCollector struct {
 
 func newDBPoolCollector(pool PoolStatter) *dbPoolCollector {
 	d := func(name, help string) *prometheus.Desc {
-		return prometheus.NewDesc("becounted_db_pool_"+name, help, nil, nil)
+		return prometheus.NewDesc("ostrakon_db_pool_"+name, help, nil, nil)
 	}
 	return &dbPoolCollector{
 		pool:             pool,

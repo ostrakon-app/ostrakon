@@ -19,7 +19,7 @@ func pubsubErrors(t *testing.T) float64 {
 	families, err := prometheus.DefaultGatherer.Gather()
 	require.NoError(t, err)
 	for _, f := range families {
-		if f.GetName() != "becounted_redis_errors_total" {
+		if f.GetName() != "ostrakon_redis_errors_total" {
 			continue
 		}
 		for _, m := range f.GetMetric() {

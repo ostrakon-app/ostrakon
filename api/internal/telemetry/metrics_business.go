@@ -24,7 +24,7 @@ const (
 
 var quotaRejections = promauto.NewCounterVec(
 	prometheus.CounterOpts{
-		Name: "becounted_quota_rejections_total",
+		Name: "ostrakon_quota_rejections_total",
 		Help: "Creations and events refused by a quota, by plan tier and quota kind",
 	},
 	[]string{"plan", "kind"},
@@ -50,37 +50,37 @@ func RecordQuotaRejection(plan domain.PlanTier, kind string, n int) {
 }
 
 var (
-	descAccounts = prometheus.NewDesc("becounted_accounts",
+	descAccounts = prometheus.NewDesc("ostrakon_accounts",
 		"Accounts not pending deletion, by plan tier (free, premium, enterprise, admin). Refreshed by the periodic collector.",
 		[]string{"plan"}, nil)
-	descAccountsPendingDeletion = prometheus.NewDesc("becounted_accounts_pending_deletion",
+	descAccountsPendingDeletion = prometheus.NewDesc("ostrakon_accounts_pending_deletion",
 		"Accounts whose deletion was requested and not yet purged",
 		nil, nil)
-	descTriggers = prometheus.NewDesc("becounted_triggers",
+	descTriggers = prometheus.NewDesc("ostrakon_triggers",
 		"Triggers", nil, nil)
-	descTriggersByVisibility = prometheus.NewDesc("becounted_triggers_by_visibility",
+	descTriggersByVisibility = prometheus.NewDesc("ostrakon_triggers_by_visibility",
 		"Triggers by visibility (private, public)",
 		[]string{"visibility"}, nil)
-	descGroups = prometheus.NewDesc("becounted_groups",
+	descGroups = prometheus.NewDesc("ostrakon_groups",
 		"Trigger groups", nil, nil)
-	descTenants = prometheus.NewDesc("becounted_tenants",
+	descTenants = prometheus.NewDesc("ostrakon_tenants",
 		"Tenants", nil, nil)
-	descTenantMembers = prometheus.NewDesc("becounted_tenant_members",
+	descTenantMembers = prometheus.NewDesc("ostrakon_tenant_members",
 		"Tenant memberships (one per account and tenant)", nil, nil)
-	descInvitationsPending = prometheus.NewDesc("becounted_invitations_pending",
+	descInvitationsPending = prometheus.NewDesc("ostrakon_invitations_pending",
 		"Tenant and trigger invitations neither used nor expired", nil, nil)
-	descAPIKeys = prometheus.NewDesc("becounted_api_keys",
+	descAPIKeys = prometheus.NewDesc("ostrakon_api_keys",
 		"API keys", nil, nil)
-	descActiveSessions = prometheus.NewDesc("becounted_auth_active_sessions",
+	descActiveSessions = prometheus.NewDesc("ostrakon_auth_active_sessions",
 		"Live refresh tokens (not expired, revoked or rotated away): one per signed-in session",
 		nil, nil)
-	descEventsLast24h = prometheus.NewDesc("becounted_events_last_24h",
+	descEventsLast24h = prometheus.NewDesc("ostrakon_events_last_24h",
 		"Events of the last 24 hours (hour buckets of the events_hourly aggregate, so the window is hour-aligned)",
 		nil, nil)
-	descCAGGLag = prometheus.NewDesc("becounted_cagg_events_hourly_lag_seconds",
+	descCAGGLag = prometheus.NewDesc("ostrakon_cagg_events_hourly_lag_seconds",
 		"Seconds since the last successful refresh of the events_hourly continuous aggregate policy. Absent when the job does not exist, never succeeded, or TimescaleDB is not installed.",
 		nil, nil)
-	descCollectorLastSuccess = prometheus.NewDesc("becounted_metrics_collector_last_success_timestamp_seconds",
+	descCollectorLastSuccess = prometheus.NewDesc("ostrakon_metrics_collector_last_success_timestamp_seconds",
 		"Unix time of the last successful business counts collection (absent until the first one)",
 		nil, nil)
 )

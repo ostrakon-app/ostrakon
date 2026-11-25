@@ -46,22 +46,22 @@ func TestManager_SubscriptionMetricsCarryNoTriggerID(t *testing.T) {
 		}
 	}
 
-	subs, ok := gaugeValue(t, "becounted_sse_subscriptions")
+	subs, ok := gaugeValue(t, "ostrakon_sse_subscriptions")
 	require.True(t, ok)
 	assert.Equal(t, 3.0, subs)
-	trigs, ok := gaugeValue(t, "becounted_sse_subscribed_triggers")
+	trigs, ok := gaugeValue(t, "ostrakon_sse_subscribed_triggers")
 	require.True(t, ok)
 	assert.Equal(t, 2.0, trigs)
 
 	mgr.UnregisterClient(c1.ID())
-	subs, _ = gaugeValue(t, "becounted_sse_subscriptions")
-	trigs, _ = gaugeValue(t, "becounted_sse_subscribed_triggers")
+	subs, _ = gaugeValue(t, "ostrakon_sse_subscriptions")
+	trigs, _ = gaugeValue(t, "ostrakon_sse_subscribed_triggers")
 	assert.Equal(t, 1.0, subs)
 	assert.Equal(t, 1.0, trigs, "a trigger with no subscriber left must not be counted")
 
 	mgr.UnregisterClient(c2.ID())
-	subs, _ = gaugeValue(t, "becounted_sse_subscriptions")
-	trigs, _ = gaugeValue(t, "becounted_sse_subscribed_triggers")
+	subs, _ = gaugeValue(t, "ostrakon_sse_subscriptions")
+	trigs, _ = gaugeValue(t, "ostrakon_sse_subscribed_triggers")
 	assert.Equal(t, 0.0, subs)
 	assert.Equal(t, 0.0, trigs)
 }

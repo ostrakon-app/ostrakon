@@ -25,7 +25,7 @@ func counterValue(t *testing.T, name string) float64 {
 }
 
 func activeConnections(t *testing.T) float64 {
-	v, _ := gaugeValue(t, "becounted_sse_active_connections")
+	v, _ := gaugeValue(t, "ostrakon_sse_active_connections")
 	return v
 }
 
@@ -77,27 +77,27 @@ func TestManager_MessageSentAndDroppedCounters(t *testing.T) {
 	require.NoError(t, mgr.RegisterClient(c1))
 	require.NoError(t, mgr.RegisterClient(c2))
 
-	sent0 := counterValue(t, "becounted_sse_messages_sent_total")
-	dropped0 := counterValue(t, "becounted_sse_messages_dropped_total")
+	sent0 := counterValue(t, "ostrakon_sse_messages_sent_total")
+	dropped0 := counterValue(t, "ostrakon_sse_messages_dropped_total")
 
 	mgr.Distribute(trig, []byte("m"))
-	assert.Equal(t, 2.0, counterValue(t, "becounted_sse_messages_sent_total")-sent0)
-	assert.Equal(t, 0.0, counterValue(t, "becounted_sse_messages_dropped_total")-dropped0)
+	assert.Equal(t, 2.0, counterValue(t, "ostrakon_sse_messages_sent_total")-sent0)
+	assert.Equal(t, 0.0, counterValue(t, "ostrakon_sse_messages_dropped_total")-dropped0)
 
 	// A full buffer drops, one count per message, and the sent count stays put.
 	slowAcc := uuid.New()
 	slow := NewClient(&slowAcc, []uuid.UUID{trig}, 1)
 	require.NoError(t, mgr.RegisterClient(slow))
 	mgr.Distribute(trig, []byte("m")) // 3 delivered, buffer of slow now full
-	sent1 := counterValue(t, "becounted_sse_messages_sent_total")
+	sent1 := counterValue(t, "ostrakon_sse_messages_sent_total")
 	assert.Equal(t, 5.0, sent1-sent0)
 	mgr.Distribute(trig, []byte("m")) // c1, c2 deliver, slow drops
-	assert.Equal(t, 2.0, counterValue(t, "becounted_sse_messages_sent_total")-sent1)
-	assert.Equal(t, 1.0, counterValue(t, "becounted_sse_messages_dropped_total")-dropped0)
+	assert.Equal(t, 2.0, counterValue(t, "ostrakon_sse_messages_sent_total")-sent1)
+	assert.Equal(t, 1.0, counterValue(t, "ostrakon_sse_messages_dropped_total")-dropped0)
 
 	// A closed client is neither sent nor dropped.
 	mgr.UnregisterClient(slow.ID())
 	c1.Close()
 	mgr.Distribute(trig, []byte("m"))
-	assert.Equal(t, 1.0, counterValue(t, "becounted_sse_messages_dropped_total")-dropped0, "closed client must not count as dropped")
+	assert.Equal(t, 1.0, counterValue(t, "ostrakon_sse_messages_dropped_total")-dropped0, "closed client must not count as dropped")
 }

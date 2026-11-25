@@ -93,3 +93,12 @@ describe('AuthPage login failures', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('AuthPage password manager hint', () => {
+  it('pairs the OSP with the ostrakon-user hidden username', () => {
+    renderAt('/auth/login');
+    const username = document.querySelector<HTMLInputElement>('input[name="username"]');
+    expect(username).not.toBeNull();
+    expect(username!.value).toBe('ostrakon-user');
+  });
+});

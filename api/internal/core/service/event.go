@@ -180,7 +180,7 @@ type IngestOptions struct {
 	GeoCity    string
 	GeoLat     *float64
 	GeoLon     *float64
-	// ClientID identifies the emitting web tab (X-Becounted-Client-Id). Only set
+	// ClientID identifies the emitting web tab (X-Ostrakon-Client-Id). Only set
 	// for JWT ingestion; carried in the SSE source, never stored.
 	ClientID string
 }

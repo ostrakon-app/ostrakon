@@ -25,7 +25,7 @@ so keys with underscores work. [Reference table of all keys](#config-key-referen
 - Unknown variable: any `OSTRAKON_*` or `BECOUNTED_*` variable that is neither in the table nor allowlisted logs
   `unknown environment variable ignored` at startup (name only, never the value) and is otherwise ignored. It never
   stops the API. Allowlist (carry the prefix, not config keys): `ENV` (guard of the dev-only seed commands, read by the
-  API) and `DOCS_DIR` (web build only). `BCTL_*` is out of scope. Add to `nonConfigEnv` in
+  API) and `DOCS_DIR` (web build only). The CLI `OSTRA_*` / `BCTL_*` variables are read by `ostra`, not by the API. Add to `nonConfigEnv` in
   `api/internal/config/envkeys.go` when a new non-config variable appears.
 - The deprecation warning for `BECOUNTED_*` is unchanged (name and replacement, never the value).
 - No key is handled by hand any more: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `..._PROXY_HEADER`, `..._COOKIE_SECURE`,
@@ -494,17 +494,28 @@ To force it before the delay: nothing to do for a JWT (the user logs in again or
 
 ## Renamed from Ostrakon (transition)
 
-The project was renamed from Ostrakon to Ostrakon. Everything below still works during the transition, so
+The project was renamed from BeCounted to Ostrakon. Everything below still works during the transition, so
 an existing deployment keeps running with no change. Each fallback is meant to be removed later.
 
 | What | New | Still accepted | Behaviour |
 |------|-----|----------------|-----------|
 | API env vars | `OSTRAKON_*` | `BECOUNTED_*` | Read as a fallback. Each one present logs `deprecated environment variable` (name only, never the value). `OSTRAKON_<NAME>` wins when both are set for the same name, and the legacy one is then logged as ignored. Applies to every variable, including `OSTRAKON_ENV`. |
-| Docs build dir (web build) | `OSTRAKON_DOCS_DIR` | `OSTRAKON_DOCS_DIR` | Read as a fallback by `web/vite.config.ts`. |
+| Docs build dir (web build) | `OSTRAKON_DOCS_DIR` | `BECOUNTED_DOCS_DIR` | Read as a fallback by `web/vite.config.ts`. |
 | CLI config dir | `~/.config/ostra/` (`config.yaml`, `auth.json`) | `~/.config/bctl/` | A file missing from the new directory is read from the old one, with a one-time stderr message giving the `mv` command. Saving always writes to the new directory. |
 | CLI binary | `ostra` | `bctl` | The release archive ships `bctl` (same binary). Run under that name it prints a deprecation notice on stderr. `install.sh` and `update` still fetch the `bctl_*` archives from the download site and install `bctl`, until the site is moved. |
-| CLI env vars | `BCTL_*` | | Unchanged, not renamed yet. |
+| CLI env vars | `OSTRA_*` | `BCTL_*` | Read as a fallback. `OSTRA_<NAME>` wins when both are set and non-empty. Using a legacy one prints `ostra: warning: BCTL_<NAME> is deprecated, rename it to OSTRA_<NAME>` on stderr, once per variable and run. Applies to the variables `ostra` reads (`ENDPOINT`, `OUTPUT`, `API_KEY`, `API_KEY_FILE`, `TIMEOUT`, `CONNECT_TIMEOUT`, `NO_VERSION_CHECK`, `BASE_URL`). `install.sh` keeps `BCTL_VERSION`, `BCTL_INSTALL_DIR` and `BCTL_BASE_URL` until the download site moves. |
+| JWT issuer | `ostrakon` | `becounted` | New tokens carry `iss: ostrakon`. Tokens signed before the rename (`iss: becounted`) stay valid until they expire, any other issuer is refused. |
+| Client ID header | `X-Ostrakon-Client-Id` | `X-Becounted-Client-Id` | The API reads the new header first and the old one when the new one is absent. CORS allows both. |
+| Prometheus metrics | `ostrakon_*` | | Renamed with no overlap: the `becounted_*` names are not emitted any more. Dashboards and alert rules must be updated, see [Metrics](./features/metrics.md). |
+| `/health` | `"service":"ostrakon"` | | The `service` field changed from `becounted`. A check that matches the old value must be updated. |
+| Web hidden login username | `ostrakon-user` | `becounted-user` | Only a password-manager hint, see the note below. |
 | Container images | `registry.example.com/ostrakon-{api,web}` | `registry.example.com/becounted-{api,web}` | CI and release push both names (including `:prod`). The prod compose and `deploy.yml` still pull the old names, the only ones that exist for older versions. |
+
+Web login form: the hidden `username` field (`autoComplete="username"`) is a constant that only gives password
+managers a username to pair with the OSP. It changed from `becounted-user` to `ostrakon-user`. An OSP saved by a
+manager under `becounted-user` is stored against the old value, so a manager that matches on (site, username)
+will not see the new submission as the same login and may offer to save it again. How each manager reacts was not
+tested.
 
 The prod compose keeps passing `BECOUNTED_*` variables to the `becounted-api` image: a rollback to a version
 older than the rename reads nothing else, and the current image accepts them through the fallback. Expect one
@@ -522,8 +533,6 @@ Left on purpose, not part of the rename:
 - Postgres database, user and volumes (`becounted`), compose service, container and network names
   (`becounted-api`, `becounted-internal`...), the Komodo stack name and the prod domain
   (`ostrakon.dev`, also the default CLI endpoint).
-- The Prometheus metric names (`becounted_*`), so dashboards and alerts keep working.
-- The `X-Becounted-Client-Id` HTTP header (contract between the web app and the API).
 - Browser storage keys (`bc-auth`, `bc-theme`...): they never carried the old name, so sessions and
   preferences survive unchanged.
 - Old migrations (comments mention `ostrakon-api migrate`, now `ostrakon-api migrate`) and the CHANGELOG history.

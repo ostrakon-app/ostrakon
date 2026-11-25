@@ -237,7 +237,7 @@ describe('HttpClient tab identity', () => {
 
     const headersOf = (i: number) =>
       (fetchMock.mock.calls[i] as unknown as [string, RequestInit])[1].headers as Record<string, string>;
-    expect(headersOf(0)['X-Becounted-Client-Id']).toBe(getClientId());
-    expect(headersOf(1)['X-Becounted-Client-Id']).toBeUndefined();
+    expect(headersOf(0)['X-Ostrakon-Client-Id']).toBe(getClientId());
+    expect(headersOf(1)['X-Ostrakon-Client-Id']).toBeUndefined();
   });
 });

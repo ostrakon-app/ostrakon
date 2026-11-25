@@ -31,8 +31,13 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 	return &EventHandler{eventService: eventService}
 }
 
-// clientIDHeader carries the per-tab ID a web client sends on authenticated ingestion.
-const clientIDHeader = "X-Becounted-Client-Id"
+const (
+	// clientIDHeader carries the per-tab ID a web client sends on authenticated ingestion.
+	clientIDHeader = "X-Ostrakon-Client-Id"
+	// legacyClientIDHeader is the pre-rename name. It is still read when
+	// clientIDHeader is absent, so a web bundle cached from before the upgrade keeps working.
+	legacyClientIDHeader = "X-Becounted-Client-Id"
+)
 
 // clientIDPattern bounds the accepted tab ID: 8 to 64 URL-safe characters.
 var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
@@ -44,7 +49,7 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 	opts := service.IngestOptions{
 		SourceIP:  middleware.GetClientIP(c),
 		UserAgent: c.Get("User-Agent"),
-		ClientID:  validClientID(c.Get(clientIDHeader)),
+		ClientID:  validClientID(clientIDFromRequest(c)),
 	}
 	if info, ok := middleware.GetGeoIPInfo(c); ok {
 		opts.GeoCountry = info.CountryCode
@@ -53,6 +58,15 @@ func ingestOptions(c *fiber.Ctx) service.IngestOptions {
 		opts.GeoLon = info.Longitude
 	}
 	return opts
+}
+
+// clientIDFromRequest returns the raw tab ID header, the current name first and
+// the legacy one as a fallback.
+func clientIDFromRequest(c *fiber.Ctx) string {
+	if v := c.Get(clientIDHeader); v != "" {
+		return v
+	}
+	return c.Get(legacyClientIDHeader)
 }
 
 // validClientID returns the tab ID, or "" when absent or malformed: the header is
@@ -73,7 +87,7 @@ func validClientID(v string) string {
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id       path      string                  true  "Trigger ID (UUID)"
-// @Param        X-Becounted-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
+// @Param        X-Ostrakon-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
 // @Param        request  body      dto.CreateEventRequest  false "Event metadata"
 // @Success      202      {object}  dto.SuccessResponse     "Event accepted for processing"
 // @Failure      400      {object}  dto.ErrorResponse       "Invalid request"
@@ -180,7 +194,7 @@ const MaxBatchSize = 100
 // @Security     BearerAuth
 // @Security     ApiKeyAuth
 // @Param        id       path      string                       true  "Trigger ID (UUID)"
-// @Param        X-Becounted-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
+// @Param        X-Ostrakon-Client-Id  header  string  false  "Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the SSE source.client_id"
 // @Param        request  body      dto.CreateBatchEventRequest  true  "Batch of events"
 // @Success      202      {object}  dto.BatchEventResponse       "Events accepted for processing"
 // @Failure      400      {object}  dto.ErrorResponse            "Invalid request"

@@ -1,8 +1,8 @@
-// Per-tab identity sent on authenticated requests (X-Becounted-Client-Id) and
+// Per-tab identity sent on authenticated requests (X-Ostrakon-Client-Id) and
 // echoed back by the API in the SSE `source.client_id`, so a tab skips only the
 // events it emitted itself (already counted optimistically). Kept in memory on
 // purpose: a duplicated tab copies sessionStorage and would share the id.
-export const CLIENT_ID_HEADER = 'X-Becounted-Client-Id';
+export const CLIENT_ID_HEADER = 'X-Ostrakon-Client-Id';
 
 const generateClientId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'

@@ -17,6 +17,14 @@ var (
 	ErrExpiredToken = errors.New("token has expired")
 )
 
+const (
+	// jwtIssuer is the issuer of the tokens this service signs.
+	jwtIssuer = "ostrakon"
+	// legacyJWTIssuer is the issuer of the tokens signed before the rename. It is
+	// still accepted so a session opened before the upgrade stays valid.
+	legacyJWTIssuer = "becounted"
+)
+
 // JWTClaims represents the claims stored in a JWT
 type JWTClaims struct {
 	AccountID uuid.UUID       `json:"account_id"`
@@ -49,7 +57,7 @@ func (s *JWTService) Generate(accountID uuid.UUID, plan domain.PlanTier) (string
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.expiry)),
 			NotBefore: jwt.NewNumericDate(now),
-			Issuer:    "becounted",
+			Issuer:    jwtIssuer,
 		},
 	}
 
@@ -81,6 +89,9 @@ func (s *JWTService) Validate(tokenString string) (*JWTClaims, error) {
 	claims, ok := token.Claims.(*JWTClaims)
 	if !ok || !token.Valid {
 		return nil, ErrInvalidToken
+	}
+	if claims.Issuer != jwtIssuer && claims.Issuer != legacyJWTIssuer {
+		return nil, fmt.Errorf("%w: unexpected issuer %q", ErrInvalidToken, claims.Issuer)
 	}
 
 	return claims, nil

@@ -13,7 +13,7 @@ func lookupCount(t *testing.T, result string) float64 {
 	families, err := prometheus.DefaultGatherer.Gather()
 	require.NoError(t, err)
 	for _, f := range families {
-		if f.GetName() != "becounted_geoip_lookups_total" {
+		if f.GetName() != "ostrakon_geoip_lookups_total" {
 			continue
 		}
 		for _, m := range f.GetMetric() {

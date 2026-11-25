@@ -79,7 +79,7 @@ func TestMiddleware_ConcurrentRequestsKeepSeriesConsistent(t *testing.T) {
 
 	seen := 0
 	for _, mf := range families {
-		if mf.GetName() != "becounted_http_requests_total" && mf.GetName() != "becounted_http_request_duration_seconds" {
+		if mf.GetName() != "ostrakon_http_requests_total" && mf.GetName() != "ostrakon_http_request_duration_seconds" {
 			continue
 		}
 		keys := map[string]bool{}
@@ -119,7 +119,7 @@ func TestMiddleware_UnmatchedRouteUsesFixedLabel(t *testing.T) {
 	}
 	found := false
 	for _, mf := range families {
-		if mf.GetName() != "becounted_http_requests_total" {
+		if mf.GetName() != "ostrakon_http_requests_total" {
 			continue
 		}
 		for _, m := range mf.GetMetric() {
@@ -164,5 +164,29 @@ func TestNoIdentifyingLabelNames(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestMetricNamesUseOneCoherentPrefix guards the BEC-335 rename: every
+// application metric starts with ostrakon_, none with the old becounted_.
+func TestMetricNamesUseOneCoherentPrefix(t *testing.T) {
+	RecordSSEBroadcastPanic()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ours int
+	for _, mf := range families {
+		name := mf.GetName()
+		if strings.HasPrefix(name, "becounted_") {
+			t.Errorf("metric %q still carries the old prefix", name)
+		}
+		if strings.HasPrefix(name, "ostrakon_") {
+			ours++
+		}
+	}
+	if ours == 0 {
+		t.Error("no ostrakon_ metric registered")
 	}
 }

@@ -5445,7 +5445,7 @@ paths:
       - description: Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the
           SSE source.client_id
         in: header
-        name: X-Becounted-Client-Id
+        name: X-Ostrakon-Client-Id
         type: string
       - description: Event metadata
         in: body
@@ -5508,7 +5508,7 @@ paths:
       - description: Web tab ID (8-64 chars [A-Za-z0-9_-]), JWT only, relayed in the
           SSE source.client_id
         in: header
-        name: X-Becounted-Client-Id
+        name: X-Ostrakon-Client-Id
         type: string
       - description: Batch of events
         in: body

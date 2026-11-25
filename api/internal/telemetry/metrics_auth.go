@@ -29,7 +29,7 @@ const (
 var (
 	authLogins = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_login_total",
+			Name: "ostrakon_auth_login_total",
 			Help: "Login attempts by result (ok, bad_credentials, error)",
 		},
 		[]string{"result"},
@@ -37,7 +37,7 @@ var (
 
 	authRegistrations = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_register_total",
+			Name: "ostrakon_auth_register_total",
 			Help: "Account registrations by result (ok, error)",
 		},
 		[]string{"result"},
@@ -45,7 +45,7 @@ var (
 
 	authRefreshes = promauto.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_refresh_total",
+			Name: "ostrakon_auth_refresh_total",
 			Help: "Refresh token exchanges by result (ok, invalid, expired, reuse, error)",
 		},
 		[]string{"result"},
@@ -53,21 +53,21 @@ var (
 
 	authOSPRotations = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_osp_rotations_total",
+			Name: "ostrakon_auth_osp_rotations_total",
 			Help: "Total number of OSP rotations",
 		},
 	)
 
 	authLogoutAll = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_logout_all_total",
+			Name: "ostrakon_auth_logout_all_total",
 			Help: "Total number of logout-all requests",
 		},
 	)
 
 	authAccountsDeleted = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "becounted_auth_account_deleted_total",
+			Name: "ostrakon_auth_account_deleted_total",
 			Help: "Total number of account deletions accepted (the purge itself runs asynchronously)",
 		},
 	)

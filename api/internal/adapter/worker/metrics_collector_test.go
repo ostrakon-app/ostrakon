@@ -81,10 +81,10 @@ func TestMetricsCollectorWorker_PublishesAndKeepsPreviousValuesOnError(t *testin
 	t.Cleanup(w.Stop)
 
 	require.Eventually(t, func() bool {
-		v, ok := gauge(t, "becounted_groups")
+		v, ok := gauge(t, "ostrakon_groups")
 		return ok && v == 11
 	}, 2*time.Second, 10*time.Millisecond)
-	lag, ok := gauge(t, "becounted_cagg_events_hourly_lag_seconds")
+	lag, ok := gauge(t, "ostrakon_cagg_events_hourly_lag_seconds")
 	require.True(t, ok)
 	assert.Equal(t, 42.0, lag)
 
@@ -97,9 +97,9 @@ func TestMetricsCollectorWorker_PublishesAndKeepsPreviousValuesOnError(t *testin
 	seen := repo.callCount()
 	require.Eventually(t, func() bool { return repo.callCount() >= seen+3 }, 2*time.Second, 10*time.Millisecond)
 
-	v, _ := gauge(t, "becounted_groups")
+	v, _ := gauge(t, "ostrakon_groups")
 	assert.Equal(t, 11.0, v, "previous business values survive a failed collection")
-	lag, ok = gauge(t, "becounted_cagg_events_hourly_lag_seconds")
+	lag, ok = gauge(t, "ostrakon_cagg_events_hourly_lag_seconds")
 	require.True(t, ok)
 	assert.Equal(t, 42.0, lag, "previous lag survives a failed collection")
 
@@ -111,8 +111,8 @@ func TestMetricsCollectorWorker_PublishesAndKeepsPreviousValuesOnError(t *testin
 		f.lagOK = false
 	})
 	require.Eventually(t, func() bool {
-		v, _ := gauge(t, "becounted_groups")
-		_, lagPresent := gauge(t, "becounted_cagg_events_hourly_lag_seconds")
+		v, _ := gauge(t, "ostrakon_groups")
+		_, lagPresent := gauge(t, "ostrakon_cagg_events_hourly_lag_seconds")
 		return v == 12 && !lagPresent
 	}, 2*time.Second, 10*time.Millisecond)
 }

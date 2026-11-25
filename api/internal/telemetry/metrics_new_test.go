@@ -67,20 +67,20 @@ func TestSnapshotCollector_ServesTheLastSnapshot(t *testing.T) {
 	c.setLag(90*time.Second, true)
 
 	got := gatherNames(t, c)
-	assert.Equal(t, 3.0, got["becounted_accounts{plan=free}"])
-	assert.Equal(t, 0.0, got["becounted_accounts{plan=admin}"], "an empty plan is still exported as 0")
-	assert.Equal(t, 2.0, got["becounted_accounts_pending_deletion"])
-	assert.Equal(t, 6.0, got["becounted_triggers"])
-	assert.Equal(t, 5.0, got["becounted_triggers_by_visibility{visibility=private}"])
-	assert.Equal(t, 8.0, got["becounted_tenant_members"])
-	assert.Equal(t, 3.0, got["becounted_invitations_pending"])
-	assert.Equal(t, 4.0, got["becounted_groups"])
-	assert.Equal(t, 2.0, got["becounted_tenants"])
-	assert.Equal(t, 7.0, got["becounted_api_keys"])
-	assert.Equal(t, 9.0, got["becounted_auth_active_sessions"])
-	assert.Equal(t, 1234.0, got["becounted_events_last_24h"])
-	assert.Equal(t, 90.0, got["becounted_cagg_events_hourly_lag_seconds"])
-	assert.Equal(t, 1700000000.0, got["becounted_metrics_collector_last_success_timestamp_seconds"])
+	assert.Equal(t, 3.0, got["ostrakon_accounts{plan=free}"])
+	assert.Equal(t, 0.0, got["ostrakon_accounts{plan=admin}"], "an empty plan is still exported as 0")
+	assert.Equal(t, 2.0, got["ostrakon_accounts_pending_deletion"])
+	assert.Equal(t, 6.0, got["ostrakon_triggers"])
+	assert.Equal(t, 5.0, got["ostrakon_triggers_by_visibility{visibility=private}"])
+	assert.Equal(t, 8.0, got["ostrakon_tenant_members"])
+	assert.Equal(t, 3.0, got["ostrakon_invitations_pending"])
+	assert.Equal(t, 4.0, got["ostrakon_groups"])
+	assert.Equal(t, 2.0, got["ostrakon_tenants"])
+	assert.Equal(t, 7.0, got["ostrakon_api_keys"])
+	assert.Equal(t, 9.0, got["ostrakon_auth_active_sessions"])
+	assert.Equal(t, 1234.0, got["ostrakon_events_last_24h"])
+	assert.Equal(t, 90.0, got["ostrakon_cagg_events_hourly_lag_seconds"])
+	assert.Equal(t, 1700000000.0, got["ostrakon_metrics_collector_last_success_timestamp_seconds"])
 }
 
 func TestSnapshotCollector_UnknownLagDropsTheSeries(t *testing.T) {
@@ -90,8 +90,8 @@ func TestSnapshotCollector_UnknownLagDropsTheSeries(t *testing.T) {
 	c.setLag(0, false)
 
 	got := gatherNames(t, c)
-	assert.NotContains(t, got, "becounted_cagg_events_hourly_lag_seconds")
-	assert.Contains(t, got, "becounted_groups", "the counts are untouched")
+	assert.NotContains(t, got, "ostrakon_cagg_events_hourly_lag_seconds")
+	assert.Contains(t, got, "ostrakon_groups", "the counts are untouched")
 }
 
 func TestSnapshotCollector_SnapshotIsCopied(t *testing.T) {
@@ -100,7 +100,7 @@ func TestSnapshotCollector_SnapshotIsCopied(t *testing.T) {
 	c.setCounts(counts, time.Now())
 	counts.AccountsByPlan[domain.PlanFree] = 99
 
-	assert.Equal(t, 3.0, gatherNames(t, c)["becounted_accounts{plan=free}"])
+	assert.Equal(t, 3.0, gatherNames(t, c)["ostrakon_accounts{plan=free}"])
 }
 
 func TestMetricsLabelsStayBounded(t *testing.T) {
@@ -121,12 +121,12 @@ func TestMetricsLabelsStayBounded(t *testing.T) {
 	families, err := prometheus.DefaultGatherer.Gather()
 	require.NoError(t, err)
 	allowed := map[string]map[string]bool{
-		"becounted_auth_login_total":       {"ok": true, "bad_credentials": true, "error": true},
-		"becounted_auth_register_total":    {"ok": true, "error": true},
-		"becounted_auth_refresh_total":     {"ok": true, "invalid": true, "expired": true, "reuse": true, "error": true},
-		"becounted_redis_errors_total":     {"rate_limit": true, "cache": true, "pubsub": true, "other": true},
-		"becounted_geoip_lookups_total":    {"hit": true, "miss": true, "error": true},
-		"becounted_quota_rejections_total": nil,
+		"ostrakon_auth_login_total":       {"ok": true, "bad_credentials": true, "error": true},
+		"ostrakon_auth_register_total":    {"ok": true, "error": true},
+		"ostrakon_auth_refresh_total":     {"ok": true, "invalid": true, "expired": true, "reuse": true, "error": true},
+		"ostrakon_redis_errors_total":     {"rate_limit": true, "cache": true, "pubsub": true, "other": true},
+		"ostrakon_geoip_lookups_total":    {"hit": true, "miss": true, "error": true},
+		"ostrakon_quota_rejections_total": nil,
 	}
 	for _, f := range families {
 		set, ok := allowed[f.GetName()]
@@ -151,15 +151,15 @@ func TestDBPoolCollector(t *testing.T) {
 	t.Cleanup(pool.Close)
 
 	got := gatherNames(t, newDBPoolCollector(pool))
-	assert.Equal(t, 7.0, got["becounted_db_pool_max_conns"])
-	assert.Equal(t, 0.0, got["becounted_db_pool_acquired_conns"])
+	assert.Equal(t, 7.0, got["ostrakon_db_pool_max_conns"])
+	assert.Equal(t, 0.0, got["ostrakon_db_pool_acquired_conns"])
 
 	for _, name := range []string{
 		"acquired_conns", "idle_conns", "total_conns", "max_conns", "constructing_conns",
 		"acquire_count", "empty_acquires_total", "canceled_acquires_total",
 		"acquire_wait_seconds_total", "empty_acquire_wait_seconds_total",
 	} {
-		assert.Contains(t, got, "becounted_db_pool_"+name)
+		assert.Contains(t, got, "ostrakon_db_pool_"+name)
 	}
 
 	// The cumulative Stat fields are real counters, so rate() works on them.
@@ -168,7 +168,7 @@ func TestDBPoolCollector(t *testing.T) {
 	families, err := reg.Gather()
 	require.NoError(t, err)
 	for _, f := range families {
-		if strings.HasSuffix(f.GetName(), "_total") || f.GetName() == "becounted_db_pool_acquire_count" {
+		if strings.HasSuffix(f.GetName(), "_total") || f.GetName() == "ostrakon_db_pool_acquire_count" {
 			assert.Equal(t, "COUNTER", f.GetType().String(), f.GetName())
 		}
 	}

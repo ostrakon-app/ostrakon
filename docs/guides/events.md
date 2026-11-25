@@ -237,7 +237,7 @@ function useEventStream(triggerId: string, accessToken: string) {
 
 The web app counts an event it has just sent before even receiving it through the stream. To avoid counting it twice, it ignores its own echo, and only its own.
 
-- **Header**: `X-Becounted-Client-Id` on `POST /triggers/:id/events` and `/events/batch`. The web app sends it on its authenticated requests, with a random ID per page load (`[A-Za-z0-9_-]`, 8 to 64 characters).
+- **Header**: `X-Ostrakon-Client-Id` on `POST /triggers/:id/events` and `/events/batch`. The web app sends it on its authenticated requests, with a random ID per page load (`[A-Za-z0-9_-]`, 8 to 64 characters). The old name `X-Becounted-Client-Id` is still read as a fallback.
 - **Invalid value**: a header that is absent or outside the `^[A-Za-z0-9_-]{8,64}$` pattern is ignored, never rejected (the event is accepted).
 - **Stream**: for an event sent with a JWT and a valid ID, the `source` of the `event` message (of type `event` or `batch_event`) carries `client_id`. A tab skips the event only if `source.auth_type` is `jwt` and `source.client_id` is its own. Another tab, or another device on the same account, counts it normally.
 - **Without `client_id`**: an event sent with a JWT but without a valid ID is counted by all tabs.
