@@ -129,9 +129,10 @@ list of what plans disabled lifts and the front behaviour are in [Editions](./fe
 
 - Whenever plans end up disabled (community, or saas with an explicit `plans.enabled: false`), startup logs one WARN
   line: `plans are disabled: no plan limits and no quotas are applied ...`.
-- Startup guard: with plans disabled, the API refuses to start when the database holds an account on a paid plan
-  (`premium`, `enterprise`; `free`, `admin` and the reserved system account do not count, so the bootstrap admin never
-  blocks its own instance). The check runs after the migrations, so it passes on a brand new database. The error is
+- Startup guard: with plans disabled, the API refuses to start when the database holds an account or an
+  organization (tenant) on a paid plan (`premium`, `enterprise`; a tenant counts whatever its owner's plan is; `free`,
+  `admin` and the reserved system account do not count, so the bootstrap admin never blocks its own instance). Each
+  check is one bounded `EXISTS` query, on `accounts.plan` then on `tenants.plan`. The check runs after the migrations, so it passes on a brand new database. The error is
   `refusing to start: plans are disabled but the database has accounts on a paid plan; set edition: saas
   (OSTRAKON_EDITION) or plans.enabled: true (OSTRAKON_PLANS_ENABLED)` and names no account. It fails closed: if the
   check itself cannot query the database, startup stops too. There is no bypass flag: fix the configuration.

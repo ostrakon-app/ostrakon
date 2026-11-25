@@ -30,6 +30,7 @@ type MockTenantRepository struct {
 	GetByOwnerIDErr       error
 	GetByAccountIDErr     error
 	CountByOwnerIDErr     error
+	HasTenantOnPlansErr   error
 	UpdateErr             error
 	DeleteErr             error
 	DeleteWithTriggersErr error
@@ -140,6 +141,23 @@ func (m *MockTenantRepository) CountByOwnerID(ctx context.Context, ownerID uuid.
 	return len(tenants), nil
 }
 
+// HasTenantOnPlans reports whether a stored tenant is on one of the plans.
+func (m *MockTenantRepository) HasTenantOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error) {
+	if m.HasTenantOnPlansErr != nil {
+		return false, m.HasTenantOnPlansErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, t := range m.tenants {
+		for _, p := range plans {
+			if t.Plan == p {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 func (m *MockTenantRepository) Update(ctx context.Context, tenant *domain.Tenant) error {
 	if m.UpdateErr != nil {
 		return m.UpdateErr
@@ -210,6 +228,7 @@ func (m *MockTenantRepository) Reset() {
 	m.GetByOwnerIDErr = nil
 	m.GetByAccountIDErr = nil
 	m.CountByOwnerIDErr = nil
+	m.HasTenantOnPlansErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil
 	m.DeleteWithTriggersErr = nil

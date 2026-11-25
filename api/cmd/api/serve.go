@@ -200,9 +200,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Plans disabled (community edition by default): every plan limit and quota
 	// is lifted here, in the rate limiter and in the auth handler. The guard
-	// refuses to start when accounts are on a paid plan (a hosted instance that
+	// refuses to start when accounts or tenants are on a paid plan (a hosted instance that
 	// lost its edition setting), after the migrations so the table exists.
-	if err := service.CheckPlansConfig(ctx, cfg.PlansEnabled(), accountRepo); err != nil {
+	if err := service.CheckPlansConfig(ctx, cfg.PlansEnabled(), accountRepo, tenantRepo); err != nil {
 		return err
 	}
 	if !cfg.PlansEnabled() {

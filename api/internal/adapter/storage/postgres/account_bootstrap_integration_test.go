@@ -129,3 +129,44 @@ func TestAccountRepository_HasAccountOnPlans(t *testing.T) {
 		})
 	}
 }
+
+func TestTenantRepository_HasTenantOnPlans(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	accountRepo := postgres.NewAccountRepository(db.DB)
+	tenantRepo := postgres.NewTenantRepository(db.DB)
+
+	got, err := tenantRepo.HasTenantOnPlans(ctx, domain.PaidPlans())
+	require.NoError(t, err)
+	assert.False(t, got, "no tenant yet")
+
+	owner := newIntegrationAccount(t, accountRepo, "tenant-plan-owner") // free
+	newTenant := func(plan domain.PlanTier) *domain.Tenant {
+		tenant := domain.NewTenant(owner.ID, "org", "org-"+uuid.NewString()[:8], nil)
+		tenant.Plan = plan
+		require.NoError(t, tenantRepo.Create(ctx, tenant))
+		return tenant
+	}
+
+	newTenant(domain.PlanFree)
+	got, err = tenantRepo.HasTenantOnPlans(ctx, domain.PaidPlans())
+	require.NoError(t, err)
+	assert.False(t, got, "a free tenant is not paid")
+
+	for _, plan := range domain.PaidPlans() {
+		t.Run(string(plan), func(t *testing.T) {
+			tenant := newTenant(plan)
+			got, err := tenantRepo.HasTenantOnPlans(ctx, domain.PaidPlans())
+			require.NoError(t, err)
+			assert.True(t, got, "paid tenant with a free owner")
+			accountPaid, err := accountRepo.HasAccountOnPlans(ctx, domain.PaidPlans())
+			require.NoError(t, err)
+			assert.False(t, accountPaid, "the owner stays free")
+
+			require.NoError(t, tenantRepo.Delete(ctx, tenant.ID))
+			got, err = tenantRepo.HasTenantOnPlans(ctx, domain.PaidPlans())
+			require.NoError(t, err)
+			assert.False(t, got, "a deleted tenant no longer counts")
+		})
+	}
+}

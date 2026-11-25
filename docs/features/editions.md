@@ -80,8 +80,9 @@ limiter of the public routes remains. Put a reverse proxy with its own rate limi
 
 - Whenever plans end up disabled, startup logs a WARN line saying no plan limits and no quotas are applied.
 - Guard (`service.CheckPlansConfig`, called from `runServe` after the migrations): with plans disabled the API refuses
-  to start when an account is on a paid plan (`premium`, `enterprise`, from `domain.PaidPlans()`). `free`, `admin` and
-  the reserved system account do not count. A failing check also stops the startup (fail closed). No bypass: the fix
+  to start when an account or an organization (tenant) is on a paid plan (`premium`, `enterprise`, from
+  `domain.PaidPlans()`). A tenant counts whatever its owner's plan is. `free`, `admin` and the reserved system account
+  do not count. A failing check also stops the startup (fail closed). No bypass: the fix
   is `edition: saas` or `plans.enabled: true`. This protects a hosted database from a config that lost its edition.
 - Release prerequisite: infra sets `edition: saas` and `plans.enabled: true` in the mounted prod config (or the env
   forms, `OSTRAKON_`) before the deployment. An omission makes the container restart-loop on the

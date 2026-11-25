@@ -429,6 +429,9 @@ type TenantRepository interface {
 	GetByAccountID(ctx context.Context, accountID uuid.UUID) ([]*domain.Tenant, error)
 	// CountByOwnerID returns the number of tenants owned by an account
 	CountByOwnerID(ctx context.Context, ownerID uuid.UUID) (int, error)
+	// HasTenantOnPlans reports whether at least one tenant is on one of the
+	// given plans, whoever its owner is.
+	HasTenantOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error)
 	// Update updates a tenant
 	Update(ctx context.Context, tenant *domain.Tenant) error
 	// Delete deletes a tenant

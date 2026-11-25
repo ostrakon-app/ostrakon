@@ -176,6 +176,23 @@ func (r *TenantRepository) CountByOwnerID(ctx context.Context, ownerID uuid.UUID
 	return count, nil
 }
 
+// HasTenantOnPlans is a cheap EXISTS on tenants.plan. Tenants are hard-deleted,
+// so every stored row counts.
+func (r *TenantRepository) HasTenantOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error) {
+	names := make([]string, len(plans))
+	for i, p := range plans {
+		names[i] = string(p)
+	}
+	var exists bool
+	err := r.db.Pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM tenants WHERE plan = ANY($1))`,
+		names).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check for tenants on plans: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *TenantRepository) Update(ctx context.Context, tenant *domain.Tenant) error {
 	query := `UPDATE tenants SET name = $1, slug = $2, description = $3, plan = $4, color = $5 WHERE id = $6`
 
