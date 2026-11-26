@@ -2,7 +2,7 @@
 # image (docker/Caddyfile), which stays untouched.
 #
 # Differences with docker/Caddyfile: the site address comes from SITE_ADDRESS (`:80` for
-# plain HTTP, a domain name for automatic HTTPS), no Prometheus listener, no /bctl/ downloads.
+# plain HTTP, a domain name for automatic HTTPS), no Prometheus listener.
 # The credential redaction is the same: keep it in sync with docker/Caddyfile and
 # docs/features/log-redaction.md.
 (redact_log) {

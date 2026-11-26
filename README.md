@@ -1,40 +1,89 @@
 # Ostrakon
 
-Event and counter tracking service. Create triggers, send events to them over HTTP, read counts and breakdowns, follow them live.
+Event and counter tracking. Create triggers, send events to them over HTTP, read counts and
+breakdowns, follow them live.
 
-- **API** (`api/`) — Go, Fiber, PostgreSQL/TimescaleDB, Redis, Server-Sent Events for real time
-- **Web app** (`web/`) — React/TypeScript, Vite
-- **CLI** (`ostra`) — terminal client for the same API (`api/cmd/ostra`)
+Status: early. The API and the web app work and are in daily use by the author. Self-hosting
+works from a clone of the repo; the images are not published yet (see [Install](#install)).
 
-## Documentation
+[Version française](./README.fr.md)
 
-- User guides: [docs.ostrakon.dev](https://docs.ostrakon.dev) (English and French). The API reference of the installed version is in the web app, under `#/docs`
-- [docs/](./docs/) — project documentation, entry point [docs/index.md](./docs/index.md)
+## What is in this repo
 
-## Dev quick start
+| Path | Content |
+|------|---------|
+| `api/` | Go backend: Fiber, PostgreSQL with TimescaleDB, Redis, Server-Sent Events for live updates |
+| `web/` | React and TypeScript frontend, built with Vite |
+| `docker/` | Compose files and container configs |
+| `docs/` | User guides, API reference, architecture, configuration |
 
-Needs Docker with Compose.
+Authentication uses a one-shot password (OSP) instead of an email and password pair. The server
+generates it at registration, so there is no weak password to pick and no email to give. The OSP is
+shown once. If you lose it while you are logged in, rotate it. If you are logged out, there is no
+recovery route. Details: [docs.ostrakon.dev/guides/authentication](https://docs.ostrakon.dev/guides/authentication/).
+
+Scripts and agents use API keys with scoped permissions (`resource:action:target`, for example
+`trigger:read:*`).
+
+## Install
+
+There is no hosted offer: you run your own instance.
+
+### Self-host
+
+The community edition runs on Docker with Compose. The stack lives in
+[`deploy/selfhost`](./deploy/selfhost/README.md): API, web app behind Caddy, PostgreSQL with
+TimescaleDB and Redis, configured by a single `.env` file.
 
 ```bash
-make dev        # full stack with hot reload: web on :5173, API on :3001
-                # first run generates a random dev JWT secret in docker/.env (git-ignored)
-make dev-logs   # follow the logs
-make test       # API + web tests
-make build      # API binary + web assets
-make dev-down   # stop (make dev-clean also removes the volumes)
-make help       # all targets
+git clone https://github.com/ostrakon-app/ostrakon.git
+cd ostrakon/deploy/selfhost
+cp .env.example .env     # fill the three secrets
+docker compose up -d     # builds the images the first time
 ```
 
-The API and the web app also have their own Makefiles: `make -C api help`, `make -C web help`.
+The images are not published yet, so the stack builds them from the clone. Whoever registers first
+on an empty instance becomes admin, so register before you expose it. Details in the
+[self-host README](./deploy/selfhost/README.md).
+
+Every setting is an `OSTRAKON_*` environment variable, see
+[docs/configuration.md](./docs/configuration.md). For development, `make dev` starts a stack with
+hot reload (web on :5173, API on :3001).
+
+### Community edition
+
+The community edition is the default: the API with plan limits and quotas
+switched off. Details: [docs/features/editions.md](./docs/features/editions.md).
 
 ## CLI
 
-```bash
-curl -fsSL https://ostrakon.dev/install.sh | sh
-```
+`ostra` is the terminal client for the same API, in its own repo:
+[ostrakon-app/ostra](https://github.com/ostrakon-app/ostra). Not published as releases yet: install
+it with the install script, see the [CLI guide](https://docs.ostrakon.dev/guides/cli/).
 
-Installs `ostra` in `~/.local/bin`. Details: [docs/cli/ostra.md](./docs/cli/ostra.md).
+## Documentation
+
+Entry point: [docs/index.md](./docs/index.md).
+
+- [Getting started](https://docs.ostrakon.dev/guides/getting-started/)
+- [Authentication](https://docs.ostrakon.dev/guides/authentication/)
+- [API keys](https://docs.ostrakon.dev/guides/api-keys/)
+- [Configuration](./docs/configuration.md)
+- [Architecture](./docs/architecture.md)
+- [Troubleshooting](https://docs.ostrakon.dev/guides/troubleshooting/)
+
+The API reference is served at `/swagger/` on a running server, and generated into
+[docs/openapi.json](./docs/openapi.json).
+
+## Related repos
+
+- [ostrakon-app/ostra](https://github.com/ostrakon-app/ostra): the CLI
+- [ostrakon-app/claude-code-plugin](https://github.com/ostrakon-app/claude-code-plugin): Claude Code plugin
+
+## Contributing
+
+[CONTRIBUTING.md](./CONTRIBUTING.md). Security reports: [SECURITY.md](./SECURITY.md).
 
 ## Licence
 
-AGPL-3.0, see [LICENSE](./LICENSE). Copyright (C) 2026 Hokanosekai.
+AGPL-3.0, see [LICENSE](./LICENSE). The `ostra` CLI is MIT and lives in its own repo.

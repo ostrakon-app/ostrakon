@@ -1,0 +1,93 @@
+# Ostrakon
+
+Suivi d'événements et de compteurs. Tu crées des triggers, tu leur envoies des événements en HTTP,
+tu lis les totaux et les répartitions, tu les suis en direct.
+
+Statut : early. L'API et l'app web fonctionnent, l'auteur s'en sert tous les jours. Le self-host
+marche depuis un clone du repo, les images ne sont pas encore publiées (voir
+[Installation](#installation)).
+
+[English version](./README.md)
+
+## Contenu du repo
+
+| Chemin | Contenu |
+|--------|---------|
+| `api/` | Backend Go : Fiber, PostgreSQL avec TimescaleDB, Redis, Server-Sent Events pour le temps réel |
+| `web/` | Frontend React et TypeScript, build avec Vite |
+| `docker/` | Fichiers Compose et configs de conteneurs |
+| `docs/` | Guides, référence API, architecture, configuration |
+
+L'authentification passe par un mot de passe à usage unique (OSP), pas par un couple email et mot de
+passe. Le serveur le génère à l'inscription : pas de mot de passe faible à choisir, pas d'email à
+donner. L'OSP n'est affiché qu'une fois. Si tu le perds alors que tu es connecté, régénère-le. Si tu
+es déconnecté, il n'existe aucune route de récupération. Détails :
+[docs.ostrakon.dev/fr/guides/authentication](https://docs.ostrakon.dev/fr/guides/authentication/).
+
+Les scripts et les agents utilisent des clés d'API à permissions ciblées
+(`ressource:action:cible`, par exemple `trigger:read:*`).
+
+## Installation
+
+Il n'y a pas d'offre hébergée : tu fais tourner ta propre instance.
+
+### Self-host
+
+L'édition communautaire tourne avec Docker Compose. Les documents liés dans cette section sont en
+anglais. La stack est dans
+[`deploy/selfhost`](./deploy/selfhost/README.md) : API, app web derrière Caddy,
+PostgreSQL avec TimescaleDB et Redis, configurés par un seul fichier `.env`.
+
+```bash
+git clone https://github.com/ostrakon-app/ostrakon.git
+cd ostrakon/deploy/selfhost
+cp .env.example .env     # remplis les trois secrets
+docker compose up -d     # construit les images la première fois
+```
+
+Les images ne sont pas encore publiées : la stack les construit depuis le clone. Le premier compte
+créé sur une instance vide devient admin : crée-le avant d'exposer l'instance. Détails dans le
+[README self-host](./deploy/selfhost/README.md).
+
+Chaque réglage est une variable d'environnement `OSTRAKON_*`, voir
+[docs/configuration.md](./docs/configuration.md). Pour développer, `make dev` lance une
+stack avec hot reload (web sur :5173, API sur :3001).
+
+### Édition communautaire
+
+L'édition communautaire est celle par défaut : l'API avec les limites de plan et les
+quotas désactivés. Détails :
+[docs/features/editions.md](./docs/features/editions.md).
+
+## CLI
+
+`ostra` est le client terminal de la même API, dans son propre repo :
+[ostrakon-app/ostra](https://github.com/ostrakon-app/ostra). Pas encore publié en releases :
+installe-le avec le script d'installation, voir le [guide CLI](https://docs.ostrakon.dev/fr/guides/cli/).
+
+## Documentation
+
+Point d'entrée : [docs/index.md](./docs/index.md) (en anglais). La configuration et l'architecture
+n'existent qu'en anglais. Guides disponibles en français :
+
+- [Démarrage](https://docs.ostrakon.dev/fr/guides/getting-started/)
+- [Authentification](https://docs.ostrakon.dev/fr/guides/authentication/)
+- [Clés d'API](https://docs.ostrakon.dev/fr/guides/api-keys/)
+- [Événements en temps réel](https://docs.ostrakon.dev/fr/guides/events/)
+- [Dépannage](https://docs.ostrakon.dev/fr/guides/troubleshooting/)
+
+La référence API est servie sur `/swagger/` d'un serveur lancé, et générée dans
+[docs/openapi.json](./docs/openapi.json).
+
+## Repos liés
+
+- [ostrakon-app/ostra](https://github.com/ostrakon-app/ostra) : la CLI
+- [ostrakon-app/claude-code-plugin](https://github.com/ostrakon-app/claude-code-plugin) : plugin Claude Code
+
+## Contribuer
+
+[CONTRIBUTING.md](./CONTRIBUTING.md) (en anglais). Failles de sécurité : [SECURITY.md](./SECURITY.md).
+
+## Licence
+
+AGPL-3.0, voir [LICENSE](./LICENSE). La CLI `ostra` est sous licence MIT, dans son propre repo.

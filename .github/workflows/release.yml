@@ -1,14 +1,13 @@
-name: Release & Deploy
+name: Release
 
-# Single, manually-gated release (Option A — no PAT).
+# Single, manually-gated release (Option A, no PAT).
 # One run does everything, so nothing has to trigger another workflow:
 #   bump version -> check CI is green on this commit -> build both images with
-#   APP_VERSION=vX.Y.Z (no push; the web image carries the bctl downloads) -> git-cliff CHANGELOG -> commit + tag + push
-#   (scripts/release-push.sh) -> push :vX.Y.Z -> promote :prod -> GitHub release
-#   (with the bctl archives). Nothing is deployed: infra pins tag@digest and
-#   redeploys api then web (docs/features/release-image-gating.md).
+#   APP_VERSION=vX.Y.Z (no push) -> git-cliff CHANGELOG -> commit + tag + push
+#   (scripts/release-push.sh) -> push :vX.Y.Z to ghcr.io/ostrakon-app -> promote :latest
+#   -> GitHub release. Nothing is deployed from this workflow.
 # Nothing reaches the registry before the tag and the changelog are on the
-# remote, and :prod moves last (docs/features/release-image-gating.md).
+# remote, and :latest moves last (docs/features/release-image-gating.md).
 #
 # The images are rebuilt (not retagged from ci.yml's :<sha>) so the binary and
 # the bundle carry the release tag (docs/features/build-info.md). Gating: the
@@ -16,7 +15,6 @@ name: Release & Deploy
 # api-integration, web), checked in a job step before anything is built. If it
 # fails, CI is still running or a test failed: re-run the failed job, then
 # re-run the release.
-# Rollback to a previous version: use deploy.yml.
 
 on:
   workflow_dispatch:
@@ -30,27 +28,25 @@ on:
 permissions:
   contents: write
   actions: read
+  packages: write
 
 concurrency:
   group: ostrakon-release
   cancel-in-progress: false
 
 env:
-  API_IMAGE: registry.example.com/ostrakon-api
-  WEB_IMAGE: registry.example.com/ostrakon-web
+  API_IMAGE: ghcr.io/ostrakon-app/api
+  WEB_IMAGE: ghcr.io/ostrakon-app/web
 
 jobs:
   release:
     name: Release & Deploy
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","x64","home"]') }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout (umbrella)
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Check runner tools
-        run: scripts/ci-require-tools.sh git gh docker tar sha256sum jq
 
       - name: Compute next version
         id: ver
@@ -76,53 +72,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/ci-green-gate.sh "${{ github.repository }}" "${{ github.sha }}"
 
-      # Hosted: docker-container builder (gha cache). Self-hosted: the VM's default
-      # builder (docker driver, local build cache), nothing to set up (docs/ci.md).
+      # docker-container builder, so the gha layer cache works.
       - name: Set up Docker Buildx
-        if: runner.environment == 'github-hosted'
         uses: docker/setup-buildx-action@v4
 
-      - name: Isolate the Docker client config (self-hosted)
-        if: runner.environment == 'self-hosted'
-        run: scripts/ci-docker-config.sh "${{ runner.temp }}/docker-config"
-
-      - name: Login to private registry
+      - name: Login to ghcr.io
         uses: docker/login-action@v4
         with:
-          registry: registry.example.com
-          username: ci
-          password: ${{ secrets.REGISTRY_CI_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build date
         id: meta
         run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      # bctl archives + SHA256SUMS, attached to the release below
-      # (docs/features/bctl-release.md). Built before any image is pushed so a
-      # failure here leaves nothing half-released.
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: api/go.mod
-          # The runner keeps GOMODCACHE/GOCACHE on disk, the GitHub cache is hosted only.
-          cache: ${{ runner.environment == 'github-hosted' }}
-          cache-dependency-path: api/go.sum
-
-      - name: Build bctl archives
-        run: |
-          set -euo pipefail
-          scripts/build-bctl.sh "${{ steps.ver.outputs.new }}" "${{ github.sha }}" \
-            "${{ steps.meta.outputs.date }}" dist
-
-      # Same files as dist/ (copied, checksum-verified), laid out as the web
-      # image serves them under /bctl/. Passed to the web builds below as the
-      # `bctl` named context (web/Dockerfile).
-      - name: Stage bctl downloads for the web image
-        run: scripts/stage-bctl-site.sh "${{ steps.ver.outputs.new }}" dist dist-site
-
       # Phase 1: build both images WITHOUT pushing. A failed build stops here and
-      # nothing is published. The layers go to the build cache (gha on hosted, the
-      # daemon's own cache on self-hosted), so the push in phase 2 is a cache hit
+      # nothing is published. The layers go to the build cache (gha), so the push in phase 2 is a cache hit
       # (same build args, same APP_BUILD_DATE). If the cache was dropped in between,
       # phase 2 rebuilds the same thing: slower, not different.
       - name: Build API image (no push)
@@ -134,22 +100,21 @@ jobs:
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
             APP_BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=api' || '' }}
-          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=api' || '' }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
       - name: Build web image (no push)
         uses: docker/build-push-action@v7
         with:
           context: .
           file: web/Dockerfile
-          build-contexts: bctl=./dist-site
           push: false
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
             APP_BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=web' || '' }}
-          cache-to: ${{ runner.environment == 'github-hosted' && 'type=gha,mode=max,scope=web' || '' }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
       - name: Generate changelog
         uses: orhun/git-cliff-action@v4
@@ -173,7 +138,7 @@ jobs:
           scripts/release-push.sh "${{ steps.ver.outputs.new }}"
 
       # Phase 2: the tag and the changelog are on the remote, publish the images.
-      # :vX.Y.Z first, :prod last and only once both :vX.Y.Z are in the registry.
+      # :vX.Y.Z first, :latest last and only once both :vX.Y.Z are in the registry.
       - name: Push API image
         uses: docker/build-push-action@v7
         with:
@@ -185,14 +150,13 @@ jobs:
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
             APP_BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=api' || '' }}
+          cache-from: type=gha,scope=api
 
       - name: Push web image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: web/Dockerfile
-          build-contexts: bctl=./dist-site
           push: true
           tags: |
             ${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}
@@ -200,14 +164,14 @@ jobs:
             APP_VERSION=${{ steps.ver.outputs.new }}
             APP_COMMIT=${{ github.sha }}
             APP_BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: ${{ runner.environment == 'github-hosted' && 'type=gha,scope=web' || '' }}
+          cache-from: type=gha,scope=web
 
-      - name: Promote :prod
+      - name: Promote :latest
         run: |
           set -euo pipefail
           new="${{ steps.ver.outputs.new }}"
-          docker buildx imagetools create -t "${API_IMAGE}:prod" "${API_IMAGE}:${new}"
-          docker buildx imagetools create -t "${WEB_IMAGE}:prod" "${WEB_IMAGE}:${new}"
+          docker buildx imagetools create -t "${API_IMAGE}:latest" "${API_IMAGE}:${new}"
+          docker buildx imagetools create -t "${WEB_IMAGE}:latest" "${WEB_IMAGE}:${new}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -215,15 +179,26 @@ jobs:
           tag_name: ${{ steps.ver.outputs.new }}
           name: ostrakon ${{ steps.ver.outputs.new }}
           generate_release_notes: true
-          files: |
-            dist/bctl_*.tar.gz
-            dist/SHA256SUMS
-          # To make `go install .../api/cmd/ostra@vX.Y.Z` resolve, also push an
-          # `api/vX.Y.Z` tag next to vX.Y.Z (the module lives in api/).
-          # Not done: see docs/features/bctl-release.md.
+          # The site build reads docs/openapi.json from the latest release (asset openapi.json).
+          # Named, no glob, and the release fails when the file is missing.
+          files: docs/openapi.json
+          fail_on_unmatched_files: true
           body: |
             Published images:
             - `${{ env.API_IMAGE }}:${{ steps.ver.outputs.new }}` (api @ ${{ github.sha }})
             - `${{ env.WEB_IMAGE }}:${{ steps.ver.outputs.new }}` (web @ ${{ github.sha }})
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # After the assets are published. Without the token the release is not broken: the site just
+      # picks the new assets at its next build.
+      - name: Notify the site
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::warning::SITE_DISPATCH_TOKEN is not set, the site was not notified"
+            exit 0
+          fi
+          gh api repos/ostrakon-app/site/dispatches -f event_type=ostrakon-release

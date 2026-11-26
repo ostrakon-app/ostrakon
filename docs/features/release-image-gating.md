@@ -17,13 +17,12 @@ The release deploys nothing. It pushes the `ostrakon-api` and `ostrakon-web` ima
 Order of a run (two phases, nothing is published before the tag exists):
 
 1. `scripts/ci-green-gate.sh` checks that CI is green on the commit it runs on: lists the `ci.yml` runs of the exact SHA (`gh run list --commit <sha> --json headSha,status,conclusion`) and keeps a run with `status == completed` and `conclusion == success` (jq, no `--status success` filter: the runs API query missed a green run, BEC-289), then checks the three job conclusions. Polls up to 10 times, 30 s apart (`CI_GATE_ATTEMPTS`, `CI_GATE_SLEEP`) for indexing lag or a run still in progress, then fails before building and lists the runs found with their conclusions. Tested by `scripts/test-ci-green-gate.sh` (stubbed `gh`, run by `release-script-check.yml`).
-2. Builds the bctl archives and stages them for the web image (`bctl-release.md`): the web image carries them, so they are published only with it, in phase 2.
-3. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha` on hosted runners, the daemon's own cache on self-hosted, see `../ci.md`).
-4. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).
+2. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha`, see `../ci.md`).
+3. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).
 5. Phase 2, publish: pushes `:vX.Y.Z` for api and web (cache hit on the phase 1 layers), then promotes `:prod` with `docker buildx imagetools create` from `:vX.Y.Z`. `:prod` moves last, only once both `:vX.Y.Z` are in the registry.
 6. GitHub release (with the bctl archives). Nothing is deployed (see "After the release").
 
-The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` images from CI are only a CI artifact now. The Docker layer cache (`gha` with the same scopes as `ci.yml` on hosted runners, the daemon's build cache on self-hosted) keeps the build and the push fast.
+The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` images from CI are only a CI artifact now. The Docker layer cache (`gha` with the same scopes as `ci.yml`) keeps the build and the push fast.
 
 ## What `vX.Y.Z` points at
 
@@ -31,7 +30,7 @@ The `chore(release): vX.Y.Z` commit R = released commit (the dispatched SHA, `AP
 
 - `main` did not move: R is pushed as a fast-forward, `main` = R = tag.
 - `main` moved during the run: R is merged (no-ff, `chore(release): merge vX.Y.Z into main`) into the new tip and the merge is pushed. The tag stays on R, which is an ancestor of `main`, so tag history and git-cliff (`tag_pattern`) keep working. `main` carries the extra commits, the tag does not; they ship in the next release. The merge runs on a detached checkout of the new tip, so `release-push.sh` puts the working tree back on R on every exit (success, conflict, rejected push). Phase 2 therefore builds from exactly the released commit's tree: the images contain the same code as the tag and `APP_COMMIT`. `CHANGELOG.md` is in neither image context (api context is `./api`; web copies only `web/`, `docs/api.md`, `docs/openapi.json`), so the changelog commit does not invalidate the phase 1 cache.
-- `bctl version` and `/api/v1/version` report `APP_COMMIT` = R's parent, not R and not `main`.
+- `ostra version` and `/api/v1/version` report `APP_COMMIT` = R's parent, not R and not `main`.
 
 `CHANGELOG.md` is generated from the released commit, so commits that landed during the run appear in the next release's section. If `CHANGELOG.md` was edited on `main` meanwhile, the merge conflicts (see below).
 
@@ -45,11 +44,11 @@ The `chore(release): vX.Y.Z` commit R = released commit (the dispatched SHA, `AP
 | Push rejected (race with another push) | Re-fetch, re-merge, retry (3 attempts, `RELEASE_MAX_RETRIES`). After that: fails, nothing pushed, no image pushed. |
 | Merge conflict (`CHANGELOG.md` edited on `main`) | Fails, nothing pushed, no image pushed. Re-run the release. |
 | Tag already exists (local or remote) | Fails before committing. No image pushed. |
-| Image push fails (phase 2) | Tag and changelog are already on the remote, `:prod` unchanged. The run is red. Recovery: delete the tag (`git push origin :refs/tags/vX.Y.Z`; the changelog commit stays, a rerun regenerates the file) and re-run the release. Otherwise the next run computes the following version and skips this one. |
-| `:prod` promotion fails | `:vX.Y.Z` is in the registry, `:prod` is not moved. Re-run `docker buildx imagetools create -t <image>:prod <image>:vX.Y.Z` by hand or deploy via `deploy.yml`. |
+| Image push fails (phase 2) | Tag and changelog are already on the remote, `:latest` unchanged. The run is red. Recovery: delete the tag (`git push origin :refs/tags/vX.Y.Z`; the changelog commit stays, a rerun regenerates the file) and re-run the release. Otherwise the next run computes the following version and skips this one. |
+| `:latest` promotion fails | `:vX.Y.Z` is in the registry, `:latest` is not moved. Re-run `docker buildx imagetools create -t <image>:latest <image>:vX.Y.Z` by hand. |
 | Two releases dispatched together | The `ostrakon-release` concurrency group (`cancel-in-progress: false`) queues the second run behind the first. It then recomputes the version from the tags, so it releases the next one. GitHub keeps only one pending run per group: a third dispatch replaces the queued second. |
 
-The only state left behind by a failure is a tag and a changelog commit with no matching images (phase 2 failure), never images or `:prod` without a tag. `:prod` is only ever pushed after the tag.
+The only state left behind by a failure is a tag and a changelog commit with no matching images (phase 2 failure), never images or `:latest` without a tag. `:latest` is only ever pushed after the tag.
 
 ## Tests
 

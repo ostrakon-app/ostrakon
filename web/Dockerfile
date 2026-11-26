@@ -47,16 +47,6 @@ ENV VITE_APP_VERSION=$APP_VERSION \
 RUN pnpm build
 
 # ==============================================================================
-# bctl downloads served under /bctl/ (docs/features/bctl-release.md)
-# ==============================================================================
-# Without archives by default (ci.yml, local and dev builds): the stage holds one
-# small text file so the COPY below never reads an empty stage. The release build
-# overrides this stage with a named context holding the staged archives:
-#   --build-context bctl=./dist-site   (scripts/stage-bctl-site.sh)
-FROM scratch AS bctl
-COPY web/bctl-default.txt /README.txt
-
-# ==============================================================================
 # Stage 2: Production
 # ==============================================================================
 FROM caddy:2.11.2-alpine@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d AS production
@@ -66,10 +56,6 @@ COPY docker/Caddyfile /etc/caddy/Caddyfile
 
 # Copy built static files
 COPY --from=builder /app/dist /srv
-
-# bctl archives (empty unless the bctl named context is given). The `latest`
-# symlink inside is kept by COPY.
-COPY --from=bctl / /srv/bctl/
 
 # Runtime analytics injection
 COPY web/docker-entrypoint.sh /usr/local/bin/

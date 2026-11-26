@@ -1,5 +1,5 @@
 # Build the images from this clone instead of pulling them. Same contexts as
-# docker/docker-compose.prod.yml and the CI: api/ for the API, the repo root for the web
+# the CI: api/ for the API, the repo root for the web
 # image (it bundles docs/).
 #
 # The images are not published yet, so this is the path that works today. .env.example

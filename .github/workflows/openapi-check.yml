@@ -1,9 +1,10 @@
 name: OpenAPI check
 
-# Fails when the committed Swagger output (api/docs/*), the web API reference input
-# (docs/openapi.json) or the generated ostra client (api/internal/cli/apiclient) differs from a
-# fresh generation (BEC-274, BEC-318). Fix: `make -C api openapi gen-client` and commit.
-# swag and oapi-codegen are pinned in api/Makefile, so the output cannot flap on a new release.
+# Fails when the committed Swagger output (api/docs/*) or the web API reference input
+# (docs/openapi.json) differs from a fresh generation (BEC-274). Fix: `make openapi` and commit.
+# swag is pinned in api/Makefile, so the output cannot flap on a new release.
+# The ostra client lives in ostrakon-app/ostra, which checks its copy of docs/openapi.json against
+# the one of the latest ostrakon tag (openapi-contract.yml there).
 # Kept out of ci.yml: release.yml reads the job names of ci.yml.
 
 on:
@@ -18,21 +19,17 @@ permissions:
 jobs:
   openapi-fresh:
     name: OpenAPI up to date
-    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","x64","home"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Check runner tools
-        run: scripts/ci-require-tools.sh git make
-
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: api/go.mod
-          # The runner keeps GOMODCACHE/GOCACHE on disk, the GitHub cache is hosted only.
-          cache: ${{ runner.environment == 'github-hosted' }}
+          cache: true
           cache-dependency-path: api/go.sum
 
       - name: Image uses the Makefile target
@@ -45,14 +42,12 @@ jobs:
           grep -q 'RUN make swagger' api/Dockerfile
 
       - name: Regenerate
-        run: |
-          make openapi
-          make -C api gen-client
+        run: make openapi
 
       - name: Fail on drift
         run: |
-          git status --short -- api/docs docs/openapi.json api/internal/cli/apiclient
-          if ! git diff --exit-code --stat -- api/docs docs/openapi.json api/internal/cli/apiclient; then
-            echo "::error::Generated output is stale. Run 'make -C api openapi gen-client' and commit api/docs, docs/openapi.json and api/internal/cli/apiclient."
+          git status --short -- api/docs docs/openapi.json
+          if ! git diff --exit-code --stat -- api/docs docs/openapi.json; then
+            echo "::error::Generated output is stale. Run 'make openapi' and commit api/docs and docs/openapi.json."
             exit 1
           fi

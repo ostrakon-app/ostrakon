@@ -17,7 +17,7 @@ Defaults (no build arg, plain `go build`, `make dev`): `dev` / `unknown` / `unkn
 - `APP_COMMIT` = full `${{ github.sha }}`
 - `APP_BUILD_DATE` = UTC RFC3339 (`date -u +%Y-%m-%dT%H:%M:%SZ`)
 
-`release.yml` rebuilds both images from the released commit (same Dockerfiles, same build-args shape, same `scope` build cache as `ci.yml`) with `APP_VERSION=vX.Y.Z`, then pushes `:vX.Y.Z` and `:prod`. It does not retag the `main-<short sha>` image, so after a release `GET /api/v1/system/info` returns `version: "vX.Y.Z"` and Settings > About shows the changelog link. `APP_COMMIT` is the commit that was built; the release tag points at the following `chore(release)` changelog commit.
+`release.yml` rebuilds both images from the released commit (same Dockerfiles, same build-args shape, same `scope` build cache as `ci.yml`) with `APP_VERSION=vX.Y.Z`, then pushes `:vX.Y.Z` and `:latest`. It does not retag the `main-<short sha>` image, so after a release `GET /api/v1/system/info` returns `version: "vX.Y.Z"` and Settings > About shows the changelog link. `APP_COMMIT` is the commit that was built; the release tag points at the following `chore(release)` changelog commit.
 
 The web client refetches the system info when the tab regains focus and when Settings > About opens (stale after 60 s), so the badge and the "different build" banner notice a deploy without a reload.
 

@@ -1,7 +1,7 @@
-.PHONY: build build-cli run test test-integration test-coverage clean \
+.PHONY: build run test test-integration test-coverage clean \
         migrate-up migrate-down migrate-status migrate-force migrate-create \
         migrate-up-dev migrate-down-dev migrate-status-dev seed-geo \
-        swagger openapi gen-client help
+        swagger openapi help
 
 BINARY_NAME := ostrakon-api
 BINDIR      := ./bin
@@ -16,13 +16,6 @@ help: ## Show this help
 
 build: swagger ## Build the application binary
 	@go build -o $(BINDIR)/$(BINARY_NAME) ./cmd/api
-
-build-cli: ## Build the ostra CLI binary (plus the deprecated bctl alias)
-	@go build -o $(BINDIR)/ostra -ldflags "\
-		-X main.Version=$$(git describe --tags --always --dirty 2>/dev/null || echo dev) \
-		-X main.Commit=$$(git rev-parse HEAD 2>/dev/null || echo unknown) \
-		-X main.BuildDate=$$(date -u +%Y-%m-%dT%H:%M:%SZ)" ./cmd/ostra
-	@ln -sf ostra $(BINDIR)/bctl
 
 run: swagger ## Run the API server locally
 	@go run ./cmd/api serve
@@ -84,12 +77,3 @@ swagger: ## Generate Swagger documentation
 # swag output, never edited by hand. CI (openapi-check.yml) fails when it drifts.
 openapi: swagger ## Generate Swagger docs and sync docs/openapi.json (web API reference)
 	@cp docs/swagger.json ../docs/openapi.json
-
-# The ostra client (internal/cli/apiclient) is generated from docs/openapi.json. swag emits
-# OpenAPI 2.0 and oapi-codegen needs 3.x, so tools/swagger2openapi converts on the fly.
-# Generated code is committed; CI (openapi-check.yml) fails when it drifts.
-OAPI_CODEGEN_VERSION := v2.8.2
-gen-client: ## Regenerate the ostra API client from docs/openapi.json
-	@tmp=$$(mktemp) && trap "rm -f $$tmp" EXIT && \
-		(cd tools/swagger2openapi && go run . < ../../../docs/openapi.json) > $$tmp && \
-		go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(OAPI_CODEGEN_VERSION) -config oapi-codegen.yaml $$tmp

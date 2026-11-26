@@ -28,14 +28,13 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Events id and cursor](./features/events-id-cursor.md) — `(time, id)` pagination cursor and its migration rollout
 - [Release image gating](./features/release-image-gating.md) — API image pushed only after unit and integration tests, release timing, flaky job re-run (BEC-243)
 - [Ingest durability](./features/ingest-durability.md) — what a `202` guarantees, loss window on crash, full buffer, the three loss metrics (BEC-246)
-- [ostra release and install](./features/bctl-release.md) — release archives, `install.sh`, dry run, version fallback, `go install` tag caveat (BEC-267)
 - [Editions](./features/editions.md) — community and saas from one binary: `edition`, `plans.enabled`, what plans disabled lifts, first account is admin, auto-migrate, front gating (BEC-316)
 - [Build info](./features/build-info.md) — version, commit and build date injected into both images, `GET /system/info` (BEC-259)
 - [Metrics](./features/metrics.md) — every Prometheus metric: name, type, labels and their values, collection interval, cardinality rule (BEC-257)
 - [Orphan audit](./features/orphan-audit.md) — `api audit orphans`: list and delete triggers and groups of deleted organizations (BEC-178)
 - [Log redaction](./features/log-redaction.md) — credentials never in clear in the Caddy and API logs: headers, query tokens, invitation token, canary tests (BEC-290)
 
-- [CI runners](./ci.md) — self-hosted runners, `CI_RUNS_ON` switch and hosted fallback, shared-daemon rules, runner requirements (BEC-282)
+- [CI](./ci.md): workflows (GitHub-hosted runners), Docker build and cache, tests that need Docker
 
 - [Command Palette](./features/command-palette.md)
 - [Trigger Groups](./features/trigger-groups.md)
@@ -43,7 +42,6 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Pane breakdown](./features/pane-breakdown.md) — exact pane figures from `GET /events/breakdown` (BEC-229)
 - [Pane order and width](./features/pane-layout.md) — drag and drop reorder, half/full width, `PUT .../panes/order` (BEC-234)
 - [Events hourly aggregate](./features/events-hourly-aggregate.md) — continuous aggregate behind the hour and weekday breakdowns, refresh on deletes (BEC-231)
-- [ostra CLI](./features/bctl.md)
 - [Tracking Plan](./features/tracking-plan.md) — Umami analytics events
 
 ## Plans

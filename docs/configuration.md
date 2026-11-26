@@ -141,10 +141,9 @@ list of what plans disabled lifts and the front behaviour are in [Editions](./fe
   version. If it is forgotten, the guard refuses to start: the container restart-loops instead of silently lifting
   every limit, which is the intended fail-closed behaviour.
 
-Prod: the repo's `docker/api/config.prod.yaml` and `docker/docker-compose.prod.yml` set `edition: saas` and
-`plans.enabled: true` (compose: `OSTRAKON_EDITION=saas`, `OSTRAKON_PLANS_ENABLED=true`). The prod API mounts the config of the infra stack, not
-the repo file: infra must set `edition: saas` (or `OSTRAKON_EDITION=saas`) there. Without it the instance would
-start as a community one and lift every limit.
+The hosted instance sets `edition: saas` and `plans.enabled: true` in its own configuration (or
+`OSTRAKON_EDITION=saas`, `OSTRAKON_PLANS_ENABLED=true`). Without it the instance would start as a community one and
+lift every limit.
 
 ### Rate limits without plans
 
@@ -191,33 +190,18 @@ before it reads the schema.
   and the `migrate force` hint. Nothing is applied.
 - The event id backfill guard of `migrate up` (BEC-202) applies: on an existing database that still needs
   `migrate backfill-event-ids`, `serve` stops with the same instruction instead of migrating.
-- Prod implication: the Docker image entrypoint (`api/entrypoint.sh`) already runs `migrate up` before `serve`, so
-  prod migrates automatically today and the new default changes nothing there. `docker/api/config.prod.yaml` sets
-  `auto_migrate: false` so that `serve` itself keeps not migrating in prod, the entrypoint step stays the only one.
-  Set it to `false` anywhere you want to run `ostrakon-api migrate up` yourself.
+- The Docker image entrypoint (`api/entrypoint.sh`) already runs `migrate up` before `serve`, so a deployment that
+  uses it migrates automatically and the new default changes nothing there. Set `auto_migrate: false` anywhere you
+  want `serve` itself not to migrate (the entrypoint step stays the only one) or to run `ostrakon-api migrate up`
+  yourself.
 - The dev stack now migrates at start too (`make dev`), `make migrate-up-dev` stays valid.
 
-### Prod impact of the generic mapping (BEC-322)
+### Impact of the generic mapping (BEC-322)
 
 Before this change an env variable whose key has an underscore was silently ignored (the loader turned every `_` into
-`.`, so `DATABASE_SSL_MODE` looked for `database.ssl.mode`). After it, such a variable takes effect. Reviewed files:
-`docker/docker-compose.prod.yml`, `docker/api/config.prod.yaml`, `docker/docker-compose.dev.yml`,
-`docker/docker-compose.yml`, `.env.example`, `.github/` (no API variable in the last three).
-
-Variables set in `docker/docker-compose.prod.yml`:
-
-| Variable | Value shape | Today effective | After | Behaviour change |
-|----------|-------------|-----------------|-------|------------------|
-| `OSTRAKON_DATABASE_SSL_MODE` | `disable` | ignored: `database.ssl_mode` of the mounted config, or the default `disable` | `disable`, forced over the config | Yes if the mounted config has another `ssl_mode` (e.g. `require`): the DB link would drop to no TLS. No if it is `disable` or absent. In this repo's `config.prod.yaml` the value is the literal text `${OSTRAKON_DATABASE_SSL_MODE:-disable}` (config.yaml is not shell-expanded), which is not a valid `sslmode`: the env now overrides it with `disable`. |
-| `OSTRAKON_DATABASE_HOST`, `_PORT`, `_USER`, `_PASSWORD` (secret, from `POSTGRES_PASSWORD`), `_DATABASE` | `postgres`, `5432`, `${POSTGRES_USER:-ostrakon}`, secret, `${POSTGRES_DB:-ostrakon}` | already effective (single-word keys) | same | No |
-| `OSTRAKON_REDIS_HOST`, `_PORT` | `redis`, `6379` | already effective | same | No |
-| `OSTRAKON_AUTH_JWT_SECRET`, `OSTRAKON_AUTH_OSP_PEPPER` (secrets, from `JWT_SECRET`, `OSP_PEPPER`) | 32+ chars | already effective (BEC-321 and earlier explicit overrides) | same | No (empty is now ignored instead of applied, the compose forbids empty with `:?`) |
-| `OSTRAKON_GEOIP_ENABLED`, `_DATABASE` | `true`, `/data/GeoLite2-City.mmdb` | already effective | same | No |
-| `OSTRAKON_CORS_ORIGINS` | `${CORS_ORIGINS:-http://localhost}` | already effective | same | No |
-
-Only one variable of the compose becomes effective: `OSTRAKON_DATABASE_SSL_MODE`. No other underscore key is set in
-the compose, in `config.prod.yaml` comments or in the dev compose (`OSTRAKON_DATABASE_SSL_MODE=disable` matches the dev
-config, no change). The yaml values are unchanged by this work and keep applying where no variable is set.
+`.`, so `DATABASE_SSL_MODE` looked for `database.ssl.mode`). After it, such a variable takes effect, forced over the
+config file: check the environment of an existing deployment for underscore keys such as `DATABASE_SSL_MODE`,
+`SERVER_READ_TIMEOUT`, `AUTH_JWT_EXPIRY` or `SSE_*` before upgrading.
 
 Other behaviour changes, all small:
 
@@ -227,20 +211,10 @@ Other behaviour changes, all small:
 - `OSTRAKON_SERVER_PROXY_HEADER` is no longer trimmed.
 - `COOKIE_SECURE` is parsed with `ParseBool`: `1`, `t`, `T`, `TRUE`, `true`, `True` mean true; `0`, `f`, `F`, `FALSE`,
   `false`, `False` mean false; anything else (`yes`, `on`, spaces) stops startup. `1` used to mean false and now means
-  true: infra must check the real prod value before the release.
-- `OSTRAKON_*` variables that match no key now log a warning: expect one in the prod log for each
-  typo or leftover variable in the infra stack.
+  true: check the real value of an existing deployment before upgrading.
+- `OSTRAKON_*` variables that match no key now log a warning: expect one in the log for each
+  typo or leftover variable.
 
-To confirm with infra before the release (the prod API mounts its own `config.yaml` from the infra stack, not the
-repo's, and its container environment may carry more than the compose shows):
-
-1. Which `database.ssl_mode` does the mounted prod `config.yaml` set? Is the DB link meant to be TLS? If it is not
-   `disable`, either change the compose variable or drop it before the release.
-2. Does the infra stack set other `OSTRAKON_*` variables (stack env, `.env`, overrides) with
-   underscores (`SERVER_READ_TIMEOUT`, `DATABASE_MAX_OPEN_CONNS`, `AUTH_JWT_EXPIRY`, `SSE_*`, `COOKIE_SAME_SITE`...)? Each
-   would become effective: list them with their values and compare with the mounted config.
-3. Does it set a variable with a typo or one that is not a config key? It will now log a warning, which is the point.
-4. Does anything set an empty `OSTRAKON_*` expecting it to blank a key from the config?
 
 ### JWT secret
 
@@ -257,10 +231,8 @@ The API refuses to start when the secret is:
 
 The error names the key, never the value. Generate one with `openssl rand -base64 48`. The dev stack gets a random one from `make dev` (`docker/.env`, git-ignored, see above).
 
-Prod switch plan: the secret comes from the environment or from the mounted config, never from the repo
-(`docker/api/config.prod.yaml` has no `jwt_secret`). Prod today keeps its real secret in the mounted config, so nothing
-changes at deploy. Changing the secret invalidates every session (access tokens, 15m, and refresh tokens, 168h): announce
-it before doing it.
+The secret comes from the environment or from the mounted config, never from the repo. Changing it invalidates every
+session (access tokens, 15m, and refresh tokens, 168h): announce it before doing it.
 
 ```bash
 # Server
@@ -345,7 +317,7 @@ See `api/config.yaml.example` for full reference with comments.
 
 ## Docker (root .env)
 
-This is the `.env` of the repo's own compose files (dev and the prod copy). To self-host, use
+This is the `.env` of the repo's own compose files (dev). To self-host, use
 [`deploy/selfhost`](../deploy/selfhost/README.md): its own `.env.example`, with `OSTRAKON_*` names.
 
 Copy `.env.example` → `.env`:
@@ -355,7 +327,7 @@ POSTGRES_USER=ostrakon
 POSTGRES_PASSWORD=ostrakon
 POSTGRES_DB=ostrakon
 JWT_SECRET=your-secret-key-at-least-32-chars
-OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars  # prod compose: ${OSP_PEPPER:?OSP_PEPPER is required}
+OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars
 DOMAIN=example.com
 ```
 
@@ -391,11 +363,9 @@ Variables read by it:
 - Without the Caddy end, behind a proxy every request looks like it comes from that proxy: per-IP rate limits and public quotas share one bucket, GeoIP resolves the proxy, and `_source_ip` is the proxy (INFRA-23, BEC-218).
 
 The self-host stack (`deploy/selfhost`) mounts its own `Caddyfile` over this one: same redaction and proxying, the site
-address from `SITE_ADDRESS` (`:80` or a domain for automatic HTTPS), no Prometheus listener and no `/bctl/` downloads.
+address from `SITE_ADDRESS` (`:80` or a domain for automatic HTTPS) and no Prometheus listener.
 
-Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it. The prod compose does not.
-
-The prod compose passes `TRUSTED_PROXIES` through (`${TRUSTED_PROXIES:-}`). The official deployment is not switched to the image's Caddyfile by this change.
+Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it.
 
 ## Dev config
 
@@ -510,8 +480,8 @@ The CLI is `ostra`. The old `bctl` name still works during the transition and is
 | What | Current | Still accepted | Behaviour |
 |------|---------|----------------|-----------|
 | CLI config dir | `~/.config/ostra/` (`config.yaml`, `auth.json`) | `~/.config/bctl/` | A file missing from the new directory is read from the old one, with a one-time stderr message giving the `mv` command. Saving always writes to the new directory. |
-| CLI binary | `ostra` | `bctl` | The release archive ships `bctl` (same binary). Run under that name it prints a deprecation notice on stderr. `install.sh` and `update` still fetch the `bctl_*` archives from the download site and install `bctl`, until the site is moved. |
-| Install script variables | | `BCTL_VERSION`, `BCTL_INSTALL_DIR`, `BCTL_BASE_URL` | Read by `install.sh` only, until the download site moves. `ostra` itself reads `OSTRA_*` variables only. |
+| CLI binary | `ostra` | `bctl` | The release archives of [ostrakon-app/ostra](https://github.com/ostrakon-app/ostra) ship `ostra` only. A copy still named `bctl` prints a deprecation notice on stderr. |
+| Install script variables | `OSTRA_VERSION`, `OSTRA_INSTALL_DIR`, `OSTRA_BASE_URL` | `BCTL_VERSION`, `BCTL_INSTALL_DIR`, `BCTL_BASE_URL` | Read by the `install.sh` of the ostra repo, the `BCTL_*` ones as a fallback. `ostra` itself reads `OSTRA_*` variables only. |
 
 CLI file resolution is per file, and writes go where the file was read. While `~/.config/ostra/<file>` is missing
 and `~/.config/bctl/<file>` exists, that legacy file is read and also written back (config edits, `auth login`,

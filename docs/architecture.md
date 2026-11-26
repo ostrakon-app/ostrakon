@@ -25,7 +25,6 @@ ostrakon/
 
 ```
 api/cmd/api/      → CLI (Cobra): serve, migrate, db, seed (dev only), audit subcommands
-api/cmd/ostra/     → ostra, the terminal client of the API (logic in internal/cli)
 internal/
   core/
     domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)
@@ -88,4 +87,4 @@ External App ──POST /events──→ API (Fiber) ──buffer worker──�
 - **PostgreSQL 16 + TimescaleDB** (`timescale/timescaledb:2.24.0-pg16`, pinned in `docker/docker-compose.yml`) — time-series event storage
 - **Redis 7** — rate limiting, SSE pub/sub, session cache
 - **Caddy** — production entry point: serves the web bundle and proxies the API (TLS + CloudFlare). Runs in the web image with `docker/Caddyfile`
-- **Docker registry**: a private container registry (GitHub CI pushes, infra deploys)
+- **Docker registry**: GitHub Container Registry, `ghcr.io/ostrakon-app/{api,web}` (GitHub CI pushes)

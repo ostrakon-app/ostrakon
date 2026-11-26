@@ -144,11 +144,10 @@ Retention: events keep the `expires_at` they got when stored. Details in
 
 ## Send a first event
 
-The `ostra` CLI is not distributed yet. Build it from the clone, then point it at your instance:
+The `ostra` CLI lives in [ostrakon-app/ostra](https://github.com/ostrakon-app/ostra) (install: see its README).
+Point it at your instance:
 
 ```bash
-(cd ../../api && make build-cli)            # api/bin/ostra
-export PATH="$PWD/../../api/bin:$PATH"
 ostra config set endpoint http://localhost:8080/api/v1
 ostra login --osp <your OSP>
 ostra triggers create my-first-trigger      # prints the trigger id

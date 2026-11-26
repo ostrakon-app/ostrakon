@@ -5,10 +5,10 @@
 #   scripts/check-web-caddy.sh <image>
 #
 # Checks: the file is in the image, `caddy validate` with TRUSTED_PROXIES unset and
-# set (space-separated CIDRs), the SPA and /bctl/ are served, :9180/metrics answers,
+# set (space-separated CIDRs), the SPA is served, :9180/metrics answers,
 # and the client IP seen by Caddy (access log) honours X-Forwarded-For only from a
 # peer listed in TRUSTED_PROXIES, and credentials (headers, query, invitation path) never
-# appear in clear in the logs (canary values). Needs docker, curl and jq. Used by bctl-site-check.yml.
+# appear in clear in the logs (canary values). Needs docker, curl and jq.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -62,7 +62,7 @@ logged_client_ip() {
 }
 
 echo "== the Caddyfile is in the image"
-docker run --rm --entrypoint sh "$image" -c 'grep -q "handle /bctl/" /etc/caddy/Caddyfile' ||
+docker run --rm --entrypoint sh "$image" -c 'grep -q "reverse_proxy api:3000" /etc/caddy/Caddyfile' ||
   fail "/etc/caddy/Caddyfile in the image is not docker/Caddyfile"
 
 echo "== caddy validate, TRUSTED_PROXIES unset, empty and with several CIDRs"
@@ -79,12 +79,6 @@ gateway=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
 
 echo "== untrusted: TRUSTED_PROXIES unset, the forwarded header is ignored"
 start "${prefix}-untrusted"
-http_code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/install.sh")
-[ "$http_code" = 200 ] || fail "/install.sh: status ${http_code}"
-http_code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/bctl/latest/VERSION")
-[ "$http_code" = 200 ] || fail "/bctl/latest/VERSION: status ${http_code}"
-http_code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${http_port}/bctl/missing")
-[ "$http_code" = 404 ] || fail "/bctl/missing: status ${http_code}, want 404"
 body=$(curl -sS "http://127.0.0.1:${http_port}/")
 case "$body" in
   *'<html'*) ;;

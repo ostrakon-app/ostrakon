@@ -34,7 +34,6 @@ make run           # Start server
 ```bash
 make help                # All targets
 make build               # Build the API binary (regenerates Swagger first)
-make build-cli           # Build the bctl CLI
 make run                 # Run the server locally
 make test                # Run tests
 make test-integration    # Integration tests (requires Docker)
