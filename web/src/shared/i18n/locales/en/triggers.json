@@ -162,11 +162,10 @@
     "crossNone": "None",
     "as": "As",
     "name": "Name",
-    "nameHint": "optional · shown as the pane title",
     "range": "Range",
     "rangeFollow": "Follow the page",
     "rangeFollowHint": "The pane reads the range picked at the top of the page",
-    "editing": "Editing: {{name}}",
+    "editing": "Editing · {{name}}",
     "paneUnavailable": "This pane no longer exists or you cannot access it. Showing a free exploration.",
     "dimensions": {
       "hour": "Hour of day",
@@ -196,7 +195,10 @@
         "attribute": "values · coverage",
         "number": "each value becomes its own bar",
         "technical": "added by Ostrakon"
-      }
+      },
+      "coverage": "present in {{percent}}% of the last {{count}} events",
+      "coverageSample": "present in {{percent}}% of the sampled events",
+      "sampleNote": "Coverage and value counts come from the last {{count}} events."
     },
     "weekdays": {
       "mon": "Mon",
@@ -241,8 +243,8 @@
     "emptyTitle": "Nothing to explore yet",
     "emptyDescription": "Events will show up here once this trigger starts receiving them.",
     "panes": {
-      "update": "Update pane",
-      "pin": "Pin",
+      "update": "Save changes",
+      "pin": "Pin to Overview",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane updated",
       "updateError": "Could not update the pane",
@@ -258,9 +260,53 @@
       "subtitle": "Located from the sender IP · darker means more events"
     },
     "measure": "Measure",
-    "measureCount": "Count",
-    "measureSum": "Sum of {{key}}",
-    "sumOf": "sum of {{key}}"
+    "measureCount": "events",
+    "measureSum": "sum of {{key}}",
+    "sumOf": "sum of {{key}}",
+    "backToOverview": "Back to Overview",
+    "nameAuto": "Use the automatic name",
+    "sentence": {
+      "count": "Count",
+      "by": "by",
+      "thenBy": "then by",
+      "over": "over",
+      "as": "as",
+      "addBreakdown": "+ breakdown"
+    },
+    "reasons": {
+      "breakdown": "With a breakdown, only Heatmap and Stacked bars apply.",
+      "needsBreakdown": "Heatmap and Stacked bars need a breakdown.",
+      "map": "Map: country only.",
+      "mapSum": "Map: counts events, not sums.",
+      "line": "Line: time keys only.",
+      "donut": "Donut: 8 values or fewer."
+    },
+    "legacy": {
+      "badge": "legacy",
+      "line": "This pane draws a line on a key that is not a time key. It keeps it as it is. Changing the key, the measure or the view takes it off Line.",
+      "punchcard": "This pane was a Punch card. It opens as a Weekday then Hour of day heatmap, and saving converts it."
+    },
+    "filtersKept_one": "{{count}} filter kept: {{filters}}",
+    "filtersKept_other": "{{count}} filters kept: {{filters}}",
+    "filtersNote": "Filters are kept as they are when you save.",
+    "templates": {
+      "title": "Start from an example, or write your own question",
+      "activityByHour": "Activity by hour",
+      "activityByHourSub": "events · hour of day",
+      "typicalWeek": "Typical week",
+      "typicalWeekSub": "events · weekday × hour",
+      "countries": "Countries",
+      "countriesSub": "events · country",
+      "top": "Top {{key}}",
+      "topSub": "events · {{key}}",
+      "sumBy": "Sum of {{key}} by {{dimension}}",
+      "sumBySub": "sum · {{dimension}}"
+    },
+    "preview": {
+      "title": "Preview",
+      "topOf": "Top {{shown}} of {{total}} values shown",
+      "topOfMore": "Top {{shown}} of {{total}}+ values shown"
+    }
   },
   "integrate": {
     "copy": "Copy",

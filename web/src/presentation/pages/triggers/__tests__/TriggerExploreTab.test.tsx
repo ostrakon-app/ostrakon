@@ -118,15 +118,17 @@ const renderTab = ({
   events: tabEvents = events,
   timeRange = '24h',
   fields = { env: 'string' },
+  stats,
 }: {
   events?: typeof events;
   timeRange?: '24h' | '7d' | 'custom';
   fields?: Record<string, 'string' | 'number'>;
+  stats?: Record<string, { present?: number; distinct?: number; distinctCapped?: boolean }>;
 } = {}) =>
   render(
     <TriggerExploreTab
       events={tabEvents}
-      metadataSchema={{ triggerId: 'trigger-1', fields, totalEventsAnalyzed: 1 }}
+      metadataSchema={{ triggerId: 'trigger-1', fields, stats, totalEventsAnalyzed: 1000 }}
       color="var(--color-primary)"
       isLoading={false}
       timeRange={timeRange}
@@ -152,15 +154,19 @@ const mapPane: Pane = {
   config: { viz: 'map', dimension: '@country', interval: '1d' },
 };
 
-const asRow = () => screen.getByText('explore.as').parentElement as HTMLElement;
-const showRow = () => screen.getByText('explore.show').parentElement as HTMLElement;
-const crossRow = () => screen.getByText('explore.crossWith').parentElement as HTMLElement;
+const asRow = () => screen.getByText('explore.sentence.as').parentElement as HTMLElement;
+const showRow = () => screen.getByText('explore.sentence.by').parentElement as HTMLElement;
+const crossRow = () => screen.getByText('explore.sentence.thenBy').parentElement as HTMLElement;
 const pickKey = (row: HTMLElement, name: string) => {
   fireEvent.click(within(row).getByRole('button'));
   fireEvent.click(screen.getByRole('option', { name }));
 };
 const pickShow = (name: string) => pickKey(showRow(), name);
-const pickCross = (name: string) => pickKey(crossRow(), name);
+const pickCross = (name: string) => {
+  const add = screen.queryByRole('button', { name: 'explore.sentence.addBreakdown' });
+  if (add) fireEvent.click(add);
+  pickKey(crossRow(), name);
+};
 const chipNames = (row: HTMLElement) =>
   within(row)
     .getAllByRole('button')
@@ -180,7 +186,6 @@ describe('TriggerExploreTab map visualization', () => {
     expect(chipNames(asRow())).toEqual([
       'explore.visualizations.map',
       'explore.visualizations.bars',
-      'explore.visualizations.line',
       'explore.visualizations.donut',
       'explore.visualizations.table',
     ]);
@@ -209,6 +214,7 @@ describe('TriggerExploreTab map visualization', () => {
   it('lists @country in the breakdown picker, disabled with its reason', () => {
     renderTab();
 
+    fireEvent.click(screen.getByRole('button', { name: 'explore.sentence.addBreakdown' }));
     fireEvent.click(within(crossRow()).getByRole('button'));
     const country = screen.getByRole('option', { name: 'explore.dimensions.country' });
     expect(country).toHaveAttribute('aria-disabled', 'true');
@@ -445,7 +451,7 @@ describe('TriggerExploreTab panes', () => {
     expect(liveChart()).toHaveAttribute('data-cross', 'weekday');
     expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
     expect(
-      within(screen.getByText('explore.as').parentElement as HTMLElement).getByRole('button', {
+      within(screen.getByText('explore.sentence.as').parentElement as HTMLElement).getByRole('button', {
         name: 'explore.visualizations.stack',
       }),
     ).toBeInTheDocument();
@@ -469,7 +475,7 @@ describe('TriggerExploreTab panes', () => {
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
   });
 
-  it('keeps the applied viz and the update target when the dimension changes in edit mode', () => {
+  it('keeps the update target and filters, and leaves the legacy Line, when the key changes', () => {
     mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
     mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
     renderTab();
@@ -481,7 +487,11 @@ describe('TriggerExploreTab panes', () => {
         id: 'pane-1',
         data: expect.objectContaining({
           name: 'Line pane',
-          config: expect.objectContaining({ viz: 'line', dimension: 'weekday' }),
+          config: expect.objectContaining({
+            viz: 'heatmap',
+            dimension: 'weekday',
+            filters: { env: 'prod' },
+          }),
         }),
       }),
       expect.anything(),
@@ -591,7 +601,7 @@ describe('TriggerExploreTab edit mode', () => {
   it('cancels back to the Overview without calling the API', () => {
     renderTab();
 
-    fireEvent.click(screen.getByText('common:actions.cancel'));
+    fireEvent.click(screen.getByText('explore.backToOverview'));
 
     const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
     expect(next.has('pane')).toBe(false);
@@ -606,23 +616,23 @@ describe('TriggerExploreTab edit mode', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('explore.paneUnavailable');
     expect(screen.queryByText('explore.editing')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('explore.name')).toHaveValue('');
+    expect(screen.getByLabelText('explore.name')).toHaveValue('explore.autoTitle.by');
     const next = mocks.setSearchParams.mock.calls[0][0] as URLSearchParams;
     expect(next.has('pane')).toBe(false);
     expect(next.get('tab')).toBe('explore');
   });
 });
 
-const measureRow = () => screen.getByText('explore.measure').parentElement as HTMLElement;
+const measureRow = () => screen.getByText('explore.sentence.count').parentElement as HTMLElement;
 
 describe('TriggerExploreTab measure (BEC-312)', () => {
   beforeEach(() => {
     mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
   });
 
-  it('offers no measure row when no metadata key is numeric', () => {
+  it('offers only the count when no metadata key is numeric', () => {
     renderTab();
-    expect(screen.queryByText('explore.measure')).toBeNull();
+    expect(chipNames(measureRow())).toEqual(['explore.measureCount']);
   });
 
   it('offers a count and one sum per numeric key', () => {
@@ -689,5 +699,235 @@ describe('TriggerExploreTab measure (BEC-312)', () => {
 
     expect(liveChart()).toHaveAttribute('data-viz', 'bars');
     expect(chipNames(asRow())).not.toContain('explore.visualizations.map');
+  });
+});
+
+const vizNames = () => chipNames(asRow());
+const nameInput = () => screen.getByLabelText('explore.name') as HTMLInputElement;
+
+describe('TriggerExploreTab sentence and valid views (BEC-361)', () => {
+  beforeEach(() => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  });
+
+  it('offers the line on time keys only and never the punch card', () => {
+    renderTab();
+    expect(vizNames()).toContain('explore.visualizations.line');
+    expect(vizNames()).not.toContain('explore.visualizations.punch');
+
+    pickShow('env');
+
+    expect(vizNames()).not.toContain('explore.visualizations.line');
+    expect(screen.getByText('explore.reasons.line')).toBeInTheDocument();
+    expect(screen.getByText('explore.reasons.map')).toBeInTheDocument();
+  });
+
+  it('offers the donut up to 8 values and says why when a key has more', () => {
+    renderTab({
+      fields: { env: 'string', model: 'string' },
+      stats: { env: { present: 900, distinct: 4 }, model: { present: 900, distinct: 40 } },
+    });
+
+    pickShow('env');
+    expect(vizNames()).toContain('explore.visualizations.donut');
+
+    pickShow('model');
+    expect(vizNames()).not.toContain('explore.visualizations.donut');
+    expect(screen.getByText('explore.reasons.donut')).toBeInTheDocument();
+  });
+
+  it('keeps the breakdown collapsed until asked, then offers only heatmap and stacked bars', () => {
+    renderTab();
+    expect(screen.queryByRole('button', { name: /^explore.crossWith:/ })).toBeNull();
+
+    pickCross('explore.dimensions.weekday');
+
+    expect(vizNames()).toEqual(['explore.visualizations.heatmap', 'explore.visualizations.stack']);
+    expect(screen.getByText('explore.reasons.breakdown')).toBeInTheDocument();
+  });
+
+  it('says the top N of M values are shown when the key has more values than the view draws', () => {
+    renderTab({
+      fields: { model: 'string' },
+      stats: { model: { present: 900, distinct: 40 } },
+    });
+
+    pickShow('model');
+
+    expect(screen.getByText('explore.preview.topOf')).toBeInTheDocument();
+  });
+});
+
+describe('TriggerExploreTab name (BEC-361)', () => {
+  beforeEach(() => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  });
+
+  it('prefills the name from the sentence until it is edited, with a way back', () => {
+    renderTab();
+    expect(nameInput()).toHaveValue('explore.autoTitle.by');
+
+    fireEvent.change(nameInput(), { target: { value: 'My pane' } });
+    pickShow('explore.dimensions.weekday');
+    expect(nameInput()).toHaveValue('My pane');
+
+    fireEvent.click(screen.getByText('explore.nameAuto'));
+    expect(nameInput()).toHaveValue('explore.autoTitle.by');
+    expect(screen.queryByText('explore.nameAuto')).toBeNull();
+  });
+
+  it('pins with the typed name', () => {
+    renderTab();
+    fireEvent.change(nameInput(), { target: { value: 'My pane' } });
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'My pane' }),
+      expect.anything(),
+    );
+  });
+});
+
+describe('TriggerExploreTab starter templates (BEC-361)', () => {
+  beforeEach(() => {
+    mocks.usePanes.mockReturnValue({ data: [], isLoading: false });
+  });
+
+  it('offers the fixed templates, and Typical week is a Weekday x Hour heatmap', () => {
+    renderTab();
+    expect(screen.getByText('explore.templates.activityByHour')).toBeInTheDocument();
+    expect(screen.getByText('explore.templates.countries')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('explore.templates.typicalWeek'));
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
+    expect(liveChart()).toHaveAttribute('data-cross', 'hour');
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ viz: 'heatmap', dimension: 'weekday', cross: 'hour' }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('derives Top and Sum from the schema: best covered attribute, first number', () => {
+    renderTab({
+      fields: { env: 'string', model: 'string', cost: 'number' },
+      stats: { env: { present: 100, distinct: 3 }, model: { present: 900, distinct: 5 } },
+    });
+
+    expect(screen.getByText('explore.templates.top')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('explore.templates.sumBy'));
+
+    expect(liveChart()).toHaveAttribute('data-measure', 'sum:cost');
+    fireEvent.click(screen.getByText('explore.panes.pin'));
+    expect(mocks.createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ dimension: 'model', measure: 'sum:cost' }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('offers no derived template without an attribute, and none in edit mode', () => {
+    renderTab({ fields: {} });
+    expect(screen.queryByText('explore.templates.top')).toBeNull();
+    expect(screen.queryByText('explore.templates.sumBy')).toBeNull();
+
+    mocks.usePanes.mockReturnValue({ data: [pane], isLoading: false });
+    mocks.searchParams = new URLSearchParams('pane=pane-1');
+    renderTab();
+    expect(screen.getAllByText('explore.templates.title')).toHaveLength(1);
+  });
+});
+
+describe('TriggerExploreTab edit and legacy views (BEC-361)', () => {
+  const open = (config: Pane['config'], name = 'Old pane') => {
+    mocks.usePanes.mockReturnValue({ data: [{ ...pane, name, config }], isLoading: false });
+    mocks.searchParams = new URLSearchParams('pane=pane-1');
+    renderTab();
+  };
+
+  it('lists the kept filters and says they are saved as they are', () => {
+    open({ viz: 'bars', dimension: 'env', filters: { env: 'prod', region: 'eu' }, interval: '1d' });
+
+    expect(screen.getByText('explore.filtersKept')).toBeInTheDocument();
+    expect(screen.getByText('explore.filtersNote')).toBeInTheDocument();
+  });
+
+  it('shows no filter line when the pane has no filters', () => {
+    open({ viz: 'bars', dimension: 'env', interval: '1d' });
+    expect(screen.queryByText('explore.filtersNote')).toBeNull();
+  });
+
+  it('keeps a Line on a non-time key, badged and explained, until something changes', () => {
+    open({ viz: 'line', dimension: 'env', interval: '1d' });
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'line');
+    expect(screen.getByText('explore.legacy.badge')).toBeInTheDocument();
+    expect(screen.getByText('explore.legacy.line')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('explore.panes.update'));
+    expect(mocks.updateMutate.mock.calls[0][0].data.config.viz).toBe('line');
+  });
+
+  it.each([
+    ['the measure', () => fireEvent.click(within(measureRow()).getAllByRole('button')[1])],
+    ['the key', () => pickShow('explore.dimensions.weekday')],
+  ])('takes a legacy Line off Line when %s changes', (_name, change) => {
+    mocks.usePanes.mockReturnValue({
+      data: [{ ...pane, config: { viz: 'line', dimension: 'env', interval: '1d' } }],
+      isLoading: false,
+    });
+    mocks.searchParams = new URLSearchParams('pane=pane-1');
+    renderTab({ fields: { env: 'string', cost: 'number' } });
+
+    change();
+
+    expect(liveChart()).not.toHaveAttribute('data-viz', 'line');
+    expect(screen.queryByText('explore.legacy.badge')).toBeNull();
+    expect(screen.queryByText('explore.legacy.line')).toBeNull();
+  });
+
+  it('takes a legacy Line off Line when another view is picked', () => {
+    open({ viz: 'line', dimension: 'env', interval: '1d' });
+
+    fireEvent.click(within(asRow()).getByRole('button', { name: 'explore.visualizations.bars' }));
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'bars');
+    expect(screen.queryByText('explore.legacy.badge')).toBeNull();
+  });
+
+  it('keeps a plain Line on a time key without a legacy badge', () => {
+    open({ viz: 'line', dimension: 'hour', interval: '1d' });
+    expect(liveChart()).toHaveAttribute('data-viz', 'line');
+    expect(screen.queryByText('explore.legacy.badge')).toBeNull();
+  });
+
+  it('opens a Punch card as a Weekday then Hour heatmap, and saving converts it', () => {
+    open({ viz: 'punchcard', dimension: 'weekday', cross: 'hour', interval: '1d' });
+
+    expect(liveChart()).toHaveAttribute('data-viz', 'heatmap');
+    expect(liveChart()).toHaveAttribute('data-cross', 'hour');
+    expect(screen.getByText('explore.legacy.punchcard')).toBeInTheDocument();
+    expect(vizNames()).not.toContain('explore.visualizations.punch');
+
+    fireEvent.click(screen.getByText('explore.panes.update'));
+
+    expect(mocks.updateMutate.mock.calls[0][0].data.config).toMatchObject({
+      viz: 'heatmap',
+      dimension: 'weekday',
+      cross: 'hour',
+    });
+  });
+
+  it('offers a Back to Overview link, a danger Delete and Save changes', () => {
+    open({ viz: 'bars', dimension: 'env', interval: '1d' });
+
+    expect(screen.getByText('explore.editing')).toBeInTheDocument();
+    expect(screen.getByText('explore.backToOverview')).toBeInTheDocument();
+    expect(screen.getByText('explore.panes.delete')).toBeInTheDocument();
+    expect(screen.getByText('explore.panes.update')).toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.pin')).toBeNull();
   });
 });

@@ -371,7 +371,7 @@ describe('GroupDetailsPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Explore' }));
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pin' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pin to Overview' }));
 
     expect(mocks.createPane).toHaveBeenCalledWith(
       expect.objectContaining({ scopeType: 'group', scopeId: 'group-1' }),

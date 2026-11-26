@@ -37,6 +37,7 @@ interface HarnessProps {
   noneLabel?: string;
   onChange?: (key: string | null) => void;
   withKeys?: typeof keys;
+  sampleSize?: number;
 }
 
 const Harness: React.FC<HarnessProps> = ({
@@ -45,6 +46,7 @@ const Harness: React.FC<HarnessProps> = ({
   noneLabel,
   onChange = () => {},
   withKeys = keys,
+  sampleSize,
 }) => (
   <I18nextProvider i18n={i18n}>
     {/* eslint-disable-next-line i18next/no-literal-string */}
@@ -57,6 +59,7 @@ const Harness: React.FC<HarnessProps> = ({
       keyLabel={keyLabel}
       disabled={disabled}
       noneLabel={noneLabel}
+      sampleSize={sampleSize}
     />
     {/* eslint-disable-next-line i18next/no-literal-string */}
     <button type="button">after</button>
@@ -413,5 +416,40 @@ describe('KeyCombobox', () => {
     openList();
 
     expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Search 8 keys');
+  });
+
+  it('says coverage is over the sampled events, not a global figure', () => {
+    render(<Harness sampleSize={1000} />);
+    openList();
+
+    expect(screen.getByRole('option', { name: 'plan' })).toHaveAccessibleDescription(
+      /present in 90% of the last 1000 events/,
+    );
+    expect(screen.getByText('Coverage and value counts come from the last 1000 events.')).toBeInTheDocument();
+  });
+
+  it('wires the technical toggle to the group it expands', () => {
+    render(<Harness />);
+    openList();
+
+    const toggle = screen.getByRole('button', { name: /Technical keys/ });
+    const controlled = document.getElementById(toggle.getAttribute('aria-controls') as string);
+    expect(controlled).not.toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(controlled).toHaveAttribute('hidden');
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(controlled).not.toHaveAttribute('hidden');
+    expect(controlled?.querySelectorAll('[role="option"]')).toHaveLength(2);
+  });
+
+  it('opens as a bottom sheet on narrow screens instead of clipping', () => {
+    render(<Harness />);
+    openList();
+
+    const panel = screen.getByRole('listbox').parentElement as HTMLElement;
+    expect(panel).toHaveClass('fixed', 'inset-x-2', 'bottom-2', 'sm:absolute', 'sm:w-80');
   });
 });

@@ -29,6 +29,7 @@ import {
   buildPunchcardRows,
   gridFromBreakdown,
   pairKey,
+  VISIBLE_VALUES,
   type ExploreBucket,
   type ExploreLabels,
 } from '@/presentation/pages/triggers/exploreData';
@@ -45,9 +46,9 @@ interface PaneChartProps {
 
 // The API resolves at most this many triggers of a scope (MaxScopeTriggers).
 const MAX_SCOPE_TRIGGERS = 500;
-const MAX_BARS = 12;
-const MAX_DONUT_SLICES = 5;
-const MAX_TABLE_ROWS = 15;
+const MAX_BARS = VISIBLE_VALUES.bars;
+const MAX_DONUT_SLICES = VISIBLE_VALUES.donut;
+const MAX_TABLE_ROWS = VISIBLE_VALUES.table;
 const MAX_HEATMAP_AXIS = 8;
 const MAX_STACK_SERIES = 5;
 

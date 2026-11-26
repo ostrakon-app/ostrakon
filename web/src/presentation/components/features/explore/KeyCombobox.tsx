@@ -21,6 +21,8 @@ interface KeyComboboxProps {
   disabled?: Record<string, string>;
   /** Adds an entry that clears the selection (breakdown only). */
   noneLabel?: string;
+  /** Events the stats were computed on: coverage is a share of this sample, not a global figure. */
+  sampleSize?: number;
 }
 
 const NONE_ID = '\u0000none';
@@ -44,6 +46,7 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
   keyLabel,
   disabled = {},
   noneLabel,
+  sampleSize,
 }) => {
   const { t } = useTranslation('triggers');
   const baseId = useId();
@@ -166,6 +169,11 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
   const selectedKey = keys.find((key) => key.key === value);
   const mono = value !== null && !(selectedKey && isDerived(selectedKey));
 
+  const coverageText = (percent: number): string =>
+    sampleSize === undefined
+      ? t('explore.keys.coverageSample', { percent })
+      : t('explore.keys.coverage', { percent, count: sampleSize });
+
   const renderStats = (key: ExploreKey, id: string) => {
     if (key.group === 'time' || key.key === COUNTRY_DIMENSION) return null;
     const percent = key.coverage === undefined ? null : Math.round(key.coverage * 100);
@@ -180,14 +188,18 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
       <span id={id} className="flex shrink-0 items-center gap-2 font-mono text-xs text-text-secondary">
         {values !== null && <span className="whitespace-nowrap">{values}</span>}
         {percent !== null && key.group !== 'technical' && (
-          <span className="flex w-18 items-center justify-end gap-1.5">
+          <span
+            className="flex w-18 items-center justify-end gap-1.5"
+            title={coverageText(percent)}
+          >
+            <span className="sr-only">{coverageText(percent)}</span>
             <span aria-hidden="true" className="h-1 w-7 overflow-hidden rounded-full bg-border">
               <span
                 className="block h-full bg-text-secondary"
                 style={{ width: `${percent}%` }}
               />
             </span>
-            <span className="min-w-8 text-right">{`${percent}%`}</span>
+            <span aria-hidden="true" className="min-w-8 text-right">{`${percent}%`}</span>
           </span>
         )}
       </span>
@@ -258,6 +270,7 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
   } ${mono ? 'font-mono' : 'font-medium'}`;
 
   const listboxId = `${baseId}-listbox`;
+  const technicalId = `${baseId}-technical`;
   const noMatch = items.length === 0;
 
   return (
@@ -287,7 +300,7 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
           onMouseDown={(event) => {
             if (event.target !== inputRef.current) event.preventDefault();
           }}
-          className="absolute top-full left-0 z-30 mt-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-border-strong bg-surface-elevated"
+          className="fixed inset-x-2 bottom-2 z-30 flex flex-col rounded-xl border border-border-strong bg-surface-elevated sm:absolute sm:inset-x-auto sm:top-full sm:bottom-auto sm:left-0 sm:mt-1 sm:w-80 sm:max-w-[calc(100vw-2rem)]"
         >
           <div className="flex items-center gap-2 border-b border-border px-2.5 py-2">
             <Search aria-hidden="true" className="size-3.5 shrink-0 text-text-secondary" />
@@ -317,7 +330,7 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
             role="listbox"
             id={listboxId}
             aria-label={label}
-            className="flex max-h-72 flex-col overflow-y-auto px-1 pt-1 pb-1.5"
+            className="flex max-h-[50vh] flex-col overflow-y-auto px-1 pt-1 pb-1.5 sm:max-h-72"
           >
             {noneItem && renderOption(noneItem)}
             {sections.map((section) => {
@@ -346,6 +359,7 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
                 <button
                   type="button"
                   aria-expanded={techOpen}
+                  aria-controls={technicalId}
                   onClick={() => {
                     setTechExpanded(!techOpen);
                     inputRef.current?.focus();
@@ -364,8 +378,23 @@ export const KeyCombobox: React.FC<KeyComboboxProps> = ({
                 </button>
               </div>
             )}
-            {techOpen && technicalMatches.map((key) => renderOption(itemOf(key)))}
+            {technicalMatches.length > 0 && (
+              <div
+                id={technicalId}
+                role="group"
+                aria-label={t('explore.keys.groups.technical')}
+                hidden={!techOpen}
+              >
+                {techOpen && technicalMatches.map((key) => renderOption(itemOf(key)))}
+              </div>
+            )}
           </div>
+
+          {sampleSize !== undefined && sampleSize > 0 && (
+            <p className="border-t border-border px-2.5 py-1.5 text-xs text-text-secondary">
+              {t('explore.keys.sampleNote', { count: sampleSize })}
+            </p>
+          )}
 
           {noMatch && (
             <p role="status" className="px-2 py-4 text-center text-sm text-text-secondary">

@@ -8,6 +8,7 @@ import {
   classifyKey,
   pairKey,
   rankExploreKeys,
+  unavailableReasons,
   visualizationsFor,
 } from '../exploreData';
 
@@ -158,7 +159,7 @@ describe('gridFromBreakdown', () => {
 
 describe('map visualization options', () => {
   it('offers the map first for the country dimension only', () => {
-    expect(visualizationsFor('@country', null)).toEqual(['map', 'bars', 'line', 'donut', 'table']);
+    expect(visualizationsFor('@country', null)).toEqual(['map', 'bars', 'donut', 'table']);
     expect(visualizationsFor('hour', null)).not.toContain('map');
     expect(visualizationsFor('env', null)).not.toContain('map');
   });
@@ -176,6 +177,35 @@ describe('map visualization options', () => {
   it('labels the country dimension through i18n', () => {
     expect(dimensionLabelKey('@country')).toBe('explore.dimensions.country');
     expect(dimensionLabelKey('env')).toBeNull();
+  });
+});
+
+describe('valid views and their reasons (BEC-361)', () => {
+  it('offers the line on time keys only, never the punch card', () => {
+    expect(visualizationsFor('hour', null)).toEqual(['bars', 'table', 'line']);
+    expect(visualizationsFor('weekday', null)).toEqual(['bars', 'donut', 'table', 'line']);
+    expect(visualizationsFor('env', null)).toEqual(['bars', 'donut', 'table']);
+    expect(visualizationsFor('hour', null)).not.toContain('punch');
+  });
+
+  it('offers the donut up to 8 values, and while the cardinality is unknown', () => {
+    expect(visualizationsFor('env', null, false, { distinct: 8 })).toContain('donut');
+    expect(visualizationsFor('env', null, false, { distinct: 9 })).not.toContain('donut');
+    expect(visualizationsFor('env', null, false, { distinct: 3, distinctCapped: true })).not.toContain(
+      'donut',
+    );
+    expect(visualizationsFor('env', null)).toContain('donut');
+  });
+
+  it('says why a view is missing', () => {
+    expect(unavailableReasons('env', null, false, { distinct: 40 })).toEqual([
+      'needsBreakdown',
+      'map',
+      'line',
+      'donut',
+    ]);
+    expect(unavailableReasons('@country', null, true)).toEqual(['needsBreakdown', 'mapSum', 'line']);
+    expect(unavailableReasons('hour', 'env')).toEqual(['breakdown']);
   });
 });
 
@@ -218,7 +248,7 @@ describe('sum measure (BEC-312)', () => {
   });
 
   it('drops the map for a sum, which the geo endpoint cannot compute', () => {
-    expect(visualizationsFor('@country', null, true)).toEqual(['bars', 'line', 'donut', 'table']);
+    expect(visualizationsFor('@country', null, true)).toEqual(['bars', 'donut', 'table']);
     expect(defaultVisualization('@country', null, true)).toBe('bars');
     expect(visualizationsFor('@country', null)).toContain('map');
   });

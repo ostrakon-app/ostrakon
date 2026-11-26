@@ -162,11 +162,10 @@
     "crossNone": "Aucun",
     "as": "En",
     "name": "Nom",
-    "nameHint": "optionnel · affiché comme titre du pane",
     "range": "Période",
     "rangeFollow": "Suit la page",
     "rangeFollowHint": "Le pane lit la période choisie en haut de la page",
-    "editing": "Modification : {{name}}",
+    "editing": "Édition · {{name}}",
     "paneUnavailable": "Ce pane n'existe plus ou vous n'y avez plus accès. Exploration libre affichée.",
     "dimensions": {
       "hour": "Heure de la journée",
@@ -196,7 +195,10 @@
         "attribute": "valeurs · couverture",
         "number": "chaque valeur devient sa propre barre",
         "technical": "ajoutées par Ostrakon"
-      }
+      },
+      "coverage": "présent dans {{percent}} % des {{count}} derniers événements",
+      "coverageSample": "présent dans {{percent}} % des événements échantillonnés",
+      "sampleNote": "La couverture et le nombre de valeurs viennent des {{count}} derniers événements."
     },
     "weekdays": {
       "mon": "Lun",
@@ -241,8 +243,8 @@
     "emptyTitle": "Rien à explorer pour l'instant",
     "emptyDescription": "Les événements apparaîtront ici dès que ce trigger en recevra.",
     "panes": {
-      "update": "Mettre à jour le pane",
-      "pin": "Épingler",
+      "update": "Enregistrer les modifications",
+      "pin": "Épingler à la vue d'ensemble",
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane mis à jour",
       "updateError": "Impossible de mettre à jour le pane",
@@ -258,9 +260,53 @@
       "subtitle": "Localisé depuis l'IP de l'expéditeur · plus foncé = plus d'événements"
     },
     "measure": "Mesure",
-    "measureCount": "Nombre",
-    "measureSum": "Somme de {{key}}",
-    "sumOf": "somme de {{key}}"
+    "measureCount": "événements",
+    "measureSum": "somme de {{key}}",
+    "sumOf": "somme de {{key}}",
+    "backToOverview": "Retour à la vue d'ensemble",
+    "nameAuto": "Revenir au nom automatique",
+    "sentence": {
+      "count": "Compter",
+      "by": "par",
+      "thenBy": "puis par",
+      "over": "sur",
+      "as": "en",
+      "addBreakdown": "+ répartition"
+    },
+    "reasons": {
+      "breakdown": "Avec une répartition, seuls Carte de chaleur et Barres empilées s'appliquent.",
+      "needsBreakdown": "Carte de chaleur et Barres empilées demandent une répartition.",
+      "map": "Carte : pays uniquement.",
+      "mapSum": "Carte : compte des événements, pas des sommes.",
+      "line": "Ligne : clés de temps uniquement.",
+      "donut": "Donut : 8 valeurs ou moins."
+    },
+    "legacy": {
+      "badge": "ancien",
+      "line": "Ce volet trace une courbe sur une clé qui n'est pas une clé de temps. Il la garde telle quelle. Changer la clé, la mesure ou la vue le sort de Ligne.",
+      "punchcard": "Ce volet était une Carte de ponctuation. Il s'ouvre en carte de chaleur Jour de la semaine puis Heure du jour, et l'enregistrer le convertit."
+    },
+    "filtersKept_one": "{{count}} filtre conservé : {{filters}}",
+    "filtersKept_other": "{{count}} filtres conservés : {{filters}}",
+    "filtersNote": "Les filtres sont conservés tels quels à l'enregistrement.",
+    "templates": {
+      "title": "Partir d'un exemple, ou écrire sa propre question",
+      "activityByHour": "Activité par heure",
+      "activityByHourSub": "événements · heure du jour",
+      "typicalWeek": "Semaine type",
+      "typicalWeekSub": "événements · jour × heure",
+      "countries": "Pays",
+      "countriesSub": "événements · pays",
+      "top": "Top {{key}}",
+      "topSub": "événements · {{key}}",
+      "sumBy": "Somme de {{key}} par {{dimension}}",
+      "sumBySub": "somme · {{dimension}}"
+    },
+    "preview": {
+      "title": "Aperçu",
+      "topOf": "Top {{shown}} sur {{total}} valeurs affichées",
+      "topOfMore": "Top {{shown}} sur {{total}}+ valeurs affichées"
+    }
   },
   "integrate": {
     "copy": "Copier",

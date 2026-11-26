@@ -44,22 +44,72 @@ export type ExploreVisualization =
   | 'heatmap'
   | 'stack';
 
-const BASE_VISUALIZATIONS: ExploreVisualization[] = ['bars', 'donut', 'punch', 'table', 'line'];
-const COUNTRY_VISUALIZATIONS: ExploreVisualization[] = ['map', 'bars', 'line', 'donut', 'table'];
+/** Values a bars, table or donut view draws; the rest is not shown (donut folds it into "other"). */
+export const VISIBLE_VALUES = { bars: 12, table: 15, donut: 5 } as const;
+
+/** A donut stays readable up to this many values. */
+export const DONUT_MAX_VALUES = 8;
+
+/** Values of the builtin time keys, known without stats. */
+const BUILTIN_CARDINALITY: Record<BuiltinDimension, number> = { hour: 24, weekday: 7 };
+
+/** Distinct values of a key over the sampled events, when the API served them. */
+export interface KeyCardinality {
+  distinct?: number;
+  distinctCapped?: boolean;
+}
+
 const CROSS_VISUALIZATIONS: ExploreVisualization[] = ['heatmap', 'stack'];
 
+/** Line draws a trend: it only fits the time keys. */
+export const isTimeDimension = (dimension: string): boolean => isBuiltin(dimension);
+
+const fitsDonut = (dimension: string, cardinality: KeyCardinality): boolean => {
+  if (isBuiltin(dimension)) return BUILTIN_CARDINALITY[dimension as BuiltinDimension] <= DONUT_MAX_VALUES;
+  if (cardinality.distinctCapped) return false;
+  return cardinality.distinct === undefined || cardinality.distinct <= DONUT_MAX_VALUES;
+};
+
 /**
- * Visualizations offered for a dimension; the map only fits `@country` without a Y
- * breakdown, and it counts events (the geo endpoint has no sum), so a sum drops it.
+ * Visualizations the builder offers, in proposal order. A breakdown draws a heatmap
+ * or stacked bars; otherwise the map fits `@country` alone (it counts events, so a
+ * sum drops it), the line fits time keys, the donut needs 8 values or fewer. The
+ * punch card is no longer built, its rendering stays for existing panes.
  */
 export const visualizationsFor = (
   dimension: string,
   cross: string | null,
   summed = false,
+  cardinality: KeyCardinality = {},
 ): ExploreVisualization[] => {
   if (cross) return CROSS_VISUALIZATIONS;
-  if (dimension !== COUNTRY_DIMENSION) return BASE_VISUALIZATIONS;
-  return summed ? COUNTRY_VISUALIZATIONS.filter((viz) => viz !== 'map') : COUNTRY_VISUALIZATIONS;
+  const country = dimension === COUNTRY_DIMENSION;
+  const all: ExploreVisualization[] = ['map', 'bars', 'donut', 'table', 'line'];
+  return all.filter((viz) => {
+    if (viz === 'map') return country && !summed;
+    if (viz === 'line') return isBuiltin(dimension);
+    if (viz === 'donut') return fitsDonut(dimension, cardinality);
+    return true;
+  });
+};
+
+/**
+ * Why views are missing from `visualizationsFor`: ids of `explore.reasons.*`, one per
+ * cause, so the builder can say it instead of silently hiding them.
+ */
+export const unavailableReasons = (
+  dimension: string,
+  cross: string | null,
+  summed = false,
+  cardinality: KeyCardinality = {},
+): string[] => {
+  if (cross) return ['breakdown'];
+  const reasons = ['needsBreakdown'];
+  if (dimension !== COUNTRY_DIMENSION) reasons.push('map');
+  else if (summed) reasons.push('mapSum');
+  if (!isBuiltin(dimension)) reasons.push('line');
+  if (!fitsDonut(dimension, cardinality)) reasons.push('donut');
+  return reasons;
 };
 
 /** First proposed visualization, selected when the dimension or breakdown changes. */
@@ -67,7 +117,8 @@ export const defaultVisualization = (
   dimension: string,
   cross: string | null,
   summed = false,
-): ExploreVisualization => visualizationsFor(dimension, cross, summed)[0];
+  cardinality: KeyCardinality = {},
+): ExploreVisualization => visualizationsFor(dimension, cross, summed, cardinality)[0];
 
 /** i18n key (triggers namespace) of a dimension label, or null for a raw metadata key. */
 export const dimensionLabelKey = (dimension: string): string | null => {
