@@ -17,6 +17,10 @@
 {
 	admin off
 
+	# Contact address for the certificate authority (expiry notices). Optional: empty leaves
+	# Caddy's default, which is no address.
+	email "{$ACME_EMAIL:}"
+
 	# Peers allowed to set the client IP through X-Forwarded-For. Empty trusts nobody.
 	servers {
 		trusted_proxies static {$TRUSTED_PROXIES}
@@ -30,6 +34,13 @@
 			}
 		}
 	}
+}
+
+# Health probe of the compose healthcheck: loopback only, port not published, answers whatever
+# SITE_ADDRESS is (a domain would redirect HTTP to HTTPS and break a check on port 80).
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
 }
 
 {$SITE_ADDRESS::80} {

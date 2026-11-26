@@ -24,7 +24,8 @@ anyone, you would have to set it back to `true` and restart.
 
 ## Requirements
 
-Docker with Compose v2 and `git` (a few GB of free disk more if you build the images yourself).
+[Docker Engine](https://docs.docker.com/engine/install/) with Compose v2 (the `docker compose`
+plugin) and `git` (a few GB of free disk more if you build the images yourself).
 Nothing else: the API applies its own migrations at start.
 
 ## Install
@@ -52,10 +53,20 @@ docker compose up -d        # pulls the images, then starts the stack
 
 To build the images from the clone instead of pulling them, uncomment
 `COMPOSE_FILE=compose.yaml:compose.build.yaml` in `.env`, then `docker compose build` (several
-minutes) and `docker compose up -d`.
+minutes) and `docker compose up -d`. Fill the build identity first, or Settings > About and
+`system/info` show `dev` / `unknown`:
+
+```bash
+export APP_VERSION=$(git describe --tags --always) APP_COMMIT=$(git rev-parse HEAD) \
+  APP_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+docker compose build
+```
+
+(or set the three `APP_*` variables in `.env`, see `.env.example`).
 
 Open <http://localhost:8080>, register (the page shows your OSP once, save it), and you are the
-admin. `docker compose ps` shows the services healthy when it is ready.
+admin. `docker compose ps` shows the four services `healthy` when it is ready (`web` is probed on a
+loopback-only listener of the Caddyfile, port 8081, which is not published).
 
 Back up the JWT secret and the pepper with your database. The pepper keys the OSP index of every
 account: lose it and nobody can log in again. Changing the JWT secret only logs everyone out.
@@ -73,10 +84,12 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | `OSTRAKON_AUTH_JWT_SECRET` | required | Signs access tokens, 32 bytes or more |
 | `OSTRAKON_AUTH_OSP_PEPPER` | required | Keys the OSP index of every account |
 | `OSTRAKON_DATABASE_PASSWORD` | required | Password of the Postgres user (also set on the database) |
-| `OSTRAKON_VERSION` | `latest` (`v0.9.0` in `.env.example`) | Image tag, for pulled images |
+| `OSTRAKON_VERSION` | `latest` (`v0.9.0` in `.env.example`) | Image tag of the pulled images, with the leading `v` (`v0.9.0`, not `0.9.0`) |
+| `APP_VERSION` / `APP_COMMIT` / `APP_BUILD_DATE` | `dev` / `unknown` / `unknown` | Build identity of images you build yourself (not set when pulling) |
 | `OSTRAKON_BIND_ADDRESS` | `127.0.0.1` | Host address of the published ports |
 | `OSTRAKON_HTTP_PORT` / `OSTRAKON_HTTPS_PORT` | `8080` / `8443` | Host ports |
 | `OSTRAKON_SITE_ADDRESS` | `:80` | `:80` is plain HTTP, a domain turns on HTTPS |
+| `OSTRAKON_ACME_EMAIL` | empty | Optional contact address for the certificate authority (mode b) |
 | `OSTRAKON_COOKIE_SECURE` | `true` | `.env.example` sets `false` for mode a |
 | `OSTRAKON_SIGNUP_ENABLED` | `true` | `false` closes registrations |
 | `OSTRAKON_GEOIP_ENABLED` | `false` | See GeoIP |
@@ -102,6 +115,7 @@ OSTRAKON_BIND_ADDRESS=0.0.0.0
 OSTRAKON_HTTP_PORT=80
 OSTRAKON_HTTPS_PORT=443
 OSTRAKON_COOKIE_SECURE=true
+OSTRAKON_ACME_EMAIL=you@example.com     # optional, the CA writes there about expiry
 ```
 
 Then `docker compose up -d`. Caddy gets and renews the certificate itself and keeps it in the
@@ -139,12 +153,45 @@ docker compose down             # stop, keeps the data
 docker compose down -v          # stop and DELETE the data (database, certificates)
 ```
 
-Update: set a newer `OSTRAKON_VERSION`, then `docker compose pull` and `docker compose up -d`. From
-a clone build: `git pull`, `docker compose build`, `docker compose up -d`. Migrations run
-at start. Back up the database with `docker compose exec postgres pg_dump -U ostrakon ostrakon`.
-
 Retention: events keep the `expires_at` they got when stored. Details in
 [editions](../../docs/features/editions.md).
+
+## Check the deployed version
+
+- Web app: Settings > About shows the version, commit and build date.
+- API: `GET /api/v1/system/info` needs an authenticated account (JWT or API key), it is not
+  public. With an API key:
+
+  ```bash
+  curl -H "X-API-Key: <key>" http://localhost:8080/api/v1/system/info
+  ```
+
+  The answer carries `version`, `commit`, `build_date`, `environment`, `edition`,
+  `plans_enabled`, `migration` (`applied`, `expected`, `dirty`) and `timescaledb_version`
+  ([details](../../docs/features/build-info.md)). Pulled images report the release tag
+  (`v0.9.0`), `dev` / `unknown` means an image built without the `APP_*` variables.
+
+## Update
+
+Back up first: `docker compose exec postgres pg_dump -U ostrakon ostrakon > backup.sql`, and keep
+the JWT secret and the pepper of `.env`. Migrations run when the API starts, there is nothing else
+to apply.
+
+Pulled images (the default): set the new tag in `.env`, then
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Images built from the clone: `git pull`, refill the `APP_*` variables (see Install), then
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+Check the result with the version check above and `docker compose ps`.
 
 ## Send a first event
 

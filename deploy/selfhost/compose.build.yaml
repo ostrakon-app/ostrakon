@@ -4,13 +4,24 @@
 #
 # The alternative to the published images (ghcr.io/ostrakon-app/{api,web}, tag OSTRAKON_VERSION).
 # Turn it on with COMPOSE_FILE=compose.yaml:compose.build.yaml in .env (see .env.example).
+#
+# APP_VERSION, APP_COMMIT and APP_BUILD_DATE are the build identity shown in Settings > About
+# and by GET /api/v1/system/info. Unset, they stay dev / unknown / unknown (README, Install).
 
 services:
   api:
     build:
       context: ../../api
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_COMMIT: ${APP_COMMIT:-unknown}
+        APP_BUILD_DATE: ${APP_BUILD_DATE:-unknown}
   web:
     build:
       context: ../..
       dockerfile: web/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_COMMIT: ${APP_COMMIT:-unknown}
+        APP_BUILD_DATE: ${APP_BUILD_DATE:-unknown}

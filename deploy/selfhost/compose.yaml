@@ -57,6 +57,8 @@ services:
       SITE_ADDRESS: ${OSTRAKON_SITE_ADDRESS:-:80}
       # Peers allowed to set the client IP through X-Forwarded-For, empty = nobody.
       TRUSTED_PROXIES: ${OSTRAKON_TRUSTED_PROXIES:-}
+      # Optional contact address for the certificate authority (mode b), empty = none.
+      ACME_EMAIL: ${OSTRAKON_ACME_EMAIL:-}
     ports:
       - "${OSTRAKON_BIND_ADDRESS:-127.0.0.1}:${OSTRAKON_HTTP_PORT:-8080}:80"
       - "${OSTRAKON_BIND_ADDRESS:-127.0.0.1}:${OSTRAKON_HTTPS_PORT:-8443}:443"
@@ -66,6 +68,14 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    healthcheck:
+      # The loopback listener of the Caddyfile (port 8081, not published): it answers in both
+      # modes, where port 80 would redirect to HTTPS once SITE_ADDRESS is a domain.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     depends_on:
       api:
         condition: service_healthy
