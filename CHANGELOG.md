@@ -3,7 +3,7 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.9.0] - 2026-11-26
 
 ### Bug Fixes
 - Probe the image healthcheck on 127.0.0.1 (3d6bccb)
@@ -17,6 +17,7 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Chores
 - Rename leftover BC_KEY snippet variable to OSTRAKON_API_KEY (954e084)
+- Prepare the public repo after the split (5e0d01c)
 
 ### Features
 - Group and search the explore key pickers (7953517)
