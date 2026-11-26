@@ -4,7 +4,7 @@ Event and counter tracking. Create triggers, send events to them over HTTP, read
 breakdowns, follow them live.
 
 Status: early. The API and the web app work and are in daily use by the author. Self-hosting
-works from a clone of the repo; the images are not published yet (see [Install](#install)).
+runs from the published images on ghcr.io, or from a clone of the repo (see [Install](#install)).
 
 [Version française](./README.fr.md)
 
@@ -39,10 +39,12 @@ TimescaleDB and Redis, configured by a single `.env` file.
 git clone https://github.com/ostrakon-app/ostrakon.git
 cd ostrakon/deploy/selfhost
 cp .env.example .env     # fill the three secrets
-docker compose up -d     # builds the images the first time
+docker compose up -d     # pulls ghcr.io/ostrakon-app/{api,web}
 ```
 
-The images are not published yet, so the stack builds them from the clone. Whoever registers first
+The stack pulls the published images (`OSTRAKON_VERSION` in `.env` picks the tag, for example
+`v0.9.0`). To build them from the clone instead, see the
+[self-host README](./deploy/selfhost/README.md#install). Whoever registers first
 on an empty instance becomes admin, so register before you expose it. Details in the
 [self-host README](./deploy/selfhost/README.md).
 
@@ -58,8 +60,8 @@ switched off. Details: [docs/features/editions.md](./docs/features/editions.md).
 ## CLI
 
 `ostra` is the terminal client for the same API, in its own repo:
-[ostrakon-app/ostra](https://github.com/ostrakon-app/ostra). Not published as releases yet: install
-it with the install script, see the [CLI guide](https://docs.ostrakon.dev/guides/cli/).
+[ostrakon-app/ostra](https://github.com/ostrakon-app/ostra). Released from its own repo: install
+it with the install script or a release binary, see the [CLI guide](https://docs.ostrakon.dev/guides/cli/).
 
 ## Documentation
 

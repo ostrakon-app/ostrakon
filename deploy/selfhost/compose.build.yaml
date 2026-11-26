@@ -2,8 +2,8 @@
 # the CI: api/ for the API, the repo root for the web
 # image (it bundles docs/).
 #
-# The images are not published yet, so this is the path that works today. .env.example
-# turns it on through COMPOSE_FILE: nothing to pass on the command line.
+# The alternative to the published images (ghcr.io/ostrakon-app/{api,web}, tag OSTRAKON_VERSION).
+# Turn it on with COMPOSE_FILE=compose.yaml:compose.build.yaml in .env (see .env.example).
 
 services:
   api:

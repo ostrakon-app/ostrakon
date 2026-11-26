@@ -566,9 +566,9 @@ curl -s -X POST https://ostrakon.example.com/api/v1/triggers/$TRIGGER_ID/events 
 
 For implementation details, see:
 
-- [internal/adapter/api/handler/auth.go](../internal/adapter/api/handler/auth.go) - Auth handlers
-- [internal/adapter/api/handler/apikey.go](../internal/adapter/api/handler/apikey.go) - API key handlers
-- [internal/adapter/api/middleware/auth.go](../internal/adapter/api/middleware/auth.go) - Auth middleware
-- [internal/core/service/auth.go](../internal/core/service/auth.go) - Auth service
-- [internal/core/domain/scope.go](../internal/core/domain/scope.go) - Scope definitions
-- [internal/core/domain/plan.go](../internal/core/domain/plan.go) - Plan tiers
+- [internal/adapter/api/handler/auth.go](../api/internal/adapter/api/handler/auth.go) - Auth handlers
+- [internal/adapter/api/handler/apikey.go](../api/internal/adapter/api/handler/apikey.go) - API key handlers
+- [internal/adapter/api/middleware/auth.go](../api/internal/adapter/api/middleware/auth.go) - Auth middleware
+- [internal/core/service/auth.go](../api/internal/core/service/auth.go) - Auth service
+- [internal/core/domain/scope.go](../api/internal/core/domain/scope.go) - Scope definitions
+- [internal/core/domain/plan.go](../api/internal/core/domain/plan.go) - Plan tiers

@@ -21,7 +21,7 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 
 ## CLI
 
-- [ostra](./cli/ostra.md) — terminal Ostrakon client: install, auth, commands, hook mode, exit codes, config
+- [ostra](https://github.com/ostrakon-app/ostra/blob/main/docs/cli/ostra.md): terminal Ostrakon client: install, auth, commands, hook mode, exit codes, config
 
 ## Features
 
@@ -43,17 +43,3 @@ Swagger/OpenAPI served at `/swagger/` (running server). See also:
 - [Pane order and width](./features/pane-layout.md) — drag and drop reorder, half/full width, `PUT .../panes/order` (BEC-234)
 - [Events hourly aggregate](./features/events-hourly-aggregate.md) — continuous aggregate behind the hour and weekday breakdowns, refresh on deletes (BEC-231)
 - [Tracking Plan](./features/tracking-plan.md) — Umami analytics events
-
-## Plans
-
-- [AI agent conventions](./plans/2026-06-10-ai-conventions.md) — rules, skills and hooks plan
-- [Documentation workflow](./plans/2026-06-10-doc-workflow.md) — how docs are written and kept
-- [Test plan](./plans/2026-06-10-test-plan.md) — reusable checks after a significant change
-
-## Archive
-
-Historical plans, design docs, and external references.
-
-- [API plans](./archive/api/) — plan v1 → v3, implementation checklist
-- [Web redesign](./archive/web/) — redesign plans A/B/C, external articles
-- [Feature plans](./archive/) — trigger groups, dashboard, ostra initial plans

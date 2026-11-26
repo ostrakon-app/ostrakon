@@ -5,10 +5,10 @@ The community edition runs the API with the plan limits and quotas switched off 
 
 ## Read this first
 
-**The images are not published yet.** `ghcr.io/ostrakon-app/api` and `ghcr.io/ostrakon-app/web`
-are the names the stack will pull from once releases exist; today they do not exist there. The
-working path is building them from this clone. `.env.example` already sets that up
-(`COMPOSE_FILE=compose.yaml:compose.build.yaml`), so the commands below build on the first run.
+**The images are published.** By default the stack pulls `ghcr.io/ostrakon-app/api` and
+`ghcr.io/ostrakon-app/web` at the tag set by `OSTRAKON_VERSION` in `.env` (release tags carry a
+leading `v`, for example `v0.9.0`; `latest` follows the newest release). Building them from this
+clone is the alternative, see Install.
 
 **First account window.** On an empty instance, the first account that registers becomes the
 admin (`plan=admin`, no limits). If the instance is reachable before you registered yours,
@@ -24,7 +24,7 @@ anyone, you would have to set it back to `true` and restart.
 
 ## Requirements
 
-Docker with Compose v2, `git`, a few GB of free disk for the build cache.
+Docker with Compose v2 and `git` (a few GB of free disk more if you build the images yourself).
 Nothing else: the API applies its own migrations at start.
 
 ## Install
@@ -47,9 +47,12 @@ openssl rand -hex 24        # OSTRAKON_DATABASE_PASSWORD
 Then:
 
 ```bash
-docker compose build        # first time only, several minutes
-docker compose up -d
+docker compose up -d        # pulls the images, then starts the stack
 ```
+
+To build the images from the clone instead of pulling them, uncomment
+`COMPOSE_FILE=compose.yaml:compose.build.yaml` in `.env`, then `docker compose build` (several
+minutes) and `docker compose up -d`.
 
 Open <http://localhost:8080>, register (the page shows your OSP once, save it), and you are the
 admin. `docker compose ps` shows the services healthy when it is ready.
@@ -70,7 +73,7 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | `OSTRAKON_AUTH_JWT_SECRET` | required | Signs access tokens, 32 bytes or more |
 | `OSTRAKON_AUTH_OSP_PEPPER` | required | Keys the OSP index of every account |
 | `OSTRAKON_DATABASE_PASSWORD` | required | Password of the Postgres user (also set on the database) |
-| `OSTRAKON_VERSION` | `latest` | Image tag, for pulled images |
+| `OSTRAKON_VERSION` | `latest` (`v0.9.0` in `.env.example`) | Image tag, for pulled images |
 | `OSTRAKON_BIND_ADDRESS` | `127.0.0.1` | Host address of the published ports |
 | `OSTRAKON_HTTP_PORT` / `OSTRAKON_HTTPS_PORT` | `8080` / `8443` | Host ports |
 | `OSTRAKON_SITE_ADDRESS` | `:80` | `:80` is plain HTTP, a domain turns on HTTPS |
@@ -136,7 +139,8 @@ docker compose down             # stop, keeps the data
 docker compose down -v          # stop and DELETE the data (database, certificates)
 ```
 
-Update from a clone: `git pull`, `docker compose build`, `docker compose up -d`. Migrations run
+Update: set a newer `OSTRAKON_VERSION`, then `docker compose pull` and `docker compose up -d`. From
+a clone build: `git pull`, `docker compose build`, `docker compose up -d`. Migrations run
 at start. Back up the database with `docker compose exec postgres pg_dump -U ostrakon ostrakon`.
 
 Retention: events keep the `expires_at` they got when stored. Details in
@@ -187,7 +191,7 @@ The last lines of `docker compose logs api` tell which one failed.
 | File | Role |
 |------|------|
 | `compose.yaml` | The stack |
-| `compose.build.yaml` | Builds the images from the clone |
+| `compose.build.yaml` | Optional: builds the images from the clone instead of pulling them |
 | `.env.example` | The configuration, copy to `.env` |
 | `Caddyfile` | Caddy config of the web container, replaces the image's default (`docker/Caddyfile`) |
 | `geoip/` | Where the optional MaxMind database goes |
