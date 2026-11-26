@@ -24,7 +24,7 @@ help: ## Show this help
 	@echo "  test           Run all tests"
 	@echo "  test-api       Run API tests"
 	@echo "  test-web       Run web tests"
-	@echo "  test-scripts   Test the API image entrypoint"
+	@echo "  test-scripts   Test the API image entrypoint, check Caddy redaction sync"
 	@echo "  openapi        Regenerate api/docs + docs/openapi.json"
 	@echo ""
 	@echo "  clean          Clean everything"
@@ -66,8 +66,9 @@ test-api: ## Run API tests
 test-web: ## Run web tests
 	@$(MAKE) -C web test
 
-test-scripts: ## Test the API image entrypoint (fake binary, no database)
+test-scripts: ## Test the API image entrypoint, check the Caddy redaction snippets match
 	@scripts/test-entrypoint.sh
+	@scripts/check-caddy-redaction.sh
 
 openapi: ## Regenerate Swagger docs and docs/openapi.json (web API reference)
 	@$(MAKE) -C api openapi

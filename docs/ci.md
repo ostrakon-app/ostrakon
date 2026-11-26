@@ -10,7 +10,7 @@ self-hosted runner: it is public, and a pull request must never execute on a mac
 | `ci.yml` | push to `main`, dispatch | API unit tests (`go test -race`), API integration tests (testcontainers, needs Docker, available on the hosted image), web lint, typecheck and tests, then the `api` and `web` images pushed to `ghcr.io/ostrakon-app/{api,web}:<sha>` |
 | `release.yml` | dispatch (patch, minor, major) | gate on a green `ci.yml` run, build, changelog, tag, push `:vX.Y.Z` then `:latest`, GitHub release. See `features/release-image-gating.md` |
 | `openapi-check.yml` | push, pull request | fails when `api/docs` or `docs/openapi.json` differs from a fresh `make openapi` |
-| `release-script-check.yml` | push, pull request | shellcheck and tests of `scripts/release-push.sh` and `scripts/ci-green-gate.sh` |
+| `release-script-check.yml` | push, pull request | shellcheck and tests of `scripts/release-push.sh` and `scripts/ci-green-gate.sh`, plus `scripts/check-caddy-redaction.sh` (same `redact_log` snippet in both Caddyfiles) |
 
 Registry login uses `GITHUB_TOKEN` (`packages: write` in `ci.yml` and `release.yml`), no other secret.
 

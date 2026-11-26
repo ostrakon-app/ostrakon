@@ -9,4 +9,6 @@ log method, path, status, duration and client IP, and redact:
 - Path: the invitation token of `/invitations/<token>` becomes `/invitations/REDACTED` in both.
 - Request bodies (OSP, refresh token) are never logged.
 
+`deploy/selfhost/Caddyfile` carries the same `redact_log` snippet, and `scripts/check-caddy-redaction.sh` (CI: `release-script-check.yml`, and `make test-scripts`) fails when the two copies differ.
+
 `scripts/check-web-caddy.sh` (canary values) and `TestRequestLoggerNeverWritesCredentials` guard this.

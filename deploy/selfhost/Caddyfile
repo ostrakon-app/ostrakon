@@ -4,7 +4,8 @@
 # Differences with docker/Caddyfile: the site address comes from SITE_ADDRESS (`:80` for
 # plain HTTP, a domain name for automatic HTTPS), no Prometheus listener.
 # The credential redaction is the same: keep it in sync with docker/Caddyfile and
-# docs/features/log-redaction.md.
+# docs/features/log-redaction.md. scripts/check-caddy-redaction.sh fails when the two differ.
+# BEGIN redact_log (synced, scripts/check-caddy-redaction.sh)
 (redact_log) {
 	request>headers>X-Api-Key replace REDACTED
 	request>headers>Authorization replace REDACTED
@@ -13,6 +14,7 @@
 	resp_headers>Set-Cookie replace REDACTED
 	request>uri regexp (/invitations/)[^/?]+|([?&](?:token|access_token|api_key)=)[^&]* ${1}${2}REDACTED
 }
+# END redact_log
 
 {
 	admin off
