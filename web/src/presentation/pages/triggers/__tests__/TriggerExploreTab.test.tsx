@@ -898,6 +898,20 @@ describe('TriggerExploreTab edit and legacy views (BEC-361)', () => {
     expect(screen.queryByText('explore.legacy.badge')).toBeNull();
   });
 
+  it('keeps a legacy Line as it is when its own chip is clicked again', () => {
+    open({ viz: 'line', dimension: 'env', interval: '1d' });
+
+    fireEvent.click(within(asRow()).getByRole('button', { name: /explore.visualizations.line/ }));
+
+    expect(screen.getByText('explore.legacy.badge')).toBeInTheDocument();
+    expect(screen.getByText('explore.legacy.line')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('explore.panes.update'));
+    expect(mocks.updateMutate.mock.calls[0][0].data.config).toMatchObject({
+      viz: 'line',
+      dimension: 'env',
+    });
+  });
+
   it('keeps a plain Line on a time key without a legacy badge', () => {
     open({ viz: 'line', dimension: 'hour', interval: '1d' });
     expect(liveChart()).toHaveAttribute('data-viz', 'line');

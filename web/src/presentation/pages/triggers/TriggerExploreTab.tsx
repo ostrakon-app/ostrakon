@@ -454,6 +454,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   };
 
   const handleVisualizationChange = (value: ExploreVisualization) => {
+    // Picking the view already shown changes nothing: a legacy Line keeps its badge and notice.
+    if (value === visualization) return;
     setVisualization(value);
     resetApplied();
   };
