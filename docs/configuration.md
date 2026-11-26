@@ -363,7 +363,9 @@ Variables read by it:
 - Without the Caddy end, behind a proxy every request looks like it comes from that proxy: per-IP rate limits and public quotas share one bucket, GeoIP resolves the proxy, and `_source_ip` is the proxy (INFRA-23, BEC-218).
 
 The self-host stack (`deploy/selfhost`) mounts its own `Caddyfile` over this one: same redaction and proxying, the site
-address from `SITE_ADDRESS` (`:80` or a domain for automatic HTTPS) and no Prometheus listener.
+address from `SITE_ADDRESS` (`:80` or a domain for automatic HTTPS), an optional `ACME_EMAIL` (contact address for the
+certificate authority, `OSTRAKON_ACME_EMAIL` in its `.env`), a loopback-only listener on `127.0.0.1:8081` (`/healthz`, not
+published) that the `web` healthcheck probes, and no Prometheus listener.
 
 Request metrics are served on port 9180 (`/metrics`, Caddy's own metrics, not the API's). The image only exposes 80 and 443: the port is reachable only if the deployment publishes it.
 
