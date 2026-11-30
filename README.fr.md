@@ -1,13 +1,29 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-lockup-dark.svg">
+  <img src="./.github/assets/ostrakon-lockup-light.svg" alt="Ostrakon" width="160">
+</picture>
+
 # Ostrakon
 
 Suivi d'événements et de compteurs. Tu crées des triggers, tu leur envoies des événements en HTTP,
 tu lis les totaux et les répartitions, tu les suis en direct.
 
-Statut : early. L'API et l'app web fonctionnent, l'auteur s'en sert tous les jours. Le self-host
-marche avec les images publiées sur ghcr.io, ou depuis un clone du repo (voir
-[Installation](#installation)).
+[![CI](https://img.shields.io/github/actions/workflow/status/ostrakon-app/ostrakon/ci.yml?branch=main&style=flat&label=CI)](https://github.com/ostrakon-app/ostrakon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ostrakon-app/ostrakon?style=flat)](https://github.com/ostrakon-app/ostrakon/releases)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat)](./LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/ostrakon-app/ostrakon?filename=api/go.mod&style=flat)](./api/go.mod)
+[![Docs](https://img.shields.io/badge/docs-docs.ostrakon.dev-blue?style=flat)](https://docs.ostrakon.dev)
 
-[English version](./README.md)
+[Docs](https://docs.ostrakon.dev/fr/) · [Installation](#installation) · [Releases](https://github.com/ostrakon-app/ostrakon/releases) · [English version](./README.md)
+
+</div>
+
+> [!NOTE]
+> Statut : early. L'API et l'app web fonctionnent, l'auteur s'en sert tous les jours. Le self-host
+> marche avec les images publiées sur ghcr.io, ou depuis un clone du repo (voir
+> [Installation](#installation)).
 
 ## Contenu du repo
 
@@ -47,9 +63,12 @@ docker compose up -d     # télécharge ghcr.io/ostrakon-app/{api,web}
 
 La stack télécharge les images publiées (`OSTRAKON_VERSION` dans `.env` choisit le tag, par exemple
 `v0.9.0`). Pour les construire depuis le clone, voir le
-[README self-host](./deploy/selfhost/README.md#install). Le premier compte
-créé sur une instance vide devient admin : crée-le avant d'exposer l'instance. Détails dans le
-[README self-host](./deploy/selfhost/README.md).
+[README self-host](./deploy/selfhost/README.md#install).
+
+> [!WARNING]
+> Le premier compte créé sur une instance vide devient admin : crée-le avant d'exposer l'instance.
+
+Détails dans le [README self-host](./deploy/selfhost/README.md).
 
 Chaque réglage est une variable d'environnement `OSTRAKON_*`, voir
 [docs/configuration.md](./docs/configuration.md). Pour développer, `make dev` lance une

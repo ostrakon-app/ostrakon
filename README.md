@@ -1,12 +1,28 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-lockup-dark.svg">
+  <img src="./.github/assets/ostrakon-lockup-light.svg" alt="Ostrakon" width="160">
+</picture>
+
 # Ostrakon
 
 Event and counter tracking. Create triggers, send events to them over HTTP, read counts and
 breakdowns, follow them live.
 
-Status: early. The API and the web app work and are in daily use by the author. Self-hosting
-runs from the published images on ghcr.io, or from a clone of the repo (see [Install](#install)).
+[![CI](https://img.shields.io/github/actions/workflow/status/ostrakon-app/ostrakon/ci.yml?branch=main&style=flat&label=CI)](https://github.com/ostrakon-app/ostrakon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ostrakon-app/ostrakon?style=flat)](https://github.com/ostrakon-app/ostrakon/releases)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat)](./LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/ostrakon-app/ostrakon?filename=api/go.mod&style=flat)](./api/go.mod)
+[![Docs](https://img.shields.io/badge/docs-docs.ostrakon.dev-blue?style=flat)](https://docs.ostrakon.dev)
 
-[Version française](./README.fr.md)
+[Docs](https://docs.ostrakon.dev) · [Install](#install) · [Releases](https://github.com/ostrakon-app/ostrakon/releases) · [Version française](./README.fr.md)
+
+</div>
+
+> [!NOTE]
+> Status: early. The API and the web app work and are in daily use by the author. Self-hosting
+> runs from the published images on ghcr.io, or from a clone of the repo (see [Install](#install)).
 
 ## What is in this repo
 
@@ -44,9 +60,12 @@ docker compose up -d     # pulls ghcr.io/ostrakon-app/{api,web}
 
 The stack pulls the published images (`OSTRAKON_VERSION` in `.env` picks the tag, for example
 `v0.9.0`). To build them from the clone instead, see the
-[self-host README](./deploy/selfhost/README.md#install). Whoever registers first
-on an empty instance becomes admin, so register before you expose it. Details in the
-[self-host README](./deploy/selfhost/README.md).
+[self-host README](./deploy/selfhost/README.md#install).
+
+> [!WARNING]
+> Whoever registers first on an empty instance becomes admin, so register before you expose it.
+
+Details in the [self-host README](./deploy/selfhost/README.md).
 
 Every setting is an `OSTRAKON_*` environment variable, see
 [docs/configuration.md](./docs/configuration.md). For development, `make dev` starts a stack with
