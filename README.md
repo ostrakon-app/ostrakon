@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-lockup-dark.svg">
-  <img src="./.github/assets/ostrakon-lockup-light.svg" alt="Ostrakon" width="160">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-symbol-dark.svg">
+  <img src="./.github/assets/ostrakon-symbol-light.svg" alt="Ostrakon" width="96">
 </picture>
 
 # Ostrakon
@@ -34,9 +34,11 @@ breakdowns, follow them live.
 | `docs/` | User guides, API reference, architecture, configuration |
 
 Authentication uses a one-shot password (OSP) instead of an email and password pair. The server
-generates it at registration, so there is no weak password to pick and no email to give. The OSP is
-shown once. If you lose it while you are logged in, rotate it. If you are logged out, there is no
-recovery route. Details: [docs.ostrakon.dev/guides/authentication](https://docs.ostrakon.dev/guides/authentication/).
+generates it at registration, so there is no weak password to pick and no email to give.
+
+> [!IMPORTANT]
+> The OSP is shown once. If you lose it while you are logged in, rotate it. If you are logged out,
+> there is no recovery route. Details: [docs.ostrakon.dev/guides/authentication](https://docs.ostrakon.dev/guides/authentication/).
 
 Scripts and agents use API keys with scoped permissions (`resource:action:target`, for example
 `trigger:read:*`).

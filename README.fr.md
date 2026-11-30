@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-lockup-dark.svg">
-  <img src="./.github/assets/ostrakon-lockup-light.svg" alt="Ostrakon" width="160">
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/ostrakon-symbol-dark.svg">
+  <img src="./.github/assets/ostrakon-symbol-light.svg" alt="Ostrakon" width="96">
 </picture>
 
 # Ostrakon
@@ -36,9 +36,12 @@ tu lis les totaux et les répartitions, tu les suis en direct.
 
 L'authentification passe par un mot de passe à usage unique (OSP), pas par un couple email et mot de
 passe. Le serveur le génère à l'inscription : pas de mot de passe faible à choisir, pas d'email à
-donner. L'OSP n'est affiché qu'une fois. Si tu le perds alors que tu es connecté, régénère-le. Si tu
-es déconnecté, il n'existe aucune route de récupération. Détails :
-[docs.ostrakon.dev/fr/guides/authentication](https://docs.ostrakon.dev/fr/guides/authentication/).
+donner.
+
+> [!IMPORTANT]
+> L'OSP n'est affiché qu'une fois. Si tu le perds alors que tu es connecté, régénère-le. Si tu
+> es déconnecté, il n'existe aucune route de récupération. Détails :
+> [docs.ostrakon.dev/fr/guides/authentication](https://docs.ostrakon.dev/fr/guides/authentication/).
 
 Les scripts et les agents utilisent des clés d'API à permissions ciblées
 (`ressource:action:cible`, par exemple `trigger:read:*`).
