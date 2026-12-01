@@ -3,6 +3,19 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.9.1] - 2026-12-01
+
+### CI/CD
+- Check the redact_log snippet is the same in both Caddyfiles (07d4a08)
+
+### Documentation
+- Point self-host to published images and fix dead doc links (968489a)
+- Make the selfhost walkthrough complete (4d44df7)
+- Describe ACME email and health listener in selfhost Caddyfile (a2656cf)
+- Drop the launch TODO from SECURITY.md (e7e61dd)
+- Polish README presentation (e0eb1e4)
+- Use symbol logo and OSP alert in READMEs (ba60990)
+
 ## [0.9.0] - 2026-11-26
 
 ### Bug Fixes
