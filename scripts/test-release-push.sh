@@ -24,7 +24,7 @@ check() { # check <description> <command...>
   if "$@"; then ok "$d"; else ko "$d"; fi
 }
 
-# setup <name>: bare origin with main (CHANGELOG.md + one commit), clones a (release) and b (other dev)
+# setup <name>: bare origin with main (CHANGELOG.md, deploy/selfhost/.env.example + one commit), clones a (release) and b (other dev)
 setup() {
   local n=$1 c
   mkdir -p "$tmp/$n"
@@ -38,19 +38,21 @@ setup() {
   git -C "$tmp/$n/a" checkout -q -b main
   echo "# Changelog" > "$tmp/$n/a/CHANGELOG.md"
   echo one > "$tmp/$n/a/f"
+  mkdir -p "$tmp/$n/a/deploy/selfhost"
+  printf '# Image tag\n#OSTRAKON_VERSION=latest\nOSTRAKON_VERSION=v0.0.0\n# end\n' > "$tmp/$n/a/deploy/selfhost/.env.example"
   git -C "$tmp/$n/a" add .
   git -C "$tmp/$n/a" commit -q -m "feat: one"
   git -C "$tmp/$n/a" push -q origin main
   git -C "$tmp/$n/b" pull -q origin main
 }
 
-# release <name>: the "build" phase (generate the changelog), then the push phase.
+# release <name> [version]: the "build" phase (generate the changelog), then the push phase.
 # Sets rc, and writes $tmp/<name>/images.pushed only if the script succeeded.
 release() {
   local n=$1
   printf '# Changelog\n\n## [0.1.0]\n' > "$tmp/$n/a/CHANGELOG.md"
   rc=0
-  (cd "$tmp/$n/a" && RELEASE_REMOTE=origin RELEASE_BRANCH=main "$script" v0.1.0 >"$tmp/$n/out" 2>&1) || rc=$?
+  (cd "$tmp/$n/a" && RELEASE_REMOTE=origin RELEASE_BRANCH=main "$script" "${2:-v0.1.0}" >"$tmp/$n/out" 2>&1) || rc=$?
   if [ "$rc" -eq 0 ]; then touch "$tmp/$n/images.pushed"; fi
   return 0
 }
@@ -63,6 +65,19 @@ has_file() { git -C "$tmp/$1/origin.git" ls-tree -r --name-only "$2" | grep -qx 
 # on_release <name> <released-sha>: the release clone is back on the changelog commit (child of the released one) with a clean tree
 on_release() { [ "$(git -C "$tmp/$1/a" rev-parse 'HEAD^')" = "$2" ] && [ "$(git -C "$tmp/$1/a" rev-parse HEAD)" = "$(git -C "$tmp/$1/a" rev-parse 'v0.1.0^{commit}')" ] && [ -z "$(git -C "$tmp/$1/a" status --porcelain)" ]; }
 
+# env_pinned <name> <released-sha> <tagged-sha>: released..tagged differs by the two release files only,
+# and .env.example by its active OSTRAKON_VERSION line only
+env_pinned() {
+  local o="$tmp/$1/origin.git" d
+  [ "$(git -C "$o" diff --name-only "$2" "$3")" = "$(printf 'CHANGELOG.md\ndeploy/selfhost/.env.example')" ] || return 1
+  d=$(git -C "$o" diff -U0 "$2" "$3" -- deploy/selfhost/.env.example | grep '^[-+][^-+]') || return 1
+  [ "$d" = "$(printf -- '-OSTRAKON_VERSION=v0.0.0\n+OSTRAKON_VERSION=v0.1.0')" ]
+}
+# env_line <name> <sha>: the active OSTRAKON_VERSION line of .env.example at <sha>
+env_line() { git -C "$tmp/$1/origin.git" show "$2:deploy/selfhost/.env.example" | grep '^OSTRAKON_VERSION='; }
+# untouched <name> <released-sha>: failed before any commit: HEAD is the released commit, only the generated changelog is modified
+untouched() { [ "$(git -C "$tmp/$1/a" rev-parse HEAD)" = "$2" ] && [ "$(git -C "$tmp/$1/a" status --porcelain)" = " M CHANGELOG.md" ]; }
+
 echo "== 1. main does not move"
 setup s1
 released=$(git -C "$tmp/s1/a" rev-parse HEAD)
@@ -72,6 +87,10 @@ check "exit 0" [ "$rc" -eq 0 ]
 check "tag on the changelog commit (= main)" [ "$(remote_tag s1)" = "$(remote_main s1)" ]
 check "changelog commit is a child of the released commit" [ "$(git -C "$tmp/s1/origin.git" rev-parse 'main^')" = "$released" ]
 check "images pushed after the tag" [ -e "$tmp/s1/images.pushed" ]
+check "tagged .env.example pins v0.1.0" [ "$(env_line s1 "$(remote_tag s1)")" = "OSTRAKON_VERSION=v0.1.0" ]
+check "released..tag differs by CHANGELOG.md and the pinned line only" env_pinned s1 "$released" "$(remote_tag s1)"
+echo "-- deploy/selfhost/.env.example, released..tag:"
+git -C "$tmp/s1/origin.git" diff "$released" "$(remote_tag s1)" -- deploy/selfhost/.env.example | tail -n +5
 
 echo "== 2. main moves between build and push"
 setup s2
@@ -90,6 +109,8 @@ check "tag parent is the released commit (not the new main)" [ "$(git -C "$tmp/s
 check "tagged tree has no file from the new commit" bash -c '! git -C "$1" ls-tree -r --name-only "$2" | grep -qx g' _ "$tmp/s2/origin.git" "$tagged"
 check "main contains the other commit" git -C "$tmp/s2/origin.git" merge-base --is-ancestor "$other" main
 check "main contains the tagged commit" git -C "$tmp/s2/origin.git" merge-base --is-ancestor "$tagged" main
+check "tagged .env.example pins v0.1.0" [ "$(env_line s2 "$tagged")" = "OSTRAKON_VERSION=v0.1.0" ]
+check "released..tag differs by CHANGELOG.md and the pinned line only" env_pinned s2 "$released" "$tagged"
 check "main tree has the new file and the changelog" has_file s2 main g
 check "images pushed only after success" [ -e "$tmp/s2/images.pushed" ]
 check "release clone HEAD is the tagged commit" [ "$(git -C "$tmp/s2/a" rev-parse HEAD)" = "$tagged" ]
@@ -151,6 +172,33 @@ check "non-zero exit after retries" [ "$rc" -ne 0 ]
 check "no tag on the remote" tag_absent s6
 check "no image marker" no_images s6
 check "tree on the changelog commit, clean" on_release s6 "$released"
+
+echo "== 7. .env.example has no active OSTRAKON_VERSION line"
+setup s7
+printf '# Image tag\n#OSTRAKON_VERSION=latest\n' > "$tmp/s7/a/deploy/selfhost/.env.example"
+git -C "$tmp/s7/a" commit -q -am "doc: drop the pin"
+released=$(git -C "$tmp/s7/a" rev-parse HEAD)
+git -C "$tmp/s7/a" push -q origin main
+before=$(remote_main s7)
+release s7
+check "non-zero exit" [ "$rc" -ne 0 ]
+check "missing line reported" grep -q "exactly one active OSTRAKON_VERSION" "$tmp/s7/out"
+check "no tag on the remote" tag_absent s7
+check "main untouched" [ "$(remote_main s7)" = "$before" ]
+check "no image marker" no_images s7
+check "no release commit, only the changelog modified" untouched s7 "$released"
+
+echo "== 8. malformed version argument"
+setup s8
+released=$(git -C "$tmp/s8/a" rev-parse HEAD)
+before=$(remote_main s8)
+release s8 0.1.0
+check "non-zero exit" [ "$rc" -ne 0 ]
+check "bad version reported" grep -q "vMAJOR.MINOR.PATCH" "$tmp/s8/out"
+check "no tag on the remote" [ -z "$(git -C "$tmp/s8/origin.git" tag)" ]
+check "main untouched" [ "$(remote_main s8)" = "$before" ]
+check "no image marker" no_images s8
+check "no release commit, only the changelog modified" untouched s8 "$released"
 
 echo
 if [ "$fails" -ne 0 ]; then

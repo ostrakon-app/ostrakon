@@ -18,7 +18,7 @@ Order of a run (two phases, nothing is published before the tag exists):
 
 1. `scripts/ci-green-gate.sh` checks that CI is green on the commit it runs on: lists the `ci.yml` runs of the exact SHA (`gh run list --commit <sha> --json headSha,status,conclusion`) and keeps a run with `status == completed` and `conclusion == success` (jq, no `--status success` filter: the runs API query missed a green run, BEC-289), then checks the three job conclusions. Polls up to 10 times, 30 s apart (`CI_GATE_ATTEMPTS`, `CI_GATE_SLEEP`) for indexing lag or a run still in progress, then fails before building and lists the runs found with their conclusions. Tested by `scripts/test-ci-green-gate.sh` (stubbed `gh`, run by `release-script-check.yml`).
 2. Phase 1, build only: builds the api and web images from that commit with `APP_VERSION=vX.Y.Z`, `APP_COMMIT`, `APP_BUILD_DATE`, `push: false`. A broken build stops the run with nothing published. Layers land in the build cache (`gha`, see `../ci.md`).
-3. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: changelog commit, tag, one `git push --atomic` of branch and tag (details below).
+3. Generates `CHANGELOG.md`, then `scripts/release-push.sh vX.Y.Z`: pins `OSTRAKON_VERSION=vX.Y.Z` in `deploy/selfhost/.env.example`, commits it with the changelog, tags, one `git push --atomic` of branch and tag (details below).
 5. Phase 2, publish: pushes `:vX.Y.Z` for api and web (cache hit on the phase 1 layers), then promotes `:prod` with `docker buildx imagetools create` from `:vX.Y.Z`. `:prod` moves last, only once both `:vX.Y.Z` are in the registry.
 6. GitHub release (with the bctl archives). Nothing is deployed (see "After the release").
 
@@ -26,10 +26,10 @@ The binary and the bundle carry the tag, see `build-info.md`. The `:<sha>` image
 
 ## What `vX.Y.Z` points at
 
-The `chore(release): vX.Y.Z` commit R = released commit (the dispatched SHA, `APP_COMMIT` of both images) + `CHANGELOG.md`. Same meaning as before, whether or not `main` moved: the tag never includes a commit the images were not built from.
+The `chore(release): vX.Y.Z` commit R = released commit (the dispatched SHA, `APP_COMMIT` of both images) + `CHANGELOG.md` + the `OSTRAKON_VERSION=` line of `deploy/selfhost/.env.example` (set to `vX.Y.Z`, so a clone of the tag pulls the images of that tag). Whether or not `main` moved, the tag never includes a commit the images were not built from. `release-push.sh` refuses a version that is not `vMAJOR.MINOR.PATCH` and a `.env.example` without exactly one active `OSTRAKON_VERSION=` line, before any commit, tag or push.
 
 - `main` did not move: R is pushed as a fast-forward, `main` = R = tag.
-- `main` moved during the run: R is merged (no-ff, `chore(release): merge vX.Y.Z into main`) into the new tip and the merge is pushed. The tag stays on R, which is an ancestor of `main`, so tag history and git-cliff (`tag_pattern`) keep working. `main` carries the extra commits, the tag does not; they ship in the next release. The merge runs on a detached checkout of the new tip, so `release-push.sh` puts the working tree back on R on every exit (success, conflict, rejected push). Phase 2 therefore builds from exactly the released commit's tree: the images contain the same code as the tag and `APP_COMMIT`. `CHANGELOG.md` is in neither image context (api context is `./api`; web copies only `web/`, `docs/api.md`, `docs/openapi.json`), so the changelog commit does not invalidate the phase 1 cache.
+- `main` moved during the run: R is merged (no-ff, `chore(release): merge vX.Y.Z into main`) into the new tip and the merge is pushed. The tag stays on R, which is an ancestor of `main`, so tag history and git-cliff (`tag_pattern`) keep working. `main` carries the extra commits, the tag does not; they ship in the next release. The merge runs on a detached checkout of the new tip, so `release-push.sh` puts the working tree back on R on every exit (success, conflict, rejected push). Phase 2 therefore builds from exactly the released commit's tree: the images contain the same code as the tag and `APP_COMMIT`. Neither `CHANGELOG.md` nor `deploy/selfhost/.env.example` is in an image context (api context is `./api`; web context is the repo root but `web/Dockerfile` copies only `web/`, `docs/api.md`, `docs/openapi.json` and `docker/Caddyfile`), so the release commit does not change what the images contain and does not invalidate the phase 1 cache.
 - `ostra version` and `/api/v1/version` report `APP_COMMIT` = R's parent, not R and not `main`.
 
 `CHANGELOG.md` is generated from the released commit, so commits that landed during the run appear in the next release's section. If `CHANGELOG.md` was edited on `main` meanwhile, the merge conflicts (see below).
@@ -52,7 +52,7 @@ The only state left behind by a failure is a tag and a changelog commit with no 
 
 ## Tests
 
-`scripts/test-release-push.sh` runs `release-push.sh` against local bare repos (CI: `release-script-check.yml`, with shellcheck): main unmoved, main moved, merge conflict, tag exists, push rejected once, push always rejected. The image push is modelled by a marker file written only after the script succeeds. The YAML wiring, `build-push-action` and the registry are only exercised by a real release.
+`scripts/test-release-push.sh` runs `release-push.sh` against local bare repos (CI: `release-script-check.yml`, with shellcheck): main unmoved, main moved, merge conflict, tag exists, push rejected once, push always rejected, `.env.example` without a version line, malformed version. It also checks that `git diff --name-only <released> <tag>` lists exactly `CHANGELOG.md` and `deploy/selfhost/.env.example`, and that the latter differs by its `OSTRAKON_VERSION=` line only. The image push is modelled by a marker file written only after the script succeeds. The YAML wiring, `build-push-action` and the registry are only exercised by a real release.
 
 ## Timing
 

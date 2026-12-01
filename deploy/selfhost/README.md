@@ -84,7 +84,7 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | `OSTRAKON_AUTH_JWT_SECRET` | required | Signs access tokens, 32 bytes or more |
 | `OSTRAKON_AUTH_OSP_PEPPER` | required | Keys the OSP index of every account |
 | `OSTRAKON_DATABASE_PASSWORD` | required | Password of the Postgres user (also set on the database) |
-| `OSTRAKON_VERSION` | `latest` (`v0.9.0` in `.env.example`) | Image tag of the pulled images, with the leading `v` (`v0.9.0`, not `0.9.0`) |
+| `OSTRAKON_VERSION` | `latest` (the release tag in `.env.example`) | Image tag of the pulled images, with the leading `v` (`v0.9.0`, not `0.9.0`) |
 | `APP_VERSION` / `APP_COMMIT` / `APP_BUILD_DATE` | `dev` / `unknown` / `unknown` | Build identity of images you build yourself (not set when pulling) |
 | `OSTRAKON_BIND_ADDRESS` | `127.0.0.1` | Host address of the published ports |
 | `OSTRAKON_HTTP_PORT` / `OSTRAKON_HTTPS_PORT` | `8080` / `8443` | Host ports |

@@ -3,7 +3,7 @@ name: Release
 # Single, manually-gated release (Option A, no PAT).
 # One run does everything, so nothing has to trigger another workflow:
 #   bump version -> check CI is green on this commit -> build both images with
-#   APP_VERSION=vX.Y.Z (no push) -> git-cliff CHANGELOG -> commit + tag + push
+#   APP_VERSION=vX.Y.Z (no push) -> git-cliff CHANGELOG + .env.example pin -> commit + tag + push
 #   (scripts/release-push.sh) -> push :vX.Y.Z to ghcr.io/ostrakon-app -> promote :latest
 #   -> GitHub release. Nothing is deployed from this workflow.
 # Nothing reaches the registry before the tag and the changelog are on the
@@ -122,10 +122,11 @@ jobs:
           config: cliff.toml
           args: --tag ${{ steps.ver.outputs.new }} --output CHANGELOG.md
 
-      # Changelog commit + tag + push, one atomic `git push`, resilient to main
-      # moving during the build (merge, bounded retries). Tag = released commit +
-      # changelog. See docs/features/release-image-gating.md.
-      - name: Commit changelog, tag and push
+      # Release commit (changelog + OSTRAKON_VERSION pin in deploy/selfhost/.env.example)
+      # + tag + push, one atomic `git push`, resilient to main moving during the
+      # build (merge, bounded retries). Tag = released commit + those two files.
+      # See docs/features/release-image-gating.md.
+      - name: Commit changelog and version pin, tag and push
         env:
           RELEASE_BRANCH: ${{ github.ref_name }}
           RELEASE_SHA: ${{ github.sha }}

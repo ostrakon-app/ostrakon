@@ -7,8 +7,13 @@
 # is pushed. HEAD is the released commit (the one the images were built from) and
 # CHANGELOG.md is already generated in the working tree. The script:
 #
-#   1. commits CHANGELOG.md on HEAD as "chore(release): <version>" (R), and tags R.
-#      The tag therefore always means "released commit + changelog", as before.
+#   1. pins OSTRAKON_VERSION=<version> in deploy/selfhost/.env.example, commits that
+#      file and CHANGELOG.md on HEAD as "chore(release): <version>" (R), and tags R.
+#      The tag therefore always means "released commit + CHANGELOG.md + the version
+#      line of .env.example", so a clone of the tag pulls the images of that tag.
+#      Neither file is in an image build context. <version> must be vMAJOR.MINOR.PATCH
+#      and .env.example must hold exactly one active OSTRAKON_VERSION= line, else the
+#      script dies before touching anything.
 #   2. pushes R (branch) and the tag in one `git push --atomic`.
 #      - branch did not move: R is a fast-forward, pushed as is.
 #      - branch moved: R is merged (no-ff) into the new tip and the merge is pushed.
@@ -49,6 +54,13 @@ if [ -n "${RELEASE_SHA:-}" ] && [ "$released" != "$RELEASE_SHA" ]; then
 fi
 [ -f CHANGELOG.md ] || die "CHANGELOG.md not found: generate it before running this script"
 
+env_file=deploy/selfhost/.env.example
+printf '%s\n' "$version" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+  || die "version '${version}' is not of the form vMAJOR.MINOR.PATCH"
+[ -f "$env_file" ] || die "${env_file} not found: it carries the pinned OSTRAKON_VERSION"
+pins=$(grep -c '^OSTRAKON_VERSION=' "$env_file" || true)
+[ "$pins" -eq 1 ] || die "${env_file} must have exactly one active OSTRAKON_VERSION= line (found ${pins})"
+
 # The tag must not exist anywhere yet.
 if git rev-parse --verify --quiet "refs/tags/${version}" >/dev/null; then
   die "tag ${version} already exists locally"
@@ -61,8 +73,13 @@ case "$rc" in
   *) die "cannot list tags on ${remote} (git exit ${rc})" ;;
 esac
 
-# 1. changelog commit + tag, both on the released commit.
-git add CHANGELOG.md
+# 1. release commit (changelog + version pin) + tag, both on the released commit.
+# Only the active OSTRAKON_VERSION= line changes; cat > keeps the file mode.
+env_tmp=$(mktemp)
+sed "s/^OSTRAKON_VERSION=.*/OSTRAKON_VERSION=${version}/" "$env_file" > "$env_tmp"
+cat "$env_tmp" > "$env_file"
+rm -f "$env_tmp"
+git add CHANGELOG.md "$env_file"
 if git diff --cached --quiet; then
   committed=0
 else
@@ -90,7 +107,7 @@ git tag -a "$version" -m "release: ${version}" "$release_commit"
 attempt=1
 while :; do
   if [ "$committed" -eq 0 ]; then
-    # Nothing to commit: only the tag (on the released commit) goes out.
+    # Nothing to commit (changelog and pin unchanged): only the tag (on the released commit) goes out.
     if git push "$remote" "refs/tags/${version}"; then
       break
     fi
