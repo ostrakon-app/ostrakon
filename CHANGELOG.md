@@ -3,6 +3,11 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.9.2] - 2026-12-01
+
+### CI/CD
+- Pin OSTRAKON_VERSION in the release commit (d33e68b)
+
 ## [0.9.1] - 2026-12-01
 
 ### CI/CD
