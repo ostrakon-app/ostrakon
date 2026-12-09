@@ -3,6 +3,24 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.10.0] - 2026-12-09
+
+### Bug Fixes
+- Align auth error codes and share password length helper (60e103d)
+
+### Documentation
+- Update auth, metrics and self-host guides for password auth (a27dfb5)
+
+### Features
+- Add password auth migration and account credential validation (d46219b)
+- Replace blind-index lookup with username and email queries (4510114)
+- Implement username/email/password auth service and drop OSP config (a2f47c3)
+- Expose password auth endpoints, set-credentials and OpenAPI (9548c3c)
+- Replace OSP screens with username/email/password auth (41285ae)
+
+### Tests
+- Use pre-047 account helper in historical migration tests (2f6a99d)
+
 ## [0.9.2] - 2026-12-01
 
 ### CI/CD
