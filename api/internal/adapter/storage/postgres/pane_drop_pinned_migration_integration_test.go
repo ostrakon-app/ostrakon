@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
@@ -20,14 +19,14 @@ import (
 func TestMigration044_DropPinned(t *testing.T) {
 	db := testhelpers.NewTestDBAt(t, 43)
 	ctx := context.Background()
-	account := newIntegrationAccount(t, postgres.NewAccountRepository(db.DB), "pane-drop-pinned")
+	accountID := newPre047Account(t, db.Pool, "pane-drop-pinned")
 
 	old := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Microsecond)
 	id := uuid.New()
 	_, err := db.Pool.Exec(ctx, `
 		INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, pinned, position, width, created_at, updated_at)
 		VALUES ($1, $2, 'trigger', $3, 'kept', '{"viz":"bars"}'::jsonb, true, 3, 'full', $4, $4)`,
-		id, account.ID, uuid.New(), old)
+		id, accountID, uuid.New(), old)
 	require.NoError(t, err)
 
 	columnExists := func() (exists bool) {

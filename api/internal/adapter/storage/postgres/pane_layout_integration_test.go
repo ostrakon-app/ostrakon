@@ -119,7 +119,7 @@ func TestPaneLayout(t *testing.T) {
 func TestMigration042_MapPanesFullWidth(t *testing.T) {
 	db := testhelpers.NewTestDBAt(t, 41)
 	ctx := context.Background()
-	account := newIntegrationAccount(t, postgres.NewAccountRepository(db.DB), "pane-width")
+	accountID := newPre047Account(t, db.Pool, "pane-width")
 
 	old := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Microsecond)
 	insert := func(viz string) uuid.UUID {
@@ -127,7 +127,7 @@ func TestMigration042_MapPanesFullWidth(t *testing.T) {
 		_, err := db.Pool.Exec(ctx, `
 			INSERT INTO panes (id, account_id, scope_type, scope_id, name, config, created_at, updated_at)
 			VALUES ($1, $2, 'trigger', $3, $4, jsonb_build_object('viz', $4::text), $5, $5)`,
-			id, account.ID, uuid.New(), viz, old)
+			id, accountID, uuid.New(), viz, old)
 		require.NoError(t, err)
 		return id
 	}

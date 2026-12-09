@@ -65,8 +65,7 @@ func TestAccountRepository_DisplayName(t *testing.T) {
 func TestMigration046_AccountDisplayName(t *testing.T) {
 	db := testhelpers.NewTestDBAt(t, 45)
 	ctx := context.Background()
-	repo := postgres.NewAccountRepository(db.DB)
-	account := newIntegrationAccount(t, repo, "display-name-migration")
+	accountID := newPre047Account(t, db.Pool, "display-name-migration")
 
 	columnExists := func() (exists bool) {
 		require.NoError(t, db.Pool.QueryRow(ctx, `
@@ -78,12 +77,11 @@ func TestMigration046_AccountDisplayName(t *testing.T) {
 
 	require.NoError(t, db.DB.MigrateTo(46))
 	assert.True(t, columnExists())
-	got, err := repo.GetByID(ctx, account.ID)
-	require.NoError(t, err)
-	require.NotNil(t, got)
-	assert.Nil(t, got.DisplayName, "existing accounts have no name")
+	var displayName *string
+	require.NoError(t, db.Pool.QueryRow(ctx, `SELECT display_name FROM accounts WHERE id = $1`, accountID).Scan(&displayName))
+	assert.Nil(t, displayName, "existing accounts have no name")
 
 	require.NoError(t, db.DB.MigrateTo(45))
 	assert.False(t, columnExists(), "down drops the column")
-	assert.Equal(t, 1, countRows(t, db.Pool, `SELECT count(*) FROM accounts WHERE id = $1`, account.ID), "down keeps the account")
+	assert.Equal(t, 1, countRows(t, db.Pool, `SELECT count(*) FROM accounts WHERE id = $1`, accountID), "down keeps the account")
 }

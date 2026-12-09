@@ -45,6 +45,20 @@ func newIntegrationAccount(t *testing.T, repo *postgres.AccountRepository, suffi
 	return account
 }
 
+// newPre047Account inserts an account row using the pre-047 schema
+// (passphrase_hash / passphrase_blind_index) for tests pinned to migrations < 47.
+func newPre047Account(t *testing.T, pool *pgxpool.Pool, suffix string) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	idx := "pre047-" + suffix + "-" + uuid.NewString()[:8]
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO accounts (id, passphrase_hash, passphrase_blind_index, plan, created_at)
+		VALUES ($1, $2, $3, 'free', $4)`,
+		id, "pre047-hash-"+suffix, idx, time.Now().UTC().Truncate(time.Microsecond))
+	require.NoError(t, err)
+	return id
+}
+
 func newIntegrationTrigger(t *testing.T, repo *postgres.TriggerRepository, ownerType domain.OwnerType, ownerID, accountID, createdBy uuid.UUID, name string, visibility domain.TriggerVisibility) *domain.Trigger {
 	t.Helper()
 	now := time.Now().UTC().Truncate(time.Microsecond)

@@ -27,8 +27,8 @@ func TestEventIDMigrationSteps(t *testing.T) {
 	db := testhelpers.NewTestDBAt(t, 34)
 	ctx := context.Background()
 
-	owner := newIntegrationAccount(t, postgres.NewAccountRepository(db.DB), "bec202mig")
-	trigger := newIntegrationTrigger(t, postgres.NewTriggerRepository(db.DB), domain.OwnerTypeAccount, owner.ID, owner.ID, owner.ID, "bec202-mig", domain.VisibilityPrivate)
+	ownerID := newPre047Account(t, db.Pool, "bec202mig")
+	trigger := newIntegrationTrigger(t, postgres.NewTriggerRepository(db.DB), domain.OwnerTypeAccount, ownerID, ownerID, ownerID, "bec202-mig", domain.VisibilityPrivate)
 
 	exec := func(sql string, args ...any) {
 		t.Helper()
