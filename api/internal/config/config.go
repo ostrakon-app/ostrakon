@@ -128,14 +128,12 @@ func (r RedisConfig) Addr() string {
 
 type AuthConfig struct {
 	JWTSecret     string        `koanf:"jwt_secret"`
-	OSPPepper     string        `koanf:"osp_pepper"` // Server-side HMAC key for the OSP blind index. Secret, never stored in DB.
 	JWTExpiry     time.Duration `koanf:"jwt_expiry"`
 	RefreshExpiry time.Duration `koanf:"refresh_expiry"`
 	// RefreshReuseGrace is how long after rotation a replay of the old refresh
 	// token is treated as a concurrent refresh (new access token, no new
 	// refresh token) instead of theft. 0 disables the grace.
 	RefreshReuseGrace time.Duration `koanf:"refresh_reuse_grace"`
-	OSPLength         int           `koanf:"osp_length"`
 	ArgonMemory       uint32        `koanf:"argon_memory"`
 	ArgonIterations   uint32        `koanf:"argon_iterations"`
 	ArgonParallelism  uint8         `koanf:"argon_parallelism"`
@@ -241,11 +239,9 @@ func defaultConfig() *Config {
 		},
 		Auth: AuthConfig{
 			JWTSecret:         "",
-			OSPPepper:         "",
 			JWTExpiry:         15 * time.Minute,
 			RefreshExpiry:     7 * 24 * time.Hour,
 			RefreshReuseGrace: 10 * time.Second,
-			OSPLength:         16,
 			ArgonMemory:       64 * 1024,
 			ArgonIterations:   3,
 			ArgonParallelism:  2,
@@ -414,15 +410,6 @@ func (c *Config) Validate() error {
 	}
 	if c.Auth.RefreshReuseGrace < 0 {
 		errs = append(errs, errors.New("auth.refresh_reuse_grace must not be negative (0 disables the grace)"))
-	}
-	if c.Auth.OSPPepper == "" {
-		errs = append(errs, errors.New("auth.osp_pepper is required"))
-	}
-	if len(c.Auth.OSPPepper) < 32 {
-		errs = append(errs, errors.New("auth.osp_pepper must be at least 32 characters"))
-	}
-	if c.Auth.OSPLength < 8 {
-		errs = append(errs, errors.New("auth.osp_length must be at least 8"))
 	}
 
 	// Buffer validation

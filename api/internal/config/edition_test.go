@@ -64,7 +64,6 @@ func loadEdition(t *testing.T, body string, env map[string]string) (*config.Conf
 		t.Setenv(k, v)
 	}
 	t.Setenv("OSTRAKON_AUTH_JWT_SECRET", "fake-edition-jwt-secret-0000000000000")
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 	return config.Load(path)

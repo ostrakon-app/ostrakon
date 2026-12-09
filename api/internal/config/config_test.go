@@ -13,7 +13,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
-// validConfig returns a minimal Config that passes all non-pepper validation.
+// validConfig returns a minimal Config that passes validation.
 func validConfig() *config.Config {
 	return &config.Config{
 		Edition: config.EditionCommunity,
@@ -27,8 +27,6 @@ func validConfig() *config.Config {
 		},
 		Auth: config.AuthConfig{
 			JWTSecret: "test-secret-key-for-testing-purposes-only",
-			OSPPepper: "test-osp-pepper-at-least-32-characters",
-			OSPLength: 16,
 		},
 		Buffer:    config.BufferConfig{Size: 100, BatchSize: 1, Workers: 1},
 		Cookie:    config.CookieConfig{Name: "os_refresh", Secure: false, SameSite: "lax", Path: "/api/v1/auth"},
@@ -36,40 +34,6 @@ func validConfig() *config.Config {
 		Retention: config.RetentionConfig{CleanupInterval: time.Hour},
 		Stats:     config.StatsConfig{Timeout: 10 * time.Second},
 	}
-}
-
-func TestConfigValidateRequiresOSPPepper(t *testing.T) {
-	cfg := validConfig()
-	cfg.Auth.OSPPepper = ""
-
-	err := cfg.Validate()
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "auth.osp_pepper is required")
-}
-
-func TestConfigValidateRequiresOSPPepperLength(t *testing.T) {
-	cfg := validConfig()
-	cfg.Auth.OSPPepper = "short"
-
-	err := cfg.Validate()
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "auth.osp_pepper must be at least 32 characters")
-}
-
-func TestLoadReadsOSPPepperFromEnv(t *testing.T) {
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
-
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.yaml")
-	err := os.WriteFile(path, []byte("auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n"), 0o600)
-	require.NoError(t, err)
-
-	cfg, err := config.Load(path)
-
-	require.NoError(t, err)
-	assert.Equal(t, "pepper-from-env-at-least-32-characters", cfg.Auth.OSPPepper)
 }
 
 func TestConfigValidateRejectsNegativeRefreshReuseGrace(t *testing.T) {
@@ -132,7 +96,6 @@ func TestConfigStatsTimeoutDefaultsToTenSeconds(t *testing.T) {
 
 func loadWithProxyEnv(t *testing.T, set bool, value string) *config.Config {
 	t.Helper()
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
 	if set {
 		t.Setenv("OSTRAKON_SERVER_PROXY_HEADER", value)
 	}
@@ -184,7 +147,7 @@ func TestConfigValidateRejectsNonPositiveEventStreamMaxRate(t *testing.T) {
 func TestLoadReadsEventStreamMaxRateFromYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n  osp_pepper: \"test-osp-pepper-at-least-32-characters\"\nsse:\n  event_stream_max_rate: 25\n"
+	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\nsse:\n  event_stream_max_rate: 25\n"
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 
 	cfg, err := config.Load(path)

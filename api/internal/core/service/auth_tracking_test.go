@@ -25,7 +25,6 @@ func setupAuthTrackingService() (
 	refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 	sessionRepo := mock.NewMockSessionRepository().WithRefreshTokens(refreshTokenRepo)
 	loginEventRepo := mock.NewMockLoginEventRepository()
-	accountRepo.LinkedRefreshTokens = refreshTokenRepo
 
 	cfg := testAuthConfig()
 	jwtService := NewJWTService(cfg)
@@ -54,11 +53,11 @@ func sessionForToken(
 	return session
 }
 
-func TestAuthService_RegisterRecordsEvent(t *testing.T) {
-	svc, _, _, _, loginEventRepo := setupAuthTrackingService()
+func TestAuthService_RegisterRecordsEventAndSession(t *testing.T) {
+	svc, _, refreshTokenRepo, sessionRepo, loginEventRepo := setupAuthTrackingService()
 	client := domain.ClientInfo{IP: "203.0.113.7", UserAgent: "Firefox/133.0"}
 
-	result, err := svc.Register(context.Background(), client)
+	result, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, client)
 	require.NoError(t, err)
 
 	events, err := loginEventRepo.ListByAccountID(context.Background(), result.AccountID, 10, nil)
@@ -67,6 +66,12 @@ func TestAuthService_RegisterRecordsEvent(t *testing.T) {
 	assert.Equal(t, domain.LoginEventRegister, events[0].EventType)
 	assert.True(t, events[0].Success)
 	assert.Equal(t, "203.0.113.7", events[0].IP)
+
+	session := sessionForToken(t, sessionRepo, refreshTokenRepo, result.RefreshToken)
+	require.NotNil(t, session, "register auto-login must create a session")
+	assert.Equal(t, result.AccountID, session.AccountID)
+	assert.Equal(t, "203.0.113.7", session.IP)
+	assert.Equal(t, "Firefox/133.0", session.UserAgent)
 }
 
 func TestAuthService_LoginTracksSession(t *testing.T) {
@@ -74,9 +79,9 @@ func TestAuthService_LoginTracksSession(t *testing.T) {
 		svc, _, refreshTokenRepo, sessionRepo, loginEventRepo := setupAuthTrackingService()
 		client := domain.ClientInfo{IP: "203.0.113.7", UserAgent: "Firefox/133.0"}
 
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, client)
+		loginResult, err := svc.Login(context.Background(), "alice", testPassword, client)
 		require.NoError(t, err)
 
 		rt, err := refreshTokenRepo.GetByHash(context.Background(), HashSHA256(loginResult.RefreshToken))
@@ -98,40 +103,32 @@ func TestAuthService_LoginTracksSession(t *testing.T) {
 		assert.True(t, events[0].Success)
 	})
 
-	t.Run("does not record an event for a failed login", func(t *testing.T) {
-		svc, accountRepo, _, sessionRepo, loginEventRepo := setupAuthTrackingService()
+	t.Run("does not create a session for a failed login", func(t *testing.T) {
+		svc, _, _, sessionRepo, loginEventRepo := setupAuthTrackingService()
 
-		// Legacy-index account whose index matches the supplied OSP but whose
-		// Argon2 hash belongs to another OSP: the account is resolved, then
-		// verification fails. OSP auth cannot attribute an unknown OSP, so no
-		// event is written either way.
-		const suppliedOSP = "supplied-osp-value"
-		legacyIndex := HashSHA256(suppliedOSP)
-		realHash, err := HashArgon2("real-osp-value", svc.cfg)
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		account := domain.NewAccount(realHash, &legacyIndex)
-		require.NoError(t, accountRepo.Create(context.Background(), account))
 
-		_, err = svc.Login(context.Background(), suppliedOSP, domain.ClientInfo{IP: "203.0.113.7"})
-		require.ErrorIs(t, err, ErrInvalidOSP)
+		_, err = svc.Login(context.Background(), "alice", "wrong-password-value", domain.ClientInfo{IP: "203.0.113.7"})
+		require.ErrorIs(t, err, ErrInvalidCredentials)
 
-		events, err := loginEventRepo.ListByAccountID(context.Background(), account.ID, 10, nil)
+		events, err := loginEventRepo.ListByAccountID(context.Background(), regResult.AccountID, 10, nil)
 		require.NoError(t, err)
-		assert.Empty(t, events)
+		assert.Len(t, events, 1, "only the register event should be recorded")
 
-		sessions, err := sessionRepo.ListActiveByAccountID(context.Background(), account.ID)
+		sessions, err := sessionRepo.ListActiveByAccountID(context.Background(), regResult.AccountID)
 		require.NoError(t, err)
-		assert.Empty(t, sessions, "a failed login must not create a session")
+		assert.Len(t, sessions, 1, "a failed login must not create an additional session")
 	})
 
 	t.Run("a session tracking failure does not block login", func(t *testing.T) {
 		svc, _, _, sessionRepo, _ := setupAuthTrackingService()
 		sessionRepo.CreateErr = assert.AnError
 
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, loginResult.AccessToken)
@@ -140,9 +137,9 @@ func TestAuthService_LoginTracksSession(t *testing.T) {
 
 func TestAuthService_RefreshTracksSession(t *testing.T) {
 	svc, _, refreshTokenRepo, sessionRepo, _ := setupAuthTrackingService()
-	regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+	_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+	loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 
 	before := sessionForToken(t, sessionRepo, refreshTokenRepo, loginResult.RefreshToken)
@@ -161,9 +158,9 @@ func TestAuthService_RefreshTracksSession(t *testing.T) {
 func TestAuthService_RefreshRejectsRevokedSession(t *testing.T) {
 	t.Run("rejects a token whose family session was revoked", func(t *testing.T) {
 		svc, _, refreshTokenRepo, sessionRepo, _ := setupAuthTrackingService()
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		session := sessionForToken(t, sessionRepo, refreshTokenRepo, loginResult.RefreshToken)
@@ -185,9 +182,9 @@ func TestAuthService_RefreshRejectsRevokedSession(t *testing.T) {
 
 	t.Run("reuse detection revokes the session family", func(t *testing.T) {
 		svc, _, refreshTokenRepo, sessionRepo, _ := setupAuthTrackingService()
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		// First refresh rotates the token and the session hash.
@@ -207,9 +204,9 @@ func TestAuthService_RefreshRejectsRevokedSession(t *testing.T) {
 
 func TestAuthService_LogoutTracksSession(t *testing.T) {
 	svc, _, refreshTokenRepo, sessionRepo, loginEventRepo := setupAuthTrackingService()
-	regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+	regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+	loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 
 	rt, err := refreshTokenRepo.GetByHash(context.Background(), HashSHA256(loginResult.RefreshToken))
@@ -232,11 +229,9 @@ func TestAuthService_LogoutTracksSession(t *testing.T) {
 
 func TestAuthService_LogoutAllRevokesSessions(t *testing.T) {
 	svc, _, _, sessionRepo, loginEventRepo := setupAuthTrackingService()
-	regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+	regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	_, err = svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
-	require.NoError(t, err)
-	_, err = svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+	_, err = svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 
 	active, err := sessionRepo.ListActiveByAccountID(context.Background(), regResult.AccountID)
@@ -255,31 +250,31 @@ func TestAuthService_LogoutAllRevokesSessions(t *testing.T) {
 	assert.Equal(t, domain.LoginEventLogout, events[0].EventType)
 }
 
-func TestAuthService_RotateOSPTracksSession(t *testing.T) {
+func TestAuthService_ChangePasswordTracksSession(t *testing.T) {
 	svc, _, _, sessionRepo, loginEventRepo := setupAuthTrackingService()
-	regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+	regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	_, err = svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+	_, err = svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 
-	_, err = svc.RotateOSP(context.Background(), regResult.AccountID, domain.ClientInfo{})
+	err = svc.ChangePassword(context.Background(), regResult.AccountID, testPassword, "new-strong-password-42", domain.ClientInfo{})
 	require.NoError(t, err)
 
 	active, err := sessionRepo.ListActiveByAccountID(context.Background(), regResult.AccountID)
 	require.NoError(t, err)
-	assert.Empty(t, active, "OSP rotation must invalidate every session")
+	assert.Empty(t, active, "password change must invalidate every session")
 
 	events, err := loginEventRepo.ListByAccountID(context.Background(), regResult.AccountID, 10, nil)
 	require.NoError(t, err)
 	require.NotEmpty(t, events)
-	assert.Equal(t, domain.LoginEventRotate, events[0].EventType)
+	assert.Equal(t, domain.LoginEventPasswordChange, events[0].EventType)
 }
 
 func TestAuthService_SessionExpiryFollowsRefreshToken(t *testing.T) {
 	svc, _, refreshTokenRepo, sessionRepo, _ := setupAuthTrackingService()
-	regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+	_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+	loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 
 	session := sessionForToken(t, sessionRepo, refreshTokenRepo, loginResult.RefreshToken)

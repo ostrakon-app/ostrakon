@@ -15,23 +15,27 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
 
-// storeAccountWithOSP stores an account whose Argon2 hash matches osp.
-func storeAccountWithOSP(t *testing.T, repo *mock.MockAccountRepository, svc *AuthService, osp string) *domain.Account {
+// storeAccountWithPassword stores an account whose Argon2 hash matches password.
+func storeAccountWithPassword(t *testing.T, repo *mock.MockAccountRepository, svc *AuthService, password string) *domain.Account {
 	t.Helper()
-	hash, err := HashArgon2(osp, svc.cfg)
+	hash, err := HashArgon2(password, svc.cfg)
 	require.NoError(t, err)
-	account := factory.NewAccountBuilder().WithPassphraseHash(hash).Build()
+	account := factory.NewAccountBuilder().
+		WithUsername("alice").
+		WithEmail("alice@example.com").
+		WithPasswordHash(hash).
+		Build()
 	require.NoError(t, repo.Create(context.Background(), account))
 	return account
 }
 
 func TestAuthService_DeleteAccount(t *testing.T) {
-	t.Run("marks the account as being deleted with a valid OSP", func(t *testing.T) {
+	t.Run("marks the account as being deleted with a valid password", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", "")
 		require.NoError(t, err)
 
 		stored, err := accountRepo.GetByID(context.Background(), account.ID)
@@ -42,28 +46,76 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 			"the deletion should be requested once for the caller's account")
 	})
 
-	t.Run("rejects a wrong OSP and keeps the account", func(t *testing.T) {
+	t.Run("rejects a wrong password and keeps the account", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "real-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "real-password-123")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "wrong-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "wrong-password-123", "")
 
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 		assert.Empty(t, accountRepo.DeletionRequestedIDs, "nothing may be deleted on a failed confirmation")
 		stored, getErr := accountRepo.GetByID(context.Background(), account.ID)
 		require.NoError(t, getErr)
 		assert.NotNil(t, stored, "account must survive a failed confirmation")
 	})
 
-	t.Run("rejects an empty OSP", func(t *testing.T) {
+	t.Run("rejects an empty password on a password account", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "real-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "real-password-123")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "")
+		err := svc.DeleteAccount(context.Background(), account.ID, "", "alice")
 
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+		assert.Empty(t, accountRepo.DeletionRequestedIDs)
+	})
+
+	t.Run("deletes an SSO-only account with matching confirmUsername", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		sso := factory.NewAccountBuilder().
+			WithUsername("sso_alice").
+			WithEmail("sso@example.com").
+			WithoutPassword().
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), sso))
+
+		err := svc.DeleteAccount(context.Background(), sso.ID, "", "  SSO_ALICE ")
+		require.NoError(t, err)
+
+		stored, err := accountRepo.GetByID(context.Background(), sso.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored)
+		assert.True(t, stored.IsPendingDeletion())
+	})
+
+	t.Run("rejects an SSO-only account with mismatched or empty confirmUsername", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		sso := factory.NewAccountBuilder().
+			WithUsername("sso_alice").
+			WithEmail("sso@example.com").
+			WithoutPassword().
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), sso))
+
+		err := svc.DeleteAccount(context.Background(), sso.ID, "", "wrong_user")
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+
+		err = svc.DeleteAccount(context.Background(), sso.ID, "", "")
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+		assert.Empty(t, accountRepo.DeletionRequestedIDs)
+	})
+
+	t.Run("rejects an SSO-only account with nil username", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		sso := factory.NewAccountBuilder().WithoutPassword().Build()
+		require.NoError(t, accountRepo.Create(context.Background(), sso))
+
+		err := svc.DeleteAccount(context.Background(), sso.ID, "", "")
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 		assert.Empty(t, accountRepo.DeletionRequestedIDs)
 	})
 
@@ -71,7 +123,7 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		err := svc.DeleteAccount(context.Background(), uuid.New(), "any-osp")
+		err := svc.DeleteAccount(context.Background(), uuid.New(), "any-password", "")
 
 		assert.ErrorIs(t, err, ErrAccountNotFound)
 		assert.Empty(t, accountRepo.DeletionRequestedIDs)
@@ -80,26 +132,26 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 	t.Run("refuses to delete the reserved system account", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		// The system account exists and owns the global triggers.
 		systemAccount := factory.NewAccountBuilder().
 			WithID(uuid.Nil).
-			WithPassphraseHash("$argon2id$v=19$m=65536,t=3,p=4$SYSTEM$SYSTEM_ACCOUNT_NOT_FOR_LOGIN").
+			WithUsername("system").
+			WithoutPassword().
 			Build()
 		require.NoError(t, accountRepo.Create(context.Background(), systemAccount))
 
-		err := svc.DeleteAccount(context.Background(), uuid.Nil, "any-osp")
+		err := svc.DeleteAccount(context.Background(), uuid.Nil, "any-password", "system")
 
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 		assert.Empty(t, accountRepo.DeletionRequestedIDs)
 	})
 
 	t.Run("refuses to delete an account that owns a shared tenant", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 		accountRepo.RequestDeletionErr = port.ErrSharedTenantOwned
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", "")
 
 		assert.ErrorIs(t, err, ErrAccountOwnsSharedTenant)
 		stored, getErr := accountRepo.GetByID(context.Background(), account.ID)
@@ -110,10 +162,10 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 	t.Run("wraps a repository failure", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 		accountRepo.RequestDeletionErr = fmt.Errorf("db error")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", "")
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to request account deletion")
@@ -125,7 +177,7 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 		accountRepo.GetByIDErr = fmt.Errorf("db error")
 
-		err := svc.DeleteAccount(context.Background(), uuid.New(), "any-osp")
+		err := svc.DeleteAccount(context.Background(), uuid.New(), "any-password", "")
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to get account")
@@ -137,9 +189,9 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		credentials := mock.NewMockCredentialCache()
 		streams := mock.NewMockStreamRegistry()
 		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 
-		require.NoError(t, svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value"))
+		require.NoError(t, svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", ""))
 
 		assert.Equal(t, []uuid.UUID{account.ID}, credentials.InvalidatedAccountIDs(),
 			"the cached API keys of the deleted account must be purged")
@@ -158,11 +210,11 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		credentials := mock.NewMockCredentialCache()
 		streams := mock.NewMockStreamRegistry()
 		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
-		account := storeAccountWithOSP(t, accountRepo, svc, "real-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "real-password-123")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "wrong-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "wrong-password-123", "")
 
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 		assert.Empty(t, credentials.InvalidatedAccountIDs())
 		assert.Empty(t, credentials.DeniedAccounts())
 		assert.Empty(t, streams.ClosedAccountIDs())
@@ -174,10 +226,10 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		credentials := mock.NewMockCredentialCache()
 		streams := mock.NewMockStreamRegistry()
 		svc.WithCredentialRevocation(credentials, credentials).WithStreamRegistry(streams)
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 		accountRepo.RequestDeletionErr = port.ErrSharedTenantOwned
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", "")
 
 		assert.ErrorIs(t, err, ErrAccountOwnsSharedTenant)
 		assert.Empty(t, credentials.InvalidatedAccountIDs(),
@@ -193,9 +245,9 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		credentials.InvalidateByAccountErr = fmt.Errorf("redis unavailable")
 		credentials.DenyAccountErr = fmt.Errorf("redis unavailable")
 		svc.WithCredentialRevocation(credentials, credentials)
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 
-		err := svc.DeleteAccount(context.Background(), account.ID, "valid-osp-value")
+		err := svc.DeleteAccount(context.Background(), account.ID, "valid-password-123", "")
 
 		require.NoError(t, err, "the committed deletion must not be reported as failed")
 		stored, getErr := accountRepo.GetByID(context.Background(), account.ID)
@@ -212,39 +264,37 @@ func TestAuthService_AccountPendingDeletion(t *testing.T) {
 	t.Run("refuses login while the deletion is pending", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		registered, err := svc.Register(ctx, client)
+		registered, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, client)
 		require.NoError(t, err)
 
-		_, err = svc.Login(ctx, registered.OSP, client)
+		_, err = svc.Login(ctx, "alice", testPassword, client)
 		require.NoError(t, err, "a live account logs in")
 
-		require.NoError(t, svc.DeleteAccount(ctx, registered.AccountID, registered.OSP))
+		require.NoError(t, svc.DeleteAccount(ctx, registered.AccountID, testPassword, ""))
 
-		_, err = svc.Login(ctx, registered.OSP, client)
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		_, err = svc.Login(ctx, "alice", testPassword, client)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 
 	t.Run("refuses refresh while the deletion is pending", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshRepo)
-		registered, err := svc.Register(ctx, client)
-		require.NoError(t, err)
-		login, err := svc.Login(ctx, registered.OSP, client)
+		registered, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, client)
 		require.NoError(t, err)
 
 		// The mock repository does not cascade: flag the account directly so
 		// the refresh token is still readable and only the account check refuses.
 		require.NoError(t, accountRepo.RequestDeletion(ctx, registered.AccountID))
 
-		_, err = svc.Refresh(ctx, login.RefreshToken)
+		_, err = svc.Refresh(ctx, registered.RefreshToken)
 		assert.ErrorIs(t, err, ErrAccountNotFound)
 	})
 
 	t.Run("hides an account pending deletion", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		registered, err := svc.Register(ctx, client)
+		registered, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, client)
 		require.NoError(t, err)
 		require.NoError(t, accountRepo.RequestDeletion(ctx, registered.AccountID))
 

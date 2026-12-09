@@ -30,7 +30,6 @@ func loadJWT(t *testing.T, yamlSecret string, env map[string]string) (*config.Co
 	for k, v := range env {
 		t.Setenv(k, v)
 	}
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", "pepper-from-env-at-least-32-characters")
 
 	var buf bytes.Buffer
 	prev := slog.Default()

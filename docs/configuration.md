@@ -71,11 +71,9 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `redis.password` | `OSTRAKON_REDIS_PASSWORD` | string | (empty) |
 | `redis.db` | `OSTRAKON_REDIS_DB` | integer | `0` |
 | `auth.jwt_secret` | `OSTRAKON_AUTH_JWT_SECRET` | string | (empty) |
-| `auth.osp_pepper` | `OSTRAKON_AUTH_OSP_PEPPER` | string | (empty) |
 | `auth.jwt_expiry` | `OSTRAKON_AUTH_JWT_EXPIRY` | duration | `15m0s` |
 | `auth.refresh_expiry` | `OSTRAKON_AUTH_REFRESH_EXPIRY` | duration | `168h0m0s` |
 | `auth.refresh_reuse_grace` | `OSTRAKON_AUTH_REFRESH_REUSE_GRACE` | duration | `10s` |
-| `auth.osp_length` | `OSTRAKON_AUTH_OSP_LENGTH` | integer | `16` |
 | `auth.argon_memory` | `OSTRAKON_AUTH_ARGON_MEMORY` | integer | `65536` |
 | `auth.argon_iterations` | `OSTRAKON_AUTH_ARGON_ITERATIONS` | integer | `3` |
 | `auth.argon_parallelism` | `OSTRAKON_AUTH_ARGON_PARALLELISM` | integer | `2` |
