@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"net/mail"
 	"strings"
 	"time"
 	"unicode"
@@ -11,11 +12,12 @@ import (
 )
 
 type Account struct {
-	ID                   uuid.UUID `json:"id"`
-	PassphraseHash       string    `json:"-"` // Never expose hash
-	PassphraseBlindIndex *string   `json:"-"` // SHA256(osp) for O(1) lookup, never expose
-	Plan                 PlanTier  `json:"plan"`
-	CreatedAt            time.Time `json:"created_at"`
+	ID           uuid.UUID `json:"id"`
+	Username     *string   `json:"username,omitempty"`
+	Email        *string   `json:"email,omitempty"`
+	PasswordHash *string   `json:"-"` // Never expose hash
+	Plan         PlanTier  `json:"plan"`
+	CreatedAt    time.Time `json:"created_at"`
 	// DeletionRequestedAt is set once the owner asked for the account to be
 	// deleted: access is cut at once, the data is purged in the background.
 	DeletionRequestedAt *time.Time `json:"-"`
@@ -30,13 +32,21 @@ func (a *Account) IsPendingDeletion() bool {
 	return a.DeletionRequestedAt != nil
 }
 
-func NewAccount(passphraseHash string, blindIndex *string) *Account {
+func NewAccount(username, email string, passwordHash *string) *Account {
+	var u, e *string
+	if username != "" {
+		u = &username
+	}
+	if email != "" {
+		e = &email
+	}
 	return &Account{
-		ID:                   uuid.New(),
-		PassphraseHash:       passphraseHash,
-		PassphraseBlindIndex: blindIndex,
-		Plan:                 PlanFree,
-		CreatedAt:            time.Now(),
+		ID:           uuid.New(),
+		Username:     u,
+		Email:        e,
+		PasswordHash: passwordHash,
+		Plan:         PlanFree,
+		CreatedAt:    time.Now(),
 	}
 }
 
@@ -85,4 +95,75 @@ func NormalizeDisplayName(name string) (string, error) {
 		}
 	}
 	return name, nil
+}
+
+const (
+	MinUsernameLength = 3
+	MaxUsernameLength = 32
+	MaxEmailLength    = 254
+	MinPasswordBytes  = 10
+	MaxPasswordBytes  = 128
+)
+
+var (
+	ErrInvalidUsername = errors.New("invalid username")
+	ErrInvalidEmail    = errors.New("invalid email")
+	ErrInvalidPassword = errors.New("invalid password")
+)
+
+func isASCIIAlphaNum(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
+}
+
+// NormalizeUsername trims whitespace, lowercases, and validates a username:
+// 3 to 32 ASCII characters from [a-z0-9._-], starting and ending with [a-z0-9].
+func NormalizeUsername(raw string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if len(s) < MinUsernameLength || len(s) > MaxUsernameLength {
+		return "", ErrInvalidUsername
+	}
+	if !isASCIIAlphaNum(s[0]) || !isASCIIAlphaNum(s[len(s)-1]) {
+		return "", ErrInvalidUsername
+	}
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if !isASCIIAlphaNum(b) && b != '.' && b != '_' && b != '-' {
+			return "", ErrInvalidUsername
+		}
+	}
+	return s, nil
+}
+
+// NormalizeEmail trims whitespace, lowercases, and validates a bare email
+// address (no display name, contains @ and a dot in the domain, max 254 chars).
+func NormalizeEmail(raw string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || len(s) > MaxEmailLength {
+		return "", ErrInvalidEmail
+	}
+	addr, err := mail.ParseAddress(s)
+	if err != nil || addr.Name != "" || addr.Address != s {
+		return "", ErrInvalidEmail
+	}
+	at := strings.LastIndexByte(addr.Address, '@')
+	if at <= 0 || at == len(addr.Address)-1 {
+		return "", ErrInvalidEmail
+	}
+	domainPart := addr.Address[at+1:]
+	if !strings.Contains(domainPart, ".") ||
+		strings.HasPrefix(domainPart, ".") ||
+		strings.HasSuffix(domainPart, ".") ||
+		strings.Contains(domainPart, "..") {
+		return "", ErrInvalidEmail
+	}
+	return addr.Address, nil
+}
+
+// ValidatePassword checks that raw is between MinPasswordBytes and
+// MaxPasswordBytes in length (UTF-8 allowed, not trimmed).
+func ValidatePassword(raw string) error {
+	if len(raw) < MinPasswordBytes || len(raw) > MaxPasswordBytes {
+		return ErrInvalidPassword
+	}
+	return nil
 }
