@@ -30,8 +30,8 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `PATCH /api/v1/auth/me` — Set or clear the display name. Body `{"display_name": "Alice"}`, `""` clears it, absent or `null` is refused with `400`; at most 20 characters (letters, digits, space, `-`, `_`, `.`), trimmed, not unique (JWT only)
 - `POST /api/v1/auth/logout` — Logout current session
 - `POST /api/v1/auth/logout-all` — Logout all sessions
-- `POST /api/v1/auth/rotate` — Rotate the OSP (JWT only)
-- `DELETE /api/v1/auth/account` — Delete the account and all its data. Body `{"osp": "..."}` confirms; `202`, access is cut at once and erasure continues in the background (JWT only, irreversible, `409` while the account owns a shared tenant)
+- `POST /api/v1/auth/password`: Change the account password (JWT only, revokes all refresh tokens)
+- `DELETE /api/v1/auth/account`: Delete the account and all its data. Body `{"password": "..."}` confirms (or `{"confirm_username": "..."}` for passwordless accounts); `202`, access is cut at once and erasure continues in the background (JWT only, irreversible, `409` while the account owns a shared tenant)
 - `GET /api/v1/auth/sessions` — List the active sessions (JWT only)
 - `DELETE /api/v1/auth/sessions/:id` — Revoke a session and its refresh token (JWT only)
 - `GET /api/v1/auth/login-history` — Authentication events of the account, newest first (JWT only)
@@ -223,7 +223,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 |--------|------|-------|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | none | none (per-IP limit, registration 5 per hour) |
 | `GET /auth/me`, `POST /auth/logout`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
-| `PATCH /auth/me`, `POST /auth/rotate`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
+| `PATCH /auth/me`, `POST /auth/password`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |
 | `GET /triggers` | JWT or key | `trigger:read:*` |
 | `POST /triggers` | JWT or key | `trigger:create:*` or `trigger:manage:*` |
@@ -256,4 +256,4 @@ Errors are `{"error": "<code>", "message": "..."}`. A JSON body carrying a field
 
 ## Auth details
 
-See `docs/auth.md` for full specification: OSP flow, JWT structure, API key scopes, rate limiting.
+See `docs/auth.md` for full specification: password auth flow, JWT structure, API key scopes, rate limiting.

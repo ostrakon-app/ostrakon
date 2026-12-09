@@ -34,13 +34,13 @@ tu lis les totaux et les répartitions, tu les suis en direct.
 | `docker/` | Fichiers Compose et configs de conteneurs |
 | `docs/` | Guides, référence API, architecture, configuration |
 
-L'authentification passe par un mot de passe à usage unique (OSP), pas par un couple email et mot de
-passe. Le serveur le génère à l'inscription : pas de mot de passe faible à choisir, pas d'email à
-donner.
+L'authentification passe par un nom d'utilisateur, un email et un mot de passe (haché avec
+Argon2id), avec des tokens JWT et une rotation des refresh tokens.
 
 > [!IMPORTANT]
-> L'OSP n'est affiché qu'une fois. Si tu le perds alors que tu es connecté, régénère-le. Si tu
-> es déconnecté, il n'existe aucune route de récupération. Détails :
+> Il n'y a pas de serveur SMTP ni de réinitialisation de mot de passe par email. En self-host, un
+> administrateur peut réinitialiser les identifiants d'un compte depuis l'hôte avec
+> `ostrakon-api set-credentials`. Détails :
 > [docs.ostrakon.dev/fr/guides/authentication](https://docs.ostrakon.dev/fr/guides/authentication/).
 
 Les scripts et les agents utilisent des clés d'API à permissions ciblées
@@ -60,7 +60,7 @@ PostgreSQL avec TimescaleDB et Redis, configurés par un seul fichier `.env`.
 ```bash
 git clone https://github.com/ostrakon-app/ostrakon.git
 cd ostrakon/deploy/selfhost
-cp .env.example .env     # remplis les trois secrets
+cp .env.example .env     # remplis les deux secrets
 docker compose up -d     # télécharge ghcr.io/ostrakon-app/{api,web}
 ```
 

@@ -24,10 +24,10 @@ Collector failure: logged (`failed to collect business metrics, keeping previous
 
 | Metric | Type | Labels | Meaning |
 |--------|------|--------|---------|
-| `ostrakon_auth_login_total` | counter | `result`: `ok`, `bad_credentials`, `error` | Login attempts. `bad_credentials` is an unknown or wrong OSP, or an account being deleted (same answer to the client). `error` is a server-side failure. |
-| `ostrakon_auth_register_total` | counter | `result`: `ok`, `error` | Registrations. `error` is any server-side failure (OSP generation, hashing, insert). There is no `conflict` or `invalid`: register takes no input, so neither can happen. |
+| `ostrakon_auth_login_total` | counter | `result`: `ok`, `bad_credentials`, `error` | Login attempts. `bad_credentials` is an unknown identifier, wrong password, passwordless account, or an account being deleted (same answer to the client). `error` is a server-side failure. |
+| `ostrakon_auth_register_total` | counter | `result`: `ok`, `error` | Registrations. `error` is a server-side failure (hashing, insert). Validation and uniqueness conflicts are handled before recording `error`. |
 | `ostrakon_auth_refresh_total` | counter | `result`: `ok`, `invalid`, `expired`, `reuse`, `error` | Refresh token exchanges. `invalid`: unknown, revoked, session-revoked token or deleted account. `expired`: token past its expiry. `reuse`: a rotated token replayed outside the grace window (family revoked, possible theft). `error`: server-side failure. |
-| `ostrakon_auth_osp_rotations_total` | counter | none | Committed OSP rotations. |
+| `ostrakon_auth_password_changes_total` | counter | none | Committed password changes. |
 | `ostrakon_auth_logout_all_total` | counter | none | Committed logout-all requests. |
 | `ostrakon_auth_account_deleted_total` | counter | none | Account deletions accepted. The purge itself runs later in the background. |
 | `ostrakon_auth_active_sessions` | gauge | none | Live refresh tokens: not expired, not revoked, not rotated away. One per signed-in session. Collector. |

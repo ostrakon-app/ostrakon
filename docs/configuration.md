@@ -27,7 +27,7 @@ so keys with underscores work. [Reference table of all keys](#config-key-referen
   `api/internal/config/envkeys.go` when a new non-config variable appears.
 - A variable without the `OSTRAKON_` prefix is never read and never warned about.
 - No key is handled by hand any more: `OSTRAKON_SERVER_TRUSTED_PROXIES`, `..._PROXY_HEADER`, `..._COOKIE_SECURE`,
-  `..._COOKIE_DOMAIN`, `..._AUTH_OSP_PEPPER`, `..._AUTH_JWT_SECRET` and `..._SERVER_METRICS_SECRET` go through the same
+  `..._COOKIE_DOMAIN`, `..._AUTH_JWT_SECRET` and `..._SERVER_METRICS_SECRET` go through the same
   generic mapping (their dedicated code was removed).
 
 ### Config key reference
@@ -271,11 +271,6 @@ OSTRAKON_REDIS_DB=0
 #   This feeds _source_ip, GeoIP, per-IP rate limits, public quotas, sessions and login events.
 
 # Auth (JWT secret: OSTRAKON_AUTH_JWT_SECRET or config.yaml)
-OSTRAKON_AUTH_OSP_PEPPER=your-secret-osp-pepper  # required; also settable in config.yaml as osp_pepper
-#   Required by ALL entry points (serve, migrate, db) — startup fails closed if missing or <32 chars.
-#   The OSP blind index is HMAC-SHA256 keyed by this pepper. Legacy SHA-256 indexes are lazily
-#   re-keyed on each account's next successful login; an account that never logs in again keeps
-#   the legacy index (the fallback path stays as long as any pre-migration account exists).
 # Refresh reuse grace: auth.refresh_reuse_grace in config.yaml (default 10s, 0 disables). A replay of a
 #   just-rotated refresh token inside the window gets an access token only (concurrent tabs);
 #   outside it, reuse detection revokes the session. Env: OSTRAKON_AUTH_REFRESH_REUSE_GRACE.
@@ -325,7 +320,6 @@ POSTGRES_USER=ostrakon
 POSTGRES_PASSWORD=ostrakon
 POSTGRES_DB=ostrakon
 JWT_SECRET=your-secret-key-at-least-32-chars
-OSP_PEPPER=your-secret-osp-pepper-at-least-32-chars
 DOMAIN=example.com
 ```
 
@@ -411,7 +405,7 @@ Max triggers applies per owner: an account for the triggers it owns, a tenant fo
 
 ### Procedure
 
-Find the account by its UUID (the API only stores a passphrase hash, there is no name or email to search). Use a psql session on the database, not the API.
+Find the account by its UUID, username, or email. Use a psql session on the database, not the API.
 
 ```sql
 -- 1. current plan
