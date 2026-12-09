@@ -13,7 +13,8 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   ...overrides,
 });
 
-const httpError = (status: number): HttpError => Object.assign(new Error('boom'), { status });
+const httpError = (status: number, data?: Record<string, unknown>): HttpError =>
+  Object.assign(new Error('boom'), { status, data });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,14 +32,26 @@ describe('changePasswordUseCase', () => {
     expect(result).toEqual({ success: true });
   });
 
-  it('maps 401 to invalid_credentials', async () => {
+  it('maps 401 invalid_credentials to invalid_credentials', async () => {
     const repo = makeAuthRepo({
-      changePassword: vi.fn().mockRejectedValue(httpError(401)),
+      changePassword: vi
+        .fn()
+        .mockRejectedValue(httpError(401, { error: 'invalid_credentials' })),
     });
 
     const result = await changePasswordUseCase(repo)('wrong-password', 'new-password-456');
 
     expect(result).toEqual({ success: false, error: 'invalid_credentials' });
+  });
+
+  it('maps other 401 errors (e.g. expired session) to failed', async () => {
+    const repo = makeAuthRepo({
+      changePassword: vi.fn().mockRejectedValue(httpError(401, { error: 'unauthorized' })),
+    });
+
+    const result = await changePasswordUseCase(repo)('old-password-123', 'new-password-456');
+
+    expect(result).toEqual({ success: false, error: 'failed' });
   });
 
   it('maps 400 to invalid_password', async () => {

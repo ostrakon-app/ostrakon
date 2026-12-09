@@ -11,12 +11,11 @@ import { useAuthStore } from '@/presentation/stores/authStore';
 import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_BYTES,
+  utf8ByteLength,
 } from '@/presentation/viewModels/useRegisterViewModel';
 import type { ChangePasswordError } from '@/shared/useCases/auth';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { formatUserAgent } from '@/shared/utils/userAgent';
-
-const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
 
 export const SecurityPage: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);

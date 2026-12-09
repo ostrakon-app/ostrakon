@@ -7,7 +7,7 @@ import { authErrorKey } from './authErrorKey';
 export const MIN_PASSWORD_BYTES = 10;
 export const MAX_PASSWORD_BYTES = 128;
 
-const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
+export const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
 
 export function useRegisterViewModel() {
   const navigate = useNavigate();

@@ -91,8 +91,8 @@ describe('registerUseCase', () => {
       'invalidPassword',
     ],
     [
-      '403 signup_disabled',
-      Object.assign(new Error('closed'), { status: 403, data: { error: 'signup_disabled' } }),
+      '403 registration_disabled',
+      Object.assign(new Error('closed'), { status: 403, data: { error: 'registration_disabled' } }),
       'signupDisabled',
     ],
     ['500', Object.assign(new Error('err'), { status: 500 }), 'unavailable'],

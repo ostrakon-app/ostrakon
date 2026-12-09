@@ -30,7 +30,7 @@ export const classifyAuthError = (err: unknown): AuthErrorKind => {
     if (code === 'invalid_email') return 'invalidEmail';
     if (code === 'invalid_password') return 'invalidPassword';
   }
-  if (status === 403 && code === 'signup_disabled') return 'signupDisabled';
+  if (status === 403 && code === 'registration_disabled') return 'signupDisabled';
 
   return 'rejected';
 };

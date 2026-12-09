@@ -17,8 +17,10 @@ export const changePasswordUseCase = (authRepository: AuthRepository) => {
       await authRepository.changePassword(currentPassword, newPassword);
       return { success: true };
     } catch (error) {
-      const { status } = error as HttpError;
-      if (status === 401) return { success: false, error: 'invalid_credentials' };
+      const { status, data } = error as HttpError;
+      if (status === 401 && data?.error === 'invalid_credentials') {
+        return { success: false, error: 'invalid_credentials' };
+      }
       if (status === 400) return { success: false, error: 'invalid_password' };
       return { success: false, error: 'failed' };
     }
