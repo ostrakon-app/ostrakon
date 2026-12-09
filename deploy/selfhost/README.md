@@ -14,7 +14,7 @@ clone is the alternative, see Install.
 admin (`plan=admin`, no limits). If the instance is reachable before you registered yours,
 whoever gets there first owns it. So:
 
-1. Start it bound to `127.0.0.1` (the default), register your account, save your OSP.
+1. Start it bound to `127.0.0.1` (the default) and register your admin account (username, email and password).
 2. Only then expose it (mode b below).
 3. Optionally close registrations: set `OSTRAKON_SIGNUP_ENABLED=false` in `.env`, then
    `docker compose up -d`. `POST /api/v1/auth/register` answers `403 registration_disabled`.
@@ -36,12 +36,11 @@ cd ostrakon/deploy/selfhost
 cp .env.example .env
 ```
 
-Fill the three secrets of `.env`. They are empty on purpose, and Compose refuses to start while
+Fill the two secrets of `.env`. They are empty on purpose, and Compose refuses to start while
 one is empty:
 
 ```bash
 openssl rand -base64 48     # OSTRAKON_AUTH_JWT_SECRET
-openssl rand -base64 48     # OSTRAKON_AUTH_OSP_PEPPER
 openssl rand -hex 24        # OSTRAKON_DATABASE_PASSWORD
 ```
 
@@ -64,12 +63,13 @@ docker compose build
 
 (or set the three `APP_*` variables in `.env`, see `.env.example`).
 
-Open <http://localhost:8080>, register (the page shows your OSP once, save it), and you are the
+Open <http://localhost:8080>, register with a username, email and password, and you are the
 admin. `docker compose ps` shows the four services `healthy` when it is ready (`web` is probed on a
 loopback-only listener of the Caddyfile, port 8081, which is not published).
 
-Back up the JWT secret and the pepper with your database. The pepper keys the OSP index of every
-account: lose it and nobody can log in again. Changing the JWT secret only logs everyone out.
+Back up the JWT secret with your database. Changing the JWT secret logs everyone out. To reset an
+account's credentials from the host (no SMTP needed), run
+`docker compose exec api ostrakon-api set-credentials --account-id <uuid> --username <user> --email <email>`.
 
 ## Configuration: one file, `.env`
 
@@ -82,7 +82,6 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | Variable | Default | Role |
 |----------|---------|------|
 | `OSTRAKON_AUTH_JWT_SECRET` | required | Signs access tokens, 32 bytes or more |
-| `OSTRAKON_AUTH_OSP_PEPPER` | required | Keys the OSP index of every account |
 | `OSTRAKON_DATABASE_PASSWORD` | required | Password of the Postgres user (also set on the database) |
 | `OSTRAKON_VERSION` | `latest` (the release tag in `.env.example`) | Image tag of the pulled images, with the leading `v` (`v0.9.0`, not `0.9.0`) |
 | `APP_VERSION` / `APP_COMMIT` / `APP_BUILD_DATE` | `dev` / `unknown` / `unknown` | Build identity of images you build yourself (not set when pulling) |
@@ -174,7 +173,7 @@ Retention: events keep the `expires_at` they got when stored. Details in
 ## Update
 
 Back up first: `docker compose exec postgres pg_dump -U ostrakon ostrakon > backup.sql`, and keep
-the JWT secret and the pepper of `.env`. Migrations run when the API starts, there is nothing else
+the JWT secret of `.env`. Migrations run when the API starts, there is nothing else
 to apply.
 
 Pulled images (the default): set the new tag in `.env`, then
@@ -200,7 +199,7 @@ Point it at your instance:
 
 ```bash
 ostra config set endpoint http://localhost:8080/api/v1
-ostra login --osp <your OSP>
+ostra login
 ostra triggers create my-first-trigger      # prints the trigger id
 ostra events send <trigger id>
 ```

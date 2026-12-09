@@ -11,10 +11,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
-const (
-	validJWT    = "fake-test-jwt-secret-0000000000000000"
-	validPepper = "fake-test-pepper-0000000000000000000"
-)
+const validJWT = "fake-test-jwt-secret-0000000000000000"
 
 // runCheck runs `config check` in an empty directory (no config.yaml) with
 // exactly the given environment, and returns the error with the command output.
@@ -22,7 +19,7 @@ func runCheck(t *testing.T, env map[string]string) (string, error) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	for _, k := range []string{
-		"OSTRAKON_AUTH_JWT_SECRET", "OSTRAKON_AUTH_OSP_PEPPER", "OSTRAKON_DATABASE_HOST",
+		"OSTRAKON_AUTH_JWT_SECRET", "OSTRAKON_DATABASE_HOST",
 		"OSTRAKON_SERVER_PORT", "OSTRAKON_EDITION",
 	} {
 		t.Setenv(k, "")
@@ -49,7 +46,6 @@ func TestConfigCheck(t *testing.T) {
 		// fail the check or hang it.
 		out, err := runCheck(t, map[string]string{
 			"OSTRAKON_AUTH_JWT_SECRET": validJWT,
-			"OSTRAKON_AUTH_OSP_PEPPER": validPepper,
 			"OSTRAKON_DATABASE_HOST":   "192.0.2.1",
 		})
 		require.NoError(t, err)
@@ -59,7 +55,6 @@ func TestConfigCheck(t *testing.T) {
 	t.Run("placeholder JWT secret fails with the reason, not the value", func(t *testing.T) {
 		out, err := runCheck(t, map[string]string{
 			"OSTRAKON_AUTH_JWT_SECRET": "change-me",
-			"OSTRAKON_AUTH_OSP_PEPPER": validPepper,
 		})
 		require.Error(t, err)
 		assert.Contains(t, out, "auth.jwt_secret is a placeholder")
@@ -70,7 +65,6 @@ func TestConfigCheck(t *testing.T) {
 	t.Run("invalid variable fails", func(t *testing.T) {
 		out, err := runCheck(t, map[string]string{
 			"OSTRAKON_AUTH_JWT_SECRET": validJWT,
-			"OSTRAKON_AUTH_OSP_PEPPER": validPepper,
 			"OSTRAKON_SERVER_PORT":     "70000",
 		})
 		require.Error(t, err)

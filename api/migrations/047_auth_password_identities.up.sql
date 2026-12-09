@@ -33,3 +33,11 @@ CREATE TABLE IF NOT EXISTS auth_identities (
 
 CREATE INDEX IF NOT EXISTS idx_auth_identities_account_id
     ON auth_identities (account_id);
+
+-- Allow password_change audit events while keeping 'rotate' for historical rows.
+ALTER TABLE login_events
+    DROP CONSTRAINT IF EXISTS login_events_event_type_check;
+
+ALTER TABLE login_events
+    ADD CONSTRAINT login_events_event_type_check
+        CHECK (event_type IN ('register', 'login', 'logout', 'rotate', 'password_change', 'revoke'));

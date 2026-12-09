@@ -7,9 +7,23 @@ import (
 	"github.com/google/uuid"
 )
 
+// RegisterRequest represents the account registration request body
+type RegisterRequest struct {
+	Username string `json:"username" example:"alice"`
+	Email    string `json:"email" example:"alice@example.com"`
+	Password string `json:"password" example:"correct-horse-battery-staple"`
+}
+
 // LoginRequest represents the login request body
 type LoginRequest struct {
-	OSP string `json:"osp" example:"7a3b9c4d8e2f1a6b"`
+	Identifier string `json:"identifier" example:"alice"`
+	Password   string `json:"password" example:"correct-horse-battery-staple"`
+}
+
+// ChangePasswordRequest represents the password change request body
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password" example:"old-horse-battery-staple"`
+	NewPassword     string `json:"new_password" example:"new-horse-battery-staple"`
 }
 
 // RefreshRequest represents the refresh token request body
@@ -23,10 +37,11 @@ type LogoutRequest struct {
 }
 
 // DeleteAccountRequest represents the account deletion confirmation body.
-// The OSP proves the caller still holds the account secret: deletion is
-// irreversible and must not be reachable with a stolen JWT alone.
+// Accounts with a password confirm with password; SSO-only accounts without a
+// password confirm with confirm_username.
 type DeleteAccountRequest struct {
-	OSP string `json:"osp" example:"7a3b9c4d8e2f1a6b"`
+	Password        string `json:"password,omitempty" example:"correct-horse-battery-staple"`
+	ConfirmUsername string `json:"confirm_username,omitempty" example:"alice"`
 }
 
 // CreateTriggerRequest represents the create trigger request body

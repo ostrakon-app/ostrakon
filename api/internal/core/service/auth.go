@@ -558,6 +558,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, accountID uuid.UUID, c
 	}
 
 	// Best effort from here: password and refresh-token revocation are committed.
+	telemetry.RecordPasswordChange()
 	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)
 

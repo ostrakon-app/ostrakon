@@ -30,15 +30,11 @@ auth:
   # No jwt_secret here: docker-compose.dev.yml passes OSTRAKON_AUTH_JWT_SECRET from
   # the git-ignored docker/.env that `make dev` generates. Placeholders and values
   # under 32 bytes are refused at startup.
-  # Server-side pepper (HMAC key) for the OSP blind index. Dev placeholder only;
-  # in prod set a real secret via OSTRAKON_AUTH_OSP_PEPPER (never stored in DB).
-  osp_pepper: "dev-osp-pepper-at-least-32-characters-long"
   jwt_expiry: 15m
   refresh_expiry: 168h  # 7 days
   # A replay of the just-rotated refresh token inside this window (concurrent tabs)
   # gets an access token only, not a revocation. 0 disables the grace.
   refresh_reuse_grace: 10s
-  osp_length: 16
   argon_memory: 65536    # 64 * 1024
   argon_iterations: 3
   argon_parallelism: 2

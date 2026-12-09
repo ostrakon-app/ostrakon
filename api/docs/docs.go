@@ -69,7 +69,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the account OSP as identity confirmation. Irreversible.",
+                "description": "Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password (or confirm_username for passwordless SSO accounts) as identity confirmation. Irreversible.",
                 "consumes": [
                     "application/json"
                 ],
@@ -82,7 +82,7 @@ const docTemplate = `{
                 "summary": "Delete the authenticated account",
                 "parameters": [
                     {
-                        "description": "Confirmation OSP",
+                        "description": "Identity confirmation (password or confirm_username)",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -99,7 +99,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "OSP manquant",
+                        "description": "Missing confirmation credentials",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -111,13 +111,13 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "OSP invalide",
+                        "description": "Invalid confirmation credentials",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Compte introuvable",
+                        "description": "Account not found",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -129,7 +129,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Erreur interne",
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -139,7 +139,7 @@ const docTemplate = `{
         },
         "/auth/login": {
             "post": {
-                "description": "Authenticates with a One-Shot Password and returns JWT tokens",
+                "description": "Authenticates with a username or email and password and returns JWT tokens",
                 "consumes": [
                     "application/json"
                 ],
@@ -149,7 +149,7 @@ const docTemplate = `{
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Log in with OSP",
+                "summary": "Log in with username or email and password",
                 "parameters": [
                     {
                         "description": "Credentials",
@@ -175,13 +175,13 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Credentials invalides",
+                        "description": "Invalid credentials",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Erreur interne",
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -450,6 +450,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. JWT only: API keys are rejected with 403.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Change the account password",
+                "parameters": [
+                    {
+                        "description": "Current and new password",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ChangePasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Password updated",
+                        "schema": {
+                            "$ref": "#/definitions/dto.StatusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or new password",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized or invalid current password",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "API keys are not allowed",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Account not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/refresh": {
             "post": {
                 "description": "Exchanges a refresh token for new tokens. Replaying the previous refresh token within the grace window (refresh_reuse_grace) only returns an access token, without refresh_token or cookie",
@@ -504,7 +573,7 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "description": "Creates an account and returns an OSP (One-Shot Password) for login",
+                "description": "Creates an account with username, email and password, returns JWT tokens and sets the refresh cookie",
                 "consumes": [
                     "application/json"
                 ],
@@ -515,11 +584,28 @@ const docTemplate = `{
                     "Auth"
                 ],
                 "summary": "Create a new account",
+                "parameters": [
+                    {
+                        "description": "Registration details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RegisterRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "201": {
                         "description": "Account created successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.RegisterResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or field validation failed",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
@@ -528,48 +614,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
-                    "500": {
-                        "description": "Erreur interne",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/rotate": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Generates a new OSP and revokes all refresh tokens. The old OSP can no longer log in; access tokens already issued stay valid until they expire (15 minutes max).",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "Rotate the OSP",
-                "responses": {
-                    "200": {
-                        "description": "New OSP generated",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RotateResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
+                    "409": {
+                        "description": "Username or email already taken",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Erreur interne",
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -6440,6 +6492,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "created_at",
+                "has_password",
                 "id",
                 "limits",
                 "plan"
@@ -6455,6 +6508,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Alice"
                 },
+                "email": {
+                    "type": "string",
+                    "example": "alice@example.com"
+                },
+                "has_password": {
+                    "type": "boolean",
+                    "example": true
+                },
                 "id": {
                     "type": "string",
                     "format": "uuid",
@@ -6466,6 +6527,10 @@ const docTemplate = `{
                 "plan": {
                     "type": "string",
                     "example": "free"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
                 }
             }
         },
@@ -6557,6 +6622,23 @@ const docTemplate = `{
                     "description": "Value is the sum of the key over the bucket, present with measure=sum:\u003ckey\u003e only.",
                     "type": "number",
                     "example": 1.25
+                }
+            }
+        },
+        "dto.ChangePasswordRequest": {
+            "type": "object",
+            "required": [
+                "current_password",
+                "new_password"
+            ],
+            "properties": {
+                "current_password": {
+                    "type": "string",
+                    "example": "old-horse-battery-staple"
+                },
+                "new_password": {
+                    "type": "string",
+                    "example": "new-horse-battery-staple"
                 }
             }
         },
@@ -6806,13 +6888,14 @@ const docTemplate = `{
         },
         "dto.DeleteAccountRequest": {
             "type": "object",
-            "required": [
-                "osp"
-            ],
             "properties": {
-                "osp": {
+                "confirm_username": {
                     "type": "string",
-                    "example": "7a3b9c4d8e2f1a6b"
+                    "example": "alice"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "correct-horse-battery-staple"
                 }
             }
         },
@@ -7290,12 +7373,17 @@ const docTemplate = `{
         "dto.LoginRequest": {
             "type": "object",
             "required": [
-                "osp"
+                "identifier",
+                "password"
             ],
             "properties": {
-                "osp": {
+                "identifier": {
                     "type": "string",
-                    "example": "7a3b9c4d8e2f1a6b"
+                    "example": "alice"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "correct-horse-battery-staple"
                 }
             }
         },
@@ -7675,21 +7763,63 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.RegisterRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "password",
+                "username"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "alice@example.com"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "correct-horse-battery-staple"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
         "dto.RegisterResponse": {
             "type": "object",
             "required": [
+                "access_token",
                 "account_id",
-                "osp"
+                "email",
+                "expires_in",
+                "refresh_token",
+                "username"
             ],
             "properties": {
+                "access_token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                },
                 "account_id": {
                     "type": "string",
                     "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
-                "osp": {
+                "email": {
                     "type": "string",
-                    "example": "7a3b9c4d8e2f1a6b"
+                    "example": "alice@example.com"
+                },
+                "expires_in": {
+                    "type": "integer",
+                    "example": 900
+                },
+                "refresh_token": {
+                    "type": "string",
+                    "example": "a1b2c3d4e5f6g7h8i9j0..."
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
                 }
             }
         },
@@ -7705,23 +7835,6 @@ const docTemplate = `{
                         "type": "string",
                         "format": "uuid"
                     }
-                }
-            }
-        },
-        "dto.RotateResponse": {
-            "type": "object",
-            "required": [
-                "message",
-                "osp"
-            ],
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "example": "OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max)."
-                },
-                "osp": {
-                    "type": "string",
-                    "example": "9x8y7z6w5v4u3t2s"
                 }
             }
         },
@@ -8107,6 +8220,18 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "dto.StatusResponse": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "example": "ok"
                 }
             }
         },
@@ -8900,7 +9025,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
 	Title:            "Ostrakon API",
-	Description:      "Event tracking service with OSP (One Single Password) authentication",
+	Description:      "Event tracking service with username/email and password authentication",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

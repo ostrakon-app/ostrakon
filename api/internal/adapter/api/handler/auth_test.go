@@ -22,14 +22,18 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
+const (
+	testUsername = "alice"
+	testEmail    = "alice@example.com"
+	testPassword = "correct-horse-battery-staple"
+)
+
 // testAuthConfig returns a minimal auth config for testing
 func testAuthConfig() config.AuthConfig {
 	return config.AuthConfig{
 		JWTSecret:        "test-secret-key-for-testing-purposes-only",
-		OSPPepper:        "test-osp-pepper-at-least-32-characters",
 		JWTExpiry:        15 * time.Minute,
 		RefreshExpiry:    7 * 24 * time.Hour,
-		OSPLength:        16,
 		ArgonMemory:      1024, // Low for fast tests
 		ArgonIterations:  1,
 		ArgonParallelism: 1,
@@ -46,13 +50,21 @@ func setupAuthHandler(accountRepo *mock.MockAccountRepository, refreshTokenRepo 
 	return handler.NewAuthHandler(authService)
 }
 
+func defaultRegisterRequest() dto.RegisterRequest {
+	return dto.RegisterRequest{
+		Username: testUsername,
+		Email:    testEmail,
+		Password: testPassword,
+	}
+}
+
 func TestAuthHandler_Register_SignupClosed(t *testing.T) {
 	accountRepo := mock.NewMockAccountRepository()
 	authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository()).WithSignupClosed()
 	app := fiber.New()
 	app.Post("/auth/register", authHandler.Register)
 
-	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/auth/register", nil))
+	resp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 	require.NoError(t, err)
 	defer resp.Body.Close()
 
@@ -63,298 +75,338 @@ func TestAuthHandler_Register_SignupClosed(t *testing.T) {
 }
 
 func TestAuthHandler_Register(t *testing.T) {
-	t.Run("returns OSP and account ID on success", func(t *testing.T) {
-		// Setup
+	t.Run("creates account, returns tokens and sets refresh cookie", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo).
+			WithCookieConfig(config.CookieConfig{Name: "os_refresh", Path: "/api/v1/auth"}, 3600)
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
+		req := testutil.NewPostRequest(t, "/auth/register", dto.RegisterRequest{
+			Username: "  Alice ",
+			Email:    " Alice@Example.COM ",
+			Password: testPassword,
+		})
 		resp, err := app.Test(req)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusCreated, resp)
+		assert.Contains(t, resp.Header.Get("Set-Cookie"), "os_refresh=")
 
 		var result dto.RegisterResponse
 		testutil.ParseJSONResponse(t, resp, &result)
 
-		assert.NotEmpty(t, result.OSP, "OSP should not be empty")
-		assert.NotEqual(t, uuid.Nil, result.AccountID, "AccountID should not be nil")
-	})
+		assert.NotEqual(t, uuid.Nil, result.AccountID)
+		assert.Equal(t, "alice", result.Username)
+		assert.Equal(t, "alice@example.com", result.Email)
+		assert.NotEmpty(t, result.AccessToken)
+		assert.NotEmpty(t, result.RefreshToken)
+		assert.Greater(t, result.ExpiresIn, int64(0))
 
-	t.Run("stores account in repository", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
-		app := fiber.New()
-		app.Post("/auth/register", authHandler.Register)
-
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
-		resp, err := app.Test(req)
-		require.NoError(t, err)
-		defer resp.Body.Close()
-
-		// Assert
-		var result dto.RegisterResponse
-		testutil.ParseJSONResponse(t, resp, &result)
-
-		// Verify account was stored
 		account, err := accountRepo.GetByID(context.Background(), result.AccountID)
 		require.NoError(t, err)
-		assert.NotNil(t, account, "Account should be stored in repository")
-		assert.NotEmpty(t, account.PassphraseHash, "Passphrase hash should be set")
-		assert.NotNil(t, account.PassphraseBlindIndex, "Blind index should be set")
+		require.NotNil(t, account)
+		require.NotNil(t, account.Username)
+		require.NotNil(t, account.Email)
+		require.NotNil(t, account.PasswordHash)
+		assert.Equal(t, "alice", *account.Username)
+		assert.Equal(t, "alice@example.com", *account.Email)
+		assert.NotEmpty(t, *account.PasswordHash)
+	})
+
+	t.Run("returns 400 on invalid fields", func(t *testing.T) {
+		tests := []struct {
+			name    string
+			req     dto.RegisterRequest
+			errCode string
+		}{
+			{"invalid username", dto.RegisterRequest{Username: "a@b", Email: testEmail, Password: testPassword}, "invalid_username"},
+			{"short username", dto.RegisterRequest{Username: "ab", Email: testEmail, Password: testPassword}, "invalid_username"},
+			{"invalid email", dto.RegisterRequest{Username: testUsername, Email: "not-an-email", Password: testPassword}, "invalid_email"},
+			{"short password", dto.RegisterRequest{Username: testUsername, Email: testEmail, Password: "short"}, "invalid_password"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
+				app := fiber.New()
+				app.Post("/auth/register", authHandler.Register)
+
+				resp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", tt.req))
+				require.NoError(t, err)
+				defer resp.Body.Close()
+
+				testutil.AssertStatus(t, http.StatusBadRequest, resp)
+				testutil.AssertErrorResponse(t, resp, tt.errCode)
+			})
+		}
+	})
+
+	t.Run("returns 409 on duplicate username or email", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+
+		app := fiber.New()
+		app.Post("/auth/register", authHandler.Register)
+
+		first, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
+		require.NoError(t, err)
+		first.Body.Close()
+		testutil.AssertStatus(t, http.StatusCreated, first)
+
+		dupUser, err := app.Test(testutil.NewPostRequest(t, "/auth/register", dto.RegisterRequest{
+			Username: testUsername,
+			Email:    "other@example.com",
+			Password: testPassword,
+		}))
+		require.NoError(t, err)
+		defer dupUser.Body.Close()
+		testutil.AssertStatus(t, http.StatusConflict, dupUser)
+		testutil.AssertErrorResponse(t, dupUser, "username_taken")
+
+		dupEmail, err := app.Test(testutil.NewPostRequest(t, "/auth/register", dto.RegisterRequest{
+			Username: "bob",
+			Email:    testEmail,
+			Password: testPassword,
+		}))
+		require.NoError(t, err)
+		defer dupEmail.Body.Close()
+		testutil.AssertStatus(t, http.StatusConflict, dupEmail)
+		testutil.AssertErrorResponse(t, dupEmail, "email_taken")
 	})
 
 	t.Run("returns 500 when account creation fails", func(t *testing.T) {
-		// Setup
 		accountRepo := mock.NewMockAccountRepository()
 		accountRepo.CreateErr = assert.AnError
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
-		resp, err := app.Test(req)
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusInternalServerError, resp)
 		testutil.AssertErrorResponse(t, resp, "registration_failed")
 	})
 }
 
 func TestAuthHandler_Login(t *testing.T) {
-	t.Run("returns tokens for valid OSP", func(t *testing.T) {
-		// Setup
+	t.Run("returns tokens for valid username or email and password", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
 
-		// Create account via registration first
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
 		app.Post("/auth/login", authHandler.Login)
 
-		// Register to get OSP
-		registerReq := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
-		registerResp, _ := app.Test(registerReq)
-		var registerResult dto.RegisterResponse
-		testutil.ParseJSONResponse(t, registerResp, &registerResult)
-
-		// Execute login
-		loginReq := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registerResult.OSP})
-		resp, err := app.Test(loginReq)
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 		require.NoError(t, err)
-		defer resp.Body.Close()
+		registerResp.Body.Close()
+		testutil.AssertStatus(t, http.StatusCreated, registerResp)
 
-		// Assert
-		testutil.AssertStatus(t, http.StatusOK, resp)
+		for _, identifier := range []string{testUsername, testEmail, "ALICE@EXAMPLE.COM"} {
+			loginReq := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{
+				Identifier: identifier,
+				Password:   testPassword,
+			})
+			resp, err := app.Test(loginReq)
+			require.NoError(t, err)
 
-		var result dto.LoginResponse
-		testutil.ParseJSONResponse(t, resp, &result)
+			testutil.AssertStatus(t, http.StatusOK, resp)
+			var result dto.LoginResponse
+			testutil.ParseJSONResponse(t, resp, &result)
+			resp.Body.Close()
 
-		assert.NotEmpty(t, result.AccessToken, "AccessToken should not be empty")
-		assert.NotEmpty(t, result.RefreshToken, "RefreshToken should not be empty")
-		assert.Greater(t, result.ExpiresIn, int64(0), "ExpiresIn should be positive")
+			assert.NotEmpty(t, result.AccessToken)
+			assert.NotEmpty(t, result.RefreshToken)
+			assert.Greater(t, result.ExpiresIn, int64(0))
+		}
 	})
 
-	t.Run("returns 400 for missing OSP", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+	t.Run("returns 400 for missing identifier or password", func(t *testing.T) {
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
 		app.Post("/auth/login", authHandler.Login)
 
-		// Execute
-		req := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{})
-		resp, err := app.Test(req)
-		require.NoError(t, err)
-		defer resp.Body.Close()
-
-		// Assert
-		testutil.AssertStatus(t, http.StatusBadRequest, resp)
-		testutil.AssertErrorResponse(t, resp, "invalid_request")
+		for _, body := range []dto.LoginRequest{
+			{},
+			{Identifier: testUsername},
+			{Password: testPassword},
+		} {
+			resp, err := app.Test(testutil.NewPostRequest(t, "/auth/login", body))
+			require.NoError(t, err)
+			testutil.AssertStatus(t, http.StatusBadRequest, resp)
+			testutil.AssertErrorResponse(t, resp, "invalid_request")
+			resp.Body.Close()
+		}
 	})
 
 	t.Run("returns 400 for invalid JSON body", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
 		app.Post("/auth/login", authHandler.Login)
 
-		// Execute with invalid JSON
-		req := testutil.NewRequest(http.MethodPost, "/auth/login", nil)
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", nil)
 		req.Header.Set("Content-Type", "application/json")
-		req.Body = nil
 		resp, err := app.Test(req)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert - either 400 for invalid body or for missing OSP
-		assert.True(t, resp.StatusCode == http.StatusBadRequest, "expected 400 status")
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
 	})
 
-	t.Run("returns 401 for invalid OSP", func(t *testing.T) {
-		// Setup
+	t.Run("returns 401 for invalid credentials", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
+		app.Post("/auth/register", authHandler.Register)
 		app.Post("/auth/login", authHandler.Login)
 
-		// Execute with non-existent OSP
-		req := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: "invalid-osp-12345"})
-		resp, err := app.Test(req)
+		regResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 		require.NoError(t, err)
-		defer resp.Body.Close()
+		regResp.Body.Close()
 
-		// Assert
-		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
-		testutil.AssertErrorResponse(t, resp, "invalid_credentials")
+		for _, body := range []dto.LoginRequest{
+			{Identifier: "nobody", Password: testPassword},
+			{Identifier: testUsername, Password: "wrong-password-123"},
+		} {
+			resp, err := app.Test(testutil.NewPostRequest(t, "/auth/login", body))
+			require.NoError(t, err)
+			testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+			testutil.AssertErrorResponse(t, resp, "invalid_credentials")
+			resp.Body.Close()
+		}
 	})
 }
 
 func TestAuthHandler_Refresh(t *testing.T) {
 	t.Run("returns new tokens for valid refresh token", func(t *testing.T) {
-		// Setup
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
-		app.Post("/auth/login", authHandler.Login)
 		app.Post("/auth/refresh", authHandler.Refresh)
 
-		// Register and login to get refresh token
-		registerReq := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
-		registerResp, _ := app.Test(registerReq)
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
+		require.NoError(t, err)
 		var registerResult dto.RegisterResponse
 		testutil.ParseJSONResponse(t, registerResp, &registerResult)
+		registerResp.Body.Close()
 
-		loginReq := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registerResult.OSP})
-		loginResp, _ := app.Test(loginReq)
-		var loginResult dto.LoginResponse
-		testutil.ParseJSONResponse(t, loginResp, &loginResult)
-
-		// Execute refresh
-		req := testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken})
+		req := testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken})
 		resp, err := app.Test(req)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusOK, resp)
 
 		var result dto.LoginResponse
 		testutil.ParseJSONResponse(t, resp, &result)
 
-		assert.NotEmpty(t, result.AccessToken, "AccessToken should not be empty")
-		assert.NotEmpty(t, result.RefreshToken, "RefreshToken should not be empty")
-		assert.NotEqual(t, loginResult.RefreshToken, result.RefreshToken, "RefreshToken should be rotated")
+		assert.NotEmpty(t, result.AccessToken)
+		assert.NotEmpty(t, result.RefreshToken)
+		assert.NotEqual(t, registerResult.RefreshToken, result.RefreshToken)
 	})
 
 	t.Run("returns 400 for missing refresh_token", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
 		app.Post("/auth/refresh", authHandler.Refresh)
 
-		// Execute
-		req := testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{})
-		resp, err := app.Test(req)
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{}))
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusBadRequest, resp)
 		testutil.AssertErrorResponse(t, resp, "invalid_request")
 	})
 
 	t.Run("returns 401 for invalid refresh token", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
 		app.Post("/auth/refresh", authHandler.Refresh)
 
-		// Execute
-		req := testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: "invalid-token"})
-		resp, err := app.Test(req)
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: "invalid-token"}))
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 		testutil.AssertErrorResponse(t, resp, "invalid_token")
 	})
 }
 
 func TestAuthHandler_Me(t *testing.T) {
-	t.Run("returns account info for authenticated user", func(t *testing.T) {
-		// Setup
+	t.Run("returns account info including username, email and has_password", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		// Create account
 		account := factory.NewAccountBuilder().
+			WithUsername(testUsername).
+			WithEmail(testEmail).
+			WithPasswordHash("hashed-password").
 			WithPlan(domain.PlanPremium).
 			Build()
-		err := accountRepo.Create(context.Background(), account)
-		require.NoError(t, err)
+		require.NoError(t, accountRepo.Create(context.Background(), account))
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)
 		testApp.RegisterProtectedRoute(http.MethodGet, "/auth/me", authHandler.Me)
 
-		// Execute
-		req := testutil.NewGetRequest("/auth/me")
-		resp := testApp.PerformRequestNoError(req)
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/auth/me"))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusOK, resp)
 
 		var result dto.AccountResponse
 		testutil.ParseJSONResponse(t, resp, &result)
 
 		assert.Equal(t, account.ID, result.ID)
+		require.NotNil(t, result.Username)
+		assert.Equal(t, testUsername, *result.Username)
+		require.NotNil(t, result.Email)
+		assert.Equal(t, testEmail, *result.Email)
+		assert.True(t, result.HasPassword)
 		assert.Equal(t, "premium", result.Plan)
-		assert.Equal(t, 100, result.Limits.MaxTriggers, "plan limits are reported with plans enabled")
+		assert.Equal(t, 100, result.Limits.MaxTriggers)
 		assert.Equal(t, "1 year", result.Limits.Retention)
 		assert.False(t, result.Limits.IsUnlimited)
 	})
 
+	t.Run("reports has_password false for passwordless SSO account", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		account := factory.NewAccountBuilder().
+			WithUsername("sso-user").
+			WithEmail("sso@example.com").
+			WithoutPassword().
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodGet, "/auth/me", authHandler.Me)
+
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/auth/me"))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var result dto.AccountResponse
+		testutil.ParseJSONResponse(t, resp, &result)
+		assert.False(t, result.HasPassword)
+	})
+
 	t.Run("reports unlimited limits when plans are disabled", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo).WithPlansDisabled()
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository()).WithPlansDisabled()
 		account := factory.NewAccountBuilder().WithPlan(domain.PlanFree).Build()
 		require.NoError(t, accountRepo.Create(context.Background(), account))
 
@@ -375,75 +427,53 @@ func TestAuthHandler_Me(t *testing.T) {
 	})
 
 	t.Run("returns 401 without auth", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 
 		testApp := testutil.NewTestApp()
 		testApp.ClearAuthContext()
 		testApp.RegisterProtectedRoute(http.MethodGet, "/auth/me", authHandler.Me)
 
-		// Execute
-		req := testutil.NewGetRequest("/auth/me")
-		resp := testApp.PerformRequestNoError(req)
+		resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/auth/me"))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
 
 func TestAuthHandler_Logout(t *testing.T) {
 	t.Run("invalidates refresh token", func(t *testing.T) {
-		// Setup
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
-		app.Post("/auth/login", authHandler.Login)
 		app.Post("/auth/logout", authHandler.Logout)
 
-		// Register and login to get refresh token
-		registerReq := testutil.NewRequest(http.MethodPost, "/auth/register", nil)
-		registerResp, _ := app.Test(registerReq)
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
+		require.NoError(t, err)
 		var registerResult dto.RegisterResponse
 		testutil.ParseJSONResponse(t, registerResp, &registerResult)
+		registerResp.Body.Close()
 
-		loginReq := testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registerResult.OSP})
-		loginResp, _ := app.Test(loginReq)
-		var loginResult dto.LoginResponse
-		testutil.ParseJSONResponse(t, loginResp, &loginResult)
-
-		// Execute logout
-		req := testutil.NewPostRequest(t, "/auth/logout", dto.LogoutRequest{RefreshToken: loginResult.RefreshToken})
+		req := testutil.NewPostRequest(t, "/auth/logout", dto.LogoutRequest{RefreshToken: registerResult.RefreshToken})
 		resp, err := app.Test(req)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusOK, resp)
 		testutil.AssertSuccessResponse(t, resp)
 	})
 
 	t.Run("returns 400 for missing refresh_token", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
-
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 		app := fiber.New()
 		app.Post("/auth/logout", authHandler.Logout)
 
-		// Execute
-		req := testutil.NewPostRequest(t, "/auth/logout", dto.LogoutRequest{})
-		resp, err := app.Test(req)
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/logout", dto.LogoutRequest{}))
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusBadRequest, resp)
 		testutil.AssertErrorResponse(t, resp, "invalid_request")
 	})
@@ -451,106 +481,164 @@ func TestAuthHandler_Logout(t *testing.T) {
 
 func TestAuthHandler_LogoutAll(t *testing.T) {
 	t.Run("invalidates all refresh tokens for account", func(t *testing.T) {
-		// Setup
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
 
-		// Create account
 		account := factory.ValidAccount()
-		err := accountRepo.Create(context.Background(), account)
-		require.NoError(t, err)
+		require.NoError(t, accountRepo.Create(context.Background(), account))
 
-		// Add some refresh tokens
-		token1 := factory.ValidRefreshToken(account.ID)
-		token2 := factory.ValidRefreshToken(account.ID)
-		_ = refreshTokenRepo.Create(context.Background(), token1)
-		_ = refreshTokenRepo.Create(context.Background(), token2)
+		_ = refreshTokenRepo.Create(context.Background(), factory.ValidRefreshToken(account.ID))
+		_ = refreshTokenRepo.Create(context.Background(), factory.ValidRefreshToken(account.ID))
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)
 		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/logout-all", authHandler.LogoutAll)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/logout-all", nil)
-		resp := testApp.PerformRequestNoError(req)
+		resp := testApp.PerformRequestNoError(testutil.NewRequest(http.MethodPost, "/auth/logout-all", nil))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusOK, resp)
 		testutil.AssertSuccessResponse(t, resp)
 	})
 
 	t.Run("returns 401 without auth", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 
 		testApp := testutil.NewTestApp()
 		testApp.ClearAuthContext()
 		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/logout-all", authHandler.LogoutAll)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/logout-all", nil)
-		resp := testApp.PerformRequestNoError(req)
+		resp := testApp.PerformRequestNoError(testutil.NewRequest(http.MethodPost, "/auth/logout-all", nil))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
 
-func TestAuthHandler_Rotate(t *testing.T) {
-	t.Run("generates new OSP and returns it", func(t *testing.T) {
-		// Setup
+func TestAuthHandler_ChangePassword(t *testing.T) {
+	t.Run("updates password, revokes refresh tokens, and returns status ok", func(t *testing.T) {
+		cfg := testAuthConfig()
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo).
+			WithCookieConfig(config.CookieConfig{Name: "os_refresh", Path: "/api/v1/auth"}, 3600)
 
-		// Create account
-		account := factory.NewAccountBuilder().
-			WithPassphraseHash("old-hash").
-			WithBlindIndex("old-blind-index").
-			Build()
-		err := accountRepo.Create(context.Background(), account)
+		hash, err := service.HashArgon2(testPassword, cfg)
 		require.NoError(t, err)
+		account := factory.NewAccountBuilder().
+			WithUsername(testUsername).
+			WithEmail(testEmail).
+			WithPasswordHash(hash).
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		rt := factory.ValidRefreshToken(account.ID)
+		require.NoError(t, refreshTokenRepo.Create(context.Background(), rt))
 
 		testApp := testutil.NewTestApp()
 		testApp.SetJWTAuth(account.ID)
-		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/rotate", authHandler.Rotate)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/password", authHandler.ChangePassword)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/rotate", nil)
-		resp := testApp.PerformRequestNoError(req)
+		newPass := "new-correct-horse-battery-staple"
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: testPassword,
+			NewPassword:     newPass,
+		}))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusOK, resp)
-
-		var result map[string]interface{}
+		var result dto.StatusResponse
 		testutil.ParseJSONResponse(t, resp, &result)
+		assert.Equal(t, "ok", result.Status)
 
-		assert.NotEmpty(t, result["osp"], "New OSP should be returned")
-		assert.NotEmpty(t, result["message"], "Message should be returned")
+		stored, err := accountRepo.GetByID(context.Background(), account.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored.PasswordHash)
+		valid, err := service.VerifyArgon2(newPass, *stored.PasswordHash, cfg)
+		require.NoError(t, err)
+		assert.True(t, valid)
+
+		storedRT, err := refreshTokenRepo.GetByHash(context.Background(), rt.TokenHash)
+		require.NoError(t, err)
+		assert.Nil(t, storedRT, "refresh tokens should be revoked on password change")
+	})
+
+	t.Run("returns 400 when fields are missing or new_password is too short", func(t *testing.T) {
+		cfg := testAuthConfig()
+		accountRepo := mock.NewMockAccountRepository()
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		hash, err := service.HashArgon2(testPassword, cfg)
+		require.NoError(t, err)
+		account := factory.NewAccountBuilder().WithPasswordHash(hash).Build()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/password", authHandler.ChangePassword)
+
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{}))
+		testutil.AssertStatus(t, http.StatusBadRequest, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_request")
+		resp.Body.Close()
+
+		resp2 := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: testPassword,
+			NewPassword:     "short",
+		}))
+		testutil.AssertStatus(t, http.StatusBadRequest, resp2)
+		testutil.AssertErrorResponse(t, resp2, "invalid_password")
+		resp2.Body.Close()
+	})
+
+	t.Run("returns 401 when current_password is wrong or account has no password", func(t *testing.T) {
+		cfg := testAuthConfig()
+		accountRepo := mock.NewMockAccountRepository()
+		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		hash, err := service.HashArgon2(testPassword, cfg)
+		require.NoError(t, err)
+		withPw := factory.NewAccountBuilder().WithPasswordHash(hash).Build()
+		ssoOnly := factory.NewAccountBuilder().WithoutPassword().Build()
+		require.NoError(t, accountRepo.Create(context.Background(), withPw))
+		require.NoError(t, accountRepo.Create(context.Background(), ssoOnly))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(withPw.ID)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/password", authHandler.ChangePassword)
+
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: "wrong-current-password",
+			NewPassword:     "new-valid-password-123",
+		}))
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_credentials")
+		resp.Body.Close()
+
+		testApp.SetJWTAuth(ssoOnly.ID)
+		resp2 := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: testPassword,
+			NewPassword:     "new-valid-password-123",
+		}))
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp2)
+		testutil.AssertErrorResponse(t, resp2, "invalid_credentials")
+		resp2.Body.Close()
 	})
 
 	t.Run("returns 401 without auth", func(t *testing.T) {
-		// Setup
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		authHandler := setupAuthHandler(accountRepo, refreshTokenRepo)
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
 
 		testApp := testutil.NewTestApp()
 		testApp.ClearAuthContext()
-		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/rotate", authHandler.Rotate)
+		testApp.RegisterProtectedRoute(http.MethodPost, "/auth/password", authHandler.ChangePassword)
 
-		// Execute
-		req := testutil.NewRequest(http.MethodPost, "/auth/rotate", nil)
-		resp := testApp.PerformRequestNoError(req)
+		resp := testApp.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: testPassword,
+			NewPassword:     "new-valid-password-123",
+		}))
 		defer resp.Body.Close()
 
-		// Assert
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
@@ -567,31 +655,28 @@ func TestAuthHandler_RefreshReuseGrace(t *testing.T) {
 
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
-		app.Post("/auth/login", authHandler.Login)
 		app.Post("/auth/refresh", authHandler.Refresh)
 
-		registerResp, err := app.Test(testutil.NewRequest(http.MethodPost, "/auth/register", nil))
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 		require.NoError(t, err)
 		var registerResult dto.RegisterResponse
 		testutil.ParseJSONResponse(t, registerResp, &registerResult)
-		loginResp, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registerResult.OSP}))
-		require.NoError(t, err)
-		var loginResult dto.LoginResponse
-		testutil.ParseJSONResponse(t, loginResp, &loginResult)
+		registerResp.Body.Close()
 
 		// First refresh rotates and sets the child cookie.
-		first, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken}))
+		first, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
 		require.NoError(t, err)
 		testutil.AssertStatus(t, http.StatusOK, first)
 		assert.NotEmpty(t, first.Header.Get("Set-Cookie"))
+		first.Body.Close()
 
 		// Replay of the old token 2s after rotation.
-		old, err := refreshTokenRepo.GetByHash(context.Background(), service.HashSHA256(loginResult.RefreshToken))
+		old, err := refreshTokenRepo.GetByHash(context.Background(), service.HashSHA256(registerResult.RefreshToken))
 		require.NoError(t, err)
 		rotatedAt := time.Now().Add(-2 * time.Second)
 		refreshTokenRepo.Mutate(old.ID, func(t *domain.RefreshToken) { t.RotatedAt = &rotatedAt })
 
-		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: loginResult.RefreshToken}))
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
 		require.NoError(t, err)
 		defer resp.Body.Close()
 

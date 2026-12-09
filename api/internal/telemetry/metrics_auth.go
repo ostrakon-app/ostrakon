@@ -51,10 +51,10 @@ var (
 		[]string{"result"},
 	)
 
-	authOSPRotations = promauto.NewCounter(
+	authPasswordChanges = promauto.NewCounter(
 		prometheus.CounterOpts{
-			Name: "ostrakon_auth_osp_rotations_total",
-			Help: "Total number of OSP rotations",
+			Name: "ostrakon_auth_password_changes_total",
+			Help: "Total number of password changes",
 		},
 	)
 
@@ -101,9 +101,9 @@ func RecordRefresh(result string) {
 	authRefreshes.WithLabelValues(result).Inc()
 }
 
-// RecordOSPRotation counts a committed OSP rotation.
-func RecordOSPRotation() {
-	authOSPRotations.Inc()
+// RecordPasswordChange counts a committed password change.
+func RecordPasswordChange() {
+	authPasswordChanges.Inc()
 }
 
 // RecordLogoutAll counts a committed logout-all.

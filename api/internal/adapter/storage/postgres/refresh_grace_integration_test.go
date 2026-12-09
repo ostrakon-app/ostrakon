@@ -27,11 +27,9 @@ func TestRefreshReuseGrace(t *testing.T) {
 
 	cfg := config.AuthConfig{
 		JWTSecret:         "test-secret-key-for-testing-purposes-only",
-		OSPPepper:         "test-osp-pepper-at-least-32-characters",
 		JWTExpiry:         15 * time.Minute,
 		RefreshExpiry:     time.Hour,
 		RefreshReuseGrace: 10 * time.Second,
-		OSPLength:         16,
 		ArgonMemory:       1024,
 		ArgonIterations:   1,
 		ArgonParallelism:  1,
@@ -46,9 +44,9 @@ func TestRefreshReuseGrace(t *testing.T) {
 	)
 	svc.WithSessionService(service.NewSessionService(postgres.NewSessionRepository(db.DB)))
 
-	reg, err := svc.Register(ctx, domain.ClientInfo{})
+	reg, err := svc.Register(ctx, "graceuser", "grace@example.test", "correct-horse-battery", domain.ClientInfo{})
 	require.NoError(t, err)
-	login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{UserAgent: "ua"})
+	login, err := svc.Login(ctx, reg.Username, "correct-horse-battery", domain.ClientInfo{UserAgent: "ua"})
 	require.NoError(t, err)
 
 	// First refresh rotates the login token and yields the child.

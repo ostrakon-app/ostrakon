@@ -1,3 +1,13 @@
+-- Remove password_change rows before restoring the pre-047 CHECK constraint.
+DELETE FROM login_events WHERE event_type = 'password_change';
+
+ALTER TABLE login_events
+    DROP CONSTRAINT IF EXISTS login_events_event_type_check;
+
+ALTER TABLE login_events
+    ADD CONSTRAINT login_events_event_type_check
+        CHECK (event_type IN ('register', 'login', 'logout', 'rotate', 'revoke'));
+
 DROP INDEX IF EXISTS idx_auth_identities_account_id;
 DROP TABLE IF EXISTS auth_identities;
 

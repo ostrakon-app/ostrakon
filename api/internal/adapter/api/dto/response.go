@@ -12,8 +12,12 @@ import (
 
 // RegisterResponse represents the registration response
 type RegisterResponse struct {
-	OSP       string    `json:"osp" example:"7a3b9c4d8e2f1a6b"`
-	AccountID uuid.UUID `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	AccountID    uuid.UUID `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	Username     string    `json:"username" example:"alice"`
+	Email        string    `json:"email" example:"alice@example.com"`
+	AccessToken  string    `json:"access_token" example:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."`
+	RefreshToken string    `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
+	ExpiresIn    int64     `json:"expires_in" example:"900"`
 }
 
 // LoginResponse represents the login response
@@ -25,10 +29,13 @@ type LoginResponse struct {
 
 // AccountResponse represents the account info response
 type AccountResponse struct {
-	ID        uuid.UUID      `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
-	Plan      string         `json:"plan" example:"free"`
-	Limits    LimitsResponse `json:"limits"`
-	CreatedAt time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
+	ID          uuid.UUID      `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	Username    *string        `json:"username,omitempty" example:"alice"`
+	Email       *string        `json:"email,omitempty" example:"alice@example.com"`
+	HasPassword bool           `json:"has_password" example:"true"`
+	Plan        string         `json:"plan" example:"free"`
+	Limits      LimitsResponse `json:"limits"`
+	CreatedAt   time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 	// DisplayName is the optional name shown to tenant members; absent when unset.
 	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
 }
@@ -53,8 +60,12 @@ func NewLimitsResponse(limits domain.PlanLimits) LimitsResponse {
 
 // NewAccountResponse creates an account response from domain
 func NewAccountResponse(account *domain.Account) *AccountResponse {
+	hasPassword := account.PasswordHash != nil && *account.PasswordHash != ""
 	return &AccountResponse{
 		ID:          account.ID,
+		Username:    account.Username,
+		Email:       account.Email,
+		HasPassword: hasPassword,
 		Plan:        account.Plan.String(),
 		Limits:      NewLimitsResponse(account.GetLimits()),
 		CreatedAt:   account.CreatedAt,
@@ -337,10 +348,9 @@ type SuccessResponse struct {
 	Message string `json:"message,omitempty" example:"Operation completed successfully"`
 }
 
-// RotateResponse represents the OSP rotation response
-type RotateResponse struct {
-	OSP     string `json:"osp" example:"9x8y7z6w5v4u3t2s"`
-	Message string `json:"message" example:"OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max)."`
+// StatusResponse represents a simple status acknowledgement response
+type StatusResponse struct {
+	Status string `json:"status" example:"ok"`
 }
 
 // BatchEventResponse represents the response for batch event submission

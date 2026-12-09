@@ -47,9 +47,15 @@ func TestBindJSON_UnknownFieldRejectedPerDTOFamily(t *testing.T) {
 		body     string
 		field    string
 	}{
+		{"auth register", http.MethodPost, "/auth/register", "/auth/register",
+			func(*testutil.TestApp) fiber.Handler { return handler.NewAuthHandler(nil).Register },
+			`{"username":"alice","email":"a@b.c","password":"secret","isPublic":true}`, "isPublic"},
 		{"auth login", http.MethodPost, "/auth/login", "/auth/login",
 			func(*testutil.TestApp) fiber.Handler { return handler.NewAuthHandler(nil).Login },
-			`{"osp":"x","isPublic":true}`, "isPublic"},
+			`{"identifier":"alice","password":"secret","isPublic":true}`, "isPublic"},
+		{"auth change password", http.MethodPost, "/auth/password", "/auth/password",
+			func(*testutil.TestApp) fiber.Handler { return handler.NewAuthHandler(nil).ChangePassword },
+			`{"current_password":"a","new_password":"b","extra":1}`, "extra"},
 		{"auth refresh", http.MethodPost, "/auth/refresh", "/auth/refresh",
 			func(*testutil.TestApp) fiber.Handler { return handler.NewAuthHandler(nil).Refresh },
 			`{"refresh_token":"x","extra":1}`, "extra"},
@@ -190,14 +196,14 @@ func TestBindJSON_InvalidBodiesKeepTheirShape(t *testing.T) {
 		contentType string
 		body        string
 	}{
-		{"malformed JSON", "application/json", `{"osp":`},
+		{"malformed JSON", "application/json", `{"identifier":`},
 		{"empty body", "application/json", ``},
-		{"trailing garbage", "application/json", `{"osp":"x"} garbage`},
-		{"second value", "application/json", `{"osp":"x"}{"osp":"y"}`},
-		{"trailing garbage beats unknown field", "application/json", `{"osp":"x","bad":1} garbage`},
-		{"wrong type", "application/json", `{"osp":5}`},
-		{"no content type", "", `{"osp":"x"}`},
-		{"form content type", "application/x-www-form-urlencoded", `osp=x`},
+		{"trailing garbage", "application/json", `{"identifier":"x"} garbage`},
+		{"second value", "application/json", `{"identifier":"x"}{"identifier":"y"}`},
+		{"trailing garbage beats unknown field", "application/json", `{"identifier":"x","bad":1} garbage`},
+		{"wrong type", "application/json", `{"identifier":5}`},
+		{"no content type", "", `{"identifier":"x"}`},
+		{"form content type", "application/x-www-form-urlencoded", `identifier=x`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -215,10 +221,10 @@ func TestBindJSON_InvalidBodiesKeepTheirShape(t *testing.T) {
 	t.Run("trailing whitespace is fine", func(t *testing.T) {
 		ta := testutil.NewTestApp()
 		ta.RegisterPublicRoute(http.MethodPost, "/auth/login", handler.NewAuthHandler(nil).Login)
-		// Empty OSP: reaches the validation after a successful bind.
-		status, errResp := rawRequest(t, ta, http.MethodPost, "/auth/login", "application/json; charset=utf-8", "{\"osp\":\"\"} \n")
+		// Empty credentials: reaches the validation after a successful bind.
+		status, errResp := rawRequest(t, ta, http.MethodPost, "/auth/login", "application/json; charset=utf-8", "{\"identifier\":\"\"} \n")
 		assert.Equal(t, http.StatusBadRequest, status)
-		assert.Equal(t, "osp is required", errResp.Message)
+		assert.Equal(t, "identifier and password are required", errResp.Message)
 	})
 }
 
@@ -228,7 +234,7 @@ func TestBindJSON_HostileFieldNameIsCleanedAndTruncated(t *testing.T) {
 
 	long := strings.Repeat("a", 5000)
 	status, errResp := rawRequest(t, ta, http.MethodPost, "/auth/login", "application/json",
-		`{"osp":"x","bad\u0000\u001b[31m\n`+long+`":1}`)
+		`{"identifier":"x","bad\u0000\u001b[31m\n`+long+`":1}`)
 
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Equal(t, "unknown_field", errResp.Error)

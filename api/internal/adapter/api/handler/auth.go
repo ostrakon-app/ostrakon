@@ -66,13 +66,16 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 
 // Register handles POST /api/v1/auth/register
 // @Summary      Create a new account
-// @Description  Creates an account and returns an OSP (One-Shot Password) for login
+// @Description  Creates an account with username, email and password, returns JWT tokens and sets the refresh cookie
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Success      201  {object}  dto.RegisterResponse  "Account created successfully"
-// @Failure      403  {object}  dto.ErrorResponse     "Registrations are closed (signup.enabled=false)"
-// @Failure      500  {object}  dto.ErrorResponse     "Erreur interne"
+// @Param        request  body      dto.RegisterRequest   true  "Registration details"
+// @Success      201      {object}  dto.RegisterResponse  "Account created successfully"
+// @Failure      400      {object}  dto.ErrorResponse     "Invalid request or field validation failed"
+// @Failure      403      {object}  dto.ErrorResponse     "Registrations are closed (signup.enabled=false)"
+// @Failure      409      {object}  dto.ErrorResponse     "Username or email already taken"
+// @Failure      500      {object}  dto.ErrorResponse     "Internal error"
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	if h.signupClosed {
@@ -81,32 +84,72 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 			Message: "registrations are closed on this instance",
 		})
 	}
-	result, err := h.authService.Register(c.Context(), clientInfo(c))
-	if err != nil {
-		slog.Error("registration failed", "error", err)
-		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
-			Error:   "registration_failed",
-			Message: "failed to create account",
-		})
+
+	var req dto.RegisterRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
 	}
 
+	result, err := h.authService.Register(c.Context(), req.Username, req.Email, req.Password, clientInfo(c))
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidUsername):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_username",
+				Message: fmt.Sprintf("username must be %d to %d characters: lowercase letters, digits, ., _ or -, starting and ending with a letter or digit", domain.MinUsernameLength, domain.MaxUsernameLength),
+			})
+		case errors.Is(err, domain.ErrInvalidEmail):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_email",
+				Message: "valid email address is required",
+			})
+		case errors.Is(err, domain.ErrInvalidPassword):
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_password",
+				Message: fmt.Sprintf("password must be between %d and %d bytes", domain.MinPasswordBytes, domain.MaxPasswordBytes),
+			})
+		case errors.Is(err, service.ErrUsernameTaken):
+			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+				Error:   "username_taken",
+				Message: "username is already taken",
+			})
+		case errors.Is(err, service.ErrEmailTaken):
+			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+				Error:   "email_taken",
+				Message: "email is already taken",
+			})
+		default:
+			slog.Error("registration failed", "error", err)
+			return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+				Error:   "registration_failed",
+				Message: "failed to create account",
+			})
+		}
+	}
+
+	SetRefreshCookie(c, result.RefreshToken, h.refreshMaxAge, h.cookieCfg)
+
 	return c.Status(fiber.StatusCreated).JSON(dto.RegisterResponse{
-		OSP:       result.OSP,
-		AccountID: result.AccountID,
+		AccountID:    result.AccountID,
+		Username:     result.Username,
+		Email:        result.Email,
+		AccessToken:  result.AccessToken,
+		RefreshToken: result.RefreshToken,
+		ExpiresIn:    result.ExpiresIn,
 	})
 }
 
 // Login handles POST /api/v1/auth/login
-// @Summary      Log in with OSP
-// @Description  Authenticates with a One-Shot Password and returns JWT tokens
+// @Summary      Log in with username or email and password
+// @Description  Authenticates with a username or email and password and returns JWT tokens
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Param        request  body      dto.LoginRequest   true  "Credentials"
 // @Success      200      {object}  dto.LoginResponse  "Login successful"
 // @Failure      400      {object}  dto.ErrorResponse  "Invalid request"
-// @Failure      401      {object}  dto.ErrorResponse  "Credentials invalides"
-// @Failure      500      {object}  dto.ErrorResponse  "Erreur interne"
+// @Failure      401      {object}  dto.ErrorResponse  "Invalid credentials"
+// @Failure      500      {object}  dto.ErrorResponse  "Internal error"
 // @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	var req dto.LoginRequest
@@ -114,20 +157,20 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 		return bindError(c, err)
 	}
 
-	if req.OSP == "" {
+	if req.Identifier == "" || req.Password == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "osp is required",
+			Message: "identifier and password are required",
 		})
 	}
 
-	result, err := h.authService.Login(c.Context(), req.OSP, clientInfo(c))
+	result, err := h.authService.Login(c.Context(), req.Identifier, req.Password, clientInfo(c))
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidOSP) {
-			slog.Debug("login failed: invalid OSP")
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			slog.Debug("login failed: invalid credentials")
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
 				Error:   "invalid_credentials",
-				Message: "invalid OSP",
+				Message: "invalid credentials",
 			})
 		}
 		slog.Error("login failed", "error", err)
@@ -294,19 +337,19 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 
 // DeleteAccount handles DELETE /api/v1/auth/account
 // @Summary      Delete the authenticated account
-// @Description  Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the account OSP as identity confirmation. Irreversible.
+// @Description  Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password (or confirm_username for passwordless SSO accounts) as identity confirmation. Irreversible.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Param        request  body      dto.DeleteAccountRequest  true  "Confirmation OSP"
+// @Param        request  body      dto.DeleteAccountRequest  true  "Identity confirmation (password or confirm_username)"
 // @Success      202      {object}  dto.SuccessResponse       "Deletion accepted, erasure in progress"
-// @Failure      400      {object}  dto.ErrorResponse         "OSP manquant"
+// @Failure      400      {object}  dto.ErrorResponse         "Missing confirmation credentials"
 // @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
-// @Failure      403      {object}  dto.ErrorResponse         "OSP invalide"
-// @Failure      404      {object}  dto.ErrorResponse         "Compte introuvable"
+// @Failure      403      {object}  dto.ErrorResponse         "Invalid confirmation credentials"
+// @Failure      404      {object}  dto.ErrorResponse         "Account not found"
 // @Failure      409      {object}  dto.ErrorResponse         "The account owns a shared tenant"
-// @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
+// @Failure      500      {object}  dto.ErrorResponse         "Internal error"
 // @Router       /auth/account [delete]
 func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -321,21 +364,21 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 		return bindError(c, err)
 	}
 
-	if req.OSP == "" {
+	if req.Password == "" && req.ConfirmUsername == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "osp is required",
+			Message: "password or confirm_username is required",
 		})
 	}
 
-	err := h.authService.DeleteAccount(c.Context(), auth.AccountID, req.OSP)
+	err := h.authService.DeleteAccount(c.Context(), auth.AccountID, req.Password, req.ConfirmUsername)
 	switch {
-	case errors.Is(err, service.ErrInvalidOSP):
+	case errors.Is(err, service.ErrInvalidCredentials):
 		// 403, not 401: the caller is authenticated, it just failed the
 		// identity confirmation. A 401 would make clients attempt a refresh.
 		return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
-			Error:   "invalid_osp",
-			Message: "invalid OSP",
+			Error:   "invalid_credentials",
+			Message: "invalid confirmation credentials",
 		})
 	case errors.Is(err, service.ErrAccountOwnsSharedTenant):
 		return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
@@ -459,18 +502,22 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 	return c.JSON(h.accountResponse(account))
 }
 
-// Rotate handles POST /api/v1/auth/rotate
-// @Summary      Rotate the OSP
-// @Description  Generates a new OSP and revokes all refresh tokens. The old OSP can no longer log in; access tokens already issued stay valid until they expire (15 minutes max).
+// ChangePassword handles POST /api/v1/auth/password
+// @Summary      Change the account password
+// @Description  Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. JWT only: API keys are rejected with 403.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {object}  dto.RotateResponse  "New OSP generated"
-// @Failure      401  {object}  dto.ErrorResponse   "Unauthorized"
-// @Failure      500  {object}  dto.ErrorResponse   "Erreur interne"
-// @Router       /auth/rotate [post]
-func (h *AuthHandler) Rotate(c *fiber.Ctx) error {
+// @Param        request  body      dto.ChangePasswordRequest  true  "Current and new password"
+// @Success      200      {object}  dto.StatusResponse         "Password updated"
+// @Failure      400      {object}  dto.ErrorResponse          "Invalid request or new password"
+// @Failure      401      {object}  dto.ErrorResponse          "Unauthorized or invalid current password"
+// @Failure      403      {object}  dto.ErrorResponse          "API keys are not allowed"
+// @Failure      404      {object}  dto.ErrorResponse          "Account not found"
+// @Failure      500      {object}  dto.ErrorResponse          "Internal error"
+// @Router       /auth/password [post]
+func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
@@ -478,18 +525,47 @@ func (h *AuthHandler) Rotate(c *fiber.Ctx) error {
 		})
 	}
 
-	osp, err := h.authService.RotateOSP(c.Context(), auth.AccountID, clientInfo(c))
-	if err != nil {
-		slog.Error("rotate OSP failed", "error", err, "account_id", auth.AccountID)
-		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
-			Error:   "rotate_failed",
-			Message: "failed to rotate OSP",
+	var req dto.ChangePasswordRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
+	}
+
+	if req.CurrentPassword == "" || req.NewPassword == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "current_password and new_password are required",
 		})
 	}
 
-	return c.JSON(fiber.Map{
-		"osp":     osp,
-		"message": "OSP rotated successfully. Refresh tokens revoked, old OSP no longer valid. Access tokens already issued stay valid until they expire (15 minutes max).",
+	err := h.authService.ChangePassword(c.Context(), auth.AccountID, req.CurrentPassword, req.NewPassword, clientInfo(c))
+	switch {
+	case errors.Is(err, service.ErrInvalidCredentials):
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+			Error:   "invalid_credentials",
+			Message: "invalid current password",
+		})
+	case errors.Is(err, domain.ErrInvalidPassword):
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_password",
+			Message: fmt.Sprintf("new_password must be between %d and %d bytes", domain.MinPasswordBytes, domain.MaxPasswordBytes),
+		})
+	case errors.Is(err, service.ErrAccountNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	case err != nil:
+		slog.Error("change password failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "password_change_failed",
+			Message: "failed to change password",
+		})
+	}
+
+	ClearRefreshCookie(c, h.cookieCfg)
+
+	return c.JSON(dto.StatusResponse{
+		Status: "ok",
 	})
 }
 
