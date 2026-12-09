@@ -2,6 +2,7 @@ package mock
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,34 +12,30 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
+var _ port.AccountRepository = (*MockAccountRepository)(nil)
+
 // MockAccountRepository implements port.AccountRepository for testing
 type MockAccountRepository struct {
-	mu           sync.RWMutex
-	accounts     map[uuid.UUID]*domain.Account
-	byBlindIndex map[string]*domain.Account
+	mu         sync.RWMutex
+	accounts   map[uuid.UUID]*domain.Account
+	byUsername map[string]*domain.Account
+	byEmail    map[string]*domain.Account
 
 	// Error injection
-	CreateErr            error
-	GetByIDErr           error
-	GetByBlindIndexErr   error
-	GetAllErr            error
-	HasAccountOnPlansErr error
-	UpdatePlanErr        error
-	UpdatePassphraseErr  error
-	UpdateDisplayNameErr error
-	GetDisplayNamesErr   error
-	RotatePassphraseErr  error
-	DeleteErr            error
-	RequestDeletionErr   error
-	PurgeErr             error
-
-	// LinkedRefreshTokens, when set, lets RotatePassphrase delete the account's
-	// refresh tokens atomically, like the postgres transaction.
-	LinkedRefreshTokens *MockRefreshTokenRepository
-
-	// BlindIndexLookups records every blind index value queried via GetByBlindIndex,
-	// in order. Useful for asserting which lookup path a service took.
-	BlindIndexLookups []string
+	CreateErr             error
+	GetByIDErr            error
+	GetByUsernameErr      error
+	GetByEmailErr         error
+	GetAllErr             error
+	HasAccountOnPlansErr  error
+	UpdatePlanErr         error
+	UpdatePasswordHashErr error
+	SetCredentialsErr     error
+	UpdateDisplayNameErr  error
+	GetDisplayNamesErr    error
+	DeleteErr             error
+	RequestDeletionErr    error
+	PurgeErr              error
 
 	// DeletionRequestedIDs records every RequestDeletion call, in order.
 	DeletionRequestedIDs []uuid.UUID
@@ -48,8 +45,44 @@ type MockAccountRepository struct {
 
 func NewMockAccountRepository() *MockAccountRepository {
 	return &MockAccountRepository{
-		accounts:     make(map[uuid.UUID]*domain.Account),
-		byBlindIndex: make(map[string]*domain.Account),
+		accounts:   make(map[uuid.UUID]*domain.Account),
+		byUsername: make(map[string]*domain.Account),
+		byEmail:    make(map[string]*domain.Account),
+	}
+}
+
+func (m *MockAccountRepository) checkUniqueLocked(id uuid.UUID, username, email *string) error {
+	if username != nil {
+		key := strings.ToLower(*username)
+		if existing, ok := m.byUsername[key]; ok && existing.ID != id {
+			return port.ErrUsernameTaken
+		}
+	}
+	if email != nil {
+		key := strings.ToLower(*email)
+		if existing, ok := m.byEmail[key]; ok && existing.ID != id {
+			return port.ErrEmailTaken
+		}
+	}
+	return nil
+}
+
+func (m *MockAccountRepository) indexAccountLocked(account *domain.Account) {
+	m.accounts[account.ID] = account
+	if account.Username != nil {
+		m.byUsername[strings.ToLower(*account.Username)] = account
+	}
+	if account.Email != nil {
+		m.byEmail[strings.ToLower(*account.Email)] = account
+	}
+}
+
+func (m *MockAccountRepository) unindexAccountLocked(account *domain.Account) {
+	if account.Username != nil {
+		delete(m.byUsername, strings.ToLower(*account.Username))
+	}
+	if account.Email != nil {
+		delete(m.byEmail, strings.ToLower(*account.Email))
 	}
 }
 
@@ -59,10 +92,10 @@ func (m *MockAccountRepository) Create(ctx context.Context, account *domain.Acco
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.accounts[account.ID] = account
-	if account.PassphraseBlindIndex != nil {
-		m.byBlindIndex[*account.PassphraseBlindIndex] = account
+	if err := m.checkUniqueLocked(account.ID, account.Username, account.Email); err != nil {
+		return err
 	}
+	m.indexAccountLocked(account)
 	return nil
 }
 
@@ -94,6 +127,9 @@ func (m *MockAccountRepository) CreateBootstrap(ctx context.Context, account *do
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if err := m.checkUniqueLocked(account.ID, account.Username, account.Email); err != nil {
+		return err
+	}
 	empty := true
 	for id := range m.accounts {
 		if id != uuid.Nil { // the reserved system account does not count
@@ -103,10 +139,7 @@ func (m *MockAccountRepository) CreateBootstrap(ctx context.Context, account *do
 	if empty {
 		account.Plan = domain.PlanAdmin
 	}
-	m.accounts[account.ID] = account
-	if account.PassphraseBlindIndex != nil {
-		m.byBlindIndex[*account.PassphraseBlindIndex] = account
-	}
+	m.indexAccountLocked(account)
 	return nil
 }
 
@@ -122,14 +155,25 @@ func (m *MockAccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*dom
 	return nil, nil
 }
 
-func (m *MockAccountRepository) GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error) {
-	if m.GetByBlindIndexErr != nil {
-		return nil, m.GetByBlindIndexErr
+func (m *MockAccountRepository) GetByUsername(ctx context.Context, username string) (*domain.Account, error) {
+	if m.GetByUsernameErr != nil {
+		return nil, m.GetByUsernameErr
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.BlindIndexLookups = append(m.BlindIndexLookups, blindIndex)
-	if account, ok := m.byBlindIndex[blindIndex]; ok {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if account, ok := m.byUsername[strings.ToLower(username)]; ok {
+		return account, nil
+	}
+	return nil, nil
+}
+
+func (m *MockAccountRepository) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	if m.GetByEmailErr != nil {
+		return nil, m.GetByEmailErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if account, ok := m.byEmail[strings.ToLower(email)]; ok {
 		return account, nil
 	}
 	return nil, nil
@@ -160,28 +204,39 @@ func (m *MockAccountRepository) UpdatePlan(ctx context.Context, id uuid.UUID, pl
 	return nil
 }
 
-func (m *MockAccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error {
-	if m.UpdatePassphraseErr != nil {
-		return m.UpdatePassphraseErr
+func (m *MockAccountRepository) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string) error {
+	if m.UpdatePasswordHashErr != nil {
+		return m.UpdatePasswordHashErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if account, ok := m.accounts[id]; ok {
-		// Remove old blind index
-		if account.PassphraseBlindIndex != nil {
-			delete(m.byBlindIndex, *account.PassphraseBlindIndex)
-		}
-		account.PassphraseHash = hash
-		account.PassphraseBlindIndex = blindIndex
-		if blindIndex != nil {
-			m.byBlindIndex[*blindIndex] = account
-		}
+		h := hash
+		account.PasswordHash = &h
 	}
 	return nil
 }
 
-// RotatePassphrase mimics the postgres transaction: when the token deletion
-// fails, the passphrase is left untouched.
+func (m *MockAccountRepository) SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error {
+	if m.SetCredentialsErr != nil {
+		return m.SetCredentialsErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, e, h := username, email, passwordHash
+	if err := m.checkUniqueLocked(id, &u, &e); err != nil {
+		return err
+	}
+	if account, ok := m.accounts[id]; ok {
+		m.unindexAccountLocked(account)
+		account.Username = &u
+		account.Email = &e
+		account.PasswordHash = &h
+		m.indexAccountLocked(account)
+	}
+	return nil
+}
+
 func (m *MockAccountRepository) UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error {
 	if m.UpdateDisplayNameErr != nil {
 		return m.UpdateDisplayNameErr
@@ -209,18 +264,6 @@ func (m *MockAccountRepository) GetDisplayNames(ctx context.Context, ids []uuid.
 	return names, nil
 }
 
-func (m *MockAccountRepository) RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error {
-	if m.RotatePassphraseErr != nil {
-		return m.RotatePassphraseErr
-	}
-	if m.LinkedRefreshTokens != nil {
-		if err := m.LinkedRefreshTokens.DeleteByAccountID(ctx, id); err != nil {
-			return err
-		}
-	}
-	return m.UpdatePassphraseHash(ctx, id, hash, &blindIndex)
-}
-
 func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr
@@ -228,9 +271,7 @@ func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if account, ok := m.accounts[id]; ok {
-		if account.PassphraseBlindIndex != nil {
-			delete(m.byBlindIndex, *account.PassphraseBlindIndex)
-		}
+		m.unindexAccountLocked(account)
 		delete(m.accounts, id)
 	}
 	return nil
@@ -278,9 +319,7 @@ func (m *MockAccountRepository) PurgeAccount(ctx context.Context, id uuid.UUID) 
 	if !account.IsPendingDeletion() {
 		return false, nil
 	}
-	if account.PassphraseBlindIndex != nil {
-		delete(m.byBlindIndex, *account.PassphraseBlindIndex)
-	}
+	m.unindexAccountLocked(account)
 	delete(m.accounts, id)
 	m.PurgedAccountIDs = append(m.PurgedAccountIDs, id)
 	return true, nil
@@ -290,17 +329,22 @@ func (m *MockAccountRepository) Reset() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.accounts = make(map[uuid.UUID]*domain.Account)
-	m.byBlindIndex = make(map[string]*domain.Account)
+	m.byUsername = make(map[string]*domain.Account)
+	m.byEmail = make(map[string]*domain.Account)
 	m.CreateErr = nil
 	m.GetByIDErr = nil
-	m.GetByBlindIndexErr = nil
+	m.GetByUsernameErr = nil
+	m.GetByEmailErr = nil
 	m.GetAllErr = nil
+	m.HasAccountOnPlansErr = nil
 	m.UpdatePlanErr = nil
-	m.UpdatePassphraseErr = nil
+	m.UpdatePasswordHashErr = nil
+	m.SetCredentialsErr = nil
+	m.UpdateDisplayNameErr = nil
+	m.GetDisplayNamesErr = nil
 	m.DeleteErr = nil
 	m.RequestDeletionErr = nil
 	m.PurgeErr = nil
-	m.BlindIndexLookups = nil
 	m.DeletionRequestedIDs = nil
 	m.PurgedAccountIDs = nil
 }

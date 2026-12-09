@@ -14,17 +14,22 @@ import (
 
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/testhelpers"
 )
 
 func bootstrapCandidate() *domain.Account {
-	blindIndex := "boot-" + uuid.NewString()
+	tag := uuid.NewString()[:8]
+	username := "boot-" + tag
+	email := username + "@example.test"
+	hash := "bootstrap-hash"
 	return &domain.Account{
-		ID:                   uuid.New(),
-		PassphraseHash:       "bootstrap-hash",
-		PassphraseBlindIndex: &blindIndex,
-		Plan:                 domain.PlanFree,
-		CreatedAt:            time.Now().UTC().Truncate(time.Microsecond),
+		ID:           uuid.New(),
+		Username:     &username,
+		Email:        &email,
+		PasswordHash: &hash,
+		Plan:         domain.PlanFree,
+		CreatedAt:    time.Now().UTC().Truncate(time.Microsecond),
 	}
 }
 
@@ -91,6 +96,15 @@ func TestAccountRepository_CreateBootstrap_ConcurrentFirstRegistrations(t *testi
 	later := bootstrapCandidate()
 	require.NoError(t, repo.CreateBootstrap(ctx, later))
 	assert.Equal(t, domain.PlanFree, later.Plan)
+
+	// Duplicate username or email maps to port sentinel errors.
+	dupUser := bootstrapCandidate()
+	dupUser.Username = later.Username
+	assert.ErrorIs(t, repo.CreateBootstrap(ctx, dupUser), port.ErrUsernameTaken)
+
+	dupEmail := bootstrapCandidate()
+	dupEmail.Email = later.Email
+	assert.ErrorIs(t, repo.CreateBootstrap(ctx, dupEmail), port.ErrEmailTaken)
 }
 
 func TestAccountRepository_HasAccountOnPlans(t *testing.T) {

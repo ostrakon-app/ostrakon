@@ -10,7 +10,26 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
+
+var _ port.AccountRepository = (*AccountRepository)(nil)
+
+// accountUniqueViolation maps a unique violation on an account identity index
+// to its port sentinel. It returns nil for anything else.
+func accountUniqueViolation(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return nil
+	}
+	switch pgErr.ConstraintName {
+	case "idx_accounts_username_lower":
+		return port.ErrUsernameTaken
+	case "idx_accounts_email_lower":
+		return port.ErrEmailTaken
+	}
+	return nil
+}
 
 type AccountRepository struct {
 	db              *DB
@@ -24,18 +43,22 @@ func NewAccountRepository(db *DB) *AccountRepository {
 
 func (r *AccountRepository) Create(ctx context.Context, account *domain.Account) error {
 	query := `
-		INSERT INTO accounts (id, passphrase_hash, passphrase_blind_index, plan, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO accounts (id, username, email, password_hash, plan, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
 	_, err := r.db.Pool.Exec(ctx, query,
 		account.ID,
-		account.PassphraseHash,
-		account.PassphraseBlindIndex,
+		account.Username,
+		account.Email,
+		account.PasswordHash,
 		account.Plan,
 		account.CreatedAt,
 	)
 	if err != nil {
+		if mapped := accountUniqueViolation(err); mapped != nil {
+			return mapped
+		}
 		return fmt.Errorf("failed to create account: %w", err)
 	}
 
@@ -81,10 +104,13 @@ func (r *AccountRepository) CreateBootstrap(ctx context.Context, account *domain
 		plan = domain.PlanAdmin
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO accounts (id, passphrase_hash, passphrase_blind_index, plan, created_at)
-		VALUES ($1, $2, $3, $4, $5)`,
-		account.ID, account.PassphraseHash, account.PassphraseBlindIndex, plan, account.CreatedAt)
+		INSERT INTO accounts (id, username, email, password_hash, plan, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`,
+		account.ID, account.Username, account.Email, account.PasswordHash, plan, account.CreatedAt)
 	if err != nil {
+		if mapped := accountUniqueViolation(err); mapped != nil {
+			return mapped
+		}
 		return fmt.Errorf("failed to create account: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -112,7 +138,7 @@ func (r *AccountRepository) HasAccountOnPlans(ctx context.Context, plans []domai
 
 func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error) {
 	query := `
-		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at, display_name
+		SELECT id, username, email, password_hash, plan, created_at, deletion_requested_at, display_name
 		FROM accounts
 		WHERE id = $1
 	`
@@ -120,8 +146,9 @@ func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	var account domain.Account
 	err := r.db.Pool.QueryRow(ctx, query, id).Scan(
 		&account.ID,
-		&account.PassphraseHash,
-		&account.PassphraseBlindIndex,
+		&account.Username,
+		&account.Email,
+		&account.PasswordHash,
 		&account.Plan,
 		&account.CreatedAt,
 		&account.DeletionRequestedAt,
@@ -137,27 +164,57 @@ func (r *AccountRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	return &account, nil
 }
 
-func (r *AccountRepository) GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error) {
+func (r *AccountRepository) GetByUsername(ctx context.Context, username string) (*domain.Account, error) {
 	query := `
-		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at
+		SELECT id, username, email, password_hash, plan, created_at, deletion_requested_at, display_name
 		FROM accounts
-		WHERE passphrase_blind_index = $1
+		WHERE LOWER(username) = LOWER($1)
 	`
 
 	var account domain.Account
-	err := r.db.Pool.QueryRow(ctx, query, blindIndex).Scan(
+	err := r.db.Pool.QueryRow(ctx, query, username).Scan(
 		&account.ID,
-		&account.PassphraseHash,
-		&account.PassphraseBlindIndex,
+		&account.Username,
+		&account.Email,
+		&account.PasswordHash,
 		&account.Plan,
 		&account.CreatedAt,
 		&account.DeletionRequestedAt,
+		&account.DisplayName,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("failed to get account by blind index: %w", err)
+		return nil, fmt.Errorf("failed to get account by username: %w", err)
+	}
+
+	return &account, nil
+}
+
+func (r *AccountRepository) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	query := `
+		SELECT id, username, email, password_hash, plan, created_at, deletion_requested_at, display_name
+		FROM accounts
+		WHERE LOWER(email) = LOWER($1)
+	`
+
+	var account domain.Account
+	err := r.db.Pool.QueryRow(ctx, query, email).Scan(
+		&account.ID,
+		&account.Username,
+		&account.Email,
+		&account.PasswordHash,
+		&account.Plan,
+		&account.CreatedAt,
+		&account.DeletionRequestedAt,
+		&account.DisplayName,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get account by email: %w", err)
 	}
 
 	return &account, nil
@@ -165,7 +222,7 @@ func (r *AccountRepository) GetByBlindIndex(ctx context.Context, blindIndex stri
 
 func (r *AccountRepository) GetAll(ctx context.Context) ([]*domain.Account, error) {
 	query := `
-		SELECT id, passphrase_hash, passphrase_blind_index, plan, created_at, deletion_requested_at
+		SELECT id, username, email, password_hash, plan, created_at, deletion_requested_at, display_name
 		FROM accounts
 		ORDER BY created_at DESC
 	`
@@ -181,11 +238,13 @@ func (r *AccountRepository) GetAll(ctx context.Context) ([]*domain.Account, erro
 		var account domain.Account
 		err := rows.Scan(
 			&account.ID,
-			&account.PassphraseHash,
-			&account.PassphraseBlindIndex,
+			&account.Username,
+			&account.Email,
+			&account.PasswordHash,
 			&account.Plan,
 			&account.CreatedAt,
 			&account.DeletionRequestedAt,
+			&account.DisplayName,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan account: %w", err)
@@ -215,12 +274,12 @@ func (r *AccountRepository) UpdatePlan(ctx context.Context, id uuid.UUID, plan d
 	return nil
 }
 
-func (r *AccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error {
-	query := `UPDATE accounts SET passphrase_hash = $1, passphrase_blind_index = $2 WHERE id = $3`
+func (r *AccountRepository) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string) error {
+	query := `UPDATE accounts SET password_hash = $1 WHERE id = $2`
 
-	result, err := r.db.Pool.Exec(ctx, query, hash, blindIndex, id)
+	result, err := r.db.Pool.Exec(ctx, query, hash, id)
 	if err != nil {
-		return fmt.Errorf("failed to update passphrase: %w", err)
+		return fmt.Errorf("failed to update password hash: %w", err)
 	}
 
 	if result.RowsAffected() == 0 {
@@ -230,29 +289,17 @@ func (r *AccountRepository) UpdatePassphraseHash(ctx context.Context, id uuid.UU
 	return nil
 }
 
-// RotatePassphrase swaps the passphrase hash and blind index and deletes the
-// account's refresh tokens in one transaction. A failure at any step rolls
-// everything back, leaving the old passphrase valid and its sessions intact.
-func (r *AccountRepository) RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error {
-	tx, err := r.db.Pool.Begin(ctx)
+func (r *AccountRepository) SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error {
+	query := `UPDATE accounts SET username = $2, email = $3, password_hash = $4 WHERE id = $1`
+
+	_, err := r.db.Pool.Exec(ctx, query, id, username, email, passwordHash)
 	if err != nil {
-		return fmt.Errorf("failed to begin passphrase rotation: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx,
-		`UPDATE accounts SET passphrase_hash = $1, passphrase_blind_index = $2 WHERE id = $3`,
-		hash, blindIndex, id); err != nil {
-		return fmt.Errorf("failed to update passphrase: %w", err)
+		if mapped := accountUniqueViolation(err); mapped != nil {
+			return mapped
+		}
+		return fmt.Errorf("failed to set account credentials: %w", err)
 	}
 
-	if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE account_id = $1`, id); err != nil {
-		return fmt.Errorf("failed to delete refresh tokens: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit passphrase rotation: %w", err)
-	}
 	return nil
 }
 

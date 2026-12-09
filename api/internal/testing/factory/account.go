@@ -34,13 +34,23 @@ func (b *AccountBuilder) WithPlan(plan domain.PlanTier) *AccountBuilder {
 	return b
 }
 
-func (b *AccountBuilder) WithPassphraseHash(hash string) *AccountBuilder {
-	b.account.PassphraseHash = hash
+func (b *AccountBuilder) WithUsername(username string) *AccountBuilder {
+	b.account.Username = &username
 	return b
 }
 
-func (b *AccountBuilder) WithBlindIndex(blindIndex string) *AccountBuilder {
-	b.account.PassphraseBlindIndex = &blindIndex
+func (b *AccountBuilder) WithEmail(email string) *AccountBuilder {
+	b.account.Email = &email
+	return b
+}
+
+func (b *AccountBuilder) WithPasswordHash(hash string) *AccountBuilder {
+	b.account.PasswordHash = &hash
+	return b
+}
+
+func (b *AccountBuilder) WithoutPassword() *AccountBuilder {
+	b.account.PasswordHash = nil
 	return b
 }
 

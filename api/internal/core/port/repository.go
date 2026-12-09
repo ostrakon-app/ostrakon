@@ -40,6 +40,14 @@ var ErrTriggerNameTaken = errors.New("trigger name already taken")
 // updated_at no longer matches the version the caller read (or the row is gone).
 var ErrTriggerStale = errors.New("trigger was modified since it was read")
 
+// ErrUsernameTaken is returned by AccountRepository.Create, CreateBootstrap, and
+// SetCredentials when the username violates idx_accounts_username_lower.
+var ErrUsernameTaken = errors.New("username already taken")
+
+// ErrEmailTaken is returned by AccountRepository.Create, CreateBootstrap, and
+// SetCredentials when the email violates idx_accounts_email_lower.
+var ErrEmailTaken = errors.New("email already taken")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner
@@ -65,19 +73,17 @@ type AccountRepository interface {
 	// given plans. The reserved system account (nil UUID) never counts.
 	HasAccountOnPlans(ctx context.Context, plans []domain.PlanTier) (bool, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Account, error)
-	GetByBlindIndex(ctx context.Context, blindIndex string) (*domain.Account, error)
+	GetByUsername(ctx context.Context, username string) (*domain.Account, error)
+	GetByEmail(ctx context.Context, email string) (*domain.Account, error)
 	GetAll(ctx context.Context) ([]*domain.Account, error)
 	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
-	UpdatePassphraseHash(ctx context.Context, id uuid.UUID, hash string, blindIndex *string) error
+	UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string) error
+	SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error
 	// UpdateDisplayName sets the display name of an account, nil clears it.
 	UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error
 	// GetDisplayNames returns the display name of each given account that has
 	// one. Accounts without a name are absent from the map.
 	GetDisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
-	// RotatePassphrase replaces the passphrase hash and blind index and deletes
-	// every refresh token of the account in one transaction: either all of it
-	// applies, or nothing changes and the old passphrase still works.
-	RotatePassphrase(ctx context.Context, id uuid.UUID, hash, blindIndex string) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RequestDeletion marks the account as being deleted and cuts its access (refresh
 	// tokens, sessions, API keys) in one short transaction. It returns

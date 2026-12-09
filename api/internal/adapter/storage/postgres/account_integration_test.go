@@ -26,17 +26,20 @@ func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int 
 	return n
 }
 
-// newIntegrationAccount inserts an account with a unique blind index. The
-// column is varchar(64), so the index stays short.
+// newIntegrationAccount inserts an account with unique username and email.
 func newIntegrationAccount(t *testing.T, repo *postgres.AccountRepository, suffix string) *domain.Account {
 	t.Helper()
-	blindIndex := "it-" + uuid.NewString()
+	tag := uuid.NewString()[:8]
+	username := "it-" + suffix + "-" + tag
+	email := username + "@example.test"
+	hash := "integration-hash-" + suffix
 	account := &domain.Account{
-		ID:                   uuid.New(),
-		PassphraseHash:       "integration-hash-" + suffix,
-		PassphraseBlindIndex: &blindIndex,
-		Plan:                 domain.PlanFree,
-		CreatedAt:            time.Now().UTC().Truncate(time.Microsecond),
+		ID:           uuid.New(),
+		Username:     &username,
+		Email:        &email,
+		PasswordHash: &hash,
+		Plan:         domain.PlanFree,
+		CreatedAt:    time.Now().UTC().Truncate(time.Microsecond),
 	}
 	require.NoError(t, repo.Create(context.Background(), account))
 	return account
@@ -215,5 +218,93 @@ func TestAccountRepository_RequestDeletionAndPurge(t *testing.T) {
 		assert.Equal(t, 1, countRows(t, db.Pool, `SELECT COUNT(*) FROM triggers WHERE id = $1`, trigger.ID))
 		assert.Equal(t, 0, countRows(t, db.Pool, `SELECT COUNT(*) FROM accounts WHERE id = $1 AND deletion_requested_at IS NOT NULL`, accountA.ID),
 			"a refused request must not mark the account")
+	})
+}
+
+func TestAccountRepository_CredentialsAndLookups(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	t.Run("system account stays null-credentialed after migration 047", func(t *testing.T) {
+		sys, err := repo.GetByID(ctx, uuid.Nil)
+		require.NoError(t, err)
+		require.NotNil(t, sys)
+		assert.Nil(t, sys.Username)
+		assert.Nil(t, sys.Email)
+		assert.Nil(t, sys.PasswordHash)
+	})
+
+	t.Run("case-insensitive username and email lookups and uniqueness", func(t *testing.T) {
+		hash := "$argon2id$v=19$m=65536,t=3,p=2$salt$hash"
+		acc := domain.NewAccount("alice", "alice@example.com", &hash)
+		acc.CreatedAt = acc.CreatedAt.UTC().Truncate(time.Microsecond)
+		require.NoError(t, repo.Create(ctx, acc))
+
+		byUser, err := repo.GetByUsername(ctx, "ALICE")
+		require.NoError(t, err)
+		require.NotNil(t, byUser)
+		assert.Equal(t, acc.ID, byUser.ID)
+		require.NotNil(t, byUser.Username)
+		assert.Equal(t, "alice", *byUser.Username)
+		require.NotNil(t, byUser.Email)
+		assert.Equal(t, "alice@example.com", *byUser.Email)
+		require.NotNil(t, byUser.PasswordHash)
+		assert.Equal(t, hash, *byUser.PasswordHash)
+
+		byEmail, err := repo.GetByEmail(ctx, "ALICE@EXAMPLE.COM")
+		require.NoError(t, err)
+		require.NotNil(t, byEmail)
+		assert.Equal(t, acc.ID, byEmail.ID)
+
+		missingUser, err := repo.GetByUsername(ctx, "nobody")
+		require.NoError(t, err)
+		assert.Nil(t, missingUser)
+
+		missingEmail, err := repo.GetByEmail(ctx, "nobody@example.com")
+		require.NoError(t, err)
+		assert.Nil(t, missingEmail)
+
+		dupUser := domain.NewAccount("Alice", "other@example.com", &hash)
+		assert.ErrorIs(t, repo.Create(ctx, dupUser), port.ErrUsernameTaken)
+
+		dupEmail := domain.NewAccount("bob", "ALICE@Example.com", &hash)
+		assert.ErrorIs(t, repo.Create(ctx, dupEmail), port.ErrEmailTaken)
+	})
+
+	t.Run("SSO-only account with nil password_hash", func(t *testing.T) {
+		sso := domain.NewAccount("sso-user", "sso@example.com", nil)
+		require.NoError(t, repo.Create(ctx, sso))
+
+		got, err := repo.GetByUsername(ctx, "sso-user")
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Nil(t, got.PasswordHash)
+	})
+
+	t.Run("UpdatePasswordHash and SetCredentials", func(t *testing.T) {
+		accA := newIntegrationAccount(t, repo, "cred-a")
+		accB := newIntegrationAccount(t, repo, "cred-b")
+
+		require.NoError(t, repo.UpdatePasswordHash(ctx, accA.ID, "updated-hash"))
+		got, err := repo.GetByID(ctx, accA.ID)
+		require.NoError(t, err)
+		require.NotNil(t, got.PasswordHash)
+		assert.Equal(t, "updated-hash", *got.PasswordHash)
+
+		// Colliding with another account maps to port sentinels.
+		assert.ErrorIs(t, repo.SetCredentials(ctx, accA.ID, *accB.Username, "fresh@example.test", "h2"), port.ErrUsernameTaken)
+		assert.ErrorIs(t, repo.SetCredentials(ctx, accA.ID, "fresh-user", *accB.Email, "h2"), port.ErrEmailTaken)
+
+		// Updating own credentials succeeds.
+		require.NoError(t, repo.SetCredentials(ctx, accA.ID, "renamed-a", "renamed-a@example.test", "h3"))
+		got, err = repo.GetByUsername(ctx, "RENAMED-A")
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, accA.ID, got.ID)
+		require.NotNil(t, got.Email)
+		assert.Equal(t, "renamed-a@example.test", *got.Email)
+		require.NotNil(t, got.PasswordHash)
+		assert.Equal(t, "h3", *got.PasswordHash)
 	})
 }
