@@ -1,17 +1,18 @@
 import {
   LoginResponse,
   RegisterResponse,
-  RotateResponse,
+  ChangePasswordResponse,
+  DeleteAccountRequest,
   AccountResponse,
 } from '../entities/Account';
 
 export interface AuthRepository {
-  register(): Promise<RegisterResponse>;
-  login(osp: string): Promise<LoginResponse>;
+  register(username: string, email: string, password: string): Promise<RegisterResponse>;
+  login(identifier: string, password: string): Promise<LoginResponse>;
   logout(): Promise<void>;
-  rotate(): Promise<RotateResponse>;
+  changePassword(currentPassword: string, newPassword: string): Promise<ChangePasswordResponse>;
   getMe(): Promise<AccountResponse>;
-  deleteAccount(osp: string): Promise<void>;
+  deleteAccount(confirmation: DeleteAccountRequest): Promise<void>;
   // An empty string clears the display name.
   updateDisplayName(displayName: string): Promise<AccountResponse>;
 }

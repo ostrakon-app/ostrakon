@@ -2,6 +2,9 @@
 
 export interface Account {
   id: string;
+  username?: string;
+  email?: string;
+  hasPassword?: boolean;
   plan: string;
   limits: LimitsResponse;
   createdAt: string;
@@ -19,7 +22,8 @@ export interface LimitsResponse {
 
 // Auth DTOs
 export interface LoginRequest {
-  osp: string;
+  identifier: string;
+  password: string;
 }
 
 export interface LoginResponse {
@@ -28,9 +32,19 @@ export interface LoginResponse {
   expiresIn: number;
 }
 
+export interface RegisterRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
 export interface RegisterResponse {
   accountId: string;
-  osp: string;
+  username: string;
+  email: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
 }
 
 export interface RefreshRequest {
@@ -41,13 +55,25 @@ export interface LogoutRequest {
   refreshToken: string;
 }
 
-export interface RotateResponse {
-  osp: string;
-  message: string;
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  status: string;
+}
+
+export interface DeleteAccountRequest {
+  password?: string;
+  confirmUsername?: string;
 }
 
 export interface AccountResponse {
   id: string;
+  username?: string;
+  email?: string;
+  hasPassword?: boolean;
   plan: string;
   limits: LimitsResponse;
   createdAt: string;

@@ -16,7 +16,7 @@ export const events = {
   triggerShare: 'trigger-share',
   groupCreate: 'group-create',
   apiKeyCreate: 'api-key-create',
-  ospRotate: 'osp-rotate',
+  passwordChange: 'password-change',
   invitationAccept: 'invitation-accept',
   themeChange: 'theme-change',
   langChange: 'lang-change',

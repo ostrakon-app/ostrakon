@@ -19,7 +19,7 @@ export {
   useLogin,
   useRegister,
   useLogout,
-  useRotateOsp,
+  useChangePassword,
   useMe,
   useUpdateDisplayName,
   useAuthListener,

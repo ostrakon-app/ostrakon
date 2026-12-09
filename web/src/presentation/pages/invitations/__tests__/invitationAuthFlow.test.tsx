@@ -45,6 +45,14 @@ const renderAt = (url: string) =>
             }
           />
           <Route
+            path="/auth/register"
+            element={
+              <PublicRoute>
+                <AuthPage mode="register" />
+              </PublicRoute>
+            }
+          />
+          <Route
             path="/auth/generate"
             element={
               <PublicRoute>
@@ -68,7 +76,10 @@ const loggedOut = () =>
   });
 
 const submitLogin = () => {
-  fireEvent.change(document.getElementById('osp-login')!, { target: { value: 'some-osp' } });
+  fireEvent.change(document.getElementById('login-identifier')!, { target: { value: 'alice' } });
+  fireEvent.change(document.getElementById('login-password')!, {
+    target: { value: 'correct-horse-battery' },
+  });
   fireEvent.submit(document.querySelector('form')!);
 };
 

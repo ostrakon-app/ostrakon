@@ -5,7 +5,7 @@ import { Account } from '@/domain/entities/Account';
 import { authRepository } from '@/infrastructure/repositories';
 import { queryClient } from '../../providers/queryClient';
 import { useAuthStore, endSession } from '../../stores/authStore';
-import { useLogin, useRegister, useRotateOsp, useMe, useAuthListener } from '../useAuth';
+import { useLogin, useRegister, useChangePassword, useMe, useAuthListener } from '../useAuth';
 
 // Mock react-router-dom
 const mockNavigate = vi.fn();
@@ -30,7 +30,7 @@ vi.mock('@/infrastructure/repositories', () => ({
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
-    rotate: vi.fn(),
+    changePassword: vi.fn(),
     getMe: vi.fn(),
     deleteAccount: vi.fn(),
     updateDisplayName: vi.fn(),
@@ -82,7 +82,7 @@ describe('useLogin', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate('test-osp');
+    result.current.mutate({ identifier: 'alice', password: 'test-password' });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(useAuthStore.getState().accessToken).toBe('access-123');
@@ -105,7 +105,7 @@ describe('useLogin', () => {
     vi.mocked(authRepository.getMe).mockResolvedValue(mockAccount);
 
     const { result } = renderHook(() => useLogin(), { wrapper: createWrapper() });
-    result.current.mutate('test-osp');
+    result.current.mutate({ identifier: 'alice', password: 'test-password' });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockNavigate).toHaveBeenCalledWith(expected);
@@ -122,7 +122,7 @@ describe('useLogin', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate('bad-osp');
+    result.current.mutate({ identifier: 'alice', password: 'bad-password' });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(useAuthStore.getState().accessToken).toBeNull();
@@ -133,46 +133,71 @@ describe('useLogin', () => {
 describe('useRegister', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    routerState.pathname = '/';
+    routerState.search = '';
+    useAuthStore.setState({
+      accessToken: null,
+      tokenExpiry: null,
+      account: null,
+      _hasHydrated: false,
+    });
   });
 
-  it('calls register use case', async () => {
+  it('registers, starts session, and navigates on success', async () => {
     vi.mocked(authRepository.register).mockResolvedValue({
       accountId: 'user-1',
-      osp: 'generated-osp',
+      username: 'alice',
+      email: 'alice@example.com',
+      accessToken: 'access-123',
+      refreshToken: 'refresh-123',
+      expiresIn: 900,
     });
+    vi.mocked(authRepository.getMe).mockResolvedValue(mockAccount);
 
     const { result } = renderHook(() => useRegister(), {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate();
+    result.current.mutate({
+      username: 'alice',
+      email: 'alice@example.com',
+      password: 'correct-horse-battery',
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(authRepository.register).toHaveBeenCalled();
+    expect(authRepository.register).toHaveBeenCalledWith(
+      'alice',
+      'alice@example.com',
+      'correct-horse-battery',
+    );
+    expect(useAuthStore.getState().accessToken).toBe('access-123');
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
   });
 });
 
-describe('useRotateOsp', () => {
+describe('useChangePassword', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('rotates OSP and returns new value', async () => {
-    vi.mocked(authRepository.rotate).mockResolvedValue({
-      osp: 'new-osp-value',
-      message: 'OSP rotated',
-    });
+  it('calls changePassword and returns success', async () => {
+    vi.mocked(authRepository.changePassword).mockResolvedValue({ status: 'ok' });
 
-    const { result } = renderHook(() => useRotateOsp(), {
+    const { result } = renderHook(() => useChangePassword(), {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate();
+    result.current.mutate({
+      currentPassword: 'old-password-123',
+      newPassword: 'new-password-456',
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    // The use case wraps the repo response: { success: true, osp: '...' }
-    expect(result.current.data?.success).toBe(true);
-    expect(result.current.data?.osp).toBe('new-osp-value');
+    expect(result.current.data).toEqual({ success: true });
+    expect(authRepository.changePassword).toHaveBeenCalledWith(
+      'old-password-123',
+      'new-password-456',
+    );
   });
 });
 
@@ -276,7 +301,7 @@ describe('identity boundary', () => {
     vi.mocked(authRepository.getMe).mockReturnValue(new Promise((r) => (resolveMe = r)));
     const { result } = renderHook(() => useLogin(), { wrapper: appWrapper });
 
-    result.current.mutate('osp');
+    result.current.mutate({ identifier: 'alice', password: 'secret' });
     await waitFor(() => expect(useAuthStore.getState().accessToken).toBe('tok-a'));
     endSession();
     resolveMe(accountA);

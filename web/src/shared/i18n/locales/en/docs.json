@@ -28,14 +28,14 @@
   },
   "overview": {
     "title": "Ostrakon documentation",
-    "subtitle": "Event counting over plain HTTP, with OSP (One Single Password) authentication.",
+    "subtitle": "Event counting over plain HTTP, with username/email and password authentication.",
     "codeTabs": "Code samples",
     "quickStart": {
       "title": "Quick start",
       "steps": {
         "account": {
           "title": "Create an account",
-          "body": "Register with your email. Your first OSP is sent to that address."
+          "body": "Register with a username, email, and password."
         },
         "trigger": {
           "title": "Create a trigger",
@@ -68,7 +68,7 @@
     "endpointCount": "{{count}} endpoint",
     "endpointCount_plural": "{{count}} endpoints",
     "tagDescriptions": {
-      "Auth": "Authentication with One-Shot Password (OSP) and JWT session management",
+      "Auth": "Authentication with username/email and password, plus JWT session management",
       "API Keys": "Create and manage API keys for programmatic access",
       "Triggers": "Create, modify and delete event triggers",
       "Events": "Send events and retrieve statistics",

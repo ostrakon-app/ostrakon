@@ -136,6 +136,7 @@ function App() {
             {/* The app has no landing page: `/` goes to the dashboard, or to the login when signed out */}
             <Route path="/" element={<PrivateRoute><Navigate to="/dashboard" replace /></PrivateRoute>} />
             <Route path="/auth/login" element={<PublicRoute><Lazy><AuthPage mode="login" /></Lazy></PublicRoute>} />
+            <Route path="/auth/register" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
             <Route path="/auth/generate" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
 
             {/* Public pages: AppShell for auth users, MarketingShell (guest header and footer) for guests */}

@@ -6,7 +6,7 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   register: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
-  rotate: vi.fn(),
+  changePassword: vi.fn(),
   getMe: vi.fn(),
   deleteAccount: vi.fn(),
   updateDisplayName: vi.fn(),
@@ -18,56 +18,89 @@ beforeEach(() => {
 });
 
 describe('registerUseCase', () => {
-  it('returns success with osp and accountId on valid response', async () => {
+  it('returns success with tokens and profile on valid response', async () => {
     const registerResponse: RegisterResponse = {
       accountId: 'account-123',
-      osp: 'generated-osp',
+      username: 'alice',
+      email: 'alice@example.com',
+      accessToken: 'at',
+      refreshToken: 'rt',
+      expiresIn: 900,
     };
     const repo = makeAuthRepo({
       register: vi.fn().mockResolvedValue(registerResponse),
     });
 
     const register = registerUseCase(repo);
-    const result = await register();
+    const result = await register('  alice  ', ' alice@example.com ', 'correct-horse-battery');
 
+    expect(repo.register).toHaveBeenCalledWith(
+      'alice',
+      'alice@example.com',
+      'correct-horse-battery',
+    );
     expect(result.success).toBe(true);
-    expect(result.osp).toBe('generated-osp');
     expect(result.accountId).toBe('account-123');
+    expect(result.accessToken).toBe('at');
+    expect(result.expiresIn).toBe(900);
   });
 
-  it('returns failure when response has no osp', async () => {
+  it('returns failure when response has no accessToken', async () => {
     const repo = makeAuthRepo({
-      register: vi.fn().mockResolvedValue({ accountId: 'account-123', osp: '' }),
+      register: vi.fn().mockResolvedValue({
+        accountId: 'account-123',
+        username: 'alice',
+        email: 'alice@example.com',
+        accessToken: '',
+        refreshToken: '',
+        expiresIn: 0,
+      }),
     });
 
     const register = registerUseCase(repo);
-    const result = await register();
+    const result = await register('alice', 'alice@example.com', 'correct-horse-battery');
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('Registration failed.');
   });
 
-  it('returns failure when response has no accountId', async () => {
-    const repo = makeAuthRepo({
-      register: vi.fn().mockResolvedValue({ accountId: '', osp: 'some-osp' }),
-    });
-
-    const register = registerUseCase(repo);
-    const result = await register();
+  it.each([
+    [
+      '409 username_taken',
+      Object.assign(new Error('taken'), { status: 409, data: { error: 'username_taken' } }),
+      'usernameTaken',
+    ],
+    [
+      '409 email_taken',
+      Object.assign(new Error('taken'), { status: 409, data: { error: 'email_taken' } }),
+      'emailTaken',
+    ],
+    [
+      '400 invalid_username',
+      Object.assign(new Error('bad'), { status: 400, data: { error: 'invalid_username' } }),
+      'invalidUsername',
+    ],
+    [
+      '400 invalid_email',
+      Object.assign(new Error('bad'), { status: 400, data: { error: 'invalid_email' } }),
+      'invalidEmail',
+    ],
+    [
+      '400 invalid_password',
+      Object.assign(new Error('bad'), { status: 400, data: { error: 'invalid_password' } }),
+      'invalidPassword',
+    ],
+    [
+      '403 signup_disabled',
+      Object.assign(new Error('closed'), { status: 403, data: { error: 'signup_disabled' } }),
+      'signupDisabled',
+    ],
+    ['500', Object.assign(new Error('err'), { status: 500 }), 'unavailable'],
+  ])('classifies %s error', async (_name, err, expectedKind) => {
+    const repo = makeAuthRepo({ register: vi.fn().mockRejectedValue(err) });
+    const result = await registerUseCase(repo)('alice', 'alice@example.com', 'correct-horse-battery');
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe('Registration failed.');
-  });
-
-  it('returns failure on network error', async () => {
-    const repo = makeAuthRepo({
-      register: vi.fn().mockRejectedValue(new Error('Network error')),
-    });
-
-    const register = registerUseCase(repo);
-    const result = await register();
-
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('Registration failed.');
+    expect(result.errorKind).toBe(expectedKind);
   });
 });

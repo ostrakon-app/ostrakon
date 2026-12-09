@@ -48,6 +48,8 @@
       "title": "Account identity",
       "subtitle": "Account information",
       "description": "Your unique identifier and plan details.",
+      "usernameLabel": "Username:",
+      "emailLabel": "Email:",
       "notAvailable": "Not available",
       "viewPlanDetails": "view details",
       "planLabel": "Plan: {{plan}}"
@@ -73,13 +75,22 @@
     "title": "Security",
     "description": "Manage how you sign in.",
     "auth": {
-      "title": "Authentication",
-      "ospTitle": "One Single Password",
-      "ospDescription": "Your OSP is the only credential for this account. Regenerating it revokes every refresh token. Access tokens already issued stay valid until they expire (15 minutes max).",
-      "newPasswordGenerated": "New password generated",
-      "savePasswordWarning": "Save it now. It will not be shown again.",
-      "regeneratePassword": "Regenerate password",
-      "rotateError": "Could not regenerate the password. Please try again."
+      "title": "Authentication"
+    },
+    "password": {
+      "title": "Change password",
+      "description": "Changing your password revokes all active refresh tokens. Access tokens already issued stay valid until they expire (15 minutes max).",
+      "noPassword": "This account does not use password authentication.",
+      "currentLabel": "Current password",
+      "newLabel": "New password",
+      "confirmLabel": "Confirm new password",
+      "hint": "At least {{min}} characters.",
+      "submit": "Update password",
+      "success": "Password updated.",
+      "mismatch": "New passwords do not match.",
+      "invalidCurrent": "Current password is incorrect.",
+      "invalidNew": "New password must be at least {{min}} characters.",
+      "error": "Could not update the password. Please try again."
     },
     "sessions": {
       "title": "Sessions",
@@ -124,16 +135,12 @@
         "register": "Registration",
         "login": "Sign-in",
         "logout": "Sign-out",
+        "password_change": "Password changed",
         "rotate": "Password rotation",
         "revoke": "Session revoked"
       },
       "success": "Success",
       "failure": "Failed"
-    },
-    "confirmRegenerate": {
-      "title": "Regenerate password",
-      "message": "Your old password stops working immediately and every refresh token is revoked. Access tokens already issued stay valid until they expire (15 minutes max). Make sure to save the new password.",
-      "confirm": "Regenerate"
     }
   },
   "notifications": {
@@ -326,10 +333,13 @@
       "sharedAccessLost": "Shared access to other triggers is lost",
       "deleteButton": "Delete my account",
       "dialogTitle": "Delete your account",
-      "dialogConsequence": "This is irreversible. Your access is cut immediately and your data is purged in the background. Enter your OSP to confirm.",
-      "ospLabel": "Your OSP",
+      "dialogConsequence": "This is irreversible. Your access is cut immediately and your data is purged in the background. Enter your password to confirm.",
+      "dialogConsequenceUsername": "This is irreversible. Your access is cut immediately and your data is purged in the background. Type {{username}} to confirm.",
+      "passwordLabel": "Your password",
+      "usernameLabel": "Your username",
       "confirm": "Delete permanently",
-      "invalidOsp": "Invalid OSP.",
+      "invalidPassword": "Invalid password.",
+      "invalidUsername": "Username does not match.",
       "sharedTenant": "You own an organization shared with other members. Transfer or delete your organizations first.",
       "sharedTenantLink": "Go to organizations",
       "failed": "Could not delete the account. Try again."

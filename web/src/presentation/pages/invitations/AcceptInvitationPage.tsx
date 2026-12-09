@@ -219,7 +219,7 @@ export const AcceptInvitationPage: React.FC = () => {
             <Button
               variant="ghost"
               className="flex-1"
-              onClick={() => navigate(`/auth/generate?redirect=${redirect}`)}
+              onClick={() => navigate(`/auth/register?redirect=${redirect}`)}
             >
               {t('invite.createAccount')}
             </Button>

@@ -8,7 +8,7 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   register: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
-  rotate: vi.fn(),
+  changePassword: vi.fn(),
   getMe: vi.fn(),
   deleteAccount: vi.fn(),
   updateDisplayName: vi.fn(),
@@ -27,28 +27,30 @@ describe('deleteAccountUseCase', () => {
   it('clears the local auth state on 202', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockResolvedValue(undefined) });
 
-    const result = await deleteAccountUseCase(repo)('my-osp');
+    const result = await deleteAccountUseCase(repo)({ password: 'my-password-123' });
 
-    expect(repo.deleteAccount).toHaveBeenCalledWith('my-osp');
+    expect(repo.deleteAccount).toHaveBeenCalledWith({ password: 'my-password-123' });
     expect(result).toEqual({ success: true });
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(queryClient.getQueryData(['me'])).toBeUndefined();
   });
 
-  it('trims the OSP like the login does', async () => {
+  it('does not trim password but trims confirmUsername', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockResolvedValue(undefined) });
 
-    await deleteAccountUseCase(repo)('  my-osp\n');
+    await deleteAccountUseCase(repo)({ password: ' spaced-pass ' });
+    expect(repo.deleteAccount).toHaveBeenCalledWith({ password: ' spaced-pass ' });
 
-    expect(repo.deleteAccount).toHaveBeenCalledWith('my-osp');
+    await deleteAccountUseCase(repo)({ confirmUsername: '  alice\n' });
+    expect(repo.deleteAccount).toHaveBeenCalledWith({ confirmUsername: 'alice' });
   });
 
-  it('keeps the session on a wrong OSP (403)', async () => {
+  it('keeps the session on wrong credentials (403)', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(httpError(403)) });
 
-    const result = await deleteAccountUseCase(repo)('bad');
+    const result = await deleteAccountUseCase(repo)({ password: 'bad' });
 
-    expect(result).toEqual({ success: false, error: 'invalid_osp' });
+    expect(result).toEqual({ success: false, error: 'invalid_credentials' });
     expect(useAuthStore.getState().accessToken).toBe('jwt');
     expect(queryClient.getQueryData(['me'])).toEqual({ id: 'a' });
   });
@@ -56,7 +58,7 @@ describe('deleteAccountUseCase', () => {
   it('reports a shared organization (409) without logging out', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(httpError(409)) });
 
-    const result = await deleteAccountUseCase(repo)('osp');
+    const result = await deleteAccountUseCase(repo)({ password: 'my-password-123' });
 
     expect(result).toEqual({ success: false, error: 'shared_tenant' });
     expect(useAuthStore.getState().accessToken).toBe('jwt');
@@ -65,7 +67,7 @@ describe('deleteAccountUseCase', () => {
   it('reports other failures as generic', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(httpError(500)) });
 
-    const result = await deleteAccountUseCase(repo)('osp');
+    const result = await deleteAccountUseCase(repo)({ password: 'my-password-123' });
 
     expect(result).toEqual({ success: false, error: 'failed' });
     expect(useAuthStore.getState().accessToken).toBe('jwt');

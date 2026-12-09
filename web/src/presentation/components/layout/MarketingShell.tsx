@@ -70,7 +70,7 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
             {t('landing.marketing.signIn')}
           </button>
           <button
-            onClick={() => { track(events.ctaGetStarted); navigate('/auth/generate'); }}
+            onClick={() => { track(events.ctaGetStarted); navigate('/auth/register'); }}
             className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary hover:bg-primary/90 text-primary-fg text-sm font-medium transition-colors"
           >
             {t('landing.marketing.getStarted')}

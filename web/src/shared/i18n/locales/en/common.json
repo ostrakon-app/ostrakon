@@ -185,26 +185,40 @@
   },
   "auth": {
     "brand": "Ostrakon",
-    "subtitle": "Anonymous identity. No email required.",
+    "subtitle": "Event counting over plain HTTP.",
     "signIn": "Sign In",
     "createAccount": "Create Account",
-    "ospLabel": "One-Shot Password (OSP)",
-    "ospPlaceholder": "Your OSP...",
+    "identifierLabel": "Username or email",
+    "identifierPlaceholder": "alice or alice@example.com",
+    "usernameLabel": "Username",
+    "usernamePlaceholder": "alice",
+    "usernameHint": "3 to 32 characters: letters, digits, ., _ or -",
+    "emailLabel": "Email",
+    "emailPlaceholder": "alice@example.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Your password",
+    "newPasswordPlaceholder": "Choose a password",
+    "passwordHint": "At least {{min}} characters",
+    "confirmPasswordLabel": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat your password",
     "signingIn": "Signing in...",
-    "generate": {
-      "description": "Generate a new anonymous account. No email, no personal data.",
-      "generating": "Generating...",
-      "button": "Generate New Account",
-      "yourOsp": "Your One-Shot Password (OSP)",
-      "saveWarning": "Save this OSP immediately. It is your only way to log in. There is no recovery.",
-      "savedButton": "I've Saved It — Sign In"
+    "register": {
+      "button": "Create Account",
+      "creating": "Creating account..."
     },
     "backToHome": "Back to home",
     "accountDeleted": "Your account is being deleted. This is permanent.",
     "dismissNotice": "Dismiss",
     "errors": {
-      "loginRejected": "Login failed. Check your OSP.",
+      "loginRejected": "Invalid username, email, or password.",
       "registerRejected": "Registration failed.",
+      "usernameTaken": "This username is already taken.",
+      "emailTaken": "This email is already in use.",
+      "invalidUsername": "Username must be 3 to 32 characters (letters, digits, ., _ or -).",
+      "invalidEmail": "Please enter a valid email address.",
+      "invalidPassword": "Password must be at least 10 characters.",
+      "signupDisabled": "New account registration is currently disabled.",
+      "passwordMismatch": "Passwords do not match.",
       "unavailable": "Server unavailable, try again in a moment.",
       "rateLimited": "Too many attempts, try again later."
     }
@@ -298,7 +312,8 @@
     }
   },
   "a11y": {
-    "copyOsp": "Copy OSP",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "toggleTheme": "Toggle theme",
     "settings": "Settings",
     "mainNav": "Main navigation",
@@ -309,9 +324,5 @@
   },
   "session": {
     "expired": "Session expired. Please log in again."
-  },
-  "osp": {
-    "copied": "OSP copied!",
-    "saveWarning": "Keep it in a safe place."
   }
 }

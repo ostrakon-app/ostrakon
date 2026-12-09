@@ -9,6 +9,7 @@ interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   skipAuth?: boolean;
+  skipRefresh?: boolean;
 }
 
 // An HTTP error keeps its status so callers can react to a specific code
@@ -78,7 +79,7 @@ class HttpClient {
   // Sends an authenticated request (with the 401 refresh/retry) and returns the
   // raw response once it is known to be ok.
   private async send(endpoint: string, options: RequestOptions = {}): Promise<Response> {
-    const { method = 'GET', body, headers = {}, skipAuth = false } = options;
+    const { method = 'GET', body, headers = {}, skipAuth = false, skipRefresh = false } = options;
 
     // The token this request is authenticated with. A 401 coming back after
     // another request already refreshed the store is stale: retry with the
@@ -103,10 +104,11 @@ class HttpClient {
 
     assertSameSession();
 
-    // Handle 401 with token refresh (only for authenticated requests). The
-    // store owns the single in-flight refresh, so concurrent 401s and a
+    // Handle 401 with token refresh (only for authenticated requests that do not
+    // opt out, e.g. POST /auth/password where 401 means a wrong current password).
+    // The store owns the single in-flight refresh, so concurrent 401s and a
     // PrivateRoute/PublicShell refresh all coalesce into one POST /auth/refresh.
-    if (response.status === 401 && !skipAuth) {
+    if (response.status === 401 && !skipAuth && !skipRefresh) {
       const currentToken = useAuthStore.getState().accessToken;
       // Token changed under us: another request already refreshed (retry) or
       // logged out (session gone, fail without a second rotation).
@@ -186,8 +188,13 @@ class HttpClient {
     return response.json();
   }
 
-  async post<T>(endpoint: string, body?: unknown, skipAuth: boolean = false): Promise<T> {
-    return this.request<T>(endpoint, { method: 'POST', body, skipAuth });
+  async post<T>(
+    endpoint: string,
+    body?: unknown,
+    skipAuth: boolean = false,
+    skipRefresh: boolean = false,
+  ): Promise<T> {
+    return this.request<T>(endpoint, { method: 'POST', body, skipAuth, skipRefresh });
   }
 
   async put<T>(endpoint: string, body?: unknown): Promise<T> {

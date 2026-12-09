@@ -1,22 +1,25 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import '@/shared/i18n';
+import { useAuthStore } from '@/presentation/stores/authStore';
 import { SecurityPage } from '../SecurityPage';
 
-const { revokeMutate, fetchNextPage, refetchSessions, state } = vi.hoisted(() => ({
-  revokeMutate: vi.fn(),
-  fetchNextPage: vi.fn(),
-  refetchSessions: vi.fn(),
-  state: {
-    sessionsError: false,
-    sessionsEmpty: false,
-    historyError: false,
-    historyEmpty: false,
-  },
-}));
+const { changePasswordMutateAsync, revokeMutate, fetchNextPage, refetchSessions, state } =
+  vi.hoisted(() => ({
+    changePasswordMutateAsync: vi.fn(),
+    revokeMutate: vi.fn(),
+    fetchNextPage: vi.fn(),
+    refetchSessions: vi.fn(),
+    state: {
+      sessionsError: false,
+      sessionsEmpty: false,
+      historyError: false,
+      historyEmpty: false,
+    },
+  }));
 
 vi.mock('@/presentation/hooks/useAuth', () => ({
-  useRotateOsp: () => ({ mutate: vi.fn(), isPending: false }),
+  useChangePassword: () => ({ mutateAsync: changePasswordMutateAsync, isPending: false }),
 }));
 
 vi.mock('@/presentation/hooks/useSessions', () => ({
@@ -163,5 +166,79 @@ describe('SecurityPage sessions', () => {
 
     expect(screen.getByText('Could not load your sessions. Please try again.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+});
+
+describe('SecurityPage change password', () => {
+  beforeEach(() => {
+    changePasswordMutateAsync.mockReset();
+    useAuthStore.setState({
+      account: {
+        id: 'acc-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        hasPassword: true,
+        plan: 'free',
+        limits: { maxTriggers: 5, rpm: 60, retention: '7d', isUnlimited: false },
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    });
+  });
+
+  it('submits current and new password and clears inputs on success', async () => {
+    changePasswordMutateAsync.mockResolvedValue({ success: true });
+    render(<SecurityPage />);
+
+    const current = screen.getByLabelText('Current password') as HTMLInputElement;
+    const next = screen.getByLabelText(/^New password/) as HTMLInputElement;
+    const confirm = screen.getByLabelText('Confirm new password') as HTMLInputElement;
+
+    fireEvent.change(current, { target: { value: 'old-password-123' } });
+    fireEvent.change(next, { target: { value: 'new-password-456' } });
+    fireEvent.change(confirm, { target: { value: 'new-password-456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+
+    await waitFor(() =>
+      expect(changePasswordMutateAsync).toHaveBeenCalledWith({
+        currentPassword: 'old-password-123',
+        newPassword: 'new-password-456',
+      }),
+    );
+    await waitFor(() => expect(current.value).toBe(''));
+  });
+
+  it('shows an error when the current password is wrong', async () => {
+    changePasswordMutateAsync.mockResolvedValue({ success: false, error: 'invalid_credentials' });
+    render(<SecurityPage />);
+
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'wrong' } });
+    fireEvent.change(screen.getByLabelText(/^New password/), {
+      target: { value: 'new-password-456' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), {
+      target: { value: 'new-password-456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+
+    expect(await screen.findByText('Current password is incorrect.')).toBeInTheDocument();
+  });
+
+  it('hides the password form for passwordless accounts', () => {
+    useAuthStore.setState({
+      account: {
+        id: 'acc-1',
+        username: 'alice',
+        hasPassword: false,
+        plan: 'free',
+        limits: { maxTriggers: 5, rpm: 60, retention: '7d', isUnlimited: false },
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    });
+    render(<SecurityPage />);
+
+    expect(
+      screen.getByText('This account does not use password authentication.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
   });
 });

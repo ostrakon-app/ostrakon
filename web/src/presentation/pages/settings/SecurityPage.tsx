@@ -1,99 +1,177 @@
-import { Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { KeyRound, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { Button } from '@/presentation/components/ui/Button';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
-import { useRotateOsp } from '@/presentation/hooks/useAuth';
+import { useChangePassword } from '@/presentation/hooks/useAuth';
 import { useLoginHistory, useRevokeSession, useSessions } from '@/presentation/hooks/useSessions';
+import { useAuthStore } from '@/presentation/stores/authStore';
+import {
+  MAX_PASSWORD_BYTES,
+  MIN_PASSWORD_BYTES,
+} from '@/presentation/viewModels/useRegisterViewModel';
+import type { ChangePasswordError } from '@/shared/useCases/auth';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { formatUserAgent } from '@/shared/utils/userAgent';
 
+const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
+
 export const SecurityPage: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);
-  const { mutate: rotateOsp, isPending: isRotating } = useRotateOsp();
-  const [newOsp, setNewOsp] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const account = useAuthStore((state) => state.account);
+  const { mutateAsync: changePassword, isPending: isChanging } = useChangePassword();
 
-  const handleRotateOsp = () => {
-    rotateOsp(undefined, {
-      onSuccess: (data) => {
-        if (!data.success) {
-          toast.error(t('settings:security.auth.rotateError'));
-          return;
-        }
-        setNewOsp(data.osp ?? null);
-        setConfirmOpen(false);
-      },
-    });
-  };
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState<ChangePasswordError | 'mismatch' | null>(null);
 
-  const copyToClipboard = async (text: string) => {
-    await navigator.clipboard.writeText(text);
+  const hasPassword = account?.hasPassword !== false;
+  const newPasswordBytes = utf8ByteLength(newPassword);
+  const newPasswordInvalid =
+    newPassword.length > 0 &&
+    (newPasswordBytes < MIN_PASSWORD_BYTES || newPasswordBytes > MAX_PASSWORD_BYTES);
+  const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  const canSubmit =
+    currentPassword.length > 0 &&
+    newPasswordBytes >= MIN_PASSWORD_BYTES &&
+    newPasswordBytes <= MAX_PASSWORD_BYTES &&
+    newPassword === confirmPassword;
+
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+
+    if (newPassword !== confirmPassword) {
+      setError('mismatch');
+      return;
+    }
+
+    const result = await changePassword({ currentPassword, newPassword });
+    if (result.success) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success(t('settings:security.password.success'));
+      return;
+    }
+    setError(result.error ?? 'failed');
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('settings:security.title')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+          {t('settings:security.title')}
+        </h1>
         <p className="mt-0.5 text-text-secondary">{t('settings:security.description')}</p>
       </div>
 
       <SettingsSection title={t('settings:security.auth.title')}>
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <div>
-            <p className="text-sm font-semibold text-text-primary">{t('settings:security.auth.ospTitle')}</p>
-            <p className="text-text-secondary">{t('settings:security.auth.ospDescription')}</p>
+            <p className="text-sm font-semibold text-text-primary">
+              {t('settings:security.password.title')}
+            </p>
+            <p className="text-text-secondary">{t('settings:security.password.description')}</p>
           </div>
 
-          {newOsp && (
-            <div className="flex flex-col gap-1.5 rounded-md border border-success p-3">
-              <p className="font-medium text-success">{t('settings:security.auth.newPasswordGenerated')}</p>
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs text-text-primary break-all">
-                  {newOsp}
-                </code>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0"
-                  onClick={() => copyToClipboard(newOsp)}
-                  icon={<Copy className="size-4" />}
-                >
-                  {t('common:actions.copy')}
-                </Button>
-              </div>
-              <p className="text-xs text-warning">{t('settings:security.auth.savePasswordWarning')}</p>
-            </div>
-          )}
+          {!hasPassword ? (
+            <p className="text-sm text-text-secondary">
+              {t('settings:security.password.noPassword')}
+            </p>
+          ) : (
+            <form onSubmit={(e) => void handleChangePassword(e)} className="flex max-w-sm flex-col gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-text-primary">
+                  {t('settings:security.password.currentLabel')}
+                </span>
+                <input
+                  id="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    if (error === 'invalid_credentials') setError(null);
+                  }}
+                  aria-invalid={error === 'invalid_credentials'}
+                  className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+              </label>
 
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => setConfirmOpen(true)}
-            isLoading={isRotating}
-            icon={<RefreshCw className="size-4" />}
-          >
-            {t('settings:security.auth.regeneratePassword')}
-          </Button>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-text-primary">
+                  {t('settings:security.password.newLabel')}
+                </span>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (error === 'invalid_password' || error === 'mismatch') setError(null);
+                  }}
+                  aria-invalid={newPasswordInvalid || error === 'invalid_password'}
+                  className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+                <span className={`text-xs ${newPasswordInvalid ? 'text-error' : 'text-text-muted'}`}>
+                  {t('settings:security.password.hint', { min: MIN_PASSWORD_BYTES })}
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-text-primary">
+                  {t('settings:security.password.confirmLabel')}
+                </span>
+                <input
+                  id="confirm-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error === 'mismatch') setError(null);
+                  }}
+                  aria-invalid={passwordMismatch || error === 'mismatch'}
+                  className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+              </label>
+
+              {(passwordMismatch || error) && (
+                <p role="alert" className="text-sm text-error">
+                  {passwordMismatch || error === 'mismatch'
+                    ? t('settings:security.password.mismatch')
+                    : error === 'invalid_credentials'
+                      ? t('settings:security.password.invalidCurrent')
+                      : error === 'invalid_password'
+                        ? t('settings:security.password.invalidNew', { min: MIN_PASSWORD_BYTES })
+                        : t('settings:security.password.error')}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                variant="outline"
+                className="self-start"
+                disabled={!canSubmit || isChanging}
+                isLoading={isChanging}
+                icon={<KeyRound className="size-4" />}
+              >
+                {t('settings:security.password.submit')}
+              </Button>
+            </form>
+          )}
         </div>
       </SettingsSection>
 
       <SessionsSection />
 
       <LoginHistorySection />
-
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('settings:security.confirmRegenerate.title')}
-        consequence={t('settings:security.confirmRegenerate.message')}
-        confirmLabel={t('settings:security.confirmRegenerate.confirm')}
-        cancelLabel={t('common:actions.cancel')}
-        onConfirm={handleRotateOsp}
-        isLoading={isRotating}
-      />
     </div>
   );
 };

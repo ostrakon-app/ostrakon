@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resolveChartColor } from '@/shared/utils/chartColor';
+import type { Account } from '../../../domain/entities/Account';
 import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { docsUrl } from '../../../shared/constants/project';
 import { resolveWorkspaceId } from '../../../shared/workspace';
@@ -81,12 +82,13 @@ const planLabel = (plan: string | undefined): string => {
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
 
-const accountInitial = (id: string | undefined): string =>
-  (id?.slice(0, 2) ?? 'BC').toUpperCase();
+const accountLabel = (account: Account | null): string =>
+  account?.displayName || account?.username || account?.id?.slice(0, 8) || '';
 
-// The account has no display name or handle yet, so the footer shows a short
-// prefix of its id as the closest stable identifier.
-const shortAccountId = (id: string | undefined): string => id?.slice(0, 8) ?? '';
+const accountInitial = (account: Account | null): string => {
+  const source = account?.displayName || account?.username || account?.id;
+  return (source?.slice(0, 2) ?? 'OS').toUpperCase();
+};
 
 // ---------------------------------------------------------------------------
 // Live badge — mirrors the active SSE connection from the shared store.
@@ -484,10 +486,10 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       {/* Account footer */}
       <div className="flex items-center gap-2 border-t border-border px-3 py-2.5">
         <span className="flex size-7 flex-none items-center justify-center rounded-full border border-border bg-surface-hover text-xs font-bold font-mono text-text-primary">
-          {accountInitial(account?.id)}
+          {accountInitial(account)}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-secondary">
-          {shortAccountId(account?.id)}
+          {accountLabel(account)}
         </span>
         <button
           onClick={() => void logout()}
@@ -617,7 +619,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             aria-label={t('a11y.settings')}
             className={`flex size-8 flex-none items-center justify-center rounded-full border border-border bg-surface-hover text-xs font-bold font-mono text-text-primary transition-colors hover:bg-surface-hover/80 ${focusRing}`}
           >
-            {accountInitial(account?.id)}
+            {accountInitial(account)}
           </button>
         </header>
 

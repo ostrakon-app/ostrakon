@@ -25,11 +25,18 @@ const apiLoginResponse = {
 
 const apiRegisterResponse = {
   account_id: 'acc-1',
-  osp: 'my-osp-code',
+  username: 'alice',
+  email: 'alice@example.com',
+  access_token: 'at',
+  refresh_token: 'rt',
+  expires_in: 900,
 };
 
 const apiAccountResponse = {
   id: 'acc-1',
+  username: 'alice',
+  email: 'alice@example.com',
+  has_password: true,
   plan: 'free',
   limits: { max_triggers: 5, rpm: 100, retention: '7d', is_unlimited: false },
   created_at: '2024-01-01T00:00:00Z',
@@ -41,21 +48,36 @@ beforeEach(() => {
 
 describe('authApi', () => {
   describe('register', () => {
-    it('calls POST /auth/register with skipAuth', async () => {
+    it('calls POST /auth/register with credentials and skipAuth', async () => {
       mockPost.mockResolvedValue(apiRegisterResponse);
-      const result = await authApi.register();
+      const result = await authApi.register('alice', 'alice@example.com', 'correct-horse-battery');
 
-      expect(mockPost).toHaveBeenCalledWith('/auth/register', undefined, true);
-      expect(result).toEqual({ accountId: 'acc-1', osp: 'my-osp-code' });
+      expect(mockPost).toHaveBeenCalledWith(
+        '/auth/register',
+        { username: 'alice', email: 'alice@example.com', password: 'correct-horse-battery' },
+        true,
+      );
+      expect(result).toEqual({
+        accountId: 'acc-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        accessToken: 'at',
+        refreshToken: 'rt',
+        expiresIn: 900,
+      });
     });
   });
 
   describe('login', () => {
-    it('calls POST /auth/login with OSP and skipAuth', async () => {
+    it('calls POST /auth/login with identifier, password and skipAuth', async () => {
       mockPost.mockResolvedValue(apiLoginResponse);
-      const result = await authApi.login('my-osp');
+      const result = await authApi.login('alice', 'correct-horse-battery');
 
-      expect(mockPost).toHaveBeenCalledWith('/auth/login', { osp: 'my-osp' }, true);
+      expect(mockPost).toHaveBeenCalledWith(
+        '/auth/login',
+        { identifier: 'alice', password: 'correct-horse-battery' },
+        true,
+      );
       expect(result).toEqual({ accessToken: 'at', refreshToken: 'rt', expiresIn: 900 });
     });
   });
@@ -70,22 +92,38 @@ describe('authApi', () => {
   });
 
   describe('deleteAccount', () => {
-    it('calls DELETE /auth/account with the OSP and returns the 202 payload', async () => {
+    it('calls DELETE /auth/account with password and returns the 202 payload', async () => {
       mockDelete.mockResolvedValue({ success: true, message: 'account deletion accepted' });
-      const result = await authApi.deleteAccount('my-osp');
+      const result = await authApi.deleteAccount({ password: 'my-password-123' });
 
-      expect(mockDelete).toHaveBeenCalledWith('/auth/account', { body: { osp: 'my-osp' } });
+      expect(mockDelete).toHaveBeenCalledWith('/auth/account', {
+        body: { password: 'my-password-123' },
+      });
       expect(result).toEqual({ success: true, message: 'account deletion accepted' });
+    });
+
+    it('calls DELETE /auth/account with confirm_username for passwordless accounts', async () => {
+      mockDelete.mockResolvedValue({ success: true, message: 'account deletion accepted' });
+      await authApi.deleteAccount({ confirmUsername: 'alice' });
+
+      expect(mockDelete).toHaveBeenCalledWith('/auth/account', {
+        body: { confirm_username: 'alice' },
+      });
     });
   });
 
-  describe('rotate', () => {
-    it('calls POST /auth/rotate and maps response', async () => {
-      mockPost.mockResolvedValue({ osp: 'new-osp', message: 'rotated' });
-      const result = await authApi.rotate();
+  describe('changePassword', () => {
+    it('calls POST /auth/password with skipRefresh=true and maps response', async () => {
+      mockPost.mockResolvedValue({ status: 'ok' });
+      const result = await authApi.changePassword('old-password-123', 'new-password-456');
 
-      expect(mockPost).toHaveBeenCalledWith('/auth/rotate');
-      expect(result).toEqual({ osp: 'new-osp', message: 'rotated' });
+      expect(mockPost).toHaveBeenCalledWith(
+        '/auth/password',
+        { current_password: 'old-password-123', new_password: 'new-password-456' },
+        false,
+        true,
+      );
+      expect(result).toEqual({ status: 'ok' });
     });
   });
 
@@ -97,6 +135,9 @@ describe('authApi', () => {
       expect(mockGet).toHaveBeenCalledWith('/auth/me');
       expect(result).toEqual({
         id: 'acc-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        hasPassword: true,
         plan: 'free',
         limits: { maxTriggers: 5, rpm: 100, retention: '7d', isUnlimited: false },
         createdAt: '2024-01-01T00:00:00Z',
