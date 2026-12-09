@@ -27,7 +27,7 @@ Ostrakon uses a **dual authentication system**:
 | **API Key** | Programmatic access, integrations | Scope-restricted | `X-API-Key: sk_...` |
 
 **Key Characteristics:**
-- **OSP (One-Shot Password)**: Used for initial login instead of traditional passwords
+- **Username/email + password**: Standard password authentication hashed with Argon2id (no SMTP required)
 - **Short-lived access tokens**: 15-minute expiry for security
 - **Long-lived refresh tokens**: 7-day expiry for convenience
 - **Scoped API keys**: Fine-grained access control for integrations
@@ -36,13 +36,13 @@ Ostrakon uses a **dual authentication system**:
 
 ## Account Registration
 
-### OSP (One-Shot Password) Concept
+### Credentials & Validation
 
-Instead of user-chosen passwords, Ostrakon generates a secure **One-Shot Password (OSP)** during registration. This approach:
+Accounts register with a `username`, `email`, and `password`:
 
-- Eliminates weak password choices
-- Provides 16 characters of cryptographic randomness
-- Can be rotated at any time, revoking all refresh tokens
+- `username`: 3 to 32 characters, lowercase `[a-z0-9._-]`, starts and ends with `[a-z0-9]`, never contains `@`
+- `email`: valid bare email address, max 254 characters (normalized to lowercase)
+- `password`: 10 to 128 bytes (UTF-8 allowed, not trimmed)
 
 ### Registration Flow
 
@@ -50,17 +50,28 @@ Instead of user-chosen passwords, Ostrakon generates a secure **One-Shot Passwor
 POST /api/v1/auth/register
 ```
 
-**Request:** No body required
-
-**Response:**
+**Request:**
 ```json
 {
-  "osp": "a1b2c3d4e5f6g7h8",
-  "account_id": "550e8400-e29b-41d4-a716-446655440000"
+  "username": "alice",
+  "email": "alice@example.com",
+  "password": "correct-horse-battery-staple"
 }
 ```
 
-**Important:** Store the OSP securely. It will only be shown once. If lost, you must rotate to generate a new one.
+**Response (`201 Created`):**
+```json
+{
+  "account_id": "550e8400-e29b-41d4-a716-446655440000",
+  "username": "alice",
+  "email": "alice@example.com",
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "refresh_token": "x9y8z7w6v5u4t3s2r1q0...",
+  "expires_in": 900
+}
+```
+
+Registration also sets the HttpOnly refresh cookie and logs the account in immediately.
 
 ---
 
@@ -76,10 +87,13 @@ JWT authentication provides full access to your account and is intended for inte
 POST /api/v1/auth/login
 ```
 
+`identifier` accepts either the account's `username` or `email`.
+
 **Request:**
 ```json
 {
-  "osp": "a1b2c3d4e5f6g7h8"
+  "identifier": "alice",
+  "password": "correct-horse-battery-staple"
 }
 ```
 
@@ -149,23 +163,44 @@ Authorization: Bearer <access_token>
 }
 ```
 
-#### OSP Rotation
+#### Password Change
 
-Generate a new OSP and revoke **all** refresh tokens:
+Change the account password and revoke **all** refresh tokens:
 
 ```
-POST /api/v1/auth/rotate
+POST /api/v1/auth/password
 Authorization: Bearer <access_token>
 ```
 
-**Response:**
+**Request:**
 ```json
 {
-  "osp": "h8g7f6e5d4c3b2a1"
+  "current_password": "correct-horse-battery-staple",
+  "new_password": "new-strong-password-here"
 }
 ```
 
-**Warning:** This revokes all refresh tokens and the old OSP no longer logs in. Access tokens already issued stay valid until they expire (15 minutes max), so sessions end within that window.
+**Response (`200 OK`):**
+```json
+{
+  "status": "ok"
+}
+```
+
+**Warning:** This revokes all refresh tokens and active sessions. Access tokens already issued stay valid until they expire (15 minutes max), so sessions end within that window.
+
+#### Admin Credential Recovery
+
+There is no SMTP password reset flow. Self-host administrators can set or reset an account's credentials from the host without passing the password in argv:
+
+```bash
+ostrakon-api set-credentials \
+  --account-id <account-uuid> \
+  --username <username> \
+  --email <email>
+```
+
+The command reads the password from a masked TTY prompt, or from stdin when piped.
 
 #### JWT Token Structure
 
@@ -379,6 +414,9 @@ Authorization: Bearer <access_token>
 ```json
 {
   "id": "550e8400-e29b-41d4-a716-446655440000",
+  "username": "alice",
+  "email": "alice@example.com",
+  "has_password": true,
   "plan": "free",
   "limits": {
     "rpm": 60,
@@ -439,28 +477,29 @@ There is no `Retry-After` header: wait until `X-RateLimit-Reset`.
 
 ## Security Considerations
 
-### Password/OSP Security
+### Password Security
 
-- OSPs are hashed using **Argon2id** (memory-hard algorithm)
+- Passwords are hashed using **Argon2id** (memory-hard algorithm)
 - Parameters: 64 MB memory, 3 iterations, parallelism of 2
+- Constant-time verification against a dummy hash prevents user enumeration via login timing
 - Resistant to GPU/ASIC attacks
 
 ### Token Storage
 
 | Token Type | Storage Method |
 |------------|----------------|
-| OSP | Argon2id hash |
+| Password | Argon2id hash |
 | Refresh Token | SHA256 hash |
 | API Key | SHA256 hash |
 
-**Note:** Full tokens are never stored. Only hashes are kept in the database.
+**Note:** Full secrets and tokens are never stored. Only hashes are kept in the database.
 
 ### Client-Side Security Best Practices
 
-1. **Never expose OSP**: Store securely, never commit to version control
+1. **Use a strong password**: Store it in a password manager and never commit credentials to version control
 2. **Short-lived access tokens**: Use refresh flow instead of long-lived tokens
 3. **Minimal API key scopes**: Only request scopes you need
-4. **Rotate regularly**: Rotate OSP and API keys periodically
+4. **Rotate regularly**: Rotate passwords and API keys periodically
 5. **Secure storage**: Use environment variables or secret managers
 
 ### API Key Security
@@ -483,11 +522,11 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 | Method | Endpoint | Auth Required | Description |
 |--------|----------|---------------|-------------|
 | `POST` | `/api/v1/auth/register` | No | Create new account |
-| `POST` | `/api/v1/auth/login` | No | Login with OSP |
+| `POST` | `/api/v1/auth/login` | No | Login with username or email and password |
 | `POST` | `/api/v1/auth/refresh` | No | Refresh access token |
 | `POST` | `/api/v1/auth/logout` | Yes (JWT) | Invalidate refresh token |
 | `GET` | `/api/v1/auth/me` | Yes (JWT/API Key) | Get account info |
-| `POST` | `/api/v1/auth/rotate` | Yes (JWT) | Rotate OSP |
+| `POST` | `/api/v1/auth/password` | Yes (JWT) | Change password |
 
 ### API Key Endpoints
 
@@ -525,18 +564,19 @@ curl -H "X-API-Key: sk_a1b2c3d4..." ...  # Don't do this!
 ### Complete Registration and Login Flow
 
 ```bash
-# 1. Register
-RESPONSE=$(curl -s -X POST https://ostrakon.example.com/api/v1/auth/register)
-OSP=$(echo $RESPONSE | jq -r '.osp')
-ACCOUNT_ID=$(echo $RESPONSE | jq -r '.account_id')
-echo "Save your OSP: $OSP"
+# 1. Register (returns tokens immediately)
+RESPONSE=$(curl -s -X POST https://ostrakon.example.com/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username": "alice", "email": "alice@example.com", "password": "correct-horse-battery-staple"}')
+ACCESS_TOKEN=$(echo "$RESPONSE" | jq -r '.access_token')
+REFRESH_TOKEN=$(echo "$RESPONSE" | jq -r '.refresh_token')
 
-# 2. Login
+# 2. Login later (with username or email)
 TOKENS=$(curl -s -X POST https://ostrakon.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d "{\"osp\": \"$OSP\"}")
-ACCESS_TOKEN=$(echo $TOKENS | jq -r '.access_token')
-REFRESH_TOKEN=$(echo $TOKENS | jq -r '.refresh_token')
+  -d '{"identifier": "alice", "password": "correct-horse-battery-staple"}')
+ACCESS_TOKEN=$(echo "$TOKENS" | jq -r '.access_token')
+REFRESH_TOKEN=$(echo "$TOKENS" | jq -r '.refresh_token')
 
 # 3. Use access token
 curl -s https://ostrakon.example.com/api/v1/auth/me \

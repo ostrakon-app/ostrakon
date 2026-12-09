@@ -185,25 +185,39 @@
   },
   "auth": {
     "brand": "Ostrakon",
-    "subtitle": "Identité anonyme. Pas d'email requis.",
+    "subtitle": "Comptage d'événements en HTTP simple.",
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",
-    "ospLabel": "Mot de passe unique (OSP)",
-    "ospPlaceholder": "Votre OSP...",
+    "identifierLabel": "Nom d'utilisateur ou email",
+    "identifierPlaceholder": "alice ou alice@example.com",
+    "usernameLabel": "Nom d'utilisateur",
+    "usernamePlaceholder": "alice",
+    "usernameHint": "3 à 32 caractères : lettres, chiffres, ., _ ou -",
+    "emailLabel": "Email",
+    "emailPlaceholder": "alice@example.com",
+    "passwordLabel": "Mot de passe",
+    "passwordPlaceholder": "Votre mot de passe",
+    "newPasswordPlaceholder": "Choisissez un mot de passe",
+    "passwordHint": "Au moins {{min}} caractères",
+    "confirmPasswordLabel": "Confirmer le mot de passe",
+    "confirmPasswordPlaceholder": "Répétez votre mot de passe",
     "signingIn": "Connexion en cours...",
-    "generate": {
-      "description": "Générez un nouveau compte anonyme. Pas d'email, pas de données personnelles.",
-      "generating": "Génération...",
-      "button": "Générer un nouveau compte",
-      "yourOsp": "Votre mot de passe unique (OSP)",
-      "saveWarning": "Sauvegardez cet OSP immédiatement. C'est votre seul moyen de vous connecter. Il n'y a pas de récupération possible.",
-      "savedButton": "Je l'ai sauvegardé — Se connecter"
+    "register": {
+      "button": "Créer un compte",
+      "creating": "Création du compte..."
     },
     "accountDeleted": "Votre compte est en cours de suppression. Cette action est définitive.",
     "dismissNotice": "Fermer",
     "errors": {
-      "loginRejected": "Échec de la connexion. Vérifiez votre OSP.",
+      "loginRejected": "Nom d'utilisateur, email ou mot de passe invalide.",
       "registerRejected": "Échec de la création du compte.",
+      "usernameTaken": "Ce nom d'utilisateur est déjà pris.",
+      "emailTaken": "Cet email est déjà utilisé.",
+      "invalidUsername": "Le nom d'utilisateur doit contenir entre 3 et 32 caractères (lettres, chiffres, ., _ ou -).",
+      "invalidEmail": "Veuillez saisir une adresse email valide.",
+      "invalidPassword": "Le mot de passe doit contenir au moins 10 caractères.",
+      "signupDisabled": "La création de nouveaux comptes est actuellement désactivée.",
+      "passwordMismatch": "Les mots de passe ne correspondent pas.",
       "unavailable": "Serveur indisponible, réessayez dans un instant.",
       "rateLimited": "Trop de tentatives, réessayez plus tard."
     },
@@ -298,7 +312,8 @@
     }
   },
   "a11y": {
-    "copyOsp": "Copier OSP",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
     "toggleTheme": "Changer le thème",
     "settings": "Paramètres",
     "mainNav": "Navigation principale",
@@ -309,9 +324,5 @@
   },
   "session": {
     "expired": "Session expirée. Reconnecte-toi."
-  },
-  "osp": {
-    "copied": "OSP copié !",
-    "saveWarning": "Conservez-le en lieu sûr."
   }
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,24 +26,23 @@ var ErrAccountOwnsSharedTenant = errors.New("account owns a tenant with other me
 
 // DeleteAccount permanently erases the account and everything it owns.
 //
-// The OSP is the identity confirmation: deletion is irreversible, so a live JWT
-// is not enough, the caller must prove it still holds the account secret.
+// Deletion is irreversible, so a live JWT is not enough: accounts with a
+// password must confirm with their current password, while SSO-only accounts
+// (PasswordHash == nil) must confirm with their username.
 //
-// Deletion is asynchronous. This method verifies the OSP, then marks the
-// account as being deleted in a short transaction
+// Deletion is asynchronous. This method verifies the confirmation, then marks
+// the account as being deleted in a short transaction
 // (AccountRepository.RequestDeletion, which also drops its refresh tokens,
 // sessions and API keys) and maps the repository's tenant-ownership refusal to
 // a domain error. The data purge runs later in the background
 // (worker.AccountPurgeWorker). Once the request commits, it revokes the
 // account's live credentials: cached API keys are purged, unexpired JWTs are
 // denied, and open SSE streams are closed.
-func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, osp string) error {
+func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, password, confirmUsername string) error {
 	// The reserved system account (uuid.Nil) owns the global triggers and must
-	// never be deletable through this path. Its unparseable hash would already
-	// fail verification; the explicit guard keeps that guarantee independent of
-	// the hash format.
+	// never be deletable through this path.
 	if accountID == uuid.Nil {
-		return ErrInvalidOSP
+		return ErrInvalidCredentials
 	}
 
 	account, err := s.accountRepo.GetByID(ctx, accountID)
@@ -53,11 +53,21 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, os
 		return ErrAccountNotFound
 	}
 
-	// An unparseable hash fails verification: such an account cannot confirm
-	// its own deletion.
-	valid, err := VerifyArgon2(osp, account.PassphraseHash, s.cfg)
-	if err != nil || !valid {
-		return ErrInvalidOSP
+	if account.PasswordHash != nil {
+		// An unparseable hash fails verification: such an account cannot confirm
+		// its own deletion.
+		valid, err := VerifyArgon2(password, *account.PasswordHash, s.cfg)
+		if err != nil || !valid {
+			return ErrInvalidCredentials
+		}
+	} else {
+		// SSO-only account: confirm by matching username (case-insensitive).
+		if account.Username == nil || *account.Username == "" {
+			return ErrInvalidCredentials
+		}
+		if !strings.EqualFold(strings.TrimSpace(confirmUsername), *account.Username) {
+			return ErrInvalidCredentials
+		}
 	}
 
 	if err := s.accountRepo.RequestDeletion(ctx, accountID); err != nil {

@@ -32,9 +32,9 @@ func setupGraceService() (*AuthService, *mock.MockRefreshTokenRepository, *mock.
 func rotateOnce(t *testing.T, svc *AuthService, repo *mock.MockRefreshTokenRepository) (string, *domain.RefreshToken, *LoginResult) {
 	t.Helper()
 	ctx := context.Background()
-	reg, err := svc.Register(ctx, domain.ClientInfo{})
+	_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+	login, err := svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 	first, err := svc.Refresh(ctx, login.RefreshToken)
 	require.NoError(t, err)
@@ -211,9 +211,9 @@ func TestAuthService_RefreshReuseGraceEdges(t *testing.T) {
 func TestAuthService_ConcurrentRefreshDoesNotForkFamily(t *testing.T) {
 	ctx := context.Background()
 	svc, repo, _ := setupGraceService()
-	reg, err := svc.Register(ctx, domain.ClientInfo{})
+	_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+	login, err := svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
 	login0, err := repo.GetByHash(ctx, HashSHA256(login.RefreshToken))
 	require.NoError(t, err)

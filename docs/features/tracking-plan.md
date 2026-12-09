@@ -29,7 +29,7 @@ Script tag with `__UMAMI_SRC__` / `__UMAMI_ID__` placeholders in `index.html`.
 | `trigger-share` | Invitation created | — | programmatic | Sharing / virality |
 | `group-create` | Group created | — | programmatic | Group adoption |
 | `api-key-create` | API key created | `scope` | programmatic | API vs UI usage |
-| `osp-rotate` | OSP rotated | — | programmatic | Security hygiene |
+| `password-change` | Password changed | none | programmatic | Security hygiene |
 | `invitation-accept` | Invitation accepted | — | programmatic | Invitation funnel completion |
 | `theme-change` | Theme selected | `theme` | programmatic | Theme popularity |
 | `lang-change` | Language switched | `to` | programmatic | FR/EN ratio |
@@ -44,6 +44,6 @@ Script tag with `__UMAMI_SRC__` / `__UMAMI_ID__` placeholders in `index.html`.
 
 - **Pageviews** — auto-tracked by Umami script (SPA hash router compatible)
 - **Trigger/event content, metadata, IDs** — PII / client data
-- **User IDs, emails, OSP** — privacy-first
+- **User IDs, usernames, emails, passwords**: privacy-first
 - **API errors** — monitoring concern (Gatus/logs), not product analytics
 - **Internal navigation** — covered by pageviews

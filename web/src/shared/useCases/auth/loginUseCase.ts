@@ -12,18 +12,18 @@ interface LoginResult {
 }
 
 export const loginUseCase = (authRepository: AuthRepository) => {
-  return async (osp: string): Promise<LoginResult> => {
-    const trimmedOsp = osp.trim();
+  return async (identifier: string, password: string): Promise<LoginResult> => {
+    const trimmedIdentifier = identifier.trim();
 
-    if (!trimmedOsp) {
+    if (!trimmedIdentifier || !password) {
       return {
         success: false,
-        error: 'OSP is required.',
+        error: 'Username or email and password are required.',
       };
     }
 
     try {
-      const response = await authRepository.login(trimmedOsp);
+      const response = await authRepository.login(trimmedIdentifier, password);
 
       if (response.accessToken) {
         return {
@@ -38,7 +38,7 @@ export const loginUseCase = (authRepository: AuthRepository) => {
     } catch (err) {
       return {
         success: false,
-        error: 'Login failed. Check your OSP.',
+        error: 'Login failed. Check your credentials.',
         errorKind: classifyAuthError(err),
       };
     }

@@ -10,17 +10,18 @@ import (
 type LoginEventType string
 
 const (
-	LoginEventRegister LoginEventType = "register"
-	LoginEventLogin    LoginEventType = "login"
-	LoginEventLogout   LoginEventType = "logout"
-	LoginEventRotate   LoginEventType = "rotate"
-	LoginEventRevoke   LoginEventType = "revoke"
+	LoginEventRegister       LoginEventType = "register"
+	LoginEventLogin          LoginEventType = "login"
+	LoginEventLogout         LoginEventType = "logout"
+	LoginEventRotate         LoginEventType = "rotate"
+	LoginEventPasswordChange LoginEventType = "password_change"
+	LoginEventRevoke         LoginEventType = "revoke"
 )
 
 // ValidateLoginEventType checks if an event type value is valid.
 func ValidateLoginEventType(eventType string) bool {
 	switch LoginEventType(eventType) {
-	case LoginEventRegister, LoginEventLogin, LoginEventLogout, LoginEventRotate, LoginEventRevoke:
+	case LoginEventRegister, LoginEventLogin, LoginEventLogout, LoginEventRotate, LoginEventPasswordChange, LoginEventRevoke:
 		return true
 	default:
 		return false
@@ -38,8 +39,8 @@ type LoginEvent struct {
 	CreatedAt time.Time      `json:"created_at"`
 }
 
-// NewLoginEvent creates a login event for an account. The OSP itself is never
-// passed here: the audit log records what happened, not the credential.
+// NewLoginEvent creates a login event for an account. The credential itself is
+// never passed here: the audit log records what happened, not the secret.
 func NewLoginEvent(accountID uuid.UUID, eventType LoginEventType, success bool, client ClientInfo) *LoginEvent {
 	return &LoginEvent{
 		ID:        uuid.New(),

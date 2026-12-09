@@ -21,15 +21,15 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/testutil"
 )
 
-const testDeleteAccountOSP = "test-delete-account-osp"
+const testDeleteAccountPassword = "test-delete-account-password"
 
-// deleteAccountFixture holds an auth handler with one account whose OSP is
+// deleteAccountFixture holds an auth handler with one account whose password is
 // known, so the confirmation path can be exercised end to end.
 type deleteAccountFixture struct {
 	handler     *handler.AuthHandler
 	accountRepo *mock.MockAccountRepository
 	account     *domain.Account
-	osp         string
+	password    string
 }
 
 func newDeleteAccountFixture(t *testing.T) *deleteAccountFixture {
@@ -40,27 +40,31 @@ func newDeleteAccountFixture(t *testing.T) *deleteAccountFixture {
 	jwtService := service.NewJWTService(cfg)
 	authService := service.NewAuthService(accountRepo, mock.NewMockRefreshTokenRepository(), jwtService, cfg)
 
-	hash, err := service.HashArgon2(testDeleteAccountOSP, cfg)
+	hash, err := service.HashArgon2(testDeleteAccountPassword, cfg)
 	require.NoError(t, err)
-	account := factory.NewAccountBuilder().WithPassphraseHash(hash).Build()
+	account := factory.NewAccountBuilder().
+		WithUsername("alice").
+		WithEmail("alice@example.com").
+		WithPasswordHash(hash).
+		Build()
 	require.NoError(t, accountRepo.Create(context.Background(), account))
 
 	return &deleteAccountFixture{
 		handler:     handler.NewAuthHandler(authService),
 		accountRepo: accountRepo,
 		account:     account,
-		osp:         testDeleteAccountOSP,
+		password:    testDeleteAccountPassword,
 	}
 }
 
-// newDeleteAccountRequest builds a DELETE request carrying the OSP confirmation.
+// newDeleteAccountRequest builds a DELETE request carrying the confirmation body.
 func newDeleteAccountRequest(t *testing.T, path string, body interface{}) *http.Request {
 	t.Helper()
 	return testutil.NewRequest(http.MethodDelete, path, testutil.JSONBody(t, body))
 }
 
 func TestAuthHandler_DeleteAccount(t *testing.T) {
-	t.Run("accepts the deletion with a valid OSP", func(t *testing.T) {
+	t.Run("accepts the deletion with a valid password", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
 
 		testApp := testutil.NewTestApp()
@@ -68,7 +72,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		testApp.RegisterProtectedRoute(http.MethodDelete, "/auth/account", f.handler.DeleteAccount)
 
 		resp := testApp.PerformRequestNoError(
-			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{OSP: f.osp}))
+			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{Password: f.password}))
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusAccepted, resp)
@@ -80,7 +84,33 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		assert.True(t, stored.IsPendingDeletion(), "account should be marked as being deleted")
 	})
 
-	t.Run("returns 400 when the OSP is missing", func(t *testing.T) {
+	t.Run("accepts the deletion for passwordless SSO account with confirm_username", func(t *testing.T) {
+		f := newDeleteAccountFixture(t)
+		ssoAccount := factory.NewAccountBuilder().
+			WithUsername("sso-alice").
+			WithEmail("sso@example.com").
+			WithoutPassword().
+			Build()
+		require.NoError(t, f.accountRepo.Create(context.Background(), ssoAccount))
+
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(ssoAccount.ID)
+		testApp.RegisterProtectedRoute(http.MethodDelete, "/auth/account", f.handler.DeleteAccount)
+
+		resp := testApp.PerformRequestNoError(
+			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{ConfirmUsername: "sso-alice"}))
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusAccepted, resp)
+		testutil.AssertSuccessResponse(t, resp)
+
+		stored, err := f.accountRepo.GetByID(context.Background(), ssoAccount.ID)
+		require.NoError(t, err)
+		require.NotNil(t, stored)
+		assert.True(t, stored.IsPendingDeletion())
+	})
+
+	t.Run("returns 400 when confirmation credentials are missing", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
 
 		testApp := testutil.NewTestApp()
@@ -96,7 +126,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 
 		stored, err := f.accountRepo.GetByID(context.Background(), f.account.ID)
 		require.NoError(t, err)
-		assert.NotNil(t, stored, "a missing OSP must not delete anything")
+		assert.NotNil(t, stored, "missing credentials must not delete anything")
 	})
 
 	t.Run("returns 400 for a malformed body", func(t *testing.T) {
@@ -114,7 +144,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		testutil.AssertErrorResponse(t, resp, "invalid_request")
 	})
 
-	t.Run("returns 403 for a wrong OSP and keeps the account", func(t *testing.T) {
+	t.Run("returns 403 for a wrong password and keeps the account", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
 
 		testApp := testutil.NewTestApp()
@@ -122,15 +152,15 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		testApp.RegisterProtectedRoute(http.MethodDelete, "/auth/account", f.handler.DeleteAccount)
 
 		resp := testApp.PerformRequestNoError(
-			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{OSP: "wrong-osp-value"}))
+			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{Password: "wrong-password-value"}))
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusForbidden, resp)
-		testutil.AssertErrorResponse(t, resp, "invalid_osp")
+		testutil.AssertErrorResponse(t, resp, "invalid_credentials")
 
 		stored, err := f.accountRepo.GetByID(context.Background(), f.account.ID)
 		require.NoError(t, err)
-		assert.NotNil(t, stored, "a wrong OSP must not delete anything")
+		assert.NotNil(t, stored, "a wrong password must not delete anything")
 	})
 
 	t.Run("returns 409 when the account owns a shared tenant", func(t *testing.T) {
@@ -142,7 +172,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		testApp.RegisterProtectedRoute(http.MethodDelete, "/auth/account", f.handler.DeleteAccount)
 
 		resp := testApp.PerformRequestNoError(
-			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{OSP: f.osp}))
+			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{Password: f.password}))
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusConflict, resp)
@@ -161,20 +191,20 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		testApp.RegisterProtectedRoute(http.MethodDelete, "/auth/account", f.handler.DeleteAccount)
 
 		resp := testApp.PerformRequestNoError(
-			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{OSP: f.osp}))
+			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{Password: f.password}))
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 }
 
-// accountRouterFixture wires the real router so the JWT-only guard on the
-// account deletion route is exercised end to end.
+// accountRouterFixture wires the real router so the JWT-only guards on
+// account deletion, password change, and logout-all are exercised end to end.
 type accountRouterFixture struct {
 	router      *api.Router
 	accountRepo *mock.MockAccountRepository
 	account     *domain.Account
-	osp         string
+	password    string
 	rawKey      string
 	jwtToken    string
 }
@@ -188,9 +218,13 @@ func newAccountRouterFixture(t *testing.T) *accountRouterFixture {
 	jwtService := service.NewJWTService(cfg)
 	authService := service.NewAuthService(accountRepo, mock.NewMockRefreshTokenRepository(), jwtService, cfg)
 
-	hash, err := service.HashArgon2(testDeleteAccountOSP, cfg)
+	hash, err := service.HashArgon2(testDeleteAccountPassword, cfg)
 	require.NoError(t, err)
-	account := factory.NewAccountBuilder().WithPassphraseHash(hash).Build()
+	account := factory.NewAccountBuilder().
+		WithUsername("alice").
+		WithEmail("alice@example.com").
+		WithPasswordHash(hash).
+		Build()
 	require.NoError(t, accountRepo.Create(context.Background(), account))
 
 	rawKey := "sk_test_account_delete_jwt_only"
@@ -214,7 +248,7 @@ func newAccountRouterFixture(t *testing.T) *accountRouterFixture {
 		router:      router,
 		accountRepo: accountRepo,
 		account:     account,
-		osp:         testDeleteAccountOSP,
+		password:    testDeleteAccountPassword,
 		rawKey:      rawKey,
 		jwtToken:    token,
 	}
@@ -225,7 +259,7 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		f := newAccountRouterFixture(t)
 		defer f.router.Stop()
 
-		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{OSP: f.osp})
+		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{Password: f.password})
 		req.Header.Set("X-API-Key", f.rawKey)
 
 		resp, err := f.router.App().Test(req, -1)
@@ -243,7 +277,7 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		f := newAccountRouterFixture(t)
 		defer f.router.Stop()
 
-		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{OSP: f.osp})
+		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{Password: f.password})
 
 		resp, err := f.router.App().Test(req, -1)
 		require.NoError(t, err)
@@ -256,7 +290,7 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		f := newAccountRouterFixture(t)
 		defer f.router.Stop()
 
-		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{OSP: f.osp})
+		req := newDeleteAccountRequest(t, "/api/v1/auth/account", dto.DeleteAccountRequest{Password: f.password})
 		req.Header.Set("Authorization", "Bearer "+f.jwtToken)
 
 		resp, err := f.router.App().Test(req, -1)
@@ -269,6 +303,54 @@ func TestAccountRoute_JWTOnly(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, stored)
 		assert.True(t, stored.IsPendingDeletion(), "a JWT-authenticated caller should be able to delete the account")
+	})
+}
+
+func TestPasswordRoute_JWTOnly(t *testing.T) {
+	post := func(t *testing.T, f *accountRouterFixture, setAuth func(*http.Request)) *http.Response {
+		t.Helper()
+		req := testutil.NewPostRequest(t, "/api/v1/auth/password", dto.ChangePasswordRequest{
+			CurrentPassword: f.password,
+			NewPassword:     "new-valid-password-1234",
+		})
+		setAuth(req)
+		resp, err := f.router.App().Test(req, -1)
+		require.NoError(t, err)
+		return resp
+	}
+
+	t.Run("rejects API key authentication", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(r *http.Request) { r.Header.Set("X-API-Key", f.rawKey) })
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+		testutil.AssertErrorResponse(t, resp, "forbidden")
+	})
+
+	t.Run("rejects requests without auth", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(*http.Request) {})
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+	})
+
+	t.Run("allows JWT authentication", func(t *testing.T) {
+		f := newAccountRouterFixture(t)
+		defer f.router.Stop()
+
+		resp := post(t, f, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+f.jwtToken) })
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		var out dto.StatusResponse
+		testutil.ParseJSONResponse(t, resp, &out)
+		assert.Equal(t, "ok", out.Status)
 	})
 }
 

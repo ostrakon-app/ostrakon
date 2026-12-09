@@ -6,7 +6,7 @@ const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository =
   register: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
-  rotate: vi.fn(),
+  changePassword: vi.fn(),
   getMe: vi.fn(),
   deleteAccount: vi.fn(),
   updateDisplayName: vi.fn(),
@@ -18,17 +18,20 @@ beforeEach(() => {
 });
 
 describe('loginUseCase', () => {
-  it('returns error for empty OSP', async () => {
+  it('returns error for empty identifier or password', async () => {
     const repo = makeAuthRepo();
     const login = loginUseCase(repo);
 
-    const result = await login('  ');
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('OSP is required.');
+    const emptyId = await login('  ', 'secret-password');
+    expect(emptyId.success).toBe(false);
+    expect(repo.login).not.toHaveBeenCalled();
+
+    const emptyPw = await login('alice', '');
+    expect(emptyPw.success).toBe(false);
     expect(repo.login).not.toHaveBeenCalled();
   });
 
-  it('trims whitespace from OSP', async () => {
+  it('trims whitespace from identifier without trimming password', async () => {
     const loginResponse: LoginResponse = {
       accessToken: 'at',
       refreshToken: 'rt',
@@ -39,9 +42,9 @@ describe('loginUseCase', () => {
     });
 
     const login = loginUseCase(repo);
-    await login('  my-osp  ');
+    await login('  alice  ', '  spaced-password  ');
 
-    expect(repo.login).toHaveBeenCalledWith('my-osp');
+    expect(repo.login).toHaveBeenCalledWith('alice', '  spaced-password  ');
   });
 
   it('returns tokens on successful login', async () => {
@@ -55,7 +58,7 @@ describe('loginUseCase', () => {
     });
 
     const login = loginUseCase(repo);
-    const result = await login('valid-osp');
+    const result = await login('alice', 'valid-password');
 
     expect(result.success).toBe(true);
     expect(result.accessToken).toBe('access-token');
@@ -69,7 +72,7 @@ describe('loginUseCase', () => {
     });
 
     const login = loginUseCase(repo);
-    const result = await login('osp');
+    const result = await login('alice', 'secret');
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('No token returned.');
@@ -81,24 +84,24 @@ describe('loginUseCase', () => {
     });
 
     const login = loginUseCase(repo);
-    const result = await login('osp');
+    const result = await login('alice', 'secret');
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe('Login failed. Check your OSP.');
+    expect(result.error).toBe('Login failed. Check your credentials.');
   });
 
   it.each([
-    ['401', Object.assign(new Error('Invalid OSP'), { status: 401 }), 'rejected'],
+    ['401', Object.assign(new Error('Invalid credentials'), { status: 401 }), 'rejected'],
     ['500', Object.assign(new Error('Failed'), { status: 500 }), 'unavailable'],
     ['network error', new TypeError('Failed to fetch'), 'unavailable'],
     ['429', Object.assign(new Error('Slow down'), { status: 429 }), 'rateLimited'],
   ])('classifies a %s failure', async (_name, err, kind) => {
     const repo = makeAuthRepo({ login: vi.fn().mockRejectedValue(err) });
 
-    const result = await loginUseCase(repo)('osp');
+    const result = await loginUseCase(repo)('alice', 'secret');
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe('Login failed. Check your OSP.');
+    expect(result.error).toBe('Login failed. Check your credentials.');
     expect(result.errorKind).toBe(kind);
   });
 });

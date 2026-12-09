@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,7 +17,9 @@ import (
 )
 
 var (
-	ErrInvalidOSP          = errors.New("invalid OSP")
+	ErrInvalidCredentials  = errors.New("invalid credentials")
+	ErrUsernameTaken       = errors.New("username already taken")
+	ErrEmailTaken          = errors.New("email already taken")
 	ErrInvalidRefreshToken = errors.New("invalid refresh token")
 	ErrRefreshTokenReuse   = errors.New("refresh token reuse detected")
 	ErrAccountNotFound     = errors.New("account not found")
@@ -66,15 +69,20 @@ func NewAuthService(
 	}
 }
 
-// RegisterResult contains the result of a registration
+// RegisterResult contains the result of a registration.
 type RegisterResult struct {
-	OSP       string    `json:"osp"`
-	AccountID uuid.UUID `json:"account_id"`
+	AccountID    uuid.UUID `json:"account_id"`
+	Username     string    `json:"username"`
+	Email        string    `json:"email"`
+	AccessToken  string    `json:"access_token"`
+	RefreshToken string    `json:"refresh_token"`
+	ExpiresIn    int64     `json:"expires_in"` // seconds
 }
 
-// Register creates a new account and returns the OSP
-func (s *AuthService) Register(ctx context.Context, client domain.ClientInfo) (*RegisterResult, error) {
-	result, err := s.register(ctx, client)
+// Register creates a new account with username, email and password, and logs
+// the user in immediately by issuing access and refresh tokens.
+func (s *AuthService) Register(ctx context.Context, username, email, password string, client domain.ClientInfo) (*RegisterResult, error) {
+	result, err := s.register(ctx, username, email, password, client)
 	if err != nil {
 		telemetry.RecordRegister(telemetry.RegisterError)
 	} else {
@@ -83,34 +91,64 @@ func (s *AuthService) Register(ctx context.Context, client domain.ClientInfo) (*
 	return result, err
 }
 
-func (s *AuthService) register(ctx context.Context, client domain.ClientInfo) (*RegisterResult, error) {
-	// Generate OSP
-	osp, err := GenerateOSP(s.cfg.OSPLength)
+func (s *AuthService) register(ctx context.Context, username, email, password string, client domain.ClientInfo) (*RegisterResult, error) {
+	normUsername, err := domain.NormalizeUsername(username)
 	if err != nil {
-		return nil, fmt.Errorf("failed to generate OSP: %w", err)
+		return nil, err
+	}
+	normEmail, err := domain.NormalizeEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	if err := domain.ValidatePassword(password); err != nil {
+		return nil, err
 	}
 
-	// Hash OSP with Argon2 (slow, secure - for verification)
-	hash, err := HashArgon2(osp, s.cfg)
+	hash, err := HashArgon2(password, s.cfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to hash OSP: %w", err)
+		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	// Create blind index with HMAC-SHA256 (fast - for O(1) lookup, peppered so a
-	// DB leak alone cannot be brute-forced offline)
-	blindIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
-
-	// Create account
-	account := domain.NewAccount(hash, &blindIndex)
+	account := domain.NewAccount(normUsername, normEmail, &hash)
 	if err := s.accountRepo.CreateBootstrap(ctx, account); err != nil {
+		if errors.Is(err, port.ErrUsernameTaken) {
+			return nil, ErrUsernameTaken
+		}
+		if errors.Is(err, port.ErrEmailTaken) {
+			return nil, ErrEmailTaken
+		}
 		return nil, fmt.Errorf("failed to create account: %w", err)
 	}
 
+	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	refreshToken, refreshHash, err := GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
+	}
+
+	rt := domain.NewRefreshToken(
+		account.ID,
+		refreshHash,
+		time.Now().Add(s.cfg.RefreshExpiry),
+	)
+	if err := s.refreshTokenRepo.Create(ctx, rt); err != nil {
+		return nil, fmt.Errorf("failed to store refresh token: %w", err)
+	}
+
+	s.trackLogin(ctx, account.ID, rt.FamilyID, refreshHash, client, rt.ExpiresAt)
 	s.recordLoginEvent(ctx, account.ID, domain.LoginEventRegister, true, client)
 
 	return &RegisterResult{
-		OSP:       osp,
-		AccountID: account.ID,
+		AccountID:    account.ID,
+		Username:     normUsername,
+		Email:        normEmail,
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		ExpiresIn:    int64(s.jwtService.GetExpiry().Seconds()),
 	}, nil
 }
 
@@ -121,13 +159,13 @@ type LoginResult struct {
 	ExpiresIn    int64  `json:"expires_in"` // seconds
 }
 
-// Login authenticates an account with OSP and returns tokens
-func (s *AuthService) Login(ctx context.Context, osp string, client domain.ClientInfo) (*LoginResult, error) {
-	result, err := s.login(ctx, osp, client)
+// Login authenticates an account by username or email plus password and returns tokens.
+func (s *AuthService) Login(ctx context.Context, identifier, password string, client domain.ClientInfo) (*LoginResult, error) {
+	result, err := s.login(ctx, identifier, password, client)
 	switch {
 	case err == nil:
 		telemetry.RecordLogin(telemetry.LoginOK)
-	case errors.Is(err, ErrInvalidOSP):
+	case errors.Is(err, ErrInvalidCredentials):
 		telemetry.RecordLogin(telemetry.LoginBadCredentials)
 	default:
 		telemetry.RecordLogin(telemetry.LoginError)
@@ -135,62 +173,43 @@ func (s *AuthService) Login(ctx context.Context, osp string, client domain.Clien
 	return result, err
 }
 
-func (s *AuthService) login(ctx context.Context, osp string, client domain.ClientInfo) (*LoginResult, error) {
-	// Primary lookup: HMAC-SHA256 blind index (peppered).
-	hmacIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
-	account, err := s.accountRepo.GetByBlindIndex(ctx, hmacIndex)
-	if err != nil {
-		return nil, fmt.Errorf("failed to lookup account: %w", err)
-	}
+func (s *AuthService) login(ctx context.Context, identifier, password string, client domain.ClientInfo) (*LoginResult, error) {
+	id := strings.ToLower(strings.TrimSpace(identifier))
 
-	// Legacy fallback: accounts created before the pepper migration still store
-	// SHA256(osp). If the HMAC lookup missed, try the legacy index and lazily
-	// re-key the account after successful authentication.
-	legacyMatched := false
-	if account == nil {
-		legacyIndex := HashSHA256(osp)
-		account, err = s.accountRepo.GetByBlindIndex(ctx, legacyIndex)
+	var (
+		account *domain.Account
+		err     error
+	)
+	if id != "" {
+		if strings.Contains(id, "@") {
+			account, err = s.accountRepo.GetByEmail(ctx, id)
+		} else {
+			account, err = s.accountRepo.GetByUsername(ctx, id)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to lookup account: %w", err)
 		}
-		if account != nil {
-			legacyMatched = true
-		}
 	}
 
-	// Timing-constant authentication: every path performs exactly one Argon2
-	// verification. If the blind index hit, verify against the real hash.
-	// If the blind index missed, verify against the dummy hash. This ensures
-	// the total Argon2 cost is identical regardless of whether the account exists.
-	var hashToVerify string
-	if account != nil {
-		hashToVerify = account.PassphraseHash
-	} else {
-		hashToVerify = dummyArgon2Hash
+	// Timing-constant authentication: every path performs exactly one Argon2id
+	// verification. Missing accounts and SSO-only accounts (nil PasswordHash)
+	// verify against dummyArgon2Hash so login timing never leaks existence.
+	hashToVerify := dummyArgon2Hash
+	if account != nil && account.PasswordHash != nil && *account.PasswordHash != "" {
+		hashToVerify = *account.PasswordHash
 	}
 
-	valid, _ := VerifyArgon2(osp, hashToVerify, s.cfg)
+	valid, _ := VerifyArgon2(password, hashToVerify, s.cfg)
 
-	// An account being deleted can no longer log in. The refusal is the same as
-	// for a wrong OSP, so it reveals nothing.
-	if account == nil || !valid || account.IsPendingDeletion() {
-		return nil, ErrInvalidOSP
+	// Reject missing accounts, the reserved system account (uuid.Nil), SSO-only
+	// accounts without a password, wrong passwords, and accounts pending deletion
+	// with the same error so nothing is revealed.
+	if account == nil || account.ID == uuid.Nil || account.PasswordHash == nil || !valid || account.IsPendingDeletion() {
+		return nil, ErrInvalidCredentials
 	}
-
-	// Lazy migration: re-key a legacy SHA-256 index to the HMAC value so the
-	// next login hits the primary path directly. Non-fatal on failure: the
-	// account still authenticates and the legacy path is retried next login.
-	if legacyMatched {
-		if err := s.accountRepo.UpdatePassphraseHash(ctx, account.ID, account.PassphraseHash, &hmacIndex); err != nil {
-			// Non-fatal - see above.
-		}
-	}
-
-	// Account authenticated successfully
-	matchedAccount := account
 
 	// Generate JWT
-	accessToken, err := s.jwtService.Generate(matchedAccount.ID, matchedAccount.Plan)
+	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate access token: %w", err)
 	}
@@ -203,7 +222,7 @@ func (s *AuthService) login(ctx context.Context, osp string, client domain.Clien
 
 	// Store refresh token
 	rt := domain.NewRefreshToken(
-		matchedAccount.ID,
+		account.ID,
 		refreshHash,
 		time.Now().Add(s.cfg.RefreshExpiry),
 	)
@@ -211,8 +230,8 @@ func (s *AuthService) login(ctx context.Context, osp string, client domain.Clien
 		return nil, fmt.Errorf("failed to store refresh token: %w", err)
 	}
 
-	s.trackLogin(ctx, matchedAccount.ID, rt.FamilyID, refreshHash, client, rt.ExpiresAt)
-	s.recordLoginEvent(ctx, matchedAccount.ID, domain.LoginEventLogin, true, client)
+	s.trackLogin(ctx, account.ID, rt.FamilyID, refreshHash, client, rt.ExpiresAt)
+	s.recordLoginEvent(ctx, account.ID, domain.LoginEventLogin, true, client)
 
 	return &LoginResult{
 		AccessToken:  accessToken,
@@ -498,45 +517,52 @@ func (s *AuthService) GetAccount(ctx context.Context, accountID uuid.UUID) (*dom
 	return account, nil
 }
 
-// RotateOSP generates a new OSP for an account
-func (s *AuthService) RotateOSP(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) (string, error) {
-	// Verify account exists
+// ChangePassword verifies currentPassword, updates the account's password hash,
+// revokes all refresh tokens and active sessions, and records an audit event.
+func (s *AuthService) ChangePassword(ctx context.Context, accountID uuid.UUID, currentPassword, newPassword string, client domain.ClientInfo) error {
+	if accountID == uuid.Nil {
+		return ErrInvalidCredentials
+	}
+
 	account, err := s.accountRepo.GetByID(ctx, accountID)
 	if err != nil {
-		return "", fmt.Errorf("failed to get account: %w", err)
+		return fmt.Errorf("failed to get account: %w", err)
 	}
 	if account == nil || account.IsPendingDeletion() {
-		return "", ErrAccountNotFound
+		return ErrAccountNotFound
 	}
 
-	// Generate new OSP
-	osp, err := GenerateOSP(s.cfg.OSPLength)
+	if account.PasswordHash == nil || *account.PasswordHash == "" {
+		return ErrInvalidCredentials
+	}
+	valid, err := VerifyArgon2(currentPassword, *account.PasswordHash, s.cfg)
+	if err != nil || !valid {
+		return ErrInvalidCredentials
+	}
+
+	if err := domain.ValidatePassword(newPassword); err != nil {
+		return err
+	}
+
+	hash, err := HashArgon2(newPassword, s.cfg)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate OSP: %w", err)
+		return fmt.Errorf("failed to hash password: %w", err)
 	}
 
-	// Hash OSP with Argon2 (for verification)
-	hash, err := HashArgon2(osp, s.cfg)
-	if err != nil {
-		return "", fmt.Errorf("failed to hash OSP: %w", err)
+	if err := s.accountRepo.UpdatePasswordHash(ctx, accountID, hash); err != nil {
+		return fmt.Errorf("failed to update password: %w", err)
 	}
 
-	// Create blind index with HMAC-SHA256 (peppered, for O(1) lookup)
-	blindIndex := HMACBlindIndex(osp, s.cfg.OSPPepper)
-
-	// Swap the credentials and drop every refresh token atomically: a failure
-	// leaves the old OSP valid and nothing revoked.
-	if err := s.accountRepo.RotatePassphrase(ctx, accountID, hash, blindIndex); err != nil {
-		return "", fmt.Errorf("failed to rotate passphrase: %w", err)
+	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+		return fmt.Errorf("failed to revoke refresh tokens: %w", err)
 	}
 
-	// Best effort from here: the rotation is committed, so session revocation
-	// and the audit entry must not turn it into an error.
-	telemetry.RecordOSPRotation()
+	// Best effort from here: password and refresh-token revocation are committed.
+	telemetry.RecordPasswordChange()
 	s.revokeAllSessions(ctx, accountID)
-	s.recordLoginEvent(ctx, accountID, domain.LoginEventRotate, true, client)
+	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)
 
-	return osp, nil
+	return nil
 }
 
 // WithUsageRepos adds repositories needed for usage tracking
@@ -634,7 +660,7 @@ func (s *AuthService) revokeAllSessions(ctx context.Context, accountID uuid.UUID
 	_ = s.sessions.RevokeAll(ctx, accountID)
 }
 
-// recordLoginEvent appends an audit entry. The OSP is never passed here.
+// recordLoginEvent appends an audit entry. Credentials are never passed here.
 func (s *AuthService) recordLoginEvent(ctx context.Context, accountID uuid.UUID, eventType domain.LoginEventType, success bool, client domain.ClientInfo) {
 	if s.loginEvents == nil {
 		return

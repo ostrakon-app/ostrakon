@@ -1,37 +1,54 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { useRegister } from '../hooks/useAuth';
 import { authErrorKey } from './authErrorKey';
+
+export const MIN_PASSWORD_BYTES = 10;
+export const MAX_PASSWORD_BYTES = 128;
+
+export const utf8ByteLength = (value: string): number => new TextEncoder().encode(value).length;
 
 export function useRegisterViewModel() {
   const navigate = useNavigate();
   const { t } = useTranslation('common');
   const registerMutation = useRegister();
 
-  const [osp, setOsp] = useState<string | null>(null);
-  const [accountId, setAccountId] = useState<string | null>(null);
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
 
-  const handleGenerate = async () => {
+  const passwordBytes = utf8ByteLength(password);
+  const passwordInvalid =
+    password.length > 0 &&
+    (passwordBytes < MIN_PASSWORD_BYTES || passwordBytes > MAX_PASSWORD_BYTES);
+  const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword;
+
+  const canSubmit =
+    username.trim().length > 0 &&
+    email.trim().length > 0 &&
+    passwordBytes >= MIN_PASSWORD_BYTES &&
+    passwordBytes <= MAX_PASSWORD_BYTES &&
+    password === confirmPassword;
+
+  const handleRegister = async () => {
     setError('');
-    const result = await registerMutation.mutateAsync();
 
-    if (result.success && result.osp) {
-      setOsp(result.osp);
-      setAccountId(result.accountId || null);
-    } else if (result.errorKind) {
-      setError(t(authErrorKey('register', result.errorKind)));
+    if (password !== confirmPassword) {
+      setError(t('auth.errors.passwordMismatch'));
+      return;
     }
-  };
 
-  const copyOsp = async () => {
-    if (osp) {
-      await navigator.clipboard.writeText(osp);
-      toast.success(t('osp.copied'), {
-        description: t('osp.saveWarning'),
-      });
+    const result = await registerMutation.mutateAsync({ username, email, password });
+
+    if (!result.success) {
+      setError(
+        result.errorKind
+          ? t(authErrorKey('register', result.errorKind))
+          : (result.error ?? t('auth.errors.registerRejected')),
+      );
     }
   };
 
@@ -44,14 +61,21 @@ export function useRegisterViewModel() {
   };
 
   return {
-    osp,
-    accountId,
+    username,
+    setUsername,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    confirmPassword,
+    setConfirmPassword,
+    passwordInvalid,
+    passwordMismatch,
     error,
-    handleGenerate,
-    copyOsp,
+    handleRegister,
     goToLogin,
     goToLanding,
     isLoading: registerMutation.isPending,
-    hasOsp: !!osp,
+    canSubmit,
   };
 }

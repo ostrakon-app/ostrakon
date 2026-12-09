@@ -16,13 +16,13 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
 
+const testPassword = "correct-horse-battery-staple"
+
 func testAuthConfig() config.AuthConfig {
 	return config.AuthConfig{
 		JWTSecret:        "test-secret-key-for-testing-purposes-only",
-		OSPPepper:        "test-osp-pepper-at-least-32-characters",
 		JWTExpiry:        15 * time.Minute,
 		RefreshExpiry:    7 * 24 * time.Hour,
-		OSPLength:        16,
 		ArgonMemory:      1024,
 		ArgonIterations:  1,
 		ArgonParallelism: 1,
@@ -32,7 +32,6 @@ func testAuthConfig() config.AuthConfig {
 }
 
 func setupAuthService(accountRepo *mock.MockAccountRepository, refreshTokenRepo *mock.MockRefreshTokenRepository) *AuthService {
-	accountRepo.LinkedRefreshTokens = refreshTokenRepo
 	cfg := testAuthConfig()
 	jwtService := NewJWTService(cfg)
 	return NewAuthService(accountRepo, refreshTokenRepo, jwtService, cfg)
@@ -41,33 +40,49 @@ func setupAuthService(accountRepo *mock.MockAccountRepository, refreshTokenRepo 
 // --- Register ---
 
 func TestAuthService_Register(t *testing.T) {
-	t.Run("creates account and returns OSP", func(t *testing.T) {
+	t.Run("creates account and returns auto-login tokens", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		result, err := svc.Register(context.Background(), domain.ClientInfo{})
+		result, err := svc.Register(context.Background(), "  Alice_1 ", " Alice@Example.COM ", testPassword, domain.ClientInfo{})
 
 		require.NoError(t, err)
-		assert.NotEmpty(t, result.OSP, "OSP should not be empty")
 		assert.NotEqual(t, uuid.Nil, result.AccountID, "AccountID should not be nil UUID")
+		assert.Equal(t, "alice_1", result.Username)
+		assert.Equal(t, "alice@example.com", result.Email)
+		assert.NotEmpty(t, result.AccessToken, "access token should be issued on register")
+		assert.NotEmpty(t, result.RefreshToken, "refresh token should be issued on register")
+		assert.Greater(t, result.ExpiresIn, int64(0), "expires_in should be positive")
 
-		// Verify account was stored
+		// Verify account was stored with normalized values and password hash.
 		account, err := accountRepo.GetByID(context.Background(), result.AccountID)
 		require.NoError(t, err)
-		assert.NotNil(t, account)
-		assert.NotEmpty(t, account.PassphraseHash, "passphrase hash should be stored")
-		assert.NotNil(t, account.PassphraseBlindIndex, "blind index should be stored")
+		require.NotNil(t, account)
+		require.NotNil(t, account.Username)
+		assert.Equal(t, "alice_1", *account.Username)
+		require.NotNil(t, account.Email)
+		assert.Equal(t, "alice@example.com", *account.Email)
+		require.NotNil(t, account.PasswordHash)
+		valid, err := VerifyArgon2(testPassword, *account.PasswordHash, svc.cfg)
+		require.NoError(t, err)
+		assert.True(t, valid)
 		assert.Equal(t, domain.PlanAdmin, account.Plan, "the first account of an empty instance is the admin")
+
+		// Verify refresh token was persisted.
+		rt, err := refreshTokenRepo.GetByHash(context.Background(), HashSHA256(result.RefreshToken))
+		require.NoError(t, err)
+		require.NotNil(t, rt)
+		assert.Equal(t, result.AccountID, rt.AccountID)
 	})
 
 	t.Run("only the first account is admin", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		first, err := svc.Register(context.Background(), domain.ClientInfo{})
+		first, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		second, err := svc.Register(context.Background(), domain.ClientInfo{})
+		second, err := svc.Register(context.Background(), "bob", "bob@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		a1, _ := accountRepo.GetByID(context.Background(), first.AccountID)
@@ -76,168 +91,169 @@ func TestAuthService_Register(t *testing.T) {
 		assert.Equal(t, domain.PlanFree, a2.Plan)
 	})
 
+	t.Run("rejects invalid username, email, or password", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		_, err := svc.Register(context.Background(), "ab", "alice@example.com", testPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, domain.ErrInvalidUsername)
+
+		_, err = svc.Register(context.Background(), "alice", "not-an-email", testPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, domain.ErrInvalidEmail)
+
+		_, err = svc.Register(context.Background(), "alice", "alice@example.com", "short", domain.ClientInfo{})
+		assert.ErrorIs(t, err, domain.ErrInvalidPassword)
+	})
+
+	t.Run("returns ErrUsernameTaken on duplicate username", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		result, err := svc.Register(context.Background(), "ALICE", "other@example.com", testPassword, domain.ClientInfo{})
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrUsernameTaken)
+	})
+
+	t.Run("returns ErrEmailTaken on duplicate email", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		result, err := svc.Register(context.Background(), "bob", "ALICE@EXAMPLE.COM", testPassword, domain.ClientInfo{})
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrEmailTaken)
+	})
+
 	t.Run("returns error on repo failure", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		accountRepo.CreateErr = fmt.Errorf("db error")
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		result, err := svc.Register(context.Background(), domain.ClientInfo{})
+		result, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 
 		assert.Nil(t, result)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to create account")
-	})
-
-	t.Run("is not resolvable via legacy SHA256 index", func(t *testing.T) {
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
-
-		result, err := svc.Register(context.Background(), domain.ClientInfo{})
-		require.NoError(t, err)
-
-		// Anti-downgrade: a freshly registered account must only be resolvable via
-		// the HMAC index, never via the unsalted legacy SHA256(osp).
-		resolved, err := accountRepo.GetByBlindIndex(context.Background(), HashSHA256(result.OSP))
-		require.NoError(t, err)
-		assert.Nil(t, resolved, "account must not be resolvable via legacy SHA256 index")
-
-		resolved, err = accountRepo.GetByBlindIndex(context.Background(), HMACBlindIndex(result.OSP, svc.cfg.OSPPepper))
-		require.NoError(t, err)
-		require.NotNil(t, resolved)
-		assert.Equal(t, result.AccountID, resolved.ID)
 	})
 }
 
 // --- Login ---
 
 func TestAuthService_Login(t *testing.T) {
-	t.Run("authenticates with valid OSP", func(t *testing.T) {
+	t.Run("authenticates by username case-insensitively", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Register first to get a valid OSP
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		// Login with the OSP
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		loginResult, err := svc.Login(context.Background(), "  ALICE ", testPassword, domain.ClientInfo{})
 
 		require.NoError(t, err)
-		assert.NotEmpty(t, loginResult.AccessToken, "access token should not be empty")
-		assert.NotEmpty(t, loginResult.RefreshToken, "refresh token should not be empty")
-		assert.Greater(t, loginResult.ExpiresIn, int64(0), "expires_in should be positive")
+		assert.NotEmpty(t, loginResult.AccessToken)
+		assert.NotEmpty(t, loginResult.RefreshToken)
+		assert.Greater(t, loginResult.ExpiresIn, int64(0))
 	})
 
-	t.Run("looks up by HMAC blind index first", func(t *testing.T) {
+	t.Run("authenticates by email case-insensitively", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		// Clear lookups recorded during Register to observe Login lookups only.
-		accountRepo.BlindIndexLookups = nil
+		loginResult, err := svc.Login(context.Background(), "  ALICE@EXAMPLE.COM ", testPassword, domain.ClientInfo{})
 
-		_, err = svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
 		require.NoError(t, err)
-
-		require.Len(t, accountRepo.BlindIndexLookups, 1,
-			"an HMAC hit must not trigger the legacy fallback lookup")
-		assert.Equal(t, HMACBlindIndex(regResult.OSP, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
+		assert.NotEmpty(t, loginResult.AccessToken)
+		assert.NotEmpty(t, loginResult.RefreshToken)
+		assert.Greater(t, loginResult.ExpiresIn, int64(0))
 	})
 
-	t.Run("lazily migrates legacy SHA256 blind index on login", func(t *testing.T) {
+	t.Run("rejects wrong password", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		const osp = "legacy-osp-value"
-		hash, err := HashArgon2(osp, svc.cfg)
+		_, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		legacyIndex := HashSHA256(osp)
-		account := domain.NewAccount(hash, &legacyIndex)
-		require.NoError(t, accountRepo.Create(context.Background(), account))
-
-		_, err = svc.Login(context.Background(), osp, domain.ClientInfo{})
-		require.NoError(t, err)
-
-		// First HMAC, then legacy fallback.
-		require.Len(t, accountRepo.BlindIndexLookups, 2)
-		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
-		assert.Equal(t, legacyIndex, accountRepo.BlindIndexLookups[1])
-
-		// The account's stored index is now the HMAC value.
-		stored, err := accountRepo.GetByID(context.Background(), account.ID)
-		require.NoError(t, err)
-		require.NotNil(t, stored.PassphraseBlindIndex)
-		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), *stored.PassphraseBlindIndex)
-
-		// A second login hits the HMAC path directly.
-		accountRepo.BlindIndexLookups = nil
-		_, err = svc.Login(context.Background(), osp, domain.ClientInfo{})
-		require.NoError(t, err)
-		require.Len(t, accountRepo.BlindIndexLookups, 1)
-		assert.Equal(t, HMACBlindIndex(osp, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
-	})
-
-	t.Run("returns error for invalid OSP", func(t *testing.T) {
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
-
-		loginResult, err := svc.Login(context.Background(), "nonexistent-osp-value", domain.ClientInfo{})
+		loginResult, err := svc.Login(context.Background(), "alice", "wrong-password-here", domain.ClientInfo{})
 
 		assert.Nil(t, loginResult)
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 
-	t.Run("does not re-key legacy index when OSP fails verification", func(t *testing.T) {
+	t.Run("rejects missing user", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		const suppliedOSP = "supplied-osp-value"
-		const realOSP = "real-osp-value"
-
-		// Legacy-index account whose index matches the supplied OSP but whose
-		// Argon2 hash belongs to a different OSP. The legacy hit must fail
-		// verification and must NOT trigger the re-key UPDATE.
-		legacyIndex := HashSHA256(suppliedOSP)
-		realHash, err := HashArgon2(realOSP, svc.cfg)
-		require.NoError(t, err)
-		account := domain.NewAccount(realHash, &legacyIndex)
-		require.NoError(t, accountRepo.Create(context.Background(), account))
-
-		loginResult, err := svc.Login(context.Background(), suppliedOSP, domain.ClientInfo{})
-
+		loginResult, err := svc.Login(context.Background(), "nobody", testPassword, domain.ClientInfo{})
 		assert.Nil(t, loginResult)
-		assert.ErrorIs(t, err, ErrInvalidOSP)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 
-		// HMAC miss then legacy hit, but the failed Argon2 gate means no re-key.
-		require.Len(t, accountRepo.BlindIndexLookups, 2)
-		assert.Equal(t, HMACBlindIndex(suppliedOSP, svc.cfg.OSPPepper), accountRepo.BlindIndexLookups[0])
-		assert.Equal(t, legacyIndex, accountRepo.BlindIndexLookups[1])
-
-		stored, err := accountRepo.GetByID(context.Background(), account.ID)
-		require.NoError(t, err)
-		require.NotNil(t, stored.PassphraseBlindIndex)
-		assert.Equal(t, legacyIndex, *stored.PassphraseBlindIndex,
-			"legacy blind index must not be re-keyed when Argon2 verification fails")
+		loginResult, err = svc.Login(context.Background(), "nobody@example.com", testPassword, domain.ClientInfo{})
+		assert.Nil(t, loginResult)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 
-	t.Run("returns error when account not found by blind index", func(t *testing.T) {
+	t.Run("rejects SSO-only account with nil PasswordHash", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		accountRepo.GetByBlindIndexErr = fmt.Errorf("db error")
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		loginResult, err := svc.Login(context.Background(), "some-osp", domain.ClientInfo{})
+		ssoAccount := factory.NewAccountBuilder().
+			WithUsername("sso_user").
+			WithEmail("sso@example.com").
+			WithoutPassword().
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), ssoAccount))
 
+		loginResult, err := svc.Login(context.Background(), "sso_user", testPassword, domain.ClientInfo{})
+		assert.Nil(t, loginResult)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+
+		loginResult, err = svc.Login(context.Background(), "sso@example.com", "", domain.ClientInfo{})
+		assert.Nil(t, loginResult)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+	})
+
+	t.Run("rejects reserved system account (uuid.Nil)", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		hash, err := HashArgon2(testPassword, svc.cfg)
+		require.NoError(t, err)
+		systemAccount := factory.NewAccountBuilder().
+			WithID(uuid.Nil).
+			WithUsername("system").
+			WithPasswordHash(hash).
+			Build()
+		require.NoError(t, accountRepo.Create(context.Background(), systemAccount))
+
+		loginResult, err := svc.Login(context.Background(), "system", testPassword, domain.ClientInfo{})
+		assert.Nil(t, loginResult)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+	})
+
+	t.Run("returns error on repo lookup failure", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		accountRepo.GetByUsernameErr = fmt.Errorf("db error")
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		loginResult, err := svc.Login(context.Background(), "alice", testPassword, domain.ClientInfo{})
+		assert.Nil(t, loginResult)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "failed to lookup account")
+
+		accountRepo.GetByEmailErr = fmt.Errorf("db error")
+		loginResult, err = svc.Login(context.Background(), "alice@example.com", testPassword, domain.ClientInfo{})
 		assert.Nil(t, loginResult)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to lookup account")
@@ -252,19 +268,15 @@ func TestAuthService_Refresh(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Register + login to get a refresh token
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
-		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		// Refresh the token
-		refreshResult, err := svc.Refresh(context.Background(), loginResult.RefreshToken)
+		refreshResult, err := svc.Refresh(context.Background(), regResult.RefreshToken)
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, refreshResult.AccessToken, "new access token should not be empty")
 		assert.NotEmpty(t, refreshResult.RefreshToken, "new refresh token should not be empty")
-		assert.NotEqual(t, loginResult.RefreshToken, refreshResult.RefreshToken,
+		assert.NotEqual(t, regResult.RefreshToken, refreshResult.RefreshToken,
 			"refresh token should be rotated to a new value")
 	})
 
@@ -284,7 +296,6 @@ func TestAuthService_Refresh(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Create an expired token manually
 		token, hash, err := GenerateRefreshToken()
 		require.NoError(t, err)
 
@@ -305,7 +316,6 @@ func TestAuthService_Refresh(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Create a revoked token
 		token, hash, err := GenerateRefreshToken()
 		require.NoError(t, err)
 
@@ -330,24 +340,18 @@ func TestAuthService_Refresh(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Register + login
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
-		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		// First refresh succeeds and rotates
-		refreshResult, err := svc.Refresh(context.Background(), loginResult.RefreshToken)
+		refreshResult, err := svc.Refresh(context.Background(), regResult.RefreshToken)
 		require.NoError(t, err)
 		require.NotEmpty(t, refreshResult.RefreshToken)
 
-		// Reusing the original token should trigger reuse detection
-		reuseResult, err := svc.Refresh(context.Background(), loginResult.RefreshToken)
+		reuseResult, err := svc.Refresh(context.Background(), regResult.RefreshToken)
 
 		assert.Nil(t, reuseResult)
 		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
 
-		// The rotated token should also be unusable (family revoked)
 		finalResult, err := svc.Refresh(context.Background(), refreshResult.RefreshToken)
 		assert.Nil(t, finalResult)
 		assert.ErrorIs(t, err, ErrInvalidRefreshToken)
@@ -362,18 +366,13 @@ func TestAuthService_Logout(t *testing.T) {
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Register + login
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
-		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
-		// Logout
-		err = svc.Logout(context.Background(), loginResult.RefreshToken, domain.ClientInfo{})
+		err = svc.Logout(context.Background(), regResult.RefreshToken, domain.ClientInfo{})
 		assert.NoError(t, err)
 
-		// Token should be gone
-		hash := HashSHA256(loginResult.RefreshToken)
+		hash := HashSHA256(regResult.RefreshToken)
 		rt, err := refreshTokenRepo.GetByHash(context.Background(), hash)
 		require.NoError(t, err)
 		assert.Nil(t, rt, "token should be deleted after logout")
@@ -419,120 +418,87 @@ func TestAuthService_GetAccount(t *testing.T) {
 	})
 }
 
-// --- RotateOSP ---
+// --- ChangePassword ---
 
-func TestAuthService_RotateOSP(t *testing.T) {
-	t.Run("generates new OSP and invalidates sessions", func(t *testing.T) {
+func TestAuthService_ChangePassword(t *testing.T) {
+	ctx := context.Background()
+	const newPassword = "new-strong-password-42"
+
+	t.Run("updates password hash and revokes refresh tokens", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		// Register + login
-		regResult, err := svc.Register(context.Background(), domain.ClientInfo{})
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		loginResult, err := svc.Login(context.Background(), regResult.OSP, domain.ClientInfo{})
-		require.NoError(t, err)
-		require.NotEmpty(t, loginResult.RefreshToken)
 
-		// Rotate OSP
-		newOSP, err := svc.RotateOSP(context.Background(), regResult.AccountID, domain.ClientInfo{})
-
+		err = svc.ChangePassword(ctx, reg.AccountID, testPassword, newPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		assert.NotEmpty(t, newOSP, "new OSP should be returned")
-		assert.NotEqual(t, regResult.OSP, newOSP, "new OSP should differ from old")
 
-		// Old refresh token should be invalidated
-		hash := HashSHA256(loginResult.RefreshToken)
-		rt, err := refreshTokenRepo.GetByHash(context.Background(), hash)
+		// Old refresh token should be revoked.
+		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(reg.RefreshToken))
 		require.NoError(t, err)
-		assert.Nil(t, rt, "old refresh tokens should be deleted after OSP rotation")
+		assert.Nil(t, rt, "refresh tokens should be deleted after password change")
+
+		// New password logs in; old password is rejected.
+		_, err = svc.Login(ctx, "alice", newPassword, domain.ClientInfo{})
+		assert.NoError(t, err)
+		_, err = svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 
-	t.Run("returns error when account not found", func(t *testing.T) {
+	t.Run("rejects wrong current password", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshTokenRepo)
 
-		newOSP, err := svc.RotateOSP(context.Background(), uuid.New(), domain.ClientInfo{})
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		require.NoError(t, err)
 
-		assert.Empty(t, newOSP)
+		err = svc.ChangePassword(ctx, reg.AccountID, "wrong-current-password", newPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+
+		// Refresh token must remain intact.
+		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(reg.RefreshToken))
+		require.NoError(t, err)
+		assert.NotNil(t, rt)
+	})
+
+	t.Run("rejects weak new password", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		require.NoError(t, err)
+
+		err = svc.ChangePassword(ctx, reg.AccountID, testPassword, "short", domain.ClientInfo{})
+		assert.ErrorIs(t, err, domain.ErrInvalidPassword)
+	})
+
+	t.Run("rejects SSO-only account without password", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		sso := factory.NewAccountBuilder().WithUsername("sso_user").WithoutPassword().Build()
+		require.NoError(t, accountRepo.Create(ctx, sso))
+
+		err := svc.ChangePassword(ctx, sso.ID, testPassword, newPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+	})
+
+	t.Run("returns ErrAccountNotFound for unknown account", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+		err := svc.ChangePassword(ctx, uuid.New(), testPassword, newPassword, domain.ClientInfo{})
 		assert.ErrorIs(t, err, ErrAccountNotFound)
 	})
-}
 
-func TestAuthService_RotateOSP_Atomic(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("token revocation failure leaves the old OSP valid", func(t *testing.T) {
+	t.Run("rejects reserved system account (uuid.Nil)", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		accountRepo.LinkedRefreshTokens = refreshTokenRepo
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
-		require.NoError(t, err)
-		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
-		require.NoError(t, err)
-		before, err := accountRepo.GetByID(ctx, reg.AccountID)
-		require.NoError(t, err)
-		hashBefore, indexBefore := before.PassphraseHash, *before.PassphraseBlindIndex
-
-		refreshTokenRepo.DeleteByAccountIDErr = fmt.Errorf("db down")
-		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
-
-		require.Error(t, err)
-		assert.Empty(t, newOSP)
-		after, err := accountRepo.GetByID(ctx, reg.AccountID)
-		require.NoError(t, err)
-		assert.Equal(t, hashBefore, after.PassphraseHash)
-		assert.Equal(t, indexBefore, *after.PassphraseBlindIndex)
-
-		refreshTokenRepo.DeleteByAccountIDErr = nil
-		_, err = svc.Login(ctx, reg.OSP, domain.ClientInfo{})
-		assert.NoError(t, err, "old OSP must still log in")
-		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(login.RefreshToken))
-		require.NoError(t, err)
-		assert.NotNil(t, rt, "refresh tokens must be untouched")
-	})
-
-	t.Run("success swaps the OSP and revokes refresh tokens", func(t *testing.T) {
-		accountRepo := mock.NewMockAccountRepository()
-		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
-		accountRepo.LinkedRefreshTokens = refreshTokenRepo
-		svc := setupAuthService(accountRepo, refreshTokenRepo)
-
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
-		require.NoError(t, err)
-		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
-		require.NoError(t, err)
-
-		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
-		require.NoError(t, err)
-
-		_, err = svc.Login(ctx, newOSP, domain.ClientInfo{})
-		assert.NoError(t, err, "new OSP must log in")
-		_, err = svc.Login(ctx, reg.OSP, domain.ClientInfo{})
-		assert.Error(t, err, "old OSP must be rejected")
-		rt, err := refreshTokenRepo.GetByHash(ctx, HashSHA256(login.RefreshToken))
-		require.NoError(t, err)
-		assert.Nil(t, rt)
-	})
-
-	t.Run("audit failure after commit still returns the new OSP", func(t *testing.T) {
-		svc, accountRepo, _, _, loginEventRepo := setupAuthTrackingService()
-		loginEventRepo.CreateErr = fmt.Errorf("audit down")
-
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
-		require.NoError(t, err)
-
-		newOSP, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
-		require.NoError(t, err)
-		require.NotEmpty(t, newOSP)
-
-		account, err := accountRepo.GetByID(ctx, reg.AccountID)
-		require.NoError(t, err)
-		valid, err := VerifyArgon2(newOSP, account.PassphraseHash, svc.cfg)
-		require.NoError(t, err)
-		assert.True(t, valid)
+		err := svc.ChangePassword(ctx, uuid.Nil, testPassword, newPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 }

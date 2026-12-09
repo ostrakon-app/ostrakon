@@ -48,6 +48,8 @@
       "title": "Identité du compte",
       "subtitle": "Informations du compte",
       "description": "Votre identifiant unique et les détails de votre plan.",
+      "usernameLabel": "Nom d'utilisateur :",
+      "emailLabel": "Email :",
       "notAvailable": "Non disponible",
       "viewPlanDetails": "voir les détails",
       "planLabel": "Plan : {{plan}}"
@@ -73,13 +75,22 @@
     "title": "Sécurité",
     "description": "Gérez votre façon de vous connecter.",
     "auth": {
-      "title": "Authentification",
-      "ospTitle": "Mot de passe unique",
-      "ospDescription": "Votre OSP est le seul identifiant de ce compte. Le régénérer révoque tous les refresh tokens. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
-      "newPasswordGenerated": "Nouveau mot de passe généré",
-      "savePasswordWarning": "Sauvegardez-le maintenant. Il ne sera plus affiché.",
-      "regeneratePassword": "Régénérer le mot de passe",
-      "rotateError": "Impossible de régénérer le mot de passe. Veuillez réessayer."
+      "title": "Authentification"
+    },
+    "password": {
+      "title": "Changer le mot de passe",
+      "description": "Changer votre mot de passe révoque tous les refresh tokens actifs. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
+      "noPassword": "Ce compte n'utilise pas d'authentification par mot de passe.",
+      "currentLabel": "Mot de passe actuel",
+      "newLabel": "Nouveau mot de passe",
+      "confirmLabel": "Confirmer le nouveau mot de passe",
+      "hint": "Au moins {{min}} caractères.",
+      "submit": "Mettre à jour le mot de passe",
+      "success": "Mot de passe mis à jour.",
+      "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
+      "invalidCurrent": "Le mot de passe actuel est incorrect.",
+      "invalidNew": "Le nouveau mot de passe doit contenir au moins {{min}} caractères.",
+      "error": "Impossible de mettre à jour le mot de passe. Veuillez réessayer."
     },
     "sessions": {
       "title": "Sessions",
@@ -124,16 +135,12 @@
         "register": "Inscription",
         "login": "Connexion",
         "logout": "Déconnexion",
+        "password_change": "Changement de mot de passe",
         "rotate": "Rotation du mot de passe",
         "revoke": "Session révoquée"
       },
       "success": "Réussie",
       "failure": "Échouée"
-    },
-    "confirmRegenerate": {
-      "title": "Régénérer le mot de passe",
-      "message": "Votre ancien mot de passe ne fonctionnera plus et tous les refresh tokens seront révoqués. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max). Assurez-vous de sauvegarder le nouveau mot de passe.",
-      "confirm": "Régénérer"
     }
   },
   "notifications": {
@@ -326,10 +333,13 @@
       "sharedAccessLost": "L'accès partagé aux autres triggers est perdu",
       "deleteButton": "Supprimer mon compte",
       "dialogTitle": "Supprimer votre compte",
-      "dialogConsequence": "Irréversible. Votre accès est coupé immédiatement et vos données sont effacées en arrière-plan. Saisissez votre OSP pour confirmer.",
-      "ospLabel": "Votre OSP",
+      "dialogConsequence": "Irréversible. Votre accès est coupé immédiatement et vos données sont effacées en arrière-plan. Saisissez votre mot de passe pour confirmer.",
+      "dialogConsequenceUsername": "Irréversible. Votre accès est coupé immédiatement et vos données sont effacées en arrière-plan. Saisissez {{username}} pour confirmer.",
+      "passwordLabel": "Votre mot de passe",
+      "usernameLabel": "Votre nom d'utilisateur",
       "confirm": "Supprimer définitivement",
-      "invalidOsp": "OSP invalide.",
+      "invalidPassword": "Mot de passe invalide.",
+      "invalidUsername": "Le nom d'utilisateur ne correspond pas.",
       "sharedTenant": "Vous possédez une organisation partagée avec d'autres membres. Transférez ou supprimez d'abord vos organisations.",
       "sharedTenantLink": "Aller aux organisations",
       "failed": "Impossible de supprimer le compte. Réessayez."

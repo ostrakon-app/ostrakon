@@ -63,7 +63,7 @@ func TestAuthMetrics(t *testing.T) {
 	t.Run("register", func(t *testing.T) {
 		svc := newSvc()
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_register_total", map[string]string{"result": "ok"}, func() {
-			_, err := svc.Register(ctx, domain.ClientInfo{})
+			_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 			require.NoError(t, err)
 		}))
 	})
@@ -73,35 +73,35 @@ func TestAuthMetrics(t *testing.T) {
 		accountRepo.CreateErr = fmt.Errorf("db error")
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_register_total", map[string]string{"result": "error"}, func() {
-			_, err := svc.Register(ctx, domain.ClientInfo{})
+			_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 			require.Error(t, err)
 		}))
 	})
 
 	t.Run("login ok and bad credentials", func(t *testing.T) {
 		svc := newSvc()
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "ok"}, func() {
-			_, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+			_, err := svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
 			require.NoError(t, err)
 		}))
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "bad_credentials"}, func() {
-			_, err := svc.Login(ctx, "not-the-osp", domain.ClientInfo{})
-			require.ErrorIs(t, err, ErrInvalidOSP)
+			_, err := svc.Login(ctx, "alice", "wrong-password-123", domain.ClientInfo{})
+			require.ErrorIs(t, err, ErrInvalidCredentials)
 		}))
 	})
 
 	t.Run("login error", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		_, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		accountRepo.GetByBlindIndexErr = fmt.Errorf("db down")
+		accountRepo.GetByUsernameErr = fmt.Errorf("db down")
 
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_login_total", map[string]string{"result": "error"}, func() {
-			_, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+			_, err := svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
 			require.Error(t, err)
 		}))
 	})
@@ -110,13 +110,11 @@ func TestAuthMetrics(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		refreshRepo := mock.NewMockRefreshTokenRepository()
 		svc := setupAuthService(accountRepo, refreshRepo)
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
-		require.NoError(t, err)
-		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "ok"}, func() {
-			_, err := svc.Refresh(ctx, login.RefreshToken)
+			_, err := svc.Refresh(ctx, reg.RefreshToken)
 			require.NoError(t, err)
 		}))
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "invalid"}, func() {
@@ -137,44 +135,38 @@ func TestAuthMetrics(t *testing.T) {
 
 	t.Run("refresh reuse", func(t *testing.T) {
 		svc := newSvc()
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
-		login, err := svc.Login(ctx, reg.OSP, domain.ClientInfo{})
-		require.NoError(t, err)
-		_, err = svc.Refresh(ctx, login.RefreshToken)
+		_, err = svc.Refresh(ctx, reg.RefreshToken)
 		require.NoError(t, err)
 
 		// The test config has no grace window: replaying the rotated token is reuse.
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_refresh_total", map[string]string{"result": "reuse"}, func() {
-			_, err := svc.Refresh(ctx, login.RefreshToken)
+			_, err := svc.Refresh(ctx, reg.RefreshToken)
 			require.ErrorIs(t, err, ErrRefreshTokenReuse)
 		}))
 	})
 
-	t.Run("osp rotation and logout-all", func(t *testing.T) {
+	t.Run("logout-all", func(t *testing.T) {
 		svc := newSvc()
-		reg, err := svc.Register(ctx, domain.ClientInfo{})
+		reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
 		require.NoError(t, err)
 
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_logout_all_total", nil, func() {
 			require.NoError(t, svc.LogoutAll(ctx, reg.AccountID, domain.ClientInfo{}))
-		}))
-		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_osp_rotations_total", nil, func() {
-			_, err := svc.RotateOSP(ctx, reg.AccountID, domain.ClientInfo{})
-			require.NoError(t, err)
 		}))
 	})
 
 	t.Run("account deletion counts only accepted requests", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
-		account := storeAccountWithOSP(t, accountRepo, svc, "valid-osp-value")
+		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 
 		assert.Equal(t, 0.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
-			require.ErrorIs(t, svc.DeleteAccount(ctx, account.ID, "wrong-osp-value"), ErrInvalidOSP)
+			require.ErrorIs(t, svc.DeleteAccount(ctx, account.ID, "wrong-password-123", ""), ErrInvalidCredentials)
 		}))
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
-			require.NoError(t, svc.DeleteAccount(ctx, account.ID, "valid-osp-value"))
+			require.NoError(t, svc.DeleteAccount(ctx, account.ID, "valid-password-123", ""))
 		}))
 	})
 }

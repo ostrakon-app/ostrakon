@@ -1,12 +1,36 @@
 // How a failed auth call looks to the user. Derived from what httpClient throws:
-// an HttpError carries `status`; a transport failure (offline, DNS, CORS, timeout,
-// proxy cut) is a bare TypeError/DOMException with no status.
-export type AuthErrorKind = 'rejected' | 'unavailable' | 'rateLimited';
+// an HttpError carries `status` and optional `data`; a transport failure
+// (offline, DNS, CORS, timeout, proxy cut) is a bare TypeError/DOMException
+// with no status.
+export type AuthErrorKind =
+  | 'rejected'
+  | 'unavailable'
+  | 'rateLimited'
+  | 'usernameTaken'
+  | 'emailTaken'
+  | 'invalidUsername'
+  | 'invalidEmail'
+  | 'invalidPassword'
+  | 'signupDisabled';
 
 export const classifyAuthError = (err: unknown): AuthErrorKind => {
-  const status = (err as { status?: unknown } | null)?.status;
+  const httpErr = err as { status?: unknown; data?: Record<string, unknown> } | null;
+  const status = httpErr?.status;
   if (typeof status !== 'number') return 'unavailable';
   if (status === 429) return 'rateLimited';
   if (status >= 500) return 'unavailable';
+
+  const code = typeof httpErr?.data?.error === 'string' ? httpErr.data.error : '';
+  if (status === 409) {
+    if (code === 'username_taken') return 'usernameTaken';
+    if (code === 'email_taken') return 'emailTaken';
+  }
+  if (status === 400) {
+    if (code === 'invalid_username') return 'invalidUsername';
+    if (code === 'invalid_email') return 'invalidEmail';
+    if (code === 'invalid_password') return 'invalidPassword';
+  }
+  if (status === 403 && code === 'registration_disabled') return 'signupDisabled';
+
   return 'rejected';
 };

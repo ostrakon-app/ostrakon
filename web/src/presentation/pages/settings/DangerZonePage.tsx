@@ -4,32 +4,44 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/presentation/components/ui/Button';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { useDeleteAccount } from '@/presentation/hooks/useAuth';
+import { useAuthStore } from '@/presentation/stores/authStore';
+import type { DeleteAccountError } from '@/shared/useCases/auth';
 
 export const DangerZonePage: React.FC = () => {
   const { t } = useTranslation('settings');
   const navigate = useNavigate();
+  const account = useAuthStore((state) => state.account);
   const deleteAccount = useDeleteAccount();
   const [open, setOpen] = useState(false);
-  const [osp, setOsp] = useState('');
-  const [error, setError] = useState<'invalid_osp' | 'shared_tenant' | 'failed' | null>(null);
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState<DeleteAccountError | null>(null);
+
+  const hasPassword = account?.hasPassword !== false;
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
-      setOsp('');
+      setConfirmation('');
       setError(null);
     }
   };
 
   const handleConfirm = async () => {
     setError(null);
-    const result = await deleteAccount.mutateAsync(osp);
+    const payload = hasPassword
+      ? { password: confirmation }
+      : { confirmUsername: confirmation };
+    const result = await deleteAccount.mutateAsync(payload);
     if (result.success) {
       navigate('/auth/login?deleted=1');
       return;
     }
     setError(result.error ?? 'failed');
   };
+
+  const confirmDisabled = hasPassword
+    ? confirmation.length === 0
+    : confirmation.trim().length === 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -55,28 +67,42 @@ export const DangerZonePage: React.FC = () => {
         open={open}
         onOpenChange={handleOpenChange}
         title={t('dangerZone.deleteAccount.dialogTitle')}
-        consequence={t('dangerZone.deleteAccount.dialogConsequence')}
+        consequence={
+          hasPassword
+            ? t('dangerZone.deleteAccount.dialogConsequence')
+            : t('dangerZone.deleteAccount.dialogConsequenceUsername', {
+                username: account?.username ?? '',
+              })
+        }
         confirmLabel={t('dangerZone.deleteAccount.confirm')}
         onConfirm={() => void handleConfirm()}
         isLoading={deleteAccount.isPending}
-        confirmDisabled={osp.trim() === ''}
+        confirmDisabled={confirmDisabled}
       >
         <label className="mt-4 flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-primary">{t('dangerZone.deleteAccount.ospLabel')}</span>
+          <span className="text-sm font-medium text-text-primary">
+            {hasPassword
+              ? t('dangerZone.deleteAccount.passwordLabel')
+              : t('dangerZone.deleteAccount.usernameLabel')}
+          </span>
           <input
-            type="password"
-            autoComplete="off"
-            value={osp}
+            type={hasPassword ? 'password' : 'text'}
+            autoComplete={hasPassword ? 'current-password' : 'off'}
+            value={confirmation}
             onChange={(event) => {
-              setOsp(event.target.value);
-              if (error === 'invalid_osp') setError(null);
+              setConfirmation(event.target.value);
+              if (error === 'invalid_credentials') setError(null);
             }}
-            aria-invalid={error === 'invalid_osp'}
-            className="rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-invalid={error === 'invalid_credentials'}
+            className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
         </label>
-        {error === 'invalid_osp' && (
-          <p role="alert" className="mt-2 text-sm text-error">{t('dangerZone.deleteAccount.invalidOsp')}</p>
+        {error === 'invalid_credentials' && (
+          <p role="alert" className="mt-2 text-sm text-error">
+            {hasPassword
+              ? t('dangerZone.deleteAccount.invalidPassword')
+              : t('dangerZone.deleteAccount.invalidUsername')}
+          </p>
         )}
         {error === 'shared_tenant' && (
           <p role="alert" className="mt-2 text-sm text-error">

@@ -24,7 +24,7 @@ ostrakon/
 ## API — Hexagonal Architecture
 
 ```
-api/cmd/api/      → CLI (Cobra): serve, migrate, db, seed (dev only), audit subcommands
+api/cmd/api/      → CLI (Cobra): serve, migrate, db, seed (dev only), audit, set-credentials subcommands
 internal/
   core/
     domain/       → Entities (Trigger, Event, Account, Tenant, Scope, Permission…)
@@ -44,7 +44,7 @@ migrations/       → golang-migrate SQL files (up/down pairs)
 
 **Key flow:** `serve.go` wires repos → services → middleware → router → workers → start.
 
-**Auth:** JWT (15m) + refresh tokens (168h). API keys with scope-based permissions (`resource:action:target`, e.g. `trigger:read:*`). OSP (one-shot password) auth also supported.
+**Auth:** Username/email + password (Argon2id) with JWT (15m) + refresh tokens (168h). API keys with scope-based permissions (`resource:action:target`, e.g. `trigger:read:*`).
 
 **Events:** Ingested via buffer worker → persisted in TimescaleDB hypertables. Real-time via SSE with Redis pub/sub for multi-instance fan-out.
 

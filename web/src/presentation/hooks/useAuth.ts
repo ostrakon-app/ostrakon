@@ -3,13 +3,14 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { DeleteAccountRequest } from '../../domain/entities/Account';
 import { authRepository } from '../../infrastructure/repositories';
 import { events, track } from '../../lib/umami';
 import {
   loginUseCase,
   registerUseCase,
   logoutUseCase,
-  rotateOspUseCase,
+  changePasswordUseCase,
   deleteAccountUseCase,
   getMeUseCase,
   updateDisplayNameUseCase,
@@ -25,7 +26,8 @@ export function useLogin() {
   const login = loginUseCase(authRepository);
 
   return useMutation({
-    mutationFn: (osp: string) => login(osp),
+    mutationFn: ({ identifier, password }: { identifier: string; password: string }) =>
+      login(identifier, password),
     onSuccess: async (result) => {
       if (result.success && result.accessToken && result.expiresIn) {
         startSession(result.accessToken, result.expiresIn);
@@ -47,12 +49,37 @@ export function useLogin() {
 }
 
 export function useRegister() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const startSession = useAuthStore((state) => state.startSession);
+  const setAccount = useAuthStore((state) => state.setAccount);
   const register = registerUseCase(authRepository);
 
   return useMutation({
-    mutationFn: () => register(),
-    onSuccess: () => {
-      track(events.signup);
+    mutationFn: ({
+      username,
+      email,
+      password,
+    }: {
+      username: string;
+      email: string;
+      password: string;
+    }) => register(username, email, password),
+    onSuccess: async (result) => {
+      if (result.success && result.accessToken && result.expiresIn) {
+        startSession(result.accessToken, result.expiresIn);
+        const generation = getSessionGeneration();
+
+        try {
+          const getMe = getMeUseCase(authRepository);
+          const account = await getMe();
+          if (generation === getSessionGeneration()) setAccount(account);
+        } catch {
+          // Non-critical
+        }
+        track(events.signup);
+        navigate(postAuthPath(searchParams.get('redirect')));
+      }
     },
   });
 }
@@ -68,13 +95,24 @@ export function useLogout() {
   };
 }
 
-export function useRotateOsp() {
-  const rotate = rotateOspUseCase(authRepository);
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  const changePassword = changePasswordUseCase(authRepository);
 
   return useMutation({
-    mutationFn: () => rotate(),
-    onSuccess: () => {
-      track(events.ospRotate);
+    mutationFn: ({
+      currentPassword,
+      newPassword,
+    }: {
+      currentPassword: string;
+      newPassword: string;
+    }) => changePassword(currentPassword, newPassword),
+    onSuccess: (result) => {
+      if (result.success) {
+        track(events.passwordChange);
+        queryClient.invalidateQueries({ queryKey: ['sessions'] });
+        queryClient.invalidateQueries({ queryKey: ['loginHistory'] });
+      }
     },
   });
 }
@@ -83,7 +121,7 @@ export function useDeleteAccount() {
   const deleteAccount = deleteAccountUseCase(authRepository);
 
   return useMutation({
-    mutationFn: (osp: string) => deleteAccount(osp),
+    mutationFn: (confirmation: DeleteAccountRequest) => deleteAccount(confirmation),
   });
 }
 

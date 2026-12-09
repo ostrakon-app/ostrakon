@@ -25,13 +25,16 @@ func TestTriggerRepository_CreateAndGetByID(t *testing.T) {
 	triggerRepo := postgres.NewTriggerRepository(db.DB)
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	blindIndex := "integration-blind-index"
+	username := "it-trigger-" + uuid.NewString()[:8]
+	email := username + "@example.test"
+	hash := "integration-password-hash"
 	account := &domain.Account{
-		ID:                   uuid.New(),
-		PassphraseHash:       "integration-passphrase-hash",
-		PassphraseBlindIndex: &blindIndex,
-		Plan:                 domain.PlanFree,
-		CreatedAt:            now,
+		ID:           uuid.New(),
+		Username:     &username,
+		Email:        &email,
+		PasswordHash: &hash,
+		Plan:         domain.PlanFree,
+		CreatedAt:    now,
 	}
 	require.NoError(t, accountRepo.Create(ctx, account))
 

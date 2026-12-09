@@ -32,7 +32,7 @@ func newCookieNameApp(t *testing.T, name string) (*fiber.App, *dto.RegisterRespo
 	app.Post("/auth/refresh", authHandler.Refresh)
 	app.Post("/auth/logout", authHandler.Logout)
 
-	resp, err := app.Test(testutil.NewRequest(http.MethodPost, "/auth/register", nil))
+	resp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
 	require.NoError(t, err)
 	var registered dto.RegisterResponse
 	testutil.ParseJSONResponse(t, resp, &registered)
@@ -41,7 +41,10 @@ func newCookieNameApp(t *testing.T, name string) (*fiber.App, *dto.RegisterRespo
 
 func logoutRequest(t *testing.T, app *fiber.App, registered *dto.RegisterResponse) *http.Response {
 	t.Helper()
-	login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registered.OSP}))
+	login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{
+		Identifier: registered.Username,
+		Password:   testPassword,
+	}))
 	require.NoError(t, err)
 	var loginResult dto.LoginResponse
 	testutil.ParseJSONResponse(t, login, &loginResult)
@@ -55,7 +58,10 @@ func TestRefreshCookieName(t *testing.T) {
 	t.Run("login and refresh emit os_refresh", func(t *testing.T) {
 		app, registered := newCookieNameApp(t, "os_refresh")
 
-		login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registered.OSP}))
+		login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{
+			Identifier: registered.Username,
+			Password:   testPassword,
+		}))
 		require.NoError(t, err)
 		require.Equal(t, []string{"os_refresh"}, cookieNames(login.Header.Values("Set-Cookie")))
 		var loginResult dto.LoginResponse
@@ -71,7 +77,10 @@ func TestRefreshCookieName(t *testing.T) {
 
 	t.Run("a legacy cookie alone gives no session, refused with 400 and no 500", func(t *testing.T) {
 		app, registered := newCookieNameApp(t, "os_refresh")
-		login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{OSP: registered.OSP}))
+		login, err := app.Test(testutil.NewPostRequest(t, "/auth/login", dto.LoginRequest{
+			Identifier: registered.Username,
+			Password:   testPassword,
+		}))
 		require.NoError(t, err)
 		var loginResult dto.LoginResponse
 		testutil.ParseJSONResponse(t, login, &loginResult)

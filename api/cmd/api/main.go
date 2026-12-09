@@ -1,6 +1,6 @@
 // @title           Ostrakon API
 // @version         1.0
-// @description     Event tracking service with OSP (One Single Password) authentication
+// @description     Event tracking service with username/email and password authentication
 
 // @contact.name   Ostrakon
 // @contact.email  security@ostrakon.dev
@@ -74,7 +74,7 @@ import (
 var rootCmd = &cobra.Command{
 	Use:   "ostrakon-api",
 	Short: "Ostrakon - Event tracking service",
-	Long:  `Ostrakon is an event tracking service with OSP (One Single Password) authentication.`,
+	Long:  `Ostrakon is an event tracking service with username/email and password authentication.`,
 }
 
 func main() {

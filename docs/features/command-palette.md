@@ -49,7 +49,7 @@ Changer de thème parmi :
 
 ### Guides (Documentation)
 - Getting Started - Guide de démarrage rapide
-- Authentication - Authentification OSP
+- Authentication - Authentification par mot de passe et JWT
 - API Keys - Gestion des clés API
 - Triggers & Events - Création et gestion des triggers
 - Real-time Events - Streaming temps réel (SSE)

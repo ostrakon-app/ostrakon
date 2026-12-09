@@ -9,13 +9,14 @@ export function useLoginViewModel() {
   const { t } = useTranslation('common');
   const loginMutation = useLogin();
 
-  const [osp, setOsp] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
   const handleLogin = async () => {
     setError('');
 
-    const result = await loginMutation.mutateAsync(osp);
+    const result = await loginMutation.mutateAsync({ identifier, password });
 
     if (!result.success && result.error) {
       setError(result.errorKind ? t(authErrorKey('login', result.errorKind)) : result.error);
@@ -23,7 +24,7 @@ export function useLoginViewModel() {
   };
 
   const goToRegister = () => {
-    navigate('/auth/generate');
+    navigate('/auth/register');
   };
 
   const goToLanding = () => {
@@ -31,13 +32,15 @@ export function useLoginViewModel() {
   };
 
   return {
-    osp,
-    setOsp,
+    identifier,
+    setIdentifier,
+    password,
+    setPassword,
     error,
     handleLogin,
     goToRegister,
     goToLanding,
     isLoading: loginMutation.isPending,
-    canSubmit: osp.trim().length > 0,
+    canSubmit: identifier.trim().length > 0 && password.length > 0,
   };
 }

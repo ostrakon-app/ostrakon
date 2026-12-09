@@ -1,6 +1,6 @@
 # Ostrakon community edition, self-hosted. Read README.md first.
 #
-#   cp .env.example .env     # then fill the three secrets
+#   cp .env.example .env     # then fill the two secrets
 #   docker compose up -d
 #
 # The only configuration file is .env (see .env.example). Every API setting is an OSTRAKON_*
@@ -22,7 +22,6 @@ services:
       OSTRAKON_REDIS_HOST: redis
       OSTRAKON_REDIS_PORT: "6379"
       OSTRAKON_AUTH_JWT_SECRET: ${OSTRAKON_AUTH_JWT_SECRET:?OSTRAKON_AUTH_JWT_SECRET is required, set it in .env (openssl rand -base64 48)}
-      OSTRAKON_AUTH_OSP_PEPPER: ${OSTRAKON_AUTH_OSP_PEPPER:?OSTRAKON_AUTH_OSP_PEPPER is required, set it in .env (openssl rand -base64 48)}
       # No OSTRAKON_EDITION on purpose: community is the API default.
       OSTRAKON_SIGNUP_ENABLED: ${OSTRAKON_SIGNUP_ENABLED:-true}
       OSTRAKON_COOKIE_SECURE: ${OSTRAKON_COOKIE_SECURE:-true}

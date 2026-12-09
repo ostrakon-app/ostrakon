@@ -33,12 +33,13 @@ breakdowns, follow them live.
 | `docker/` | Compose files and container configs |
 | `docs/` | User guides, API reference, architecture, configuration |
 
-Authentication uses a one-shot password (OSP) instead of an email and password pair. The server
-generates it at registration, so there is no weak password to pick and no email to give.
+Authentication uses a username, email and password (Argon2id hashed), with JWT access tokens and
+refresh token rotation.
 
 > [!IMPORTANT]
-> The OSP is shown once. If you lose it while you are logged in, rotate it. If you are logged out,
-> there is no recovery route. Details: [docs.ostrakon.dev/guides/authentication](https://docs.ostrakon.dev/guides/authentication/).
+> There is no built-in SMTP server or email password reset flow. Self-host admins can reset an
+> account's credentials from the host with `ostrakon-api set-credentials`. Details:
+> [docs.ostrakon.dev/guides/authentication](https://docs.ostrakon.dev/guides/authentication/).
 
 Scripts and agents use API keys with scoped permissions (`resource:action:target`, for example
 `trigger:read:*`).
@@ -56,7 +57,7 @@ TimescaleDB and Redis, configured by a single `.env` file.
 ```bash
 git clone https://github.com/ostrakon-app/ostrakon.git
 cd ostrakon/deploy/selfhost
-cp .env.example .env     # fill the three secrets
+cp .env.example .env     # fill the two secrets
 docker compose up -d     # pulls ghcr.io/ostrakon-app/{api,web}
 ```
 

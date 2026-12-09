@@ -152,6 +152,30 @@ describe('HttpClient 401 handling', () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
     window.removeEventListener('auth:logout', onLogout);
   });
+
+  it('skips refresh and logout on 401 when skipRefresh is true', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'invalid_credentials', message: 'invalid current password' }),
+      text: async () => JSON.stringify({ error: 'invalid_credentials', message: 'invalid current password' }),
+    }) as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    await expect(
+      httpClient.post('/auth/password', { current_password: 'wrong', new_password: 'new-password-123' }, false, true),
+    ).rejects.toMatchObject({
+      status: 401,
+      data: { error: 'invalid_credentials', message: 'invalid current password' },
+    });
+
+    expect(refreshCalls(fetchMock)).toHaveLength(0);
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBe('old-token');
+    window.removeEventListener('auth:logout', onLogout);
+  });
 });
 
 describe('HttpClient.getBlob', () => {
@@ -179,7 +203,7 @@ describe('HttpClient 202 Accepted', () => {
     const fetchMock = vi.fn(async () => ok({ success: true, message: 'account deletion accepted' }, 202));
     vi.stubGlobal('fetch', fetchMock);
 
-    const result = await httpClient.delete<{ success: boolean }>('/auth/account', { body: { osp: 'my-osp' } });
+    const result = await httpClient.delete<{ success: boolean }>('/auth/account', { body: { password: 'my-password-123' } });
 
     expect(result).toEqual({ success: true, message: 'account deletion accepted' });
     expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -61,6 +61,22 @@ export const AccountPage: React.FC = () => {
             <p className="text-sm font-semibold text-text-primary">{t('account.identity.subtitle')}</p>
             <p className="text-text-secondary">{t('account.identity.description')}</p>
           </div>
+          {(account?.username || account?.email) && (
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              {account.username && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-text-secondary">{t('account.identity.usernameLabel')}</span>
+                  <span className="font-mono text-xs text-text-primary">{account.username}</span>
+                </div>
+              )}
+              {account.email && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-text-secondary">{t('account.identity.emailLabel')}</span>
+                  <span className="font-mono text-xs text-text-primary">{account.email}</span>
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-text-primary">
               {account?.id || t('account.identity.notAvailable')}

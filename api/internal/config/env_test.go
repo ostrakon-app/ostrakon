@@ -14,14 +14,10 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
 )
 
-const envTestPepper = "pepper-from-env-at-least-32-characters"
-
 // loadFromEnv loads a config with the given env set and returns it with the
 // log output produced by Load.
 func loadFromEnv(t *testing.T, env map[string]string) (*config.Config, string) {
 	t.Helper()
-	// Validate needs the pepper; a test that sets it itself overrides this.
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", envTestPepper)
 	for k, v := range env {
 		t.Setenv(k, v)
 	}
@@ -39,8 +35,7 @@ func loadFromEnv(t *testing.T, env map[string]string) (*config.Config, string) {
 
 func TestLoadOstrakonEnvAloneDoesNotWarn(t *testing.T) {
 	cfg, logs := loadFromEnv(t, map[string]string{
-		"OSTRAKON_SERVER_PORT":     "5432",
-		"OSTRAKON_AUTH_OSP_PEPPER": envTestPepper,
+		"OSTRAKON_SERVER_PORT": "5432",
 	})
 
 	assert.Equal(t, 5432, cfg.Server.Port)
@@ -84,7 +79,6 @@ func TestLoadIgnoresVariablesWithoutOstrakonPrefix(t *testing.T) {
 func TestLoadEmptyFallsBackToYAMLThenDefault(t *testing.T) {
 	t.Setenv("OSTRAKON_DATABASE_SSL_MODE", "")
 	t.Setenv("OSTRAKON_DATABASE_MAX_OPEN_CONNS", "")
-	t.Setenv("OSTRAKON_AUTH_OSP_PEPPER", envTestPepper)
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\ndatabase:\n  ssl_mode: require\n"
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
@@ -142,7 +136,7 @@ func TestLoadReadsUnderscoreKeysFromEnv(t *testing.T) {
 func TestLoadEnvOverridesYAMLForUnderscoreKey(t *testing.T) {
 	t.Setenv("OSTRAKON_DATABASE_SSL_MODE", "verify-full")
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\n  osp_pepper: \"" + envTestPepper + "\"\ndatabase:\n  ssl_mode: disable\n  max_open_conns: 15\n"
+	body := "auth:\n  jwt_secret: \"test-secret-key-for-testing-purposes-only\"\ndatabase:\n  ssl_mode: disable\n  max_open_conns: 15\n"
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 
 	cfg, err := config.Load(path)
