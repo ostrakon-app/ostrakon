@@ -73,4 +73,14 @@ describe('changePasswordUseCase', () => {
 
     expect(result).toEqual({ success: false, error: 'failed' });
   });
+
+  it('maps a 403 stepup_required to its own error', async () => {
+    const repo = makeAuthRepo({
+      changePassword: vi.fn().mockRejectedValue(httpError(403, { error: 'stepup_required' })),
+    });
+
+    const result = await changePasswordUseCase(repo)('', 'new-password-456');
+
+    expect(result).toEqual({ success: false, error: 'stepup_required' });
+  });
 });

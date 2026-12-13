@@ -10,6 +10,7 @@
     "close": "Close documentation navigation",
     "apiSections": {
       "Auth": "Authentication",
+      "OIDC": "Sign-in with OpenID Connect",
       "API Keys": "API keys",
       "Triggers": "Triggers",
       "Events": "Events",
@@ -69,6 +70,7 @@
     "endpointCount_plural": "{{count}} endpoints",
     "tagDescriptions": {
       "Auth": "Authentication with username/email and password, plus JWT session management",
+      "OIDC": "Log in, link and confirm with an OpenID Connect identity provider",
       "API Keys": "Create and manage API keys for programmatic access",
       "Triggers": "Create, modify and delete event triggers",
       "Events": "Send events and retrieve statistics",

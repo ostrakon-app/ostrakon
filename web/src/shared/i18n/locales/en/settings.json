@@ -69,6 +69,20 @@
       "cleared": "Display name removed",
       "invalid": "Use 1 to {{max}} characters: letters, digits, spaces, - _ and .",
       "error": "Failed to save the display name"
+    },
+    "username": {
+      "title": "Username",
+      "description": "Your sign-in name. Changing it frees the old one for others, and you can change it a few times per hour.",
+      "label": "Username",
+      "hint": "3 to 32 characters: letters, digits, ., _ or -",
+      "save": "Save username",
+      "saved": "Username saved",
+      "errors": {
+        "taken": "This username is already taken.",
+        "invalid": "Use 3 to 32 characters: letters, digits, ., _ or -, starting and ending with a letter or a digit.",
+        "rateLimited": "Too many changes, try again later.",
+        "failed": "Failed to save the username"
+      }
     }
   },
   "security": {
@@ -80,7 +94,6 @@
     "password": {
       "title": "Change password",
       "description": "Changing your password revokes all active refresh tokens. Access tokens already issued stay valid until they expire (15 minutes max).",
-      "noPassword": "This account does not use password authentication.",
       "currentLabel": "Current password",
       "newLabel": "New password",
       "confirmLabel": "Confirm new password",
@@ -90,7 +103,12 @@
       "mismatch": "New passwords do not match.",
       "invalidCurrent": "Current password is incorrect.",
       "invalidNew": "New password must be at least {{min}} characters.",
-      "error": "Could not update the password. Please try again."
+      "error": "Could not update the password. Please try again.",
+      "setTitle": "Set a password",
+      "setDescription": "Add a password to sign in without your provider.",
+      "setWarning": "Setting a password signs you out everywhere, including this browser. You will sign in again afterwards.",
+      "setSubmit": "Set password",
+      "setSuccess": "Password set. Sign in again."
     },
     "sessions": {
       "title": "Sessions",
@@ -141,6 +159,38 @@
       },
       "success": "Success",
       "failure": "Failed"
+    },
+    "connections": {
+      "title": "Connections",
+      "subtitle": "Sign-in providers",
+      "description": "Link an identity provider to sign in without a password.",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "removed": "no longer offered on this instance",
+      "link": "Link",
+      "unlink": "Unlink",
+      "linkAria": "Link {{name}}",
+      "unlinkAria": "Unlink {{name}}",
+      "lastMethod": "This is your only way to sign in. Set a password or link another provider first.",
+      "linked": "{{name}} linked.",
+      "unlinked": "Provider unlinked.",
+      "passwordLabel": "Your password",
+      "confirmLink": {
+        "title": "Link {{name}}",
+        "message": "Confirm with your password, then you sign in at the provider to finish."
+      },
+      "confirmUnlink": {
+        "title": "Unlink {{name}}",
+        "message": "You will no longer be able to sign in with this provider."
+      },
+      "invalidPassword": "Password is incorrect.",
+      "lastMethodError": "Set a password or link another provider first.",
+      "unavailable": "The provider or the confirmation check is unreachable. Try again in a moment.",
+      "error": "Something went wrong. Please try again.",
+      "stepUpPrompt": "Your account has no password. Confirm it is you by signing in again at a linked provider, then repeat the action. The confirmation lasts 5 minutes.",
+      "stepUpWith": "Confirm with {{name}}",
+      "stepUpUnavailable": "No linked provider is available on this instance to confirm with.",
+      "stepUpDone": "Confirmed. You can repeat your action for the next 5 minutes."
     }
   },
   "notifications": {

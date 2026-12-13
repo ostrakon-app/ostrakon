@@ -1,5 +1,20 @@
 // Account entity (replaces User) - aligned with OpenAPI spec
 
+// An OIDC identity linked to the account.
+export interface OidcIdentity {
+  provider: string;
+  name: string;
+  email?: string;
+  createdAt: string;
+}
+
+// A login provider the instance offers; the sign-in button links to startUrl.
+export interface OidcProvider {
+  id: string;
+  name: string;
+  startUrl: string;
+}
+
 export interface Account {
   id: string;
   username?: string;
@@ -11,6 +26,8 @@ export interface Account {
   // Optional display name shown to the members of the tenants the account
   // shares; absent when unset.
   displayName?: string;
+  // Linked OIDC identities; GET /auth/me only, absent when none.
+  identities?: OidcIdentity[];
 }
 
 export interface LimitsResponse {
@@ -78,6 +95,7 @@ export interface AccountResponse {
   limits: LimitsResponse;
   createdAt: string;
   displayName?: string;
+  identities?: OidcIdentity[];
 }
 
 export interface SuccessResponse {

@@ -221,7 +221,22 @@
       "unavailable": "Serveur indisponible, réessayez dans un instant.",
       "rateLimited": "Trop de tentatives, réessayez plus tard."
     },
-    "backToHome": "Retour à l'accueil"
+    "backToHome": "Retour à l'accueil",
+    "oidc": {
+      "divider": "ou",
+      "continueWith": "Continuer avec {{name}}",
+      "signingIn": "Connexion en cours...",
+      "errors": {
+        "generic": "La connexion avec votre fournisseur a échoué. Veuillez réessayer.",
+        "oidc_failed": "La connexion avec votre fournisseur a échoué. Veuillez réessayer.",
+        "oidc_signup_disabled": "Cette instance n'accepte pas de nouveaux comptes. Demandez l'accès à un administrateur.",
+        "oidc_email_required": "Votre fournisseur n'a pas communiqué d'adresse email vérifiée, nécessaire pour créer un compte.",
+        "oidc_email_taken": "Un compte avec cet email existe déjà. Connectez-vous avec votre mot de passe, puis liez votre fournisseur depuis Paramètres > Sécurité.",
+        "oidc_already_linked": "Ce compte du fournisseur est déjà lié à un autre compte Ostrakon.",
+        "oidc_provider_already_linked": "Votre compte est déjà lié à un autre compte chez ce fournisseur. Déliez-le d'abord.",
+        "oidc_stepup_failed": "La confirmation a échoué. Reconnectez-vous chez votre fournisseur, sans réutiliser une session plus ancienne."
+      }
+    }
   },
   "appShell": {
     "newTrigger": "Nouveau trigger",

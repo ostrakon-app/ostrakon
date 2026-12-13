@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { LOGIN_ERROR_CODES, toMessageKey } from '../../../shared/auth/oidcCodes';
+import { useOidcProviders } from '../../hooks/useOidc';
 import { useLoginViewModel } from '../../viewModels/useLoginViewModel';
 import {
   MIN_PASSWORD_BYTES,
@@ -55,6 +57,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const showDeletedNotice = searchParams.get('deleted') === '1' && !noticeDismissed;
 
+  // An OIDC login that failed lands here with ?error=<code>: only whitelisted
+  // codes get their own message, the raw value is never shown.
+  const oidcErrorCode = searchParams.get('error');
+  const oidcErrorKey =
+    oidcErrorCode !== null ? toMessageKey(oidcErrorCode, LOGIN_ERROR_CODES) : null;
+
+  // No provider (or a failed fetch) means the password form alone, as before.
+  const { data: providers = [] } = useOidcProviders();
+
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4 bg-background">
       {/* Radial glow */}
@@ -96,6 +107,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
 
         {/* Card */}
         <div className="bg-surface border border-border rounded-lg p-8 w-full flex flex-col gap-6">
+          {oidcErrorKey && (
+            <p role="alert" className="text-error text-sm text-center font-sans">
+              {t(oidcErrorKey)}
+            </p>
+          )}
+
           {/* Tab toggle */}
           <div className="bg-surface-elevated rounded-md p-1 flex gap-1">
             <button
@@ -323,6 +340,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
                 {isRegisterLoading ? t('auth.register.creating') : t('auth.register.button')}
               </Button>
             </form>
+          )}
+
+          {providers.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3 text-text-muted text-xs font-sans">
+                <span className="h-px flex-1 bg-border" />
+                {t('auth.oidc.divider')}
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              {providers.map((provider) => (
+                <a
+                  key={provider.id}
+                  href={provider.startUrl}
+                  className="flex h-11 w-full items-center justify-center rounded-md border border-border bg-surface-elevated text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {t('auth.oidc.continueWith', { name: provider.name })}
+                </a>
+              ))}
+            </div>
           )}
         </div>
 

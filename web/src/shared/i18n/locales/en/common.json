@@ -221,6 +221,21 @@
       "passwordMismatch": "Passwords do not match.",
       "unavailable": "Server unavailable, try again in a moment.",
       "rateLimited": "Too many attempts, try again later."
+    },
+    "oidc": {
+      "divider": "or",
+      "continueWith": "Continue with {{name}}",
+      "signingIn": "Signing you in...",
+      "errors": {
+        "generic": "Sign-in with your provider failed. Please try again.",
+        "oidc_failed": "Sign-in with your provider failed. Please try again.",
+        "oidc_signup_disabled": "This instance does not accept new accounts. Ask an administrator for access.",
+        "oidc_email_required": "Your provider did not share a verified email address, which is required to create an account.",
+        "oidc_email_taken": "An account with this email already exists. Sign in with your password, then link your provider from Settings > Security.",
+        "oidc_already_linked": "This provider account is already linked to another Ostrakon account.",
+        "oidc_provider_already_linked": "Your account is already linked to a different account at this provider. Unlink it first.",
+        "oidc_stepup_failed": "The confirmation failed. Sign in again at your provider, without reusing an older session."
+      }
     }
   },
   "appShell": {

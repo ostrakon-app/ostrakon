@@ -1,7 +1,7 @@
 import {
   KeyRound, Zap, Waves,
   LogIn, Building2, Users, Mail, Share2, Globe, Settings,
-  Activity, Layers, LayoutDashboard, UserCog,
+  Activity, Layers, LayoutDashboard, UserCog, ShieldCheck,
 } from 'lucide-react';
 import React from 'react';
 
@@ -13,6 +13,7 @@ export interface ApiSection {
 
 export const API_SECTIONS: ApiSection[] = [
   { tag: 'Auth', title: 'Authentication', icon: React.createElement(LogIn, { className: 'w-5 h-5' }) },
+  { tag: 'OIDC', title: 'OpenID Connect', icon: React.createElement(ShieldCheck, { className: 'w-5 h-5' }) },
   { tag: 'API Keys', title: 'API Keys', icon: React.createElement(KeyRound, { className: 'w-5 h-5' }) },
   { tag: 'Triggers', title: 'Triggers', icon: React.createElement(Zap, { className: 'w-5 h-5' }) },
   { tag: 'Events', title: 'Events', icon: React.createElement(Activity, { className: 'w-5 h-5' }) },

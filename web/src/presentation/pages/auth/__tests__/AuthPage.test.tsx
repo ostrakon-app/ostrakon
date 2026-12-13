@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import '@/shared/i18n';
 import { AuthPage } from '../AuthPage';
@@ -53,7 +53,7 @@ describe('AuthPage login failures', () => {
     fireEvent.submit(document.querySelector('form')!);
   };
   const reply = (status: number, body: Record<string, string> = { error: 'x', message: 'x' }) =>
-    vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+    vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
   afterEach(() => vi.unstubAllGlobals());
 
@@ -101,7 +101,7 @@ describe('AuthPage registration', () => {
     fireEvent.submit(document.querySelector('form')!);
   };
   const reply = (status: number, body: Record<string, string>) =>
-    vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+    vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
   afterEach(() => vi.unstubAllGlobals());
 
@@ -144,4 +144,68 @@ describe('AuthPage password manager inputs', () => {
     expect(password).not.toBeNull();
     expect(password!.autocomplete).toBe('current-password');
   });
+});
+
+describe('AuthPage OIDC', () => {
+  const providers = [
+    { id: 'keycloak', name: 'Keycloak', start_url: 'https://o.test/api/v1/auth/oidc/keycloak/start' },
+    { id: 'github', name: 'GitHub', start_url: 'https://o.test/api/v1/auth/oidc/github/start' },
+  ];
+  const stubProviders = (body: unknown, status = 200) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(body), { status })),
+    );
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('renders no provider button when the instance has none', async () => {
+    stubProviders([]);
+    renderAt('/auth/login');
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Username or email')).toBeInTheDocument();
+  });
+
+  it('keeps the password form when the providers cannot be fetched', async () => {
+    stubProviders({ error: 'x' }, 500);
+    renderAt('/auth/login');
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Username or email')).toBeInTheDocument();
+  });
+
+  it.each(['login', 'register'] as const)('links one button per provider to its start_url in %s mode', async (mode) => {
+    stubProviders(providers);
+    renderAt(`/auth/${mode}`, mode);
+
+    const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' });
+    expect(keycloak).toHaveAttribute('href', providers[0].start_url);
+    expect(screen.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute(
+      'href',
+      providers[1].start_url,
+    );
+  });
+
+  it('shows the message of a whitelisted ?error= code', () => {
+    stubProviders([]);
+    renderAt('/auth/login?error=oidc_email_taken');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('link your provider from Settings');
+  });
+
+  it.each(['<script>alert(1)</script>', 'oidc_already_linked', 'nope'])(
+    'shows the generic message for the unlisted login code %j and never the raw value',
+    (value) => {
+      stubProviders([]);
+      renderAt(`/auth/login?error=${encodeURIComponent(value)}`);
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Sign-in with your provider failed. Please try again.');
+      expect(document.body.innerHTML).not.toContain('script');
+      expect(alert).not.toHaveTextContent(value);
+    },
+  );
 });

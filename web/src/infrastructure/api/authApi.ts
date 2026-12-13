@@ -4,6 +4,7 @@ import {
   ChangePasswordResponse,
   DeleteAccountRequest,
   AccountResponse,
+  OidcProvider,
   SuccessResponse,
 } from '../../domain/entities/Account';
 import { httpClient } from './httpClient';
@@ -42,6 +43,22 @@ interface APIAccountResponse {
   };
   created_at: string;
   display_name?: string;
+  identities?: {
+    provider: string;
+    name: string;
+    email?: string;
+    created_at: string;
+  }[];
+}
+
+interface APIOidcProvider {
+  id: string;
+  name: string;
+  start_url: string;
+}
+
+interface APIAuthorizationURL {
+  authorization_url: string;
 }
 
 // Mappers
@@ -78,7 +95,17 @@ const mapAccountResponse = (api: APIAccountResponse): AccountResponse => ({
   },
   createdAt: api.created_at,
   displayName: api.display_name,
+  ...(api.identities && {
+    identities: api.identities.map((identity) => ({
+      provider: identity.provider,
+      name: identity.name,
+      email: identity.email,
+      createdAt: identity.created_at,
+    })),
+  }),
 });
+
+const oidcPath = (id: string, action: string) => `/auth/oidc/${encodeURIComponent(id)}/${action}`;
 
 export const authApi = {
   register: async (username: string, email: string, password: string): Promise<RegisterResponse> => {
@@ -104,13 +131,17 @@ export const authApi = {
   },
 
   // skipRefresh=true: a 401 here means a wrong current password, not an expired session.
+  // An empty current password is omitted: an account without a password sets its
+  // first one with a step-up instead, and the server ends every session.
   changePassword: async (
     currentPassword: string,
     newPassword: string,
   ): Promise<ChangePasswordResponse> => {
     const response = await httpClient.post<APIChangePasswordResponse>(
       '/auth/password',
-      { current_password: currentPassword, new_password: newPassword },
+      currentPassword === ''
+        ? { new_password: newPassword }
+        : { current_password: currentPassword, new_password: newPassword },
       false,
       true,
     );
@@ -133,6 +164,46 @@ export const authApi = {
       display_name: displayName,
     });
     return mapAccountResponse(response);
+  },
+
+  // JWT only. Only the fields that are set are sent. A username change answers
+  // 409 username_taken, 400 invalid_username or 429 rate_limited.
+  updateMe: async (changes: { displayName?: string; username?: string }): Promise<AccountResponse> => {
+    const response = await httpClient.patch<APIAccountResponse>('/auth/me', {
+      ...(changes.displayName !== undefined && { display_name: changes.displayName }),
+      ...(changes.username !== undefined && { username: changes.username }),
+    });
+    return mapAccountResponse(response);
+  },
+
+  // Public: empty when OIDC is off on the instance.
+  getOidcProviders: async (): Promise<OidcProvider[]> => {
+    const response = await httpClient.get<APIOidcProvider[]>('/auth/oidc/providers', true);
+    return response.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+      startUrl: provider.start_url,
+    }));
+  },
+
+  // The three calls below confirm with the password (accounts that have one) or
+  // a recent step-up (the body is then an empty object). A failed confirmation
+  // is a 403 (invalid_credentials, stepup_required), never a 401.
+  startOidcLink: async (id: string, password?: string): Promise<string> => {
+    const response = await httpClient.post<APIAuthorizationURL>(
+      oidcPath(id, 'link'),
+      password ? { password } : {},
+    );
+    return response.authorization_url;
+  },
+
+  startOidcStepUp: async (id: string): Promise<string> => {
+    const response = await httpClient.post<APIAuthorizationURL>(oidcPath(id, 'stepup'), {});
+    return response.authorization_url;
+  },
+
+  unlinkOidc: async (id: string, password?: string): Promise<void> => {
+    await httpClient.delete(oidcPath(id, 'link'), { body: password ? { password } : {} });
   },
 
   getMe: async (): Promise<AccountResponse> => {

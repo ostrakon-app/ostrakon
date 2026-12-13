@@ -69,6 +69,20 @@
       "cleared": "Nom d'affichage retiré",
       "invalid": "Utilisez de 1 à {{max}} caractères : lettres, chiffres, espaces, - _ et .",
       "error": "Échec de l'enregistrement du nom d'affichage"
+    },
+    "username": {
+      "title": "Nom d'utilisateur",
+      "description": "Votre nom de connexion. Le changer libère l'ancien pour les autres, et vous pouvez le changer quelques fois par heure.",
+      "label": "Nom d'utilisateur",
+      "hint": "3 à 32 caractères : lettres, chiffres, ., _ ou -",
+      "save": "Enregistrer le nom",
+      "saved": "Nom d'utilisateur enregistré",
+      "errors": {
+        "taken": "Ce nom d'utilisateur est déjà pris.",
+        "invalid": "Utilisez 3 à 32 caractères : lettres, chiffres, ., _ ou -, en commençant et finissant par une lettre ou un chiffre.",
+        "rateLimited": "Trop de changements, réessayez plus tard.",
+        "failed": "Échec de l'enregistrement du nom d'utilisateur"
+      }
     }
   },
   "security": {
@@ -80,7 +94,6 @@
     "password": {
       "title": "Changer le mot de passe",
       "description": "Changer votre mot de passe révoque tous les refresh tokens actifs. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
-      "noPassword": "Ce compte n'utilise pas d'authentification par mot de passe.",
       "currentLabel": "Mot de passe actuel",
       "newLabel": "Nouveau mot de passe",
       "confirmLabel": "Confirmer le nouveau mot de passe",
@@ -90,7 +103,12 @@
       "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
       "invalidCurrent": "Le mot de passe actuel est incorrect.",
       "invalidNew": "Le nouveau mot de passe doit contenir au moins {{min}} caractères.",
-      "error": "Impossible de mettre à jour le mot de passe. Veuillez réessayer."
+      "error": "Impossible de mettre à jour le mot de passe. Veuillez réessayer.",
+      "setTitle": "Définir un mot de passe",
+      "setDescription": "Ajoutez un mot de passe pour vous connecter sans votre fournisseur.",
+      "setWarning": "Définir un mot de passe vous déconnecte partout, y compris de ce navigateur. Vous vous reconnecterez ensuite.",
+      "setSubmit": "Définir le mot de passe",
+      "setSuccess": "Mot de passe défini. Reconnectez-vous."
     },
     "sessions": {
       "title": "Sessions",
@@ -141,6 +159,38 @@
       },
       "success": "Réussie",
       "failure": "Échouée"
+    },
+    "connections": {
+      "title": "Connexions",
+      "subtitle": "Fournisseurs de connexion",
+      "description": "Liez un fournisseur d'identité pour vous connecter sans mot de passe.",
+      "connected": "Connecté",
+      "notConnected": "Non connecté",
+      "removed": "n'est plus proposé sur cette instance",
+      "link": "Lier",
+      "unlink": "Délier",
+      "linkAria": "Lier {{name}}",
+      "unlinkAria": "Délier {{name}}",
+      "lastMethod": "C'est votre seul moyen de connexion. Définissez d'abord un mot de passe ou liez un autre fournisseur.",
+      "linked": "{{name}} lié.",
+      "unlinked": "Fournisseur délié.",
+      "passwordLabel": "Votre mot de passe",
+      "confirmLink": {
+        "title": "Lier {{name}}",
+        "message": "Confirmez avec votre mot de passe, puis connectez-vous chez le fournisseur pour terminer."
+      },
+      "confirmUnlink": {
+        "title": "Délier {{name}}",
+        "message": "Vous ne pourrez plus vous connecter avec ce fournisseur."
+      },
+      "invalidPassword": "Le mot de passe est incorrect.",
+      "lastMethodError": "Définissez d'abord un mot de passe ou liez un autre fournisseur.",
+      "unavailable": "Le fournisseur ou la vérification est injoignable. Réessayez dans un instant.",
+      "error": "Une erreur est survenue. Veuillez réessayer.",
+      "stepUpPrompt": "Votre compte n'a pas de mot de passe. Confirmez votre identité en vous reconnectant chez un fournisseur lié, puis recommencez l'action. La confirmation dure 5 minutes.",
+      "stepUpWith": "Confirmer avec {{name}}",
+      "stepUpUnavailable": "Aucun fournisseur lié n'est disponible sur cette instance pour confirmer.",
+      "stepUpDone": "Confirmé. Vous pouvez recommencer votre action pendant 5 minutes."
     }
   },
   "notifications": {

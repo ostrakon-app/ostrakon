@@ -7,13 +7,14 @@ import type { HttpError } from '@/infrastructure/api/httpClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { AccountPage } from '../AccountPage';
 
-const { updateDisplayName } = vi.hoisted(() => ({ updateDisplayName: vi.fn() }));
+const { updateDisplayName, updateMe } = vi.hoisted(() => ({ updateDisplayName: vi.fn(), updateMe: vi.fn() }));
 
-vi.mock('@/infrastructure/api/authApi', () => ({ authApi: { updateDisplayName } }));
+vi.mock('@/infrastructure/api/authApi', () => ({ authApi: { updateDisplayName, updateMe } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const account = (displayName?: string): Account => ({
+const account = (displayName?: string, username?: string): Account => ({
   id: '0b9f2c1e-7d34-4a5b-8c6d-1e2f3a4b5c6d',
+  username,
   plan: 'free',
   limits: { maxTriggers: 5, rpm: 100, retention: '7 days', isUnlimited: false },
   createdAt: '2026-01-01T00:00:00Z',
@@ -75,5 +76,58 @@ describe('AccountPage display name', () => {
   it('hides the remove button when no name is set', () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'Remove name' })).not.toBeInTheDocument();
+  });
+});
+
+describe('AccountPage username', () => {
+  const save = () => screen.getByRole('button', { name: 'Save username' });
+  const type = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value } });
+
+  beforeEach(() => useAuthStore.setState({ account: account(undefined, 'alice') }));
+
+  it('prefills the username and only enables Save for a valid change', () => {
+    renderPage();
+
+    expect(screen.getByLabelText('Username')).toHaveValue('alice');
+    expect(save()).toBeDisabled();
+    type('b');
+    expect(save()).toBeDisabled();
+    type('-bob');
+    expect(save()).toBeDisabled();
+    type('bob');
+    expect(save()).toBeEnabled();
+  });
+
+  it('sends the lowercased username and stores the returned account', async () => {
+    updateMe.mockResolvedValue(account(undefined, 'bob'));
+    renderPage();
+
+    type('  Bob ');
+    fireEvent.click(save());
+
+    await waitFor(() => expect(updateMe).toHaveBeenCalledWith({ username: 'bob' }));
+    await waitFor(() => expect(useAuthStore.getState().account?.username).toBe('bob'));
+  });
+
+  it('shows the taken message on a 409 and keeps the stored username', async () => {
+    updateMe.mockRejectedValue(httpError(409));
+    renderPage();
+
+    type('bob');
+    fireEvent.click(save());
+
+    expect(await screen.findByText('This username is already taken.')).toBeInTheDocument();
+    expect(useAuthStore.getState().account?.username).toBe('alice');
+  });
+
+  it('shows the rate limit message on a 429', async () => {
+    updateMe.mockRejectedValue(httpError(429));
+    renderPage();
+
+    type('bob');
+    fireEvent.click(save());
+
+    expect(await screen.findByText('Too many changes, try again later.')).toBeInTheDocument();
   });
 });

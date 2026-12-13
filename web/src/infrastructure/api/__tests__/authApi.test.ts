@@ -127,6 +127,94 @@ describe('authApi', () => {
     });
   });
 
+  describe('changePassword without a current password', () => {
+    it('omits current_password so the API treats it as a first password', async () => {
+      mockPost.mockResolvedValue({ status: 'ok' });
+      await authApi.changePassword('', 'new-password-456');
+
+      expect(mockPost).toHaveBeenCalledWith(
+        '/auth/password',
+        { new_password: 'new-password-456' },
+        false,
+        true,
+      );
+    });
+  });
+
+  describe('oidc', () => {
+    it('getOidcProviders calls the public endpoint and maps start_url', async () => {
+      mockGet.mockResolvedValue([{ id: 'kc', name: 'Keycloak', start_url: 'https://o.test/start' }]);
+
+      const result = await authApi.getOidcProviders();
+
+      expect(mockGet).toHaveBeenCalledWith('/auth/oidc/providers', true);
+      expect(result).toEqual([{ id: 'kc', name: 'Keycloak', startUrl: 'https://o.test/start' }]);
+    });
+
+    it('startOidcLink sends the password, or an empty object for SSO-only accounts', async () => {
+      mockPost.mockResolvedValue({ authorization_url: 'https://idp.test/auth' });
+
+      expect(await authApi.startOidcLink('kc', 'pw-123456789')).toBe('https://idp.test/auth');
+      expect(mockPost).toHaveBeenLastCalledWith('/auth/oidc/kc/link', { password: 'pw-123456789' });
+
+      await authApi.startOidcLink('kc');
+      expect(mockPost).toHaveBeenLastCalledWith('/auth/oidc/kc/link', {});
+    });
+
+    it('startOidcStepUp posts an empty JSON object and returns the URL', async () => {
+      mockPost.mockResolvedValue({ authorization_url: 'https://idp.test/reauth' });
+
+      expect(await authApi.startOidcStepUp('kc')).toBe('https://idp.test/reauth');
+      expect(mockPost).toHaveBeenCalledWith('/auth/oidc/kc/stepup', {});
+    });
+
+    it('unlinkOidc sends DELETE with a body, and encodes the provider id', async () => {
+      mockDelete.mockResolvedValue({});
+
+      await authApi.unlinkOidc('a/b', 'pw-123456789');
+      expect(mockDelete).toHaveBeenLastCalledWith('/auth/oidc/a%2Fb/link', { body: { password: 'pw-123456789' } });
+
+      await authApi.unlinkOidc('kc');
+      expect(mockDelete).toHaveBeenLastCalledWith('/auth/oidc/kc/link', { body: {} });
+    });
+
+    it('getMe maps identities when present and leaves them out otherwise', async () => {
+      const base = {
+        id: 'a',
+        plan: 'free',
+        limits: { max_triggers: 1, rpm: 1, retention: '1d', is_unlimited: false },
+        created_at: 't',
+      };
+      mockGet.mockResolvedValueOnce({
+        ...base,
+        identities: [{ provider: 'kc', name: 'Keycloak', email: 'a@b.c', created_at: 't2' }],
+      });
+      expect((await authApi.getMe()).identities).toEqual([
+        { provider: 'kc', name: 'Keycloak', email: 'a@b.c', createdAt: 't2' },
+      ]);
+
+      mockGet.mockResolvedValueOnce(base);
+      expect(await authApi.getMe()).not.toHaveProperty('identities');
+    });
+  });
+
+  describe('updateMe', () => {
+    it('sends only the fields that are set', async () => {
+      mockPatch.mockResolvedValue({
+        id: 'a',
+        plan: 'free',
+        limits: { max_triggers: 1, rpm: 1, retention: '1d', is_unlimited: false },
+        created_at: 't',
+      });
+
+      await authApi.updateMe({ username: 'alice' });
+      expect(mockPatch).toHaveBeenLastCalledWith('/auth/me', { username: 'alice' });
+
+      await authApi.updateMe({ displayName: '' });
+      expect(mockPatch).toHaveBeenLastCalledWith('/auth/me', { display_name: '' });
+    });
+  });
+
   describe('getMe', () => {
     it('calls GET /auth/me and maps snake_case to camelCase', async () => {
       mockGet.mockResolvedValue(apiAccountResponse);

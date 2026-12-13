@@ -10,6 +10,7 @@
     "close": "Fermer la navigation de la documentation",
     "apiSections": {
       "Auth": "Authentification",
+      "OIDC": "Connexion OpenID Connect",
       "API Keys": "Clés API",
       "Triggers": "Triggers",
       "Events": "Événements",
@@ -69,6 +70,7 @@
     "endpointCount_plural": "{{count}} endpoints",
     "tagDescriptions": {
       "Auth": "Authentification par identifiant et mot de passe, et gestion des sessions JWT",
+      "OIDC": "Se connecter, lier et confirmer avec un fournisseur d'identité OpenID Connect",
       "API Keys": "Créer et gérer les clés API pour l'accès programmatique",
       "Triggers": "Créer, modifier et supprimer des triggers d'événements",
       "Events": "Envoyer des événements et récupérer des statistiques",

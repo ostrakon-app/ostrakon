@@ -1,13 +1,14 @@
 import { KeyRound, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SettingsSection } from '@/presentation/components/features/settings';
 import { Button } from '@/presentation/components/ui/Button';
 import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { useChangePassword } from '@/presentation/hooks/useAuth';
 import { useLoginHistory, useRevokeSession, useSessions } from '@/presentation/hooks/useSessions';
-import { useAuthStore } from '@/presentation/stores/authStore';
+import { endSession, useAuthStore } from '@/presentation/stores/authStore';
 import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_BYTES,
@@ -16,11 +17,16 @@ import {
 import type { ChangePasswordError } from '@/shared/useCases/auth';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
 import { formatUserAgent } from '@/shared/utils/userAgent';
+import { ConnectionsSection } from './ConnectionsSection';
 
 export const SecurityPage: React.FC = () => {
   const { t } = useTranslation(['settings', 'common']);
   const account = useAuthStore((state) => state.account);
+  const navigate = useNavigate();
   const { mutateAsync: changePassword, isPending: isChanging } = useChangePassword();
+  // An action on the account needs a step-up first (accounts without a password).
+  const [stepUpNeeded, setStepUpNeeded] = useState(false);
+  const onStepUpNeeded = useCallback(() => setStepUpNeeded(true), []);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -35,7 +41,7 @@ export const SecurityPage: React.FC = () => {
   const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
 
   const canSubmit =
-    currentPassword.length > 0 &&
+    (!hasPassword || currentPassword.length > 0) &&
     newPasswordBytes >= MIN_PASSWORD_BYTES &&
     newPasswordBytes <= MAX_PASSWORD_BYTES &&
     newPassword === confirmPassword;
@@ -50,11 +56,22 @@ export const SecurityPage: React.FC = () => {
     }
 
     const result = await changePassword({ currentPassword, newPassword });
+    if (result.success && !hasPassword) {
+      // Setting the first password ends every session, this one included.
+      toast.success(t('settings:security.password.setSuccess'));
+      endSession();
+      navigate('/auth/login');
+      return;
+    }
     if (result.success) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       toast.success(t('settings:security.password.success'));
+      return;
+    }
+    if (result.error === 'stepup_required') {
+      setStepUpNeeded(true);
       return;
     }
     setError(result.error ?? 'failed');
@@ -73,17 +90,24 @@ export const SecurityPage: React.FC = () => {
         <div className="flex flex-col gap-3">
           <div>
             <p className="text-sm font-semibold text-text-primary">
-              {t('settings:security.password.title')}
+              {hasPassword
+                ? t('settings:security.password.title')
+                : t('settings:security.password.setTitle')}
             </p>
-            <p className="text-text-secondary">{t('settings:security.password.description')}</p>
+            <p className="text-text-secondary">
+              {hasPassword
+                ? t('settings:security.password.description')
+                : t('settings:security.password.setDescription')}
+            </p>
           </div>
 
-          {!hasPassword ? (
-            <p className="text-sm text-text-secondary">
-              {t('settings:security.password.noPassword')}
-            </p>
-          ) : (
-            <form onSubmit={(e) => void handleChangePassword(e)} className="flex max-w-sm flex-col gap-3">
+          <form onSubmit={(e) => void handleChangePassword(e)} className="flex max-w-sm flex-col gap-3">
+            {!hasPassword && (
+              <p className="text-sm text-text-secondary">
+                {t('settings:security.password.setWarning')}
+              </p>
+            )}
+            {hasPassword && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-text-primary">
                   {t('settings:security.password.currentLabel')}
@@ -101,72 +125,79 @@ export const SecurityPage: React.FC = () => {
                   className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </label>
+            )}
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-text-primary">
-                  {t('settings:security.password.newLabel')}
-                </span>
-                <input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => {
-                    setNewPassword(e.target.value);
-                    if (error === 'invalid_password' || error === 'mismatch') setError(null);
-                  }}
-                  aria-invalid={newPasswordInvalid || error === 'invalid_password'}
-                  className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-                <span className={`text-xs ${newPasswordInvalid ? 'text-error' : 'text-text-muted'}`}>
-                  {t('settings:security.password.hint', { min: MIN_PASSWORD_BYTES })}
-                </span>
-              </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">
+                {t('settings:security.password.newLabel')}
+              </span>
+              <input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (error === 'invalid_password' || error === 'mismatch') setError(null);
+                }}
+                aria-invalid={newPasswordInvalid || error === 'invalid_password'}
+                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              />
+              <span className={`text-xs ${newPasswordInvalid ? 'text-error' : 'text-text-muted'}`}>
+                {t('settings:security.password.hint', { min: MIN_PASSWORD_BYTES })}
+              </span>
+            </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-text-primary">
-                  {t('settings:security.password.confirmLabel')}
-                </span>
-                <input
-                  id="confirm-new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (error === 'mismatch') setError(null);
-                  }}
-                  aria-invalid={passwordMismatch || error === 'mismatch'}
-                  className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-              </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-text-primary">
+                {t('settings:security.password.confirmLabel')}
+              </span>
+              <input
+                id="confirm-new-password"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  if (error === 'mismatch') setError(null);
+                }}
+                aria-invalid={passwordMismatch || error === 'mismatch'}
+                className="rounded-md border border-border bg-background px-3 py-2 text-sm text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              />
+            </label>
 
-              {(passwordMismatch || error) && (
-                <p role="alert" className="text-sm text-error">
-                  {passwordMismatch || error === 'mismatch'
-                    ? t('settings:security.password.mismatch')
-                    : error === 'invalid_credentials'
-                      ? t('settings:security.password.invalidCurrent')
-                      : error === 'invalid_password'
-                        ? t('settings:security.password.invalidNew', { min: MIN_PASSWORD_BYTES })
-                        : t('settings:security.password.error')}
-                </p>
-              )}
+            {(passwordMismatch || error) && (
+              <p role="alert" className="text-sm text-error">
+                {passwordMismatch || error === 'mismatch'
+                  ? t('settings:security.password.mismatch')
+                  : error === 'invalid_credentials'
+                    ? t('settings:security.password.invalidCurrent')
+                    : error === 'invalid_password'
+                      ? t('settings:security.password.invalidNew', { min: MIN_PASSWORD_BYTES })
+                      : t('settings:security.password.error')}
+              </p>
+            )}
 
-              <Button
-                type="submit"
-                variant="outline"
-                className="self-start"
-                disabled={!canSubmit || isChanging}
-                isLoading={isChanging}
-                icon={<KeyRound className="size-4" />}
-              >
-                {t('settings:security.password.submit')}
-              </Button>
-            </form>
-          )}
+            <Button
+              type="submit"
+              variant="outline"
+              className="self-start"
+              disabled={!canSubmit || isChanging}
+              isLoading={isChanging}
+              icon={<KeyRound className="size-4" />}
+            >
+              {hasPassword
+                ? t('settings:security.password.submit')
+                : t('settings:security.password.setSubmit')}
+            </Button>
+          </form>
         </div>
       </SettingsSection>
+
+      <ConnectionsSection
+        stepUpNeeded={stepUpNeeded}
+        onStepUpNeeded={onStepUpNeeded}
+      />
 
       <SessionsSection />
 
