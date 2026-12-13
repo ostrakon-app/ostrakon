@@ -122,6 +122,11 @@ func TestLoadOIDCProviders(t *testing.T) {
 				cfg.Cookie.SameSite = "strict"
 				return cfg
 			}(), keycloakEnv(), false, "same_site"},
+			{"strict cookie mixed case", func() *config.Config {
+				cfg := oidcConfig("https://o.example.com", "keycloak")
+				cfg.Cookie.SameSite = "Strict"
+				return cfg
+			}(), keycloakEnv(), false, "same_site"},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -189,5 +194,22 @@ func TestLoadOIDCEnvIsNotUnknown(t *testing.T) {
 	assert.Equal(t, []string{"keycloak"}, cfg.Auth.OIDC.Providers)
 	assert.Equal(t, "https://o.example.com", cfg.Auth.OIDC.RedirectBaseURL)
 	assert.NotContains(t, logs, "unknown environment variable")
+	assert.NotContains(t, logs, "s3cr3t-value")
+}
+
+func TestLoadOIDCEnvTypoIsUnknown(t *testing.T) {
+	_, logs := loadFromEnv(t, map[string]string{
+		"OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URI":                         "https://o.example.com",
+		"OSTRAKON_AUTH_OIDC_GOOGLE_CLIENT_SECERT":                      "s3cr3t-value",
+		"OSTRAKON_AUTH_OIDC_keycloak_ISSUER":                           "https://sso.example.com",
+		"OSTRAKON_AUTH_OIDC_GOOGLE_CLIENT_ID":                          "id",
+		"OSTRAKON_AUTH_OIDC_THIRTYTHREECHARACTERSLONGIDENTIFIER9_NAME": "x",
+	})
+
+	assert.Contains(t, logs, "OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URI")
+	assert.Contains(t, logs, "OSTRAKON_AUTH_OIDC_GOOGLE_CLIENT_SECERT")
+	assert.Contains(t, logs, "OSTRAKON_AUTH_OIDC_keycloak_ISSUER")
+	assert.Contains(t, logs, "OSTRAKON_AUTH_OIDC_THIRTYTHREECHARACTERSLONGIDENTIFIER9_NAME")
+	assert.NotContains(t, logs, "OSTRAKON_AUTH_OIDC_GOOGLE_CLIENT_ID")
 	assert.NotContains(t, logs, "s3cr3t-value")
 }

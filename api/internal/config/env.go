@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -29,6 +30,9 @@ func prefixedEnv(prefix string) []string {
 	return names
 }
 
+// oidcProviderEnv matches the per-provider OIDC variables read by LoadOIDCProviders.
+var oidcProviderEnv = regexp.MustCompile(`^AUTH_OIDC_[A-Z0-9]{1,32}_(NAME|ISSUER|CLIENT_ID|CLIENT_SECRET|ALLOW_SIGNUP)$`)
+
 // isKnownEnv reports whether the suffix is a config key or an allowlisted
 // non-config variable.
 func isKnownEnv(suffix string) bool {
@@ -37,7 +41,7 @@ func isKnownEnv(suffix string) bool {
 	}
 	// Per-provider OIDC settings (AUTH_OIDC_<ID>_*) depend on the ids listed in
 	// auth.oidc.providers, so they are read by LoadOIDCProviders, not by Keys.
-	if strings.HasPrefix(suffix, "AUTH_OIDC_") {
+	if oidcProviderEnv.MatchString(suffix) {
 		return true
 	}
 	return isConfigEnv(suffix)

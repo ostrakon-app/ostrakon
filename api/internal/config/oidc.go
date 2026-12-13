@@ -57,7 +57,7 @@ func LoadOIDCProviders(cfg *Config, devMode bool, getenv func(string) string) ([
 	}
 	// The IdP callback is a cross-site top-level GET: a strict refresh cookie
 	// would not reach it, and the callback could not tell the session apart.
-	if cfg.Cookie.SameSite == "strict" {
+	if strings.EqualFold(cfg.Cookie.SameSite, "strict") {
 		errs = append(errs, errors.New("cookie.same_site must not be strict when auth.oidc.providers is set"))
 	}
 
