@@ -164,7 +164,7 @@ export const authApi = {
   },
 
   // JWT only. Only the fields that are set are sent. A username change answers
-  // 409 username_taken, 400 invalid_username or 429 rate_limited.
+  // 409 username_taken, 400 invalid_username or username_reserved, or 429 rate_limited.
   updateMe: async (changes: { displayName?: string; username?: string }): Promise<AccountResponse> => {
     const response = await httpClient.patch<APIAccountResponse>('/auth/me', {
       ...(changes.displayName !== undefined && { display_name: changes.displayName }),

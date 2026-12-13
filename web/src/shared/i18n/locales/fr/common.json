@@ -214,6 +214,7 @@
       "usernameTaken": "Ce nom d'utilisateur est déjà pris.",
       "emailTaken": "Cet email est déjà utilisé.",
       "invalidUsername": "Le nom d'utilisateur doit contenir entre 3 et 32 caractères (lettres, chiffres, ., _ ou -).",
+      "usernameReserved": "Ce nom d'utilisateur est réservé. Choisis-en un autre.",
       "invalidEmail": "Veuillez saisir une adresse email valide.",
       "invalidPassword": "Le mot de passe doit contenir au moins 10 caractères.",
       "signupDisabled": "La création de nouveaux comptes est actuellement désactivée.",

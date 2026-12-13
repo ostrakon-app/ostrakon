@@ -17,7 +17,7 @@ const DISPLAY_NAME_MAX_LENGTH = 20;
 // [a-z0-9._-], starting and ending with a letter or a digit. The server stays the judge.
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/;
 
-type UsernameError = 'invalid' | 'taken' | 'rateLimited' | 'failed';
+type UsernameError = 'invalid' | 'reserved' | 'taken' | 'rateLimited' | 'failed';
 
 export const AccountPage: React.FC = () => {
   const { t } = useTranslation('settings');
@@ -51,9 +51,17 @@ export const AccountPage: React.FC = () => {
       await updateUsername.mutateAsync(normalizedUsername);
       toast.success(t('account.username.saved'));
     } catch (error) {
-      const status = (error as { status?: number }).status;
+      const { status, data } = error as { status?: number; data?: { error?: unknown } };
       setUsernameError(
-        status === 409 ? 'taken' : status === 400 ? 'invalid' : status === 429 ? 'rateLimited' : 'failed',
+        status === 409
+          ? 'taken'
+          : status === 400
+            ? data?.error === 'username_reserved'
+              ? 'reserved'
+              : 'invalid'
+            : status === 429
+              ? 'rateLimited'
+              : 'failed',
       );
     }
   };

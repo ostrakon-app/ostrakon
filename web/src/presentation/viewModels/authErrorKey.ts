@@ -13,6 +13,8 @@ export const authErrorKey = (flow: 'login' | 'register', kind: AuthErrorKind): s
       return 'auth.errors.emailTaken';
     case 'invalidUsername':
       return 'auth.errors.invalidUsername';
+    case 'usernameReserved':
+      return 'auth.errors.usernameReserved';
     case 'invalidEmail':
       return 'auth.errors.invalidEmail';
     case 'invalidPassword':

@@ -215,6 +215,7 @@
       "usernameTaken": "This username is already taken.",
       "emailTaken": "This email is already in use.",
       "invalidUsername": "Username must be 3 to 32 characters (letters, digits, ., _ or -).",
+      "usernameReserved": "This username is reserved. Please choose another one.",
       "invalidEmail": "Please enter a valid email address.",
       "invalidPassword": "Password must be at least 10 characters.",
       "signupDisabled": "New account registration is currently disabled.",

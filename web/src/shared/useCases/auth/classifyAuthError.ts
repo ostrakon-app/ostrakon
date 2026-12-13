@@ -9,6 +9,7 @@ export type AuthErrorKind =
   | 'usernameTaken'
   | 'emailTaken'
   | 'invalidUsername'
+  | 'usernameReserved'
   | 'invalidEmail'
   | 'invalidPassword'
   | 'signupDisabled';
@@ -27,6 +28,7 @@ export const classifyAuthError = (err: unknown): AuthErrorKind => {
   }
   if (status === 400) {
     if (code === 'invalid_username') return 'invalidUsername';
+    if (code === 'username_reserved') return 'usernameReserved';
     if (code === 'invalid_email') return 'invalidEmail';
     if (code === 'invalid_password') return 'invalidPassword';
   }

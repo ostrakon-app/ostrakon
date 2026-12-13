@@ -121,6 +121,18 @@ describe('AccountPage username', () => {
     expect(useAuthStore.getState().account?.username).toBe('alice');
   });
 
+  it('shows the reserved message on a 400 username_reserved', async () => {
+    updateMe.mockRejectedValue(
+      Object.assign(new Error('boom'), { status: 400, data: { error: 'username_reserved' } }),
+    );
+    renderPage();
+
+    type('bob');
+    fireEvent.click(save());
+
+    expect(await screen.findByText('This username is reserved. Please choose another one.')).toBeInTheDocument();
+  });
+
   it('shows the rate limit message on a 429', async () => {
     updateMe.mockRejectedValue(httpError(429));
     renderPage();

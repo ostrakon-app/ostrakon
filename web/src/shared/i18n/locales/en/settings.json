@@ -80,6 +80,7 @@
       "errors": {
         "taken": "This username is already taken.",
         "invalid": "Use 3 to 32 characters: letters, digits, ., _ or -, starting and ending with a letter or a digit.",
+        "reserved": "This username is reserved. Please choose another one.",
         "rateLimited": "Too many changes, try again later.",
         "failed": "Failed to save the username"
       }

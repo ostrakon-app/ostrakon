@@ -80,6 +80,7 @@
       "errors": {
         "taken": "Ce nom d'utilisateur est déjà pris.",
         "invalid": "Utilisez 3 à 32 caractères : lettres, chiffres, ., _ ou -, en commençant et finissant par une lettre ou un chiffre.",
+        "reserved": "Ce nom d'utilisateur est réservé. Choisissez-en un autre.",
         "rateLimited": "Trop de changements, réessayez plus tard.",
         "failed": "Échec de l'enregistrement du nom d'utilisateur"
       }

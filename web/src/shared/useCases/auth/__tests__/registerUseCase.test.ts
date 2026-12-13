@@ -81,6 +81,11 @@ describe('registerUseCase', () => {
       'invalidUsername',
     ],
     [
+      '400 username_reserved',
+      Object.assign(new Error('bad'), { status: 400, data: { error: 'username_reserved' } }),
+      'usernameReserved',
+    ],
+    [
       '400 invalid_email',
       Object.assign(new Error('bad'), { status: 400, data: { error: 'invalid_email' } }),
       'invalidEmail',
