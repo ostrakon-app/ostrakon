@@ -9,3 +9,5 @@ bin/
 .worktrees/
 __pycache__/
 *.pyc
+
+docker/oidc.env

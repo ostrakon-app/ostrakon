@@ -1,0 +1,31 @@
+{
+  "realm": "ostrakon",
+  "enabled": true,
+  "registrationAllowed": false,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "ostrakon",
+      "name": "Ostrakon (dev)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "ostrakon-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/api/v1/auth/oidc/keycloak/callback"],
+      "webOrigins": ["http://localhost:5173"]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Dev",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "alice-dev-pw", "temporary": false }]
+    }
+  ]
+}

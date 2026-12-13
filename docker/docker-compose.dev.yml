@@ -37,6 +37,11 @@ services:
       - OSTRAKON_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
       - OSTRAKON_LOG_LEVEL=debug
       - OSTRAKON_ENV=dev  # guard for dev-only commands (seed geo)
+    # OIDC login against the keycloak profile: cp docker/oidc.env.example docker/oidc.env
+    # (needs Docker Compose 2.24+ for `required: false`).
+    env_file:
+      - path: ./oidc.env
+        required: false
     ports:
       - "3001:3000"  # API (host:3001 → container:3000, avoids conflict with gitsint web)
     depends_on:
@@ -44,6 +49,26 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - ostrakon-internal
+      - ostrakon-external
+
+  # Dev identity provider, started only with the oidc profile:
+  #   docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml --profile oidc up -d keycloak
+  # The issuer is http://keycloak:8180/realms/ostrakon for the API container and the browser alike.
+  # Add `127.0.0.1 keycloak` to /etc/hosts so the browser resolves it. Test user: alice / alice-dev-pw.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: ["oidc"]
+    container_name: ostrakon-keycloak-dev
+    command: start-dev --import-realm
+    environment:
+      - KC_HTTP_PORT=8180
+      - KC_HOSTNAME=http://keycloak:8180
+    volumes:
+      - ./keycloak/ostrakon-realm.json:/opt/keycloak/data/import/ostrakon-realm.json:ro
+    ports:
+      - "8180:8180"
     networks:
       - ostrakon-internal
       - ostrakon-external
@@ -59,6 +84,7 @@ services:
       - /app/node_modules           # Exclude node_modules from mount (use container's)
     environment:
       - VITE_API_BASE_URL=http://localhost:3001/api/v1
+      - OSTRAKON_DEV_API_PROXY=http://api:3000  # /api proxy, used by the OIDC redirects on :5173
     ports:
       - "5173:5173"  # Vite dev server
     networks:

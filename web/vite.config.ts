@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
         },
         proxy: {
           '/api': {
-            target: 'http://localhost:3000',
+            target: process.env.OSTRAKON_DEV_API_PROXY ?? 'http://localhost:3000',
             changeOrigin: true,
           },
         },
