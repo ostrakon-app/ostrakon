@@ -157,7 +157,7 @@ func (r *AuthIdentityRepository) DeleteGuarded(ctx context.Context, accountID uu
 	// The row lock serializes concurrent unlinks of the same account, so both
 	// cannot count the other identity as the one that remains.
 	var hasPassword bool
-	err = tx.QueryRow(ctx, `SELECT password_hash IS NOT NULL FROM accounts WHERE id = $1 FOR UPDATE`, accountID).Scan(&hasPassword)
+	err = tx.QueryRow(ctx, `SELECT NULLIF(password_hash, '') IS NOT NULL FROM accounts WHERE id = $1 FOR UPDATE`, accountID).Scan(&hasPassword)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return port.ErrIdentityNotFound

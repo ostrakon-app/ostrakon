@@ -111,6 +111,14 @@ func TestAuthIdentityRepository(t *testing.T) {
 			assert.Len(t, list, 1)
 		})
 
+		t.Run("an empty password hash counts as no password", func(t *testing.T) {
+			a := newIntegrationAccount(t, accounts, "dg-empty")
+			_, err := db.Pool.Exec(ctx, `UPDATE accounts SET password_hash = '' WHERE id = $1`, a.ID)
+			require.NoError(t, err)
+			require.NoError(t, identities.Create(ctx, factory.AuthIdentity(a.ID, "authelia", "sub-dg-empty")))
+			assert.ErrorIs(t, identities.DeleteGuarded(ctx, a.ID, "authelia", usable), port.ErrLastLoginMethod)
+		})
+
 		t.Run("an identity at a removed provider is not a login method", func(t *testing.T) {
 			a := newSSOAccount(t, accounts, "dg-removed")
 			require.NoError(t, identities.Create(ctx, factory.AuthIdentity(a.ID, "authelia", "sub-dg2")))

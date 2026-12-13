@@ -378,3 +378,22 @@ func TestAccountRepository_SetFirstPasswordHash(t *testing.T) {
 	require.NotNil(t, got.PasswordHash)
 	assert.Equal(t, "hash-1", *got.PasswordHash)
 }
+
+func TestAccountRepository_SetFirstPasswordHash_EmptyHash(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	acc := newIntegrationAccount(t, repo, "firstpw-empty")
+	_, err := db.Pool.Exec(ctx, `UPDATE accounts SET password_hash = '' WHERE id = $1`, acc.ID)
+	require.NoError(t, err)
+
+	set, err := repo.SetFirstPasswordHash(ctx, acc.ID, "hash-1")
+	require.NoError(t, err)
+	assert.True(t, set, "an empty hash counts as no password")
+
+	got, err := repo.GetByID(ctx, acc.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.PasswordHash)
+	assert.Equal(t, "hash-1", *got.PasswordHash)
+}
