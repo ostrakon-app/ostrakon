@@ -657,8 +657,8 @@ func (h *AuthHandler) updateMeError(c *fiber.Ctx, auth *domain.AuthContext, err 
 // @Param        request  body      dto.ChangePasswordRequest  true  "Current and new password"
 // @Success      200      {object}  dto.StatusResponse         "Password updated"
 // @Failure      400      {object}  dto.ErrorResponse          "Invalid request or new password"
-// @Failure      401      {object}  dto.ErrorResponse          "Unauthorized or invalid current password"
-// @Failure      403      {object}  dto.ErrorResponse          "API keys are not allowed, or step-up required"
+// @Failure      401      {object}  dto.ErrorResponse          "Missing or invalid access token"
+// @Failure      403      {object}  dto.ErrorResponse          "Invalid current password, API keys are not allowed, or step-up required"
 // @Failure      404      {object}  dto.ErrorResponse          "Account not found"
 // @Failure      409      {object}  dto.ErrorResponse          "A password is already set"
 // @Failure      500      {object}  dto.ErrorResponse          "Internal error"
@@ -716,7 +716,9 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 			Message: "a password is already set, use current_password",
 		})
 	case errors.Is(err, service.ErrInvalidCredentials):
-		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
+		// 403, not 401: the caller is authenticated, it just failed the
+		// confirmation. A 401 would make clients attempt a refresh.
+		return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
 			Error:   "invalid_credentials",
 			Message: "invalid current password",
 		})

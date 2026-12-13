@@ -842,13 +842,13 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Unauthorized or invalid current password",
+                        "description": "Missing or invalid access token",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "403": {
-                        "description": "API keys are not allowed, or step-up required",
+                        "description": "Invalid current password, API keys are not allowed, or step-up required",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

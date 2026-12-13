@@ -592,7 +592,7 @@ func TestAuthHandler_ChangePassword(t *testing.T) {
 		resp2.Body.Close()
 	})
 
-	t.Run("returns 401 when current_password is wrong, 403 stepup_required when the account has no password", func(t *testing.T) {
+	t.Run("returns 403 invalid_credentials when current_password is wrong, 403 stepup_required when the account has no password", func(t *testing.T) {
 		cfg := testAuthConfig()
 		accountRepo := mock.NewMockAccountRepository()
 		authHandler := setupAuthHandler(accountRepo, mock.NewMockRefreshTokenRepository())
@@ -612,7 +612,7 @@ func TestAuthHandler_ChangePassword(t *testing.T) {
 			CurrentPassword: "wrong-current-password",
 			NewPassword:     "new-valid-password-123",
 		}))
-		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
 		testutil.AssertErrorResponse(t, resp, "invalid_credentials")
 		resp.Body.Close()
 
