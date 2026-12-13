@@ -32,6 +32,9 @@ type MockAccountRepository struct {
 	UpdatePasswordHashErr error
 	SetCredentialsErr     error
 	UpdateDisplayNameErr  error
+	UpdateUsernameErr     error
+	EmailExistsErr        error
+	UsernameExistsErr     error
 	GetDisplayNamesErr    error
 	DeleteErr             error
 	RequestDeletionErr    error
@@ -262,6 +265,44 @@ func (m *MockAccountRepository) GetDisplayNames(ctx context.Context, ids []uuid.
 		}
 	}
 	return names, nil
+}
+
+func (m *MockAccountRepository) UpdateUsername(ctx context.Context, id uuid.UUID, username string) error {
+	if m.UpdateUsernameErr != nil {
+		return m.UpdateUsernameErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u := username
+	if err := m.checkUniqueLocked(id, &u, nil); err != nil {
+		return err
+	}
+	if account, ok := m.accounts[id]; ok {
+		m.unindexAccountLocked(account)
+		account.Username = &u
+		m.indexAccountLocked(account)
+	}
+	return nil
+}
+
+func (m *MockAccountRepository) EmailExists(ctx context.Context, email string) (bool, error) {
+	if m.EmailExistsErr != nil {
+		return false, m.EmailExistsErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	_, ok := m.byEmail[strings.ToLower(email)]
+	return ok, nil
+}
+
+func (m *MockAccountRepository) UsernameExists(ctx context.Context, username string) (bool, error) {
+	if m.UsernameExistsErr != nil {
+		return false, m.UsernameExistsErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	_, ok := m.byUsername[strings.ToLower(username)]
+	return ok, nil
 }
 
 func (m *MockAccountRepository) Delete(ctx context.Context, id uuid.UUID) error {

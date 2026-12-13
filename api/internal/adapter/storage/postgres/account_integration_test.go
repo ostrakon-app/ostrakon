@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -321,4 +322,36 @@ func TestAccountRepository_CredentialsAndLookups(t *testing.T) {
 		require.NotNil(t, got.PasswordHash)
 		assert.Equal(t, "h3", *got.PasswordHash)
 	})
+}
+
+func TestAccountRepository_UsernameAndExists(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	a := newIntegrationAccount(t, repo, "unexists-a")
+	b := newIntegrationAccount(t, repo, "unexists-b")
+
+	require.NoError(t, repo.UpdateUsername(ctx, a.ID, "Renamed-"+uuid.NewString()[:8]))
+	got, err := repo.GetByID(ctx, a.ID)
+	require.NoError(t, err)
+	assert.Contains(t, *got.Username, "Renamed-")
+
+	// Taken in another case.
+	err = repo.UpdateUsername(ctx, b.ID, strings.ToUpper(*got.Username))
+	assert.ErrorIs(t, err, port.ErrUsernameTaken)
+
+	exists, err := repo.EmailExists(ctx, strings.ToUpper(*a.Email))
+	require.NoError(t, err)
+	assert.True(t, exists)
+	exists, err = repo.EmailExists(ctx, "nobody@example.test")
+	require.NoError(t, err)
+	assert.False(t, exists)
+
+	exists, err = repo.UsernameExists(ctx, strings.ToUpper(*got.Username))
+	require.NoError(t, err)
+	assert.True(t, exists)
+	exists, err = repo.UsernameExists(ctx, "nobody-here")
+	require.NoError(t, err)
+	assert.False(t, exists)
 }

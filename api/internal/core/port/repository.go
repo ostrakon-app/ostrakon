@@ -48,6 +48,22 @@ var ErrUsernameTaken = errors.New("username already taken")
 // SetCredentials when the email violates idx_accounts_email_lower.
 var ErrEmailTaken = errors.New("email already taken")
 
+// ErrIdentityTaken is returned by AuthIdentityRepository.Create and
+// CreateAccountWithIdentity when (provider, subject) is already linked to an account.
+var ErrIdentityTaken = errors.New("identity already linked to an account")
+
+// ErrProviderAlreadyLinked is returned by AuthIdentityRepository.Create and
+// CreateAccountWithIdentity when the account already has an identity for the provider.
+var ErrProviderAlreadyLinked = errors.New("account already has an identity for this provider")
+
+// ErrLastLoginMethod is returned by AuthIdentityRepository.DeleteGuarded when the
+// delete would leave a password-less account without a usable login method.
+var ErrLastLoginMethod = errors.New("last login method")
+
+// ErrIdentityNotFound is returned by AuthIdentityRepository.DeleteGuarded when the
+// account has no identity for the provider.
+var ErrIdentityNotFound = errors.New("identity not found")
+
 var ErrSharedTenantOwned = errors.New("account owns a tenant with other members")
 
 // TransferNameConflictError reports that moving a tenant's triggers to its owner
@@ -84,6 +100,13 @@ type AccountRepository interface {
 	// GetDisplayNames returns the display name of each given account that has
 	// one. Accounts without a name are absent from the map.
 	GetDisplayNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	// UpdateUsername sets the username of an account. It returns ErrUsernameTaken when
+	// another account has it (case-insensitive).
+	UpdateUsername(ctx context.Context, id uuid.UUID, username string) error
+	// EmailExists reports whether an account has the email (case-insensitive).
+	EmailExists(ctx context.Context, email string) (bool, error)
+	// UsernameExists reports whether an account has the username (case-insensitive).
+	UsernameExists(ctx context.Context, username string) (bool, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RequestDeletion marks the account as being deleted and cuts its access (refresh
 	// tokens, sessions, API keys) in one short transaction. It returns
@@ -96,6 +119,23 @@ type AccountRepository interface {
 	// resumable transactions, then the account itself. It reports false, nil when
 	// another instance holds the purge, or when the account is not pending deletion.
 	PurgeAccount(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// AuthIdentityRepository defines the interface for external (OIDC) identity persistence
+type AuthIdentityRepository interface {
+	// GetByProviderSubject returns nil, nil when the identity is unknown.
+	GetByProviderSubject(ctx context.Context, provider, subject string) (*domain.AuthIdentity, error)
+	ListByAccount(ctx context.Context, accountID uuid.UUID) ([]domain.AuthIdentity, error)
+	// Create returns ErrIdentityTaken or ErrProviderAlreadyLinked on a unique violation.
+	Create(ctx context.Context, identity *domain.AuthIdentity) error
+	// CreateAccountWithIdentity inserts both rows in one transaction. Besides the
+	// identity sentinels it returns ErrUsernameTaken and ErrEmailTaken.
+	CreateAccountWithIdentity(ctx context.Context, account *domain.Account, identity *domain.AuthIdentity) error
+	// DeleteGuarded locks the account row, counts the account's other identities whose
+	// provider is in usableProviders, and deletes the identity only if the account has a
+	// password or that count is at least 1. It returns ErrLastLoginMethod otherwise and
+	// ErrIdentityNotFound when the account has no identity for the provider.
+	DeleteGuarded(ctx context.Context, accountID uuid.UUID, provider string, usableProviders []string) error
 }
 
 // RefreshTokenRepository defines the interface for refresh token persistence

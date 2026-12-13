@@ -303,6 +303,35 @@ func (r *AccountRepository) SetCredentials(ctx context.Context, id uuid.UUID, us
 	return nil
 }
 
+func (r *AccountRepository) UpdateUsername(ctx context.Context, id uuid.UUID, username string) error {
+	_, err := r.db.Pool.Exec(ctx, `UPDATE accounts SET username = $2 WHERE id = $1`, id, username)
+	if err != nil {
+		if mapped := accountUniqueViolation(err); mapped != nil {
+			return mapped
+		}
+		return fmt.Errorf("failed to update account username: %w", err)
+	}
+	return nil
+}
+
+func (r *AccountRepository) EmailExists(ctx context.Context, email string) (bool, error) {
+	var exists bool
+	err := r.db.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE LOWER(email) = LOWER($1))`, email).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check email: %w", err)
+	}
+	return exists, nil
+}
+
+func (r *AccountRepository) UsernameExists(ctx context.Context, username string) (bool, error) {
+	var exists bool
+	err := r.db.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE LOWER(username) = LOWER($1))`, username).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check username: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *AccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	query := `DELETE FROM accounts WHERE id = $1`
 

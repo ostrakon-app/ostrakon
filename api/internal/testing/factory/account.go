@@ -213,3 +213,8 @@ func ValidAPIKeyAuthContext(accountID uuid.UUID, scopes []string) *domain.AuthCo
 func ValidRefreshToken(accountID uuid.UUID) *domain.RefreshToken {
 	return NewRefreshTokenBuilder().WithAccountID(accountID).Build()
 }
+
+// AuthIdentity creates an identity of an account at a provider, with a test issuer.
+func AuthIdentity(accountID uuid.UUID, provider, subject string) *domain.AuthIdentity {
+	return domain.NewAuthIdentity(accountID, provider, "https://idp.example.test", subject, nil)
+}
