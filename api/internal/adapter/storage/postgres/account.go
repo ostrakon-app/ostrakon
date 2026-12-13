@@ -91,17 +91,9 @@ func (r *AccountRepository) CreateBootstrap(ctx context.Context, account *domain
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, bootstrapLockKey); err != nil {
-		return fmt.Errorf("failed to lock account bootstrap: %w", err)
-	}
-	// Read after the lock: a registration that held it first is committed and
-	// visible now (READ COMMITTED sees it on this new statement).
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id <> $1)`, uuid.Nil).Scan(&exists); err != nil {
-		return fmt.Errorf("failed to check for accounts: %w", err)
-	}
-	plan := account.Plan
-	if !exists {
-		plan = domain.PlanAdmin
+	plan, err := bootstrapPlan(ctx, tx, account.Plan)
+	if err != nil {
+		return err
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO accounts (id, username, email, password_hash, plan, created_at)
@@ -118,6 +110,33 @@ func (r *AccountRepository) CreateBootstrap(ctx context.Context, account *domain
 	}
 	account.Plan = plan
 	return nil
+}
+
+// bootstrapPlan returns the plan an account gets inside tx: admin when no account
+// exists yet, else the requested plan. The advisory lock is only taken while no
+// account exists, and the emptiness is read again after it, so concurrent first
+// accounts yield exactly one admin. The lock is held until tx ends.
+func bootstrapPlan(ctx context.Context, tx pgx.Tx, requested domain.PlanTier) (domain.PlanTier, error) {
+	const anyAccount = `SELECT EXISTS (SELECT 1 FROM accounts WHERE id <> $1)`
+	var exists bool
+	if err := tx.QueryRow(ctx, anyAccount, uuid.Nil).Scan(&exists); err != nil {
+		return "", fmt.Errorf("failed to check for accounts: %w", err)
+	}
+	if exists {
+		return requested, nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, bootstrapLockKey); err != nil {
+		return "", fmt.Errorf("failed to lock account bootstrap: %w", err)
+	}
+	// Read after the lock: a registration that held it first is committed and
+	// visible now (READ COMMITTED sees it on this new statement).
+	if err := tx.QueryRow(ctx, anyAccount, uuid.Nil).Scan(&exists); err != nil {
+		return "", fmt.Errorf("failed to check for accounts: %w", err)
+	}
+	if !exists {
+		return domain.PlanAdmin, nil
+	}
+	return requested, nil
 }
 
 // HasAccountOnPlans is a cheap EXISTS on accounts.plan, system account excluded.

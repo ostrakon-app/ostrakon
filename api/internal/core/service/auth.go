@@ -208,7 +208,18 @@ func (s *AuthService) login(ctx context.Context, identifier, password string, cl
 		return nil, ErrInvalidCredentials
 	}
 
-	// Generate refresh token
+	result, err := s.issueSession(ctx, account, client)
+	if err != nil {
+		return nil, err
+	}
+	s.recordLoginEvent(ctx, account.ID, domain.LoginEventLogin, true, client)
+	return result, nil
+}
+
+// issueSession starts a session for an authenticated account: a refresh token
+// family, the access token bound to it, and the tracked device session. The
+// caller has already checked the credentials and records the login event.
+func (s *AuthService) issueSession(ctx context.Context, account *domain.Account, client domain.ClientInfo) (*LoginResult, error) {
 	refreshToken, refreshHash, err := GenerateRefreshToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
@@ -232,7 +243,6 @@ func (s *AuthService) login(ctx context.Context, identifier, password string, cl
 	}
 
 	s.trackLogin(ctx, account.ID, rt.FamilyID, refreshHash, client, rt.ExpiresAt)
-	s.recordLoginEvent(ctx, account.ID, domain.LoginEventLogin, true, client)
 
 	return &LoginResult{
 		AccessToken:  accessToken,

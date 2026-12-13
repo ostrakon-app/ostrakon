@@ -181,4 +181,3 @@ func TestProvider_DiscoveryDownThenUp(t *testing.T) {
 	_, err = p.AuthURL(context.Background(), req)
 	assert.NoError(t, err, "discovery is retried after a failure")
 }
-

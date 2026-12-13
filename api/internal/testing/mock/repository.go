@@ -1070,3 +1070,10 @@ func (m *MockTriggerRepository) Reset() {
 var _ port.AccountRepository = (*MockAccountRepository)(nil)
 var _ port.RefreshTokenRepository = (*MockRefreshTokenRepository)(nil)
 var _ port.TriggerRepository = (*MockTriggerRepository)(nil)
+
+// Count returns how many refresh tokens are stored.
+func (m *MockRefreshTokenRepository) Count() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return len(m.tokens)
+}
