@@ -6,9 +6,16 @@ import type { HttpError } from '@/infrastructure/api/httpClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import { DangerZonePage } from '../DangerZonePage';
 
-const { deleteAccount } = vi.hoisted(() => ({ deleteAccount: vi.fn() }));
+const { deleteAccount, getOidcProviders, startOidcStepUp, assign } = vi.hoisted(() => ({
+  deleteAccount: vi.fn(),
+  getOidcProviders: vi.fn(),
+  startOidcStepUp: vi.fn(),
+  assign: vi.fn(),
+}));
 
-vi.mock('@/infrastructure/api/authApi', () => ({ authApi: { deleteAccount } }));
+vi.mock('@/infrastructure/api/authApi', () => ({
+  authApi: { deleteAccount, getOidcProviders, startOidcStepUp },
+}));
 
 const LoginProbe = () => {
   const { pathname, search } = useLocation();
@@ -119,5 +126,37 @@ describe('DangerZonePage', () => {
     const link = await screen.findByRole('link', { name: 'Go to organizations' });
     expect(link).toHaveAttribute('href', '/orgs');
     await waitFor(() => expect(useAuthStore.getState().accessToken).toBe('jwt'));
+  });
+
+  it('prompts a step-up on 403 stepup_required for a passwordless account, then starts it', async () => {
+    useAuthStore.setState({
+      account: {
+        id: 'acc-1',
+        username: 'alice',
+        hasPassword: false,
+        identities: [
+          { provider: 'keycloak', name: 'Keycloak', email: 'alice@idp.test', createdAt: '2026-02-01T00:00:00Z' },
+        ],
+        plan: 'free',
+        limits: { maxTriggers: 5, rpm: 60, retention: '7d', isUnlimited: false },
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    });
+    getOidcProviders.mockResolvedValue([{ id: 'keycloak', name: 'Keycloak', startUrl: 'https://x/start' }]);
+    startOidcStepUp.mockResolvedValue('https://idp.test/reauth');
+    vi.stubGlobal('location', { ...window.location, assign });
+    deleteAccount.mockRejectedValue(
+      Object.assign(new Error('stepup'), { status: 403, data: { error: 'stepup_required' } }),
+    );
+    renderPage();
+    fireEvent.change(openDialog('Your username'), { target: { value: 'alice' } });
+    confirm();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm with Keycloak' }));
+
+    await waitFor(() => expect(startOidcStepUp).toHaveBeenCalledWith('keycloak'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.test/reauth'));
+    expect(screen.queryByText('Username does not match.')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

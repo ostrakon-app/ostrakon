@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/presentation/components/ui/ConfirmDialog';
 import { useDeleteAccount } from '@/presentation/hooks/useAuth';
 import { useAuthStore } from '@/presentation/stores/authStore';
 import type { DeleteAccountError } from '@/shared/useCases/auth';
+import { StepUpPrompt } from './StepUpPrompt';
 
 export const DangerZonePage: React.FC = () => {
   const { t } = useTranslation('settings');
@@ -103,6 +104,11 @@ export const DangerZonePage: React.FC = () => {
               ? t('dangerZone.deleteAccount.invalidPassword')
               : t('dangerZone.deleteAccount.invalidUsername')}
           </p>
+        )}
+        {error === 'stepup_required' && (
+          <div className="mt-2 flex flex-col gap-2">
+            <StepUpPrompt />
+          </div>
         )}
         {error === 'shared_tenant' && (
           <p role="alert" className="mt-2 text-sm text-error">

@@ -10,7 +10,6 @@ import {
   refreshAccount,
   useOidcLink,
   useOidcProviders,
-  useOidcStepUp,
   useOidcUnlink,
 } from '@/presentation/hooks/useOidc';
 import { useAuthStore } from '@/presentation/stores/authStore';
@@ -20,6 +19,7 @@ import {
   toMessageKey,
   type OidcActionError,
 } from '@/shared/auth/oidcCodes';
+import { StepUpPrompt } from './StepUpPrompt';
 
 interface ConnectionRow {
   id: string;
@@ -50,7 +50,6 @@ export const ConnectionsSection: React.FC<ConnectionsSectionProps> = ({
   const { data: providers = [], isSuccess: providersLoaded } = useOidcProviders();
   const link = useOidcLink();
   const unlink = useOidcUnlink();
-  const stepUp = useOidcStepUp();
 
   const [searchParams, setSearchParams] = useSearchParams();
   // Read once at mount: the redirect is a full page load, the URL is stripped right after.
@@ -151,14 +150,6 @@ export const ConnectionsSection: React.FC<ConnectionsSectionProps> = ({
     void run(action, id);
   };
 
-  const startStepUp = async (id: string) => {
-    try {
-      window.location.assign(await stepUp.mutateAsync(id));
-    } catch (err) {
-      setActionError(classifyOidcActionError(err) === 'unavailable' ? 'unavailable' : 'failed');
-    }
-  };
-
   const pendingRow = pending ? rows.find((row) => row.id === pending.id) : undefined;
   const busy = link.isPending || unlink.isPending;
 
@@ -184,28 +175,7 @@ export const ConnectionsSection: React.FC<ConnectionsSectionProps> = ({
           </p>
         )}
 
-        {stepUpNeeded && (
-          <div role="alert" className="flex flex-col gap-2 rounded-md border border-border bg-surface-elevated p-3">
-            <p className="text-sm text-text-primary">{t('settings:security.connections.stepUpPrompt')}</p>
-            {linkedConfigured.length === 0 ? (
-              <p className="text-sm text-error">{t('settings:security.connections.stepUpUnavailable')}</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {linkedConfigured.map((row) => (
-                  <Button
-                    key={row.id}
-                    variant="primary"
-                    size="sm"
-                    isLoading={stepUp.isPending}
-                    onClick={() => void startStepUp(row.id)}
-                  >
-                    {t('settings:security.connections.stepUpWith', { name: row.name })}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {stepUpNeeded && <StepUpPrompt />}
 
         {actionError && !pending && (
           <p role="alert" className="text-sm text-error">

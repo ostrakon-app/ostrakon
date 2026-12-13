@@ -55,6 +55,16 @@ describe('deleteAccountUseCase', () => {
     expect(queryClient.getQueryData(['me'])).toEqual({ id: 'a' });
   });
 
+  it('reports a step-up requirement (403 stepup_required) without logging out', async () => {
+    const error = Object.assign(new Error('boom'), { status: 403, data: { error: 'stepup_required' } });
+    const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(error) });
+
+    const result = await deleteAccountUseCase(repo)({ confirmUsername: 'alice' });
+
+    expect(result).toEqual({ success: false, error: 'stepup_required' });
+    expect(useAuthStore.getState().accessToken).toBe('jwt');
+  });
+
   it('reports a shared organization (409) without logging out', async () => {
     const repo = makeAuthRepo({ deleteAccount: vi.fn().mockRejectedValue(httpError(409)) });
 
