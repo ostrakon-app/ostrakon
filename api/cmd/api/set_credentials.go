@@ -171,6 +171,12 @@ func applySetCredentials(
 		return "", "", fmt.Errorf("account %s not found", accountID)
 	}
 
+	// Recovery keeps working for an account that already holds a reserved name;
+	// only creating or renaming to one is refused.
+	if domain.IsReservedUsername(normUsername) && (account.Username == nil || *account.Username != normUsername) {
+		return "", "", fmt.Errorf("invalid --username: %w", domain.ErrUsernameReserved)
+	}
+
 	hash, err := service.HashArgon2(password, authCfg)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to hash password: %w", err)

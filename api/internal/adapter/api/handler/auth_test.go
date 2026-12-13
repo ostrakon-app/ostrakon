@@ -125,6 +125,7 @@ func TestAuthHandler_Register(t *testing.T) {
 		}{
 			{"invalid username", dto.RegisterRequest{Username: "a@b", Email: testEmail, Password: testPassword}, "invalid_username"},
 			{"short username", dto.RegisterRequest{Username: "ab", Email: testEmail, Password: testPassword}, "invalid_username"},
+			{"reserved username", dto.RegisterRequest{Username: "Admin", Email: testEmail, Password: testPassword}, "username_reserved"},
 			{"invalid email", dto.RegisterRequest{Username: testUsername, Email: "not-an-email", Password: testPassword}, "invalid_email"},
 			{"short password", dto.RegisterRequest{Username: testUsername, Email: testEmail, Password: "short"}, "invalid_password"},
 		}

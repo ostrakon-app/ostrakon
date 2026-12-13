@@ -210,23 +210,29 @@ func TestAccount_HasPassword(t *testing.T) {
 	}
 }
 
-func TestNormalizeUsername_Reserved(t *testing.T) {
+func TestValidateNewUsername_Reserved(t *testing.T) {
 	for _, in := range []string{"admin", "ADMIN", "  Root ", "Administrator", "ostrakon", "Undefined", "docs", "status"} {
 		t.Run(in, func(t *testing.T) {
-			_, err := domain.NormalizeUsername(in)
+			_, err := domain.ValidateNewUsername(in)
 			assert.ErrorIs(t, err, domain.ErrUsernameReserved)
 		})
 	}
 
 	t.Run("near misses stay valid", func(t *testing.T) {
 		for _, in := range []string{"admin1", "my-root", "api.v2"} {
-			_, err := domain.NormalizeUsername(in)
+			_, err := domain.ValidateNewUsername(in)
 			assert.NoError(t, err, in)
 		}
 	})
 
 	t.Run("malformed stays invalid", func(t *testing.T) {
-		_, err := domain.NormalizeUsername("-admin")
+		_, err := domain.ValidateNewUsername("-admin")
 		assert.ErrorIs(t, err, domain.ErrInvalidUsername)
 	})
+}
+
+func TestNormalizeUsername_AllowsReserved(t *testing.T) {
+	got, err := domain.NormalizeUsername("Admin")
+	require.NoError(t, err)
+	assert.Equal(t, "admin", got)
 }

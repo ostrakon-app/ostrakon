@@ -30,7 +30,7 @@ func DeriveUsername(claims port.OIDCClaims, exists func(string) (bool, error)) (
 	try := func(candidate string) (bool, error) {
 		// A reserved candidate counts as unavailable, so the caller moves on to the
 		// numbered and random suffixes instead of failing the signup.
-		name, err := domain.NormalizeUsername(candidate)
+		name, err := domain.ValidateNewUsername(candidate)
 		if err != nil {
 			return false, nil
 		}

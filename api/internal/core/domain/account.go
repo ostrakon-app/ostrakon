@@ -128,7 +128,7 @@ func isASCIIAlphaNum(b byte) bool {
 var reservedUsernames = map[string]struct{}{
 	"admin": {}, "administrator": {}, "root": {}, "system": {}, "support": {},
 	"help": {}, "api": {}, "auth": {}, "login": {}, "logout": {}, "register": {},
-	"signup": {}, "settings": {}, "account": {}, "me": {}, "ostrakon": {},
+	"signup": {}, "settings": {}, "account": {}, "ostrakon": {},
 	"null": {}, "undefined": {}, "www": {}, "mail": {}, "security": {},
 	"docs": {}, "status": {},
 }
@@ -141,7 +141,8 @@ func IsReservedUsername(name string) bool {
 
 // NormalizeUsername trims whitespace, lowercases, and validates a username:
 // 3 to 32 ASCII characters from [a-z0-9._-], starting and ending with [a-z0-9].
-// A well-formed but reserved name returns ErrUsernameReserved.
+// It is format-only so reading a stored name never fails on the reserved list;
+// use ValidateNewUsername when a name is being created or changed.
 func NormalizeUsername(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	if len(s) < MinUsernameLength || len(s) > MaxUsernameLength {
@@ -155,6 +156,16 @@ func NormalizeUsername(raw string) (string, error) {
 		if !isASCIIAlphaNum(b) && b != '.' && b != '_' && b != '-' {
 			return "", ErrInvalidUsername
 		}
+	}
+	return s, nil
+}
+
+// ValidateNewUsername normalizes a username that is about to be created or
+// changed to: NormalizeUsername plus the reserved list (ErrUsernameReserved).
+func ValidateNewUsername(raw string) (string, error) {
+	s, err := NormalizeUsername(raw)
+	if err != nil {
+		return "", err
 	}
 	if IsReservedUsername(s) {
 		return "", ErrUsernameReserved

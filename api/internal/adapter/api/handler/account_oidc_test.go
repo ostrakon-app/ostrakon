@@ -298,6 +298,14 @@ func TestAuthHandler_UpdateMe_Username(t *testing.T) {
 		assert.Equal(t, "sso-alice", usernameOf(t, f))
 	})
 
+	t.Run("a reserved username is a 400 and changes nothing", func(t *testing.T) {
+		f := newSSOFixture(t, false)
+		status, code := patch(t, f, `{"username":"Admin"}`)
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, "username_reserved", code)
+		assert.Equal(t, "sso-alice", usernameOf(t, f))
+	})
+
 	t.Run("a taken username (other case) is a 409", func(t *testing.T) {
 		f := newSSOFixture(t, false)
 		other := factory.NewAccountBuilder().WithUsername("bobby").WithEmail("bob@example.com").Build()

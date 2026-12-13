@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
@@ -78,6 +79,27 @@ func TestApplySetCredentials(t *testing.T) {
 		ok, err := service.VerifyArgon2("correct-horse-battery", *stored.PasswordHash, cfg)
 		require.NoError(t, err)
 		assert.True(t, ok)
+	})
+
+	t.Run("refuses a reserved username for another account", func(t *testing.T) {
+		repo := mock.NewMockAccountRepository()
+		acc := factory.ValidAccount()
+		require.NoError(t, repo.Create(ctx, acc))
+
+		_, _, err := applySetCredentials(ctx, repo, cfg, acc.ID.String(), "Admin", "alice@example.com", "correct-horse-battery")
+		assert.ErrorIs(t, err, domain.ErrUsernameReserved)
+	})
+
+	t.Run("keeps a reserved username the account already holds", func(t *testing.T) {
+		repo := mock.NewMockAccountRepository()
+		acc := factory.ValidAccount()
+		reserved := "admin"
+		acc.Username = &reserved
+		require.NoError(t, repo.Create(ctx, acc))
+
+		username, _, err := applySetCredentials(ctx, repo, cfg, acc.ID.String(), "Admin", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+		assert.Equal(t, "admin", username)
 	})
 
 	t.Run("rejects uuid.Nil system account", func(t *testing.T) {

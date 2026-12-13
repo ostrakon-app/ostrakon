@@ -95,7 +95,7 @@ func (s *AuthService) Register(ctx context.Context, username, email, password st
 }
 
 func (s *AuthService) register(ctx context.Context, username, email, password string, client domain.ClientInfo) (*RegisterResult, error) {
-	normUsername, err := domain.NormalizeUsername(username)
+	normUsername, err := domain.ValidateNewUsername(username)
 	if err != nil {
 		return nil, err
 	}

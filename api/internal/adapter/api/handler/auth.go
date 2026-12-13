@@ -577,7 +577,7 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 		}
 	}
 	if req.Username != nil {
-		if _, err := domain.NormalizeUsername(*req.Username); err != nil {
+		if _, err := domain.ValidateNewUsername(*req.Username); err != nil {
 			if errors.Is(err, domain.ErrUsernameReserved) {
 				return usernameReserved(c)
 			}

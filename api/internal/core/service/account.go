@@ -139,10 +139,10 @@ func (s *AuthService) UpdateDisplayName(ctx context.Context, accountID uuid.UUID
 }
 
 // UpdateUsername renames the account. The username is normalized
-// (domain.NormalizeUsername); ErrUsernameTaken when another account has it
+// (domain.ValidateNewUsername); ErrUsernameTaken when another account has it
 // (case-insensitive). It returns the updated account.
 func (s *AuthService) UpdateUsername(ctx context.Context, accountID uuid.UUID, username string) (*domain.Account, error) {
-	normalized, err := domain.NormalizeUsername(username)
+	normalized, err := domain.ValidateNewUsername(username)
 	if err != nil {
 		return nil, err
 	}
