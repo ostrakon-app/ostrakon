@@ -181,3 +181,18 @@ func TestProvider_DiscoveryDownThenUp(t *testing.T) {
 	_, err = p.AuthURL(context.Background(), req)
 	assert.NoError(t, err, "discovery is retried after a failure")
 }
+
+func TestProvider_Exchange_RejectsEmptyExpectedNonce(t *testing.T) {
+	idp := oidctest.New(t)
+	p := newProvider(t, idp)
+	// A token without a nonce would match an empty expected nonce.
+	claims := idp.Claims(testClientID, "", "sub-1")
+	delete(claims, "nonce")
+	idp.NextToken(claims)
+
+	got, err := p.Exchange(context.Background(), "c", testVerifier, "")
+
+	assert.ErrorIs(t, err, port.ErrOIDCInvalidToken)
+	assert.Nil(t, got)
+	assert.Empty(t, idp.TokenRequests(), "the code is not even exchanged")
+}

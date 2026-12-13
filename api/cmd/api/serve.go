@@ -386,6 +386,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 			}
 			oidcService := service.NewOIDCService(providers, redisAdapter.NewOIDCFlowStore(redisClient.Client()),
 				accountRepo, identityRepo, refreshTokenRepo, authService, loginEventService)
+			if !cfg.Signup.Enabled {
+				oidcService.WithSignupClosed() // signup.enabled=false closes SSO signup too
+			}
 			authHandler.WithOIDC(oidcService)
 			cookieMaxAge := int(cfg.Auth.RefreshExpiry.Seconds())
 			oidcHandler = handler.NewOIDCHandler(oidcService, cfg.Auth.OIDC.RedirectBaseURL, cfg.Cookie, cookieMaxAge)

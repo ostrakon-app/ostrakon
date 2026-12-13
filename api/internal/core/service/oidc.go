@@ -53,6 +53,8 @@ type OIDCService struct {
 	auth       *AuthService
 	events     *LoginEventService
 	now        func() time.Time
+	// signupClosed mirrors signup.enabled=false.
+	signupClosed bool
 }
 
 // NewOIDCService creates the OIDC service. events may be nil (no audit log).
@@ -80,6 +82,13 @@ func NewOIDCService(
 		events:     events,
 		now:        time.Now,
 	}
+}
+
+// WithSignupClosed refuses every SSO signup (signup.enabled=false), whatever the
+// provider's ALLOW_SIGNUP says.
+func (s *OIDCService) WithSignupClosed() *OIDCService {
+	s.signupClosed = true
+	return s
 }
 
 // Providers returns the configured providers in config order.
@@ -303,7 +312,14 @@ func (s *OIDCService) loginIdentity(ctx context.Context, provider port.OIDCProvi
 // one for the account, and records the login event.
 func (s *OIDCService) issueIdentitySession(ctx context.Context, provider port.OIDCProvider, account *domain.Account, event domain.LoginEventType, in CallbackInput) (*LoginResult, error) {
 	if in.RefreshToken != "" {
-		if rt, _ := s.liveSession(ctx, in.RefreshToken); rt != nil {
+		// A session that cannot be checked is not skipped: it could stay alive next
+		// to the new one. Fail closed, no session is issued.
+		rt, err := s.liveSession(ctx, in.RefreshToken)
+		if err != nil {
+			slog.Warn("oidc login: previous session lookup failed", "provider", provider.ID(), "error", err)
+			return nil, ErrOIDCFailed
+		}
+		if rt != nil {
 			if err := s.auth.Logout(ctx, in.RefreshToken, in.Client); err != nil {
 				slog.Warn("oidc login: previous session not revoked", "provider", provider.ID(), "error", err)
 			}
@@ -318,11 +334,22 @@ func (s *OIDCService) issueIdentitySession(ctx context.Context, provider port.OI
 	return result, nil
 }
 
+// allPlans are every plan an account can be on, to ask whether any account exists.
+var allPlans = []domain.PlanTier{domain.PlanFree, domain.PlanPremium, domain.PlanEnterprise, domain.PlanAdmin}
+
 // signup creates an SSO-only account and its identity, in the order of the spec
-// checks. The account is created like a password registration: same default plan,
-// and the first account of an empty instance is its admin (repository bootstrap).
+// checks, with the default plan. It never creates the first account of an empty
+// instance: that one is the admin, and must be the owner's (password register).
 func (s *OIDCService) signup(ctx context.Context, provider port.OIDCProvider, claims *port.OIDCClaims) (*domain.Account, *domain.AuthIdentity, error) {
-	if !provider.AllowSignup() {
+	if s.signupClosed || !provider.AllowSignup() {
+		return nil, nil, ErrOIDCSignupDisabled
+	}
+	hasAccount, err := s.accounts.HasAccountOnPlans(ctx, allPlans)
+	if err != nil {
+		slog.Warn("oidc signup: instance check failed", "provider", provider.ID(), "error", err)
+		return nil, nil, ErrOIDCFailed
+	}
+	if !hasAccount {
 		return nil, nil, ErrOIDCSignupDisabled
 	}
 	email, err := domain.NormalizeEmail(claims.Email)
@@ -425,9 +452,10 @@ func (s *OIDCService) completeLink(ctx context.Context, provider port.OIDCProvid
 		return nil // already linked to this account
 	}
 
+	// Same rule as signup: the email is stored normalized, and dropped when it is not valid.
 	var email *string
-	if claims.Email != "" {
-		email = &claims.Email
+	if normalized, err := domain.NormalizeEmail(claims.Email); err == nil {
+		email = &normalized
 	}
 	identity := domain.NewAuthIdentity(flow.AccountID, provider.ID(), claims.Issuer, claims.Subject, email)
 	switch err := s.identities.Create(ctx, identity); {

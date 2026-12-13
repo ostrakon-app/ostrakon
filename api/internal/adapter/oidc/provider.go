@@ -32,9 +32,15 @@ type Provider struct {
 	verifier *gooidc.IDTokenVerifier
 }
 
+// defaultHTTPTimeout bounds every call to the provider when the caller passes no client.
+const defaultHTTPTimeout = 10 * time.Second
+
 // New builds a provider. The callback URL registered at the provider is
 // redirectBaseURL + /api/v1/auth/oidc/<id>/callback.
 func New(cfg config.OIDCProvider, redirectBaseURL string, httpClient *http.Client) *Provider {
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: defaultHTTPTimeout}
+	}
 	return &Provider{
 		cfg:        cfg,
 		httpClient: httpClient,
@@ -92,6 +98,10 @@ func (p *Provider) AuthURL(_ context.Context, req port.OIDCAuthRequest) (string,
 }
 
 func (p *Provider) Exchange(ctx context.Context, code, codeVerifier, nonce string) (*port.OIDCClaims, error) {
+	// An empty expected nonce would accept a token that carries none.
+	if nonce == "" {
+		return nil, fmt.Errorf("oidc %s: empty nonce: %w", p.cfg.ID, port.ErrOIDCInvalidToken)
+	}
 	provider, verifier, err := p.discover()
 	if err != nil {
 		return nil, err

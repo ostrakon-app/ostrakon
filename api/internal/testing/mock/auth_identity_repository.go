@@ -96,7 +96,7 @@ func (m *MockAuthIdentityRepository) CreateAccountWithIdentity(ctx context.Conte
 	if err := m.checkUniqueLocked(identity); err != nil {
 		return err
 	}
-	if err := m.accounts.CreateBootstrap(ctx, account); err != nil {
+	if err := m.accounts.Create(ctx, account); err != nil {
 		return err
 	}
 	clone := *identity

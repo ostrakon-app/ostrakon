@@ -119,16 +119,12 @@ func (r *AuthIdentityRepository) CreateAccountWithIdentity(ctx context.Context, 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Same rule as a password registration: the first account of an empty
-	// instance is its admin.
-	plan, err := bootstrapPlan(ctx, tx, account.Plan)
-	if err != nil {
-		return err
-	}
+	// No admin bootstrap here, unlike a password registration: the service refuses
+	// an SSO signup on an empty instance, and the plan is the one asked for.
 	_, err = tx.Exec(ctx, `
 		INSERT INTO accounts (id, username, email, password_hash, plan, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6)`,
-		account.ID, account.Username, account.Email, account.PasswordHash, plan, account.CreatedAt)
+		account.ID, account.Username, account.Email, account.PasswordHash, account.Plan, account.CreatedAt)
 	if err != nil {
 		if mapped := accountUniqueViolation(err); mapped != nil {
 			return mapped
@@ -148,7 +144,6 @@ func (r *AuthIdentityRepository) CreateAccountWithIdentity(ctx context.Context, 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("failed to commit account creation: %w", err)
 	}
-	account.Plan = plan
 	return nil
 }
 

@@ -163,6 +163,13 @@ func (h *oidcHarness) identityCount(accountID uuid.UUID) int {
 	return len(ids)
 }
 
+// seed stores the account that makes the instance non-empty: an SSO signup never
+// creates the first account.
+func (h *oidcHarness) seed() *domain.Account {
+	h.t.Helper()
+	return h.account("seed", "seed@example.test", true)
+}
+
 func (h *oidcHarness) accountCount() int {
 	h.t.Helper()
 	all, err := h.accounts.GetAll(context.Background())
@@ -297,8 +304,8 @@ func TestOIDCService_Callback_Order(t *testing.T) {
 		assert.Empty(t, h.idp.TokenRequests())
 	})
 
-	t.Run("access_denied is silent, in login and link modes, and consumes the flow", func(t *testing.T) {
-		for _, mode := range []port.OIDCFlowMode{port.OIDCModeLogin, port.OIDCModeLink} {
+	t.Run("access_denied is silent, in login, link and step-up modes, and consumes the flow", func(t *testing.T) {
+		for _, mode := range []port.OIDCFlowMode{port.OIDCModeLogin, port.OIDCModeLink, port.OIDCModeStepUp} {
 			t.Run(string(mode), func(t *testing.T) {
 				h := newOIDCHarness(t, nil)
 				accountID, sid := uuid.Nil, uuid.Nil
@@ -396,6 +403,25 @@ func TestOIDCService_Login(t *testing.T) {
 		assert.Nil(t, rt, "the old refresh token is gone")
 	})
 
+	t.Run("a previous session that cannot be checked fails closed and issues nothing", func(t *testing.T) {
+		h := newOIDCHarness(t, nil)
+		account := h.account("alice", "alice@example.test", true)
+		h.link(account, "keycloak", "sub-1")
+		oldRefresh, _ := h.session(account)
+		before := h.tokens.Count()
+
+		state, nonce := h.begin("keycloak", port.OIDCModeLogin, uuid.Nil, uuid.Nil)
+		h.idToken(nonce, "sub-1", nil)
+		h.tokens.GetByHashErr = errors.New("db down")
+		res, err := h.callback("keycloak", state, oldRefresh)
+		h.tokens.GetByHashErr = nil
+
+		assert.ErrorIs(t, err, ErrOIDCFailed)
+		assert.Nil(t, res)
+		assert.Equal(t, before, h.tokens.Count(), "no new session")
+		assert.Empty(t, h.eventsOf(account.ID, domain.LoginEventOIDCLogin))
+	})
+
 	t.Run("issuer drift refuses the identity and issues nothing", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
 		account := h.account("alice", "alice@example.test", true)
@@ -428,6 +454,7 @@ func TestOIDCService_Signup(t *testing.T) {
 
 	t.Run("creates an SSO-only account with a derived username and logs in", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
+		h.seed()
 		res, err := h.login("keycloak", "sub-new", verified)
 		require.NoError(t, err)
 		require.NotNil(t, res.Login)
@@ -453,9 +480,43 @@ func TestOIDCService_Signup(t *testing.T) {
 
 	t.Run("signup disabled", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
+		h.seed()
 		_, err := h.login("closed", "sub-new", verified)
 		assert.ErrorIs(t, err, ErrOIDCSignupDisabled)
-		assert.Equal(t, 0, h.accountCount())
+		assert.Equal(t, 1, h.accountCount())
+	})
+
+	t.Run("signup disabled globally wins over the provider's ALLOW_SIGNUP", func(t *testing.T) {
+		h := newOIDCHarness(t, nil)
+		h.seed()
+		h.svc.WithSignupClosed()
+
+		_, err := h.login("keycloak", "sub-new", verified)
+
+		assert.ErrorIs(t, err, ErrOIDCSignupDisabled)
+		assert.Equal(t, 1, h.accountCount())
+		assert.Equal(t, 0, h.tokens.Count())
+	})
+
+	t.Run("an empty instance is refused: the first account is the owner's", func(t *testing.T) {
+		h := newOIDCHarness(t, nil)
+
+		_, err := h.login("keycloak", "sub-new", verified)
+
+		assert.ErrorIs(t, err, ErrOIDCSignupDisabled)
+		assert.Equal(t, 0, h.accountCount(), "no account, so no admin")
+		assert.Equal(t, 0, h.tokens.Count())
+	})
+
+	t.Run("a failing instance check fails closed", func(t *testing.T) {
+		h := newOIDCHarness(t, nil)
+		h.seed()
+		h.accounts.HasAccountOnPlansErr = errors.New("db down")
+
+		_, err := h.login("keycloak", "sub-new", verified)
+
+		assert.ErrorIs(t, err, ErrOIDCFailed)
+		assert.Equal(t, 1, h.accountCount())
 	})
 
 	t.Run("unverified or missing email", func(t *testing.T) {
@@ -466,9 +527,10 @@ func TestOIDCService_Signup(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				h := newOIDCHarness(t, nil)
+				h.seed()
 				_, err := h.login("keycloak", "sub-new", extra)
 				assert.ErrorIs(t, err, ErrOIDCEmailRequired)
-				assert.Equal(t, 0, h.accountCount())
+				assert.Equal(t, 1, h.accountCount())
 			})
 		}
 	})
@@ -496,10 +558,11 @@ func TestOIDCService_Signup(t *testing.T) {
 
 	t.Run("lookup failure fails closed", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
+		h.seed()
 		h.accounts.EmailExistsErr = errors.New("db down")
 		_, err := h.login("keycloak", "sub-new", verified)
 		assert.ErrorIs(t, err, ErrOIDCFailed)
-		assert.Equal(t, 0, h.accountCount())
+		assert.Equal(t, 1, h.accountCount())
 	})
 }
 
@@ -557,6 +620,7 @@ func TestOIDCService_Signup_Races(t *testing.T) {
 			racy = &racyIdentities{MockAuthIdentityRepository: m, usernameRaces: 1}
 			return racy
 		})
+		h.seed()
 		_, err := h.login("keycloak", "sub-new", verified)
 		require.NoError(t, err)
 		assert.Equal(t, 2, racy.creates)
@@ -568,16 +632,17 @@ func TestOIDCService_Signup_Races(t *testing.T) {
 			racy = &racyIdentities{MockAuthIdentityRepository: m, usernameRaces: 5}
 			return racy
 		})
+		h.seed()
 		_, err := h.login("keycloak", "sub-new", verified)
 		assert.ErrorIs(t, err, ErrOIDCFailed)
 		assert.Equal(t, 2, racy.creates)
-		assert.Equal(t, 0, h.accountCount())
+		assert.Equal(t, 1, h.accountCount())
 	})
 }
 
-// TestOIDCService_Signup_SamePlanAsRegister checks that an SSO signup and a
-// password registration land on the same plan for the same instance state: the
-// first account of an empty instance is its admin, later ones get the default.
+// TestOIDCService_Signup_SamePlanAsRegister checks that on a non-empty instance an
+// SSO signup and a password registration land on the same plan. On an empty
+// instance only the password registration creates the first account (the admin).
 func TestOIDCService_Signup_SamePlanAsRegister(t *testing.T) {
 	ctx := context.Background()
 	verified := map[string]any{"email": "new@example.test", "email_verified": true, "preferred_username": "newbie"}
@@ -595,6 +660,18 @@ func TestOIDCService_Signup_SamePlanAsRegister(t *testing.T) {
 			sso := newOIDCHarness(t, nil)
 			setup(sso)
 			_, err := sso.login("keycloak", "sub-new", verified)
+			if name == "empty instance" {
+				// The password registration bootstraps the admin; SSO never does.
+				assert.ErrorIs(t, err, ErrOIDCSignupDisabled)
+				assert.Equal(t, 0, sso.accountCount())
+				pw := newOIDCHarness(t, nil)
+				reg, err := pw.auth.Register(ctx, "newbie", "new@example.test", testPassword, domain.ClientInfo{})
+				require.NoError(t, err)
+				pwAccount, err := pw.accounts.GetByID(ctx, reg.AccountID)
+				require.NoError(t, err)
+				assert.Equal(t, wantPlan[name], pwAccount.Plan, "register keeps its bootstrap behaviour")
+				return
+			}
 			require.NoError(t, err)
 			ssoAccount, err := sso.accounts.GetByUsername(ctx, "newbie")
 			require.NoError(t, err)
@@ -658,6 +735,31 @@ func TestOIDCService_Link(t *testing.T) {
 		events := h.eventsOf(account.ID, domain.LoginEventOIDCLink)
 		require.Len(t, events, 1)
 		assert.Equal(t, map[string]string{"provider": "keycloak"}, events[0].Metadata)
+	})
+
+	t.Run("the linked email is normalized like signup, and dropped when malformed", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			claim string
+			want  *string
+		}{
+			"mixed case":   {"Idp.User@Example.TEST", ptr("idp.user@example.test")},
+			"padded":       {"  idp@example.test ", ptr("idp@example.test")},
+			"not an email": {"not-an-email", nil},
+		} {
+			t.Run(name, func(t *testing.T) {
+				h := newOIDCHarness(t, nil)
+				account := h.account("alice", "alice@example.test", true)
+				refresh, sid := h.session(account)
+				state := linkFlow(h, account, sid, "sub-1", map[string]any{"email": tc.claim, "email_verified": true})
+
+				_, err := h.callback("keycloak", state, refresh)
+				require.NoError(t, err)
+				identity, err := h.identities.GetByProviderSubject(ctx, "keycloak", "sub-1")
+				require.NoError(t, err)
+				require.NotNil(t, identity)
+				assert.Equal(t, tc.want, identity.Email)
+			})
+		}
 	})
 
 	t.Run("an identity without a verified email is linked without email", func(t *testing.T) {
@@ -996,3 +1098,5 @@ func TestOIDCService_Unlink(t *testing.T) {
 		assert.ErrorIs(t, err, port.ErrIdentityNotFound)
 	})
 }
+
+func ptr[T any](v T) *T { return &v }
