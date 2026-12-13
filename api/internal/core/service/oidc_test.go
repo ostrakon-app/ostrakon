@@ -254,6 +254,8 @@ func TestOIDCService_Callback_Order(t *testing.T) {
 
 				_, err := h.svc.Callback(ctx, CallbackInput{ProviderID: "keycloak", CookieState: cookie, QueryState: state, Code: "c"})
 				assert.ErrorIs(t, err, ErrOIDCFailed)
+				var flowErr *OIDCFlowError
+				assert.False(t, errors.As(err, &flowErr), "no flow was taken, no mode")
 				assert.Equal(t, 1, h.flows.Flows(), "the pending flow was not consumed")
 				assert.Empty(t, h.idp.TokenRequests(), "the token endpoint was not called")
 			})
@@ -795,6 +797,9 @@ func TestOIDCService_Link(t *testing.T) {
 				state := linkFlow(h, alice, aliceSID, "sub-1", nil)
 				_, err := h.callback("keycloak", state, refresh)
 				assert.ErrorIs(t, err, ErrOIDCFailed)
+				var flowErr *OIDCFlowError
+				require.ErrorAs(t, err, &flowErr, "a failure once the flow is taken carries its mode")
+				assert.Equal(t, port.OIDCModeLink, flowErr.Mode)
 				assert.Equal(t, 0, h.identityCount(alice.ID))
 				assert.Equal(t, 0, h.identityCount(bob.ID))
 			})

@@ -195,10 +195,31 @@ type CallbackResult struct {
 	Silent bool
 }
 
+// OIDCFlowError is a callback failure once the flow has been taken from the
+// store: Mode tells the handler where the flow started. Failures before that
+// point (no cookie, unknown state) are returned bare.
+type OIDCFlowError struct {
+	Mode port.OIDCFlowMode
+	Err  error
+}
+
+func (e *OIDCFlowError) Error() string { return e.Err.Error() }
+func (e *OIDCFlowError) Unwrap() error { return e.Err }
+
 // Callback completes a flow. The order of the checks is part of the contract: a
 // request without the matching state cookie never reaches the store, and nothing
-// reaches the provider's token endpoint before the state is consumed.
+// reaches the provider's token endpoint before the state is consumed. An error
+// after the flow was taken is an *OIDCFlowError.
 func (s *OIDCService) Callback(ctx context.Context, in CallbackInput) (*CallbackResult, error) {
+	var mode port.OIDCFlowMode
+	res, err := s.callback(ctx, in, &mode)
+	if err != nil && mode != "" {
+		return nil, &OIDCFlowError{Mode: mode, Err: err}
+	}
+	return res, err
+}
+
+func (s *OIDCService) callback(ctx context.Context, in CallbackInput, mode *port.OIDCFlowMode) (*CallbackResult, error) {
 	// 1. The state cookie binds the flow to the browser that started it.
 	if in.CookieState == "" || subtle.ConstantTimeCompare([]byte(in.CookieState), []byte(in.QueryState)) != 1 {
 		return nil, ErrOIDCFailed
@@ -210,7 +231,11 @@ func (s *OIDCService) Callback(ctx context.Context, in CallbackInput) (*Callback
 		slog.Warn("oidc callback: flow store failed", "provider", in.ProviderID, "error", err)
 		return nil, ErrOIDCFailed
 	}
-	if flow == nil || flow.Provider != in.ProviderID {
+	if flow == nil {
+		return nil, ErrOIDCFailed
+	}
+	*mode = flow.Mode
+	if flow.Provider != in.ProviderID {
 		return nil, ErrOIDCFailed
 	}
 	provider, ok := s.Provider(flow.Provider)

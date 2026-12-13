@@ -408,7 +408,7 @@ func TestOIDCHandler_Link(t *testing.T) {
 		f.token(nonce, "sub-link", nil)
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, otherRefresh))
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
 		ids, err := f.identities.ListByAccount(context.Background(), f.existing.ID)
 		require.NoError(t, err)
 		assert.Empty(t, ids)
@@ -557,5 +557,40 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		marked, err := f.flows.HasStepUp(context.Background(), sid)
 		require.NoError(t, err)
 		assert.False(t, marked)
+	})
+}
+
+func TestOIDCHandler_ErrorRedirectsByFlowMode(t *testing.T) {
+	t.Run("a link flow that fails with oidc_failed returns to the settings page", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		jwt, refresh, _ := f.session(t, f.existing)
+		stateCookie, state, _ := f.startFlow(t, "/api/v1/auth/oidc/keycloak/link", `{"password":"existing-password-123"}`, jwt)
+
+		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
+			cookies(oidcStateName, stateCookie), cookies(oidcRefreshName, refresh))
+
+		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
+	})
+
+	t.Run("a step-up flow that fails with oidc_failed returns to the settings page", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		sso := f.ssoAccount(t, "sso", "keycloak")
+		jwt, refresh, _ := f.session(t, sso)
+		stateCookie, state, _ := f.startFlow(t, "/api/v1/auth/oidc/keycloak/stepup", ``, jwt)
+
+		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
+			cookies(oidcStateName, stateCookie), cookies(oidcRefreshName, refresh))
+
+		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
+	})
+
+	t.Run("a login flow that fails goes to the login page", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		stateCookie, state, _ := f.beginLogin(t, "keycloak")
+
+		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
+			cookies(oidcStateName, stateCookie))
+
+		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
 	})
 }

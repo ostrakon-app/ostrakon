@@ -353,16 +353,10 @@ func (h *OIDCHandler) redirect(c *fiber.Ctx, path string) error {
 	return c.Redirect(h.redirectBaseURL+path, fiber.StatusFound)
 }
 
-// settingsErrors are the error codes a link or step-up flow ends on; every other
-// code goes to the login page.
-var settingsErrors = map[string]bool{
-	"oidc_already_linked":          true,
-	"oidc_provider_already_linked": true,
-	"oidc_stepup_failed":           true,
-}
-
 // redirectError redirects with the code of a service sentinel, anything else is
-// oidc_failed.
+// oidc_failed. Link and step-up failures go back to the settings page, whatever
+// the code; login failures and failures before the flow was known go to the
+// login page.
 func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 	code := "oidc_failed"
 	for _, known := range []error{
@@ -374,7 +368,8 @@ func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 			break
 		}
 	}
-	if settingsErrors[code] {
+	var flowErr *service.OIDCFlowError
+	if errors.As(err, &flowErr) && (flowErr.Mode == port.OIDCModeLink || flowErr.Mode == port.OIDCModeStepUp) {
 		return h.redirect(c, "/settings/security?error="+code)
 	}
 	return h.redirect(c, "/auth/login?error="+code)
