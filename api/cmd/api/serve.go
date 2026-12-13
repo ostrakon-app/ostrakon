@@ -47,6 +47,12 @@ func runServe(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load configuration: %w", err)
 	}
 
+	// The providers are validated at boot so a misconfigured one stops the
+	// server; the OIDC service reads them in a later step.
+	if _, err := config.LoadOIDCProviders(cfg, config.Getenv(devseed.EnvName) == devseed.EnvDev, config.Getenv); err != nil {
+		return fmt.Errorf("invalid OIDC configuration: %w", err)
+	}
+
 	// Configure log level
 	var logLevel slog.Level
 	switch strings.ToLower(cfg.Log.Level) {

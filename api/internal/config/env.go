@@ -35,6 +35,11 @@ func isKnownEnv(suffix string) bool {
 	if _, ok := nonConfigEnv[suffix]; ok {
 		return true
 	}
+	// Per-provider OIDC settings (AUTH_OIDC_<ID>_*) depend on the ids listed in
+	// auth.oidc.providers, so they are read by LoadOIDCProviders, not by Keys.
+	if strings.HasPrefix(suffix, "AUTH_OIDC_") {
+		return true
+	}
 	return isConfigEnv(suffix)
 }
 

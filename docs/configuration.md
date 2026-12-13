@@ -79,6 +79,8 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `auth.argon_parallelism` | `OSTRAKON_AUTH_ARGON_PARALLELISM` | integer | `2` |
 | `auth.argon_salt_length` | `OSTRAKON_AUTH_ARGON_SALT_LENGTH` | integer | `16` |
 | `auth.argon_key_length` | `OSTRAKON_AUTH_ARGON_KEY_LENGTH` | integer | `32` |
+| `auth.oidc.providers` | `OSTRAKON_AUTH_OIDC_PROVIDERS` | string list | (empty) |
+| `auth.oidc.redirect_base_url` | `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | string | (empty) |
 | `buffer.size` | `OSTRAKON_BUFFER_SIZE` | integer | `10000` |
 | `buffer.batch_size` | `OSTRAKON_BUFFER_BATCH_SIZE` | integer | `500` |
 | `buffer.flush_interval` | `OSTRAKON_BUFFER_FLUSH_INTERVAL` | duration | `1s` |

@@ -139,6 +139,7 @@ type AuthConfig struct {
 	ArgonParallelism  uint8         `koanf:"argon_parallelism"`
 	ArgonSaltLength   uint32        `koanf:"argon_salt_length"`
 	ArgonKeyLength    uint32        `koanf:"argon_key_length"`
+	OIDC              OIDCConfig    `koanf:"oidc"`
 }
 
 type BufferConfig struct {
