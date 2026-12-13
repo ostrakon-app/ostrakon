@@ -308,6 +308,15 @@ func (r *AccountRepository) UpdatePasswordHash(ctx context.Context, id uuid.UUID
 	return nil
 }
 
+// SetFirstPasswordHash sets password_hash only when it is NULL, atomically.
+func (r *AccountRepository) SetFirstPasswordHash(ctx context.Context, id uuid.UUID, hash string) (bool, error) {
+	result, err := r.db.Pool.Exec(ctx, `UPDATE accounts SET password_hash = $2 WHERE id = $1 AND password_hash IS NULL`, id, hash)
+	if err != nil {
+		return false, fmt.Errorf("failed to set first password hash: %w", err)
+	}
+	return result.RowsAffected() == 1, nil
+}
+
 func (r *AccountRepository) SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error {
 	query := `UPDATE accounts SET username = $2, email = $3, password_hash = $4 WHERE id = $1`
 

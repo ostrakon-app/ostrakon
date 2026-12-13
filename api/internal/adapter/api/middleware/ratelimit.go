@@ -360,6 +360,10 @@ func newInMemoryLimiter() *inMemoryLimiter {
 }
 
 func (l *inMemoryLimiter) increment(key string) (int, error) {
+	return l.incrementTTL(key, 2*time.Minute)
+}
+
+func (l *inMemoryLimiter) incrementTTL(key string, ttl time.Duration) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -369,7 +373,7 @@ func (l *inMemoryLimiter) increment(key string) (int, error) {
 	if !exists || now.After(c.expiresAt) {
 		l.counters[key] = &counter{
 			count:     1,
-			expiresAt: now.Add(2 * time.Minute),
+			expiresAt: now.Add(ttl),
 		}
 		return 1, nil
 	}
@@ -439,6 +443,44 @@ func redisIncrExpireTTL(ctx context.Context, rdb *redis.Client, key string, ttlS
 		return 0, err
 	}
 	return result, nil
+}
+
+// allowNFallback counts AllowN calls when Redis is nil or fails. It is created
+// on first use, with the process.
+var allowNFallback = sync.OnceValue(newInMemoryLimiter)
+
+// AllowN counts one call under key and reports whether it stays within limit
+// calls per ttl. Like the other limiters it fails open: without Redis, or when
+// Redis errors, it counts in memory instead.
+func AllowN(ctx context.Context, client *redis.Client, key string, limit int, ttl time.Duration) (bool, error) {
+	ttlSeconds := int(ttl.Seconds())
+	if client != nil {
+		count, err := redisIncrExpireTTL(ctx, client, key, ttlSeconds)
+		if err == nil {
+			return count <= limit, nil
+		}
+		telemetry.RecordRedisError(telemetry.RedisOpRateLimit)
+	}
+	count, err := allowNFallback().incrementTTL(key, ttl)
+	if err != nil {
+		return true, err
+	}
+	return count <= limit, nil
+}
+
+// AllowN is the package AllowN on the limiter's Redis client. A nil limiter
+// counts in memory.
+func (r *RateLimiter) AllowN(ctx context.Context, key string, limit int, ttl time.Duration) (bool, error) {
+	if r == nil {
+		return AllowN(ctx, nil, key, limit, ttl)
+	}
+	r.mu.RLock()
+	degraded := r.degraded
+	r.mu.RUnlock()
+	if degraded {
+		return AllowN(ctx, nil, key, limit, ttl)
+	}
+	return AllowN(ctx, r.redis, key, limit, ttl)
 }
 
 func max(a, b int) int {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -22,6 +23,56 @@ type AuthHandler struct {
 	refreshMaxAge int // Cookie max-age in seconds (from Auth.RefreshExpiry)
 	plansDisabled bool
 	signupClosed  bool
+	oidc          *service.OIDCService
+}
+
+// WithOIDC enables the step-up confirmation of sensitive actions on accounts
+// without a password. Without it such an account can never confirm (403
+// stepup_required), which is the only possible state when OIDC is off.
+func (h *AuthHandler) WithOIDC(oidc *service.OIDCService) *AuthHandler {
+	h.oidc = oidc
+	return h
+}
+
+// requireStepUp confirms a sensitive action of an account without a password. It
+// writes the response and returns false when the confirmation is missing or
+// cannot be checked (a Redis failure is a refusal, never a pass).
+func (h *AuthHandler) requireStepUp(c *fiber.Ctx, auth *domain.AuthContext) bool {
+	if h.oidc == nil {
+		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+			Error:   "stepup_required",
+			Message: "confirm with your identity provider first",
+		})
+		return false
+	}
+	err := h.oidc.RequireConfirmation(c.Context(), auth.AccountID, auth.SessionID, "")
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, service.ErrStepUpRequired):
+		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+			Error:   "stepup_required",
+			Message: "confirm with your identity provider first",
+		})
+	case errors.Is(err, service.ErrInvalidCredentials):
+		// 403, never 401: a 401 makes clients refresh and retry.
+		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+			Error:   "invalid_credentials",
+			Message: "invalid confirmation credentials",
+		})
+	case errors.Is(err, service.ErrAccountNotFound):
+		_ = c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	default:
+		slog.Error("step-up check failed", "error", err, "account_id", auth.AccountID)
+		_ = c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+			Error:   "service_unavailable",
+			Message: "could not verify the confirmation, try again",
+		})
+	}
+	return false
 }
 
 // WithSignupClosed makes POST /auth/register answer 403 (signup.enabled=false).
@@ -337,7 +388,7 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 
 // DeleteAccount handles DELETE /api/v1/auth/account
 // @Summary      Delete the authenticated account
-// @Description  Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password (or confirm_username for passwordless SSO accounts) as identity confirmation. Irreversible.
+// @Description  Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password as identity confirmation. An account without a password (SSO-only) needs a recent step-up with its identity provider instead, plus confirm_username as a typo guard. Irreversible.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -346,9 +397,10 @@ func (h *AuthHandler) LogoutAll(c *fiber.Ctx) error {
 // @Success      202      {object}  dto.SuccessResponse       "Deletion accepted, erasure in progress"
 // @Failure      400      {object}  dto.ErrorResponse         "Missing confirmation credentials"
 // @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
-// @Failure      403      {object}  dto.ErrorResponse         "Invalid confirmation credentials"
+// @Failure      403      {object}  dto.ErrorResponse         "Invalid confirmation credentials, or step-up required"
 // @Failure      404      {object}  dto.ErrorResponse         "Account not found"
 // @Failure      409      {object}  dto.ErrorResponse         "The account owns a shared tenant"
+// @Failure      503      {object}  dto.ErrorResponse         "Step-up check unavailable"
 // @Failure      500      {object}  dto.ErrorResponse         "Internal error"
 // @Router       /auth/account [delete]
 func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
@@ -371,8 +423,37 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 		})
 	}
 
-	err := h.authService.DeleteAccount(c.Context(), auth.AccountID, req.Password, req.ConfirmUsername)
+	// An account without a password confirms with a step-up, never with the
+	// username alone.
+	account, err := h.authService.GetAccount(c.Context(), auth.AccountID)
+	if errors.Is(err, service.ErrAccountNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	}
+	if err != nil {
+		slog.Error("delete account failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "delete_failed",
+			Message: "failed to delete account",
+		})
+	}
+	stepUpConfirmed := false
+	if account.PasswordHash == nil {
+		if !h.requireStepUp(c, auth) {
+			return nil
+		}
+		stepUpConfirmed = true
+	}
+
+	err = h.authService.DeleteAccount(c.Context(), auth.AccountID, req.Password, req.ConfirmUsername, stepUpConfirmed)
 	switch {
+	case errors.Is(err, service.ErrConfirmUsernameMismatch):
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "confirm_username does not match the account username",
+		})
 	case errors.Is(err, service.ErrInvalidCredentials):
 		// 403, not 401: the caller is authenticated, it just failed the
 		// identity confirmation. A 401 would make clients attempt a refresh.
@@ -440,17 +521,19 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 }
 
 // UpdateMe handles PATCH /api/v1/auth/me
-// @Summary      Update the account display name
-// @Description  Sets or clears the optional display name shown to the members of the tenants the account shares and to the people it invites. display_name: an empty string clears it; absent or null is refused. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT only.
+// @Summary      Update the account display name or username
+// @Description  display_name: an empty string clears it; absent or null leaves it unchanged. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. username: renames the account (3 to 32 characters from a-z 0-9 . _ -, case-insensitive, unique), 5 renames per hour. At least one of the two is required. JWT only.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
-// @Param        request  body      dto.UpdateAccountRequest  true  "Display name"
+// @Param        request  body      dto.UpdateAccountRequest  true  "Display name and/or username"
 // @Success      200      {object}  dto.AccountResponse       "Updated account"
-// @Failure      400      {object}  dto.ErrorResponse         "Invalid request or display name"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request, display name or username"
 // @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
 // @Failure      404      {object}  dto.ErrorResponse         "Account not found"
+// @Failure      409      {object}  dto.ErrorResponse         "Username already taken"
+// @Failure      429      {object}  dto.ErrorResponse         "Too many renames"
 // @Failure      500      {object}  dto.ErrorResponse         "Internal error"
 // @Router       /auth/me [patch]
 func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
@@ -466,45 +549,103 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 		return bindError(c, err)
 	}
 
-	if req.DisplayName == nil {
+	if req.DisplayName == nil && req.Username == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "display_name is required",
+			Message: "display_name or username is required",
 		})
 	}
 
-	// "" clears the name.
-	name := *req.DisplayName
-	if name != nil && *name == "" {
-		name = nil
+	// Validate everything before writing anything.
+	var name *string
+	if req.DisplayName != nil {
+		// "" clears the name.
+		name = *req.DisplayName
+		if name != nil && *name == "" {
+			name = nil
+		}
+		if name != nil {
+			if _, err := domain.NormalizeDisplayName(*name); err != nil {
+				return invalidDisplayName(c)
+			}
+		}
+	}
+	if req.Username != nil {
+		if _, err := domain.NormalizeUsername(*req.Username); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_username",
+				Message: "username must be 3 to 32 characters: a-z, 0-9, . _ -, starting and ending with a letter or digit",
+			})
+		}
+		allowed, _ := h.rateLimiter.AllowN(c.Context(), "rename:"+auth.AccountID.String(), renameLimit, renameWindow)
+		if !allowed {
+			return c.Status(fiber.StatusTooManyRequests).JSON(dto.ErrorResponse{
+				Error:   "rate_limited",
+				Message: "too many username changes, try again later",
+			})
+		}
 	}
 
-	account, err := h.authService.UpdateDisplayName(c.Context(), auth.AccountID, name)
+	var account *domain.Account
+	var err error
+	if req.DisplayName != nil {
+		account, err = h.authService.UpdateDisplayName(c.Context(), auth.AccountID, name)
+		if err != nil {
+			return h.updateMeError(c, auth, err)
+		}
+	}
+	if req.Username != nil {
+		account, err = h.authService.UpdateUsername(c.Context(), auth.AccountID, *req.Username)
+		if err != nil {
+			return h.updateMeError(c, auth, err)
+		}
+		if req.DisplayName != nil {
+			account.DisplayName = name
+		}
+	}
+
+	return c.JSON(h.accountResponse(account))
+}
+
+// renameLimit renames are allowed per renameWindow and account.
+const (
+	renameLimit  = 5
+	renameWindow = time.Hour
+)
+
+func invalidDisplayName(c *fiber.Ctx) error {
+	return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+		Error:   "invalid_display_name",
+		Message: fmt.Sprintf("display_name must be 1 to %d characters: letters, digits, space, - _ and .", domain.MaxDisplayNameLength),
+	})
+}
+
+// updateMeError maps the errors of the PATCH /auth/me writes.
+func (h *AuthHandler) updateMeError(c *fiber.Ctx, auth *domain.AuthContext, err error) error {
 	switch {
 	case errors.Is(err, domain.ErrInvalidDisplayName):
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_display_name",
-			Message: fmt.Sprintf("display_name must be 1 to %d characters: letters, digits, space, - _ and .", domain.MaxDisplayNameLength),
+		return invalidDisplayName(c)
+	case errors.Is(err, service.ErrUsernameTaken):
+		return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+			Error:   "username_taken",
+			Message: "username already taken",
 		})
 	case errors.Is(err, service.ErrAccountNotFound):
 		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
 			Error:   "account_not_found",
 			Message: "account not found",
 		})
-	case err != nil:
-		slog.Error("update display name failed", "error", err, "account_id", auth.AccountID)
-		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
-			Error:   "update_failed",
-			Message: "failed to update account",
-		})
 	}
-
-	return c.JSON(h.accountResponse(account))
+	slog.Error("update account failed", "error", err, "account_id", auth.AccountID)
+	return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+		Error:   "update_failed",
+		Message: "failed to update account",
+	})
 }
 
 // ChangePassword handles POST /api/v1/auth/password
-// @Summary      Change the account password
-// @Description  Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. JWT only: API keys are rejected with 403.
+// @Summary      Change or set the account password
+// @Description  Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. An account without a password (SSO-only) sets its first one without current_password, after a recent step-up with its identity provider (403 stepup_required otherwise). JWT only: API keys are rejected with 403.
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -513,9 +654,11 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 // @Success      200      {object}  dto.StatusResponse         "Password updated"
 // @Failure      400      {object}  dto.ErrorResponse          "Invalid request or new password"
 // @Failure      401      {object}  dto.ErrorResponse          "Unauthorized or invalid current password"
-// @Failure      403      {object}  dto.ErrorResponse          "API keys are not allowed"
+// @Failure      403      {object}  dto.ErrorResponse          "API keys are not allowed, or step-up required"
 // @Failure      404      {object}  dto.ErrorResponse          "Account not found"
+// @Failure      409      {object}  dto.ErrorResponse          "A password is already set"
 // @Failure      500      {object}  dto.ErrorResponse          "Internal error"
+// @Failure      503      {object}  dto.ErrorResponse          "Step-up check unavailable"
 // @Router       /auth/password [post]
 func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 	auth := middleware.GetAuthContext(c)
@@ -530,15 +673,44 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 		return bindError(c, err)
 	}
 
-	if req.CurrentPassword == "" || req.NewPassword == "" {
+	account, err := h.authService.GetAccount(c.Context(), auth.AccountID)
+	switch {
+	case errors.Is(err, service.ErrAccountNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "account_not_found",
+			Message: "account not found",
+		})
+	case err != nil:
+		slog.Error("change password failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "password_change_failed",
+			Message: "failed to change password",
+		})
+	}
+
+	// An SSO-only account has no current password: it proves the action with a
+	// step-up on this session instead.
+	firstPassword := account.PasswordHash == nil || *account.PasswordHash == ""
+	if req.NewPassword == "" || (!firstPassword && req.CurrentPassword == "") {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
 			Message: "current_password and new_password are required",
 		})
 	}
-
-	err := h.authService.ChangePassword(c.Context(), auth.AccountID, req.CurrentPassword, req.NewPassword, clientInfo(c))
+	if firstPassword {
+		if !h.requireStepUp(c, auth) {
+			return nil
+		}
+		err = h.authService.SetFirstPassword(c.Context(), auth.AccountID, req.NewPassword, clientInfo(c))
+	} else {
+		err = h.authService.ChangePassword(c.Context(), auth.AccountID, req.CurrentPassword, req.NewPassword, clientInfo(c))
+	}
 	switch {
+	case errors.Is(err, service.ErrPasswordAlreadySet):
+		return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
+			Error:   "password_already_set",
+			Message: "a password is already set, use current_password",
+		})
 	case errors.Is(err, service.ErrInvalidCredentials):
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
 			Error:   "invalid_credentials",

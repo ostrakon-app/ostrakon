@@ -220,6 +220,21 @@ func (m *MockAccountRepository) UpdatePasswordHash(ctx context.Context, id uuid.
 	return nil
 }
 
+func (m *MockAccountRepository) SetFirstPasswordHash(ctx context.Context, id uuid.UUID, hash string) (bool, error) {
+	if m.UpdatePasswordHashErr != nil {
+		return false, m.UpdatePasswordHashErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	account, ok := m.accounts[id]
+	if !ok || account.PasswordHash != nil {
+		return false, nil
+	}
+	h := hash
+	account.PasswordHash = &h
+	return true, nil
+}
+
 func (m *MockAccountRepository) SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error {
 	if m.SetCredentialsErr != nil {
 		return m.SetCredentialsErr

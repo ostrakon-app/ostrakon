@@ -163,10 +163,10 @@ func TestAuthMetrics(t *testing.T) {
 		account := storeAccountWithPassword(t, accountRepo, svc, "valid-password-123")
 
 		assert.Equal(t, 0.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
-			require.ErrorIs(t, svc.DeleteAccount(ctx, account.ID, "wrong-password-123", ""), ErrInvalidCredentials)
+			require.ErrorIs(t, svc.DeleteAccount(ctx, account.ID, "wrong-password-123", "", false), ErrInvalidCredentials)
 		}))
 		assert.Equal(t, 1.0, delta(t, "ostrakon_auth_account_deleted_total", nil, func() {
-			require.NoError(t, svc.DeleteAccount(ctx, account.ID, "valid-password-123", ""))
+			require.NoError(t, svc.DeleteAccount(ctx, account.ID, "valid-password-123", "", false))
 		}))
 	})
 }

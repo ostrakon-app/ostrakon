@@ -94,6 +94,9 @@ type AccountRepository interface {
 	GetAll(ctx context.Context) ([]*domain.Account, error)
 	UpdatePlan(ctx context.Context, id uuid.UUID, plan domain.PlanTier) error
 	UpdatePasswordHash(ctx context.Context, id uuid.UUID, hash string) error
+	// SetFirstPasswordHash sets the hash only while the account has none. It reports
+	// false, and changes nothing, when a password is already set.
+	SetFirstPasswordHash(ctx context.Context, id uuid.UUID, hash string) (bool, error)
 	SetCredentials(ctx context.Context, id uuid.UUID, username, email, passwordHash string) error
 	// UpdateDisplayName sets the display name of an account, nil clears it.
 	UpdateDisplayName(ctx context.Context, id uuid.UUID, name *string) error

@@ -355,3 +355,26 @@ func TestAccountRepository_UsernameAndExists(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, exists)
 }
+
+func TestAccountRepository_SetFirstPasswordHash(t *testing.T) {
+	db := testhelpers.NewTestDB(t)
+	ctx := context.Background()
+	repo := postgres.NewAccountRepository(db.DB)
+
+	acc := newIntegrationAccount(t, repo, "firstpw")
+	_, err := db.Pool.Exec(ctx, `UPDATE accounts SET password_hash = NULL WHERE id = $1`, acc.ID)
+	require.NoError(t, err)
+
+	set, err := repo.SetFirstPasswordHash(ctx, acc.ID, "hash-1")
+	require.NoError(t, err)
+	assert.True(t, set)
+
+	set, err = repo.SetFirstPasswordHash(ctx, acc.ID, "hash-2")
+	require.NoError(t, err)
+	assert.False(t, set, "an existing password is never overwritten")
+
+	got, err := repo.GetByID(ctx, acc.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.PasswordHash)
+	assert.Equal(t, "hash-1", *got.PasswordHash)
+}

@@ -159,8 +159,10 @@ type MetadataFacetsRequest struct {
 }
 
 // UpdateAccountRequest represents the update account request body.
-// DisplayName: an empty string clears it; absent or null is refused (same
-// convention as the other update DTOs).
+// DisplayName: an empty string clears it; absent or null leaves it unchanged
+// (same convention as the other update DTOs). Username renames the account.
+// At least one of the two is required.
 type UpdateAccountRequest struct {
 	DisplayName **string `json:"display_name,omitempty" example:"Alice"`
+	Username    *string  `json:"username,omitempty" example:"alice.smith"`
 }

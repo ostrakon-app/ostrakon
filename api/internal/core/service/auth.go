@@ -23,6 +23,7 @@ var (
 	ErrInvalidRefreshToken = errors.New("invalid refresh token")
 	ErrRefreshTokenReuse   = errors.New("refresh token reuse detected")
 	ErrAccountNotFound     = errors.New("account not found")
+	ErrPasswordAlreadySet  = errors.New("password already set")
 )
 
 // dummyArgon2Hash is a valid Argon2id hash used to prevent timing attacks.
@@ -569,6 +570,51 @@ func (s *AuthService) ChangePassword(ctx context.Context, accountID uuid.UUID, c
 	}
 
 	// Best effort from here: password and refresh-token revocation are committed.
+	telemetry.RecordPasswordChange()
+	s.revokeAllSessions(ctx, accountID)
+	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)
+
+	return nil
+}
+
+// SetFirstPassword sets the password of an account that has none (an SSO-only
+// account), then revokes every session like ChangePassword. The caller must have
+// proved the action (OIDCService.RequireConfirmation). A password set in the
+// meantime is never overwritten: ErrPasswordAlreadySet.
+func (s *AuthService) SetFirstPassword(ctx context.Context, accountID uuid.UUID, newPassword string, client domain.ClientInfo) error {
+	if accountID == uuid.Nil {
+		return ErrInvalidCredentials
+	}
+
+	account, err := s.accountRepo.GetByID(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("failed to get account: %w", err)
+	}
+	if account == nil || account.IsPendingDeletion() {
+		return ErrAccountNotFound
+	}
+
+	if err := domain.ValidatePassword(newPassword); err != nil {
+		return err
+	}
+
+	hash, err := HashArgon2(newPassword, s.cfg)
+	if err != nil {
+		return fmt.Errorf("failed to hash password: %w", err)
+	}
+
+	set, err := s.accountRepo.SetFirstPasswordHash(ctx, accountID, hash)
+	if err != nil {
+		return fmt.Errorf("failed to set password: %w", err)
+	}
+	if !set {
+		return ErrPasswordAlreadySet
+	}
+
+	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+		return fmt.Errorf("failed to revoke refresh tokens: %w", err)
+	}
+
 	telemetry.RecordPasswordChange()
 	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)

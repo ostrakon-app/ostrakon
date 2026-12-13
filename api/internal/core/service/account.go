@@ -24,11 +24,17 @@ const revocationTimeout = 5 * time.Second
 // workspace, so the owner must transfer or delete the tenant first.
 var ErrAccountOwnsSharedTenant = errors.New("account owns a tenant with other members")
 
+// ErrConfirmUsernameMismatch is returned when the confirm_username typo guard of
+// a password-less account deletion does not match.
+var ErrConfirmUsernameMismatch = errors.New("confirm_username does not match")
+
 // DeleteAccount permanently erases the account and everything it owns.
 //
 // Deletion is irreversible, so a live JWT is not enough: accounts with a
-// password must confirm with their current password, while SSO-only accounts
-// (PasswordHash == nil) must confirm with their username.
+// password must confirm with their current password. SSO-only accounts
+// (PasswordHash == nil) need a step-up confirmation, proved by the caller
+// (stepUpConfirmed, see OIDCService.RequireConfirmation), plus their username
+// as a typo guard: the username alone is never proof.
 //
 // Deletion is asynchronous. This method verifies the confirmation, then marks
 // the account as being deleted in a short transaction
@@ -38,7 +44,7 @@ var ErrAccountOwnsSharedTenant = errors.New("account owns a tenant with other me
 // (worker.AccountPurgeWorker). Once the request commits, it revokes the
 // account's live credentials: cached API keys are purged, unexpired JWTs are
 // denied, and open SSE streams are closed.
-func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, password, confirmUsername string) error {
+func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, password, confirmUsername string, stepUpConfirmed bool) error {
 	// The reserved system account (uuid.Nil) owns the global triggers and must
 	// never be deletable through this path.
 	if accountID == uuid.Nil {
@@ -61,12 +67,13 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, pa
 			return ErrInvalidCredentials
 		}
 	} else {
-		// SSO-only account: confirm by matching username (case-insensitive).
-		if account.Username == nil || *account.Username == "" {
-			return ErrInvalidCredentials
+		if !stepUpConfirmed {
+			return ErrStepUpRequired
 		}
-		if !strings.EqualFold(strings.TrimSpace(confirmUsername), *account.Username) {
-			return ErrInvalidCredentials
+		// Typo guard (case-insensitive), not proof of identity.
+		if account.Username == nil || *account.Username == "" ||
+			!strings.EqualFold(strings.TrimSpace(confirmUsername), *account.Username) {
+			return ErrConfirmUsernameMismatch
 		}
 	}
 
@@ -128,5 +135,29 @@ func (s *AuthService) UpdateDisplayName(ctx context.Context, accountID uuid.UUID
 		return nil, fmt.Errorf("service.UpdateDisplayName: %w", err)
 	}
 	account.DisplayName = name
+	return account, nil
+}
+
+// UpdateUsername renames the account. The username is normalized
+// (domain.NormalizeUsername); ErrUsernameTaken when another account has it
+// (case-insensitive). It returns the updated account.
+func (s *AuthService) UpdateUsername(ctx context.Context, accountID uuid.UUID, username string) (*domain.Account, error) {
+	normalized, err := domain.NormalizeUsername(username)
+	if err != nil {
+		return nil, err
+	}
+
+	account, err := s.GetAccount(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.accountRepo.UpdateUsername(ctx, accountID, normalized); err != nil {
+		if errors.Is(err, port.ErrUsernameTaken) {
+			return nil, ErrUsernameTaken
+		}
+		return nil, fmt.Errorf("service.UpdateUsername: %w", err)
+	}
+	account.Username = &normalized
 	return account, nil
 }

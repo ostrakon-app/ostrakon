@@ -84,7 +84,7 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 		assert.True(t, stored.IsPendingDeletion(), "account should be marked as being deleted")
 	})
 
-	t.Run("accepts the deletion for passwordless SSO account with confirm_username", func(t *testing.T) {
+	t.Run("refuses a passwordless SSO account with confirm_username alone", func(t *testing.T) {
 		f := newDeleteAccountFixture(t)
 		ssoAccount := factory.NewAccountBuilder().
 			WithUsername("sso-alice").
@@ -101,13 +101,13 @@ func TestAuthHandler_DeleteAccount(t *testing.T) {
 			newDeleteAccountRequest(t, "/auth/account", dto.DeleteAccountRequest{ConfirmUsername: "sso-alice"}))
 		defer resp.Body.Close()
 
-		testutil.AssertStatus(t, http.StatusAccepted, resp)
-		testutil.AssertSuccessResponse(t, resp)
+		testutil.AssertStatus(t, http.StatusForbidden, resp)
+		testutil.AssertErrorResponse(t, resp, "stepup_required")
 
 		stored, err := f.accountRepo.GetByID(context.Background(), ssoAccount.ID)
 		require.NoError(t, err)
 		require.NotNil(t, stored)
-		assert.True(t, stored.IsPendingDeletion())
+		assert.False(t, stored.IsPendingDeletion())
 	})
 
 	t.Run("returns 400 when confirmation credentials are missing", func(t *testing.T) {
