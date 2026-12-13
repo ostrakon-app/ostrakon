@@ -130,7 +130,6 @@ export const authApi = {
     return httpClient.post<SuccessResponse>('/auth/logout');
   },
 
-  // skipRefresh=true: a 401 here means a wrong current password, not an expired session.
   // An empty current password is omitted: an account without a password sets its
   // first one with a step-up instead, and the server ends every session.
   changePassword: async (
@@ -142,8 +141,6 @@ export const authApi = {
       currentPassword === ''
         ? { new_password: newPassword }
         : { current_password: currentPassword, new_password: newPassword },
-      false,
-      true,
     );
     return mapChangePasswordResponse(response);
   },

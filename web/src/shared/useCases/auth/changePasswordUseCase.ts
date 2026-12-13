@@ -22,7 +22,7 @@ export const changePasswordUseCase = (authRepository: AuthRepository) => {
       return { success: true };
     } catch (error) {
       const { status, data } = error as HttpError;
-      if (status === 401 && data?.error === 'invalid_credentials') {
+      if (status === 403 && data?.error === 'invalid_credentials') {
         return { success: false, error: 'invalid_credentials' };
       }
       // An account without a password sets its first one after a step-up.

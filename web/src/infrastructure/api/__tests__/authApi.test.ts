@@ -113,15 +113,13 @@ describe('authApi', () => {
   });
 
   describe('changePassword', () => {
-    it('calls POST /auth/password with skipRefresh=true and maps response', async () => {
+    it('calls POST /auth/password (refreshable on 401) and maps response', async () => {
       mockPost.mockResolvedValue({ status: 'ok' });
       const result = await authApi.changePassword('old-password-123', 'new-password-456');
 
       expect(mockPost).toHaveBeenCalledWith(
         '/auth/password',
         { current_password: 'old-password-123', new_password: 'new-password-456' },
-        false,
-        true,
       );
       expect(result).toEqual({ status: 'ok' });
     });
@@ -135,8 +133,6 @@ describe('authApi', () => {
       expect(mockPost).toHaveBeenCalledWith(
         '/auth/password',
         { new_password: 'new-password-456' },
-        false,
-        true,
       );
     });
   });

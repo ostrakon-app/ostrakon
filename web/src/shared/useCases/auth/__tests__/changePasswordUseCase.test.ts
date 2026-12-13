@@ -32,16 +32,26 @@ describe('changePasswordUseCase', () => {
     expect(result).toEqual({ success: true });
   });
 
-  it('maps 401 invalid_credentials to invalid_credentials', async () => {
+  it('maps 403 invalid_credentials to invalid_credentials', async () => {
     const repo = makeAuthRepo({
       changePassword: vi
         .fn()
-        .mockRejectedValue(httpError(401, { error: 'invalid_credentials' })),
+        .mockRejectedValue(httpError(403, { error: 'invalid_credentials' })),
     });
 
     const result = await changePasswordUseCase(repo)('wrong-password', 'new-password-456');
 
     expect(result).toEqual({ success: false, error: 'invalid_credentials' });
+  });
+
+  it('does not read a 401 as a wrong current password', async () => {
+    const repo = makeAuthRepo({
+      changePassword: vi.fn().mockRejectedValue(httpError(401, { error: 'invalid_credentials' })),
+    });
+
+    const result = await changePasswordUseCase(repo)('wrong-password', 'new-password-456');
+
+    expect(result).toEqual({ success: false, error: 'failed' });
   });
 
   it('maps other 401 errors (e.g. expired session) to failed', async () => {

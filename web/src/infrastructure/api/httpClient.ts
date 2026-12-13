@@ -105,7 +105,7 @@ class HttpClient {
     assertSameSession();
 
     // Handle 401 with token refresh (only for authenticated requests that do not
-    // opt out, e.g. POST /auth/password where 401 means a wrong current password).
+    // opt out).
     // The store owns the single in-flight refresh, so concurrent 401s and a
     // PrivateRoute/PublicShell refresh all coalesce into one POST /auth/refresh.
     if (response.status === 401 && !skipAuth && !skipRefresh) {
