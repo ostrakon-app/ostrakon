@@ -133,3 +133,23 @@ func TestLoginEventService_List(t *testing.T) {
 		assert.False(t, page.HasMore)
 	})
 }
+
+func TestLoginEventService_RecordWithMetadata(t *testing.T) {
+	svc, repo := setupLoginEventService()
+	account := factory.ValidAccount()
+
+	require.NoError(t, svc.RecordWithMetadata(context.Background(), account.ID, domain.LoginEventOIDCLink, true,
+		domain.ClientInfo{}, map[string]string{"provider": "keycloak"}))
+	require.NoError(t, svc.Record(context.Background(), account.ID, domain.LoginEventLogin, true, domain.ClientInfo{}))
+
+	events, err := repo.ListByAccountID(context.Background(), account.ID, 10, nil)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	for _, e := range events {
+		if e.EventType == domain.LoginEventOIDCLink {
+			assert.Equal(t, map[string]string{"provider": "keycloak"}, e.Metadata)
+		} else {
+			assert.Nil(t, e.Metadata)
+		}
+	}
+}

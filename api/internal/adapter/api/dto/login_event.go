@@ -16,7 +16,9 @@ type LoginEventResponse struct {
 	Success   bool      `json:"success" example:"true"`
 	IP        string    `json:"ip" example:"203.0.113.7"`
 	Device    string    `json:"device" example:"Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0"`
-	CreatedAt time.Time `json:"created_at" example:"2026-11-15T10:30:00Z" format:"date-time"`
+	// Metadata carries event details, e.g. the OIDC provider id.
+	Metadata  map[string]string `json:"metadata,omitempty" swaggertype:"object,string"`
+	CreatedAt time.Time         `json:"created_at" example:"2026-11-15T10:30:00Z" format:"date-time"`
 }
 
 // LoginHistoryResponse represents a page of login history, newest first.
@@ -35,6 +37,7 @@ func NewLoginEventResponse(event *domain.LoginEvent) *LoginEventResponse {
 		Success:   event.Success,
 		IP:        event.IP,
 		Device:    event.UserAgent,
+		Metadata:  event.Metadata,
 		CreatedAt: event.CreatedAt,
 	}
 }

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -10,7 +11,7 @@ import (
 )
 
 // loginEventColumns selects the inet column as text so it scans into a Go string.
-const loginEventColumns = `id, account_id, event_type, success, COALESCE(host(ip), ''), user_agent, created_at`
+const loginEventColumns = `id, account_id, event_type, success, COALESCE(host(ip), ''), user_agent, metadata, created_at`
 
 // LoginEventRepository implements port.LoginEventRepository.
 type LoginEventRepository struct {
@@ -24,6 +25,7 @@ func NewLoginEventRepository(db *DB) *LoginEventRepository {
 
 func scanLoginEvent(row interface{ Scan(...any) error }) (*domain.LoginEvent, error) {
 	var event domain.LoginEvent
+	var metadata []byte
 	err := row.Scan(
 		&event.ID,
 		&event.AccountID,
@@ -31,19 +33,33 @@ func scanLoginEvent(row interface{ Scan(...any) error }) (*domain.LoginEvent, er
 		&event.Success,
 		&event.IP,
 		&event.UserAgent,
+		&metadata,
 		&event.CreatedAt,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if metadata != nil {
+		if err := json.Unmarshal(metadata, &event.Metadata); err != nil {
+			return nil, fmt.Errorf("failed to decode login event metadata: %w", err)
+		}
 	}
 	return &event, nil
 }
 
 func (r *LoginEventRepository) Create(ctx context.Context, event *domain.LoginEvent) error {
 	query := `
-		INSERT INTO login_events (id, account_id, event_type, success, ip, user_agent, created_at)
-		VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::inet, $6, $7)
+		INSERT INTO login_events (id, account_id, event_type, success, ip, user_agent, metadata, created_at)
+		VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::inet, $6, $7, $8)
 	`
+	// NULL when empty, so events without details stay as they were.
+	var metadata []byte
+	if len(event.Metadata) > 0 {
+		var err error
+		if metadata, err = json.Marshal(event.Metadata); err != nil {
+			return fmt.Errorf("failed to encode login event metadata: %w", err)
+		}
+	}
 	_, err := r.db.Pool.Exec(ctx, query,
 		event.ID,
 		event.AccountID,
@@ -51,6 +67,7 @@ func (r *LoginEventRepository) Create(ctx context.Context, event *domain.LoginEv
 		event.Success,
 		event.IP,
 		event.UserAgent,
+		metadata,
 		event.CreatedAt,
 	)
 	if err != nil {

@@ -40,7 +40,20 @@ func (s *LoginEventService) Record(
 	success bool,
 	client domain.ClientInfo,
 ) error {
-	event := domain.NewLoginEvent(accountID, eventType, success, client)
+	return s.RecordWithMetadata(ctx, accountID, eventType, success, client, nil)
+}
+
+// RecordWithMetadata is Record with event details, e.g. {"provider": "<id>"}
+// for OIDC events.
+func (s *LoginEventService) RecordWithMetadata(
+	ctx context.Context,
+	accountID uuid.UUID,
+	eventType domain.LoginEventType,
+	success bool,
+	client domain.ClientInfo,
+	metadata map[string]string,
+) error {
+	event := domain.NewLoginEvent(accountID, eventType, success, client).WithMetadata(metadata)
 	if err := s.repo.Create(ctx, event); err != nil {
 		return fmt.Errorf("loginEvent.Record: %w", err)
 	}
