@@ -24,6 +24,14 @@ type AuthHandler struct {
 	plansDisabled bool
 	signupClosed  bool
 	oidc          *service.OIDCService
+	providerNames map[string]string // OIDC provider id to display name
+}
+
+// WithProviderNames sets the display names of the configured OIDC providers,
+// shown with the linked identities of GET /auth/me.
+func (h *AuthHandler) WithProviderNames(names map[string]string) *AuthHandler {
+	h.providerNames = names
+	return h
 }
 
 // WithOIDC enables the step-up confirmation of sensitive actions on accounts
@@ -39,39 +47,14 @@ func (h *AuthHandler) WithOIDC(oidc *service.OIDCService) *AuthHandler {
 // cannot be checked (a Redis failure is a refusal, never a pass).
 func (h *AuthHandler) requireStepUp(c *fiber.Ctx, auth *domain.AuthContext) bool {
 	if h.oidc == nil {
-		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
-			Error:   "stepup_required",
-			Message: "confirm with your identity provider first",
-		})
+		_ = stepUpRequired(c)
 		return false
 	}
 	err := h.oidc.RequireConfirmation(c.Context(), auth.AccountID, auth.SessionID, "")
-	switch {
-	case err == nil:
+	if err == nil {
 		return true
-	case errors.Is(err, service.ErrStepUpRequired):
-		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
-			Error:   "stepup_required",
-			Message: "confirm with your identity provider first",
-		})
-	case errors.Is(err, service.ErrInvalidCredentials):
-		// 403, never 401: a 401 makes clients refresh and retry.
-		_ = c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
-			Error:   "invalid_credentials",
-			Message: "invalid confirmation credentials",
-		})
-	case errors.Is(err, service.ErrAccountNotFound):
-		_ = c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
-			Error:   "account_not_found",
-			Message: "account not found",
-		})
-	default:
-		slog.Error("step-up check failed", "error", err, "account_id", auth.AccountID)
-		_ = c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
-			Error:   "service_unavailable",
-			Message: "could not verify the confirmation, try again",
-		})
 	}
+	_ = writeConfirmationError(c, auth.AccountID, err)
 	return false
 }
 
@@ -491,7 +474,7 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 
 // Me handles GET /api/v1/auth/me
 // @Summary      Account information
-// @Description  Returns the profile and plan limits of the authenticated user
+// @Description  Returns the profile, plan limits and linked OIDC identities of the authenticated user
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -517,7 +500,29 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(h.accountResponse(account))
+	identities, err := h.authService.ListIdentities(c.Context(), auth.AccountID)
+	if err != nil {
+		slog.Error("list identities failed", "error", err, "account_id", auth.AccountID)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "fetch_failed",
+			Message: "failed to get account info",
+		})
+	}
+	resp := h.accountResponse(account)
+	for _, identity := range identities {
+		name := h.providerNames[identity.Provider]
+		if name == "" {
+			name = identity.Provider
+		}
+		resp.Identities = append(resp.Identities, dto.IdentityResponse{
+			Provider:  identity.Provider,
+			Name:      name,
+			Email:     identity.Email,
+			CreatedAt: identity.CreatedAt,
+		})
+	}
+
+	return c.JSON(resp)
 }
 
 // UpdateMe handles PATCH /api/v1/auth/me

@@ -38,6 +38,29 @@ type AccountResponse struct {
 	CreatedAt   time.Time      `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
 	// DisplayName is the optional name shown to tenant members; absent when unset.
 	DisplayName *string `json:"display_name,omitempty" example:"Alice"`
+	// Identities lists the linked OIDC identities; only GET /auth/me fills it.
+	Identities []IdentityResponse `json:"identities,omitempty"`
+}
+
+// IdentityResponse is an OIDC identity linked to the account.
+type IdentityResponse struct {
+	Provider  string    `json:"provider" example:"keycloak"`
+	Name      string    `json:"name" example:"Company SSO"`
+	Email     *string   `json:"email,omitempty" example:"alice@example.com"`
+	CreatedAt time.Time `json:"created_at" example:"2024-01-15T10:30:00Z" format:"date-time"`
+}
+
+// OIDCProviderResponse is a login provider the instance offers. The SPA links
+// the sign-in button to StartURL.
+type OIDCProviderResponse struct {
+	ID       string `json:"id" example:"keycloak"`
+	Name     string `json:"name" example:"Company SSO"`
+	StartURL string `json:"start_url" example:"https://ostrakon.example.com/api/v1/auth/oidc/keycloak/start"`
+}
+
+// AuthorizationURLResponse carries the provider URL the browser must go to.
+type AuthorizationURLResponse struct {
+	AuthorizationURL string `json:"authorization_url" example:"https://sso.example.com/realms/ostrakon/protocol/openid-connect/auth?client_id=ostrakon"`
 }
 
 // LimitsResponse represents plan limits

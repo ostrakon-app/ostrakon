@@ -24,6 +24,9 @@
 // @tag.name Auth
 // @tag.description Authentication (register, login, refresh, logout)
 
+// @tag.name OIDC
+// @tag.description OpenID Connect login, account linking and step-up re-authentication
+
 // @tag.name API Keys
 // @tag.description API key management for programmatic access
 

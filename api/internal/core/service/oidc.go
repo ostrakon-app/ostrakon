@@ -29,6 +29,8 @@ var (
 	ErrOIDCStepUpFailed   = errors.New("oidc_stepup_failed")
 	ErrStepUpRequired     = errors.New("stepup_required")
 	ErrLastLoginMethod    = errors.New("last_login_method")
+	// ErrPasswordAccount: step-up only exists for accounts without a password.
+	ErrPasswordAccount = errors.New("password_account")
 )
 
 const (
@@ -133,6 +135,37 @@ func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OI
 		return "", "", fmt.Errorf("oidc.Start: %w", err)
 	}
 	return state, authURL, nil
+}
+
+// StartStepUp starts a step-up flow for an account without a password, through a
+// provider the account is linked to. ErrPasswordAccount when it has a password;
+// a wrapped port.ErrIdentityNotFound when it is not linked to that provider.
+func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid.UUID, providerID string) (string, string, error) {
+	account, err := s.accounts.GetByID(ctx, accountID)
+	if err != nil {
+		return "", "", fmt.Errorf("oidc.StartStepUp: %w", err)
+	}
+	if account == nil || account.IsPendingDeletion() {
+		return "", "", ErrAccountNotFound
+	}
+	if account.PasswordHash != nil && *account.PasswordHash != "" {
+		return "", "", ErrPasswordAccount
+	}
+	identities, err := s.identities.ListByAccount(ctx, accountID)
+	if err != nil {
+		return "", "", fmt.Errorf("oidc.StartStepUp: %w", err)
+	}
+	linked := false
+	for _, identity := range identities {
+		if identity.Provider == providerID {
+			linked = true
+			break
+		}
+	}
+	if !linked {
+		return "", "", fmt.Errorf("oidc.StartStepUp: %w", port.ErrIdentityNotFound)
+	}
+	return s.Start(ctx, providerID, port.OIDCModeStepUp, accountID, sessionID)
 }
 
 // CallbackInput is what the callback handler read from the request.

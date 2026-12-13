@@ -44,6 +44,13 @@ type DeleteAccountRequest struct {
 	ConfirmUsername string `json:"confirm_username,omitempty" example:"alice"`
 }
 
+// OIDCConfirmRequest is the body of the OIDC link and unlink calls. Password is
+// the confirmation of an account that has one; an SSO-only account sends {} and
+// relies on a step-up.
+type OIDCConfirmRequest struct {
+	Password string `json:"password,omitempty" example:"correct-horse-battery-staple"`
+}
+
 // CreateTriggerRequest represents the create trigger request body
 type CreateTriggerRequest struct {
 	Name              string              `json:"name" example:"user-signups"`

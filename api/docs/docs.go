@@ -69,7 +69,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password (or confirm_username for passwordless SSO accounts) as identity confirmation. Irreversible.",
+                "description": "Permanently deletes the account and all its data (triggers, events, groups, API keys, sessions). Access is cut immediately (sessions, API keys and JWTs revoked), data erasure continues in the background. Requires the current password as identity confirmation. An account without a password (SSO-only) needs a recent step-up with its identity provider instead, plus confirm_username as a typo guard. Irreversible.",
                 "consumes": [
                     "application/json"
                 ],
@@ -111,7 +111,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Invalid confirmation credentials",
+                        "description": "Invalid confirmation credentials, or step-up required",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -130,6 +130,12 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Step-up check unavailable",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -356,7 +362,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the profile and plan limits of the authenticated user",
+                "description": "Returns the profile, plan limits and linked OIDC identities of the authenticated user",
                 "consumes": [
                     "application/json"
                 ],
@@ -394,7 +400,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Sets or clears the optional display name shown to the members of the tenants the account shares and to the people it invites. display_name: an empty string clears it; absent or null is refused. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT only.",
+                "description": "display_name: an empty string clears it; absent or null leaves it unchanged. A name is trimmed, at most 20 characters, letters, digits, space, - _ and . only. Not unique. username: renames the account (3 to 32 characters from a-z 0-9 . _ -, case-insensitive, unique), 5 renames per hour. At least one of the two is required. JWT only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -404,10 +410,10 @@ const docTemplate = `{
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Update the account display name",
+                "summary": "Update the account display name or username",
                 "parameters": [
                     {
-                        "description": "Display name",
+                        "description": "Display name and/or username",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -424,7 +430,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid request or display name",
+                        "description": "Invalid request, display name or username",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -441,8 +447,351 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "409": {
+                        "description": "Username already taken",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many renames",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/providers": {
+            "get": {
+                "description": "Returns the providers configured on this instance, in configuration order, or an empty list when OIDC is off. The sign-in button links to start_url; the instance must be served on the host of redirect_base_url.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "List the OIDC login providers",
+                "responses": {
+                    "200": {
+                        "description": "Configured providers",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.OIDCProviderResponse"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/{id}/callback": {
+            "get": {
+                "description": "The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=\u003cid\u003e or ?stepup=ok after a link or a step-up, /auth/login?error=\u003ccode\u003e or /settings/security?error=\u003ccode\u003e on failure.",
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Complete an OIDC flow",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Flow state",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization code",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Provider error",
+                        "name": "error",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the SPA"
+                    }
+                }
+            }
+        },
+        "/auth/oidc/{id}/link": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Confirms with the password (accounts that have one) or a recent step-up, then returns the provider URL. On return the identity is linked and the browser lands on /settings/security?linked=\u003cid\u003e. SSO-only accounts send an empty object. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Start linking a provider to the account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Password confirmation",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OIDCConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Provider URL",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AuthorizationURLResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Invalid password, or step-up required",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown provider",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Provider unreachable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Confirmation check unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Confirms with the password (accounts that have one) or a recent step-up. An account without a password keeps at least one linked, configured provider (409 last_login_method). SSO-only accounts send an empty object. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Unlink a provider from the account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Password confirmation",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OIDCConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Unlinked"
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Invalid password, or step-up required",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Nothing linked for this provider",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Last login method",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Confirmation check unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/{id}/start": {
+            "get": {
+                "description": "Sets the flow state cookie and redirects (302) to the provider. Any failure redirects to /auth/login?error=oidc_failed.",
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Start an OIDC login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the provider"
+                    },
+                    "404": {
+                        "description": "Unknown provider",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/{id}/stepup": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For an account without a password: returns the provider URL where the user signs in again. On return, sensitive actions are allowed for 5 minutes on this session. JWT only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Start a step-up with a linked provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Provider URL",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AuthorizationURLResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No session bound to the token, refresh first",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown provider or not linked to the account",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The account has a password",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Provider unreachable",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -457,7 +806,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. JWT only: API keys are rejected with 403.",
+                "description": "Verifies the current password, sets a new password, and revokes all refresh tokens and active sessions. An account without a password (SSO-only) sets its first one without current_password, after a recent step-up with its identity provider (403 stepup_required otherwise). JWT only: API keys are rejected with 403.",
                 "consumes": [
                     "application/json"
                 ],
@@ -467,7 +816,7 @@ const docTemplate = `{
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Change the account password",
+                "summary": "Change or set the account password",
                 "parameters": [
                     {
                         "description": "Current and new password",
@@ -499,7 +848,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "API keys are not allowed",
+                        "description": "API keys are not allowed, or step-up required",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -510,8 +859,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
+                    "409": {
+                        "description": "A password is already set",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Step-up check unavailable",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -6521,6 +6882,13 @@ const docTemplate = `{
                     "format": "uuid",
                     "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
+                "identities": {
+                    "description": "Identities lists the linked OIDC identities; only GET /auth/me fills it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.IdentityResponse"
+                    }
+                },
                 "limits": {
                     "$ref": "#/definitions/dto.LimitsResponse"
                 },
@@ -6531,6 +6899,18 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "example": "alice"
+                }
+            }
+        },
+        "dto.AuthorizationURLResponse": {
+            "type": "object",
+            "required": [
+                "authorization_url"
+            ],
+            "properties": {
+                "authorization_url": {
+                    "type": "string",
+                    "example": "https://sso.example.com/realms/ostrakon/protocol/openid-connect/auth?client_id=ostrakon"
                 }
             }
         },
@@ -7180,6 +7560,33 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.IdentityResponse": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "name",
+                "provider"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2024-01-15T10:30:00Z"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "alice@example.com"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Company SSO"
+                },
+                "provider": {
+                    "type": "string",
+                    "example": "keycloak"
+                }
+            }
+        },
         "dto.InvitationListResponse": {
             "type": "object",
             "required": [
@@ -7340,6 +7747,13 @@ const docTemplate = `{
                 "ip": {
                     "type": "string",
                     "example": "203.0.113.7"
+                },
+                "metadata": {
+                    "description": "Metadata carries event details, e.g. the OIDC provider id.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "success": {
                     "type": "boolean",
@@ -7547,6 +7961,37 @@ const docTemplate = `{
                 "expected": {
                     "type": "integer",
                     "example": 42
+                }
+            }
+        },
+        "dto.OIDCConfirmRequest": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "example": "correct-horse-battery-staple"
+                }
+            }
+        },
+        "dto.OIDCProviderResponse": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "start_url"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "keycloak"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Company SSO"
+                },
+                "start_url": {
+                    "type": "string",
+                    "example": "https://ostrakon.example.com/api/v1/auth/oidc/keycloak/start"
                 }
             }
         },
@@ -8748,6 +9193,10 @@ const docTemplate = `{
                 "display_name": {
                     "type": "string",
                     "example": "Alice"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice.smith"
                 }
             }
         },
@@ -8962,6 +9411,10 @@ const docTemplate = `{
         {
             "description": "Authentication (register, login, refresh, logout)",
             "name": "Auth"
+        },
+        {
+            "description": "OpenID Connect login, account linking and step-up re-authentication",
+            "name": "OIDC"
         },
         {
             "description": "API key management for programmatic access",

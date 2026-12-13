@@ -53,6 +53,8 @@ type AuthService struct {
 	streams     port.StreamRegistry
 	// plansDisabled reports unlimited usage maxima (community edition).
 	plansDisabled bool
+	// identities lists the linked external identities (GET /auth/me).
+	identities port.AuthIdentityRepository
 }
 
 // NewAuthService creates a new auth service
@@ -639,6 +641,24 @@ func (s *AuthService) WithPlansDisabled() *AuthService {
 func (s *AuthService) WithSessionService(sessions *SessionService) *AuthService {
 	s.sessions = sessions
 	return s
+}
+
+// WithIdentityRepository enables ListIdentities.
+func (s *AuthService) WithIdentityRepository(identities port.AuthIdentityRepository) *AuthService {
+	s.identities = identities
+	return s
+}
+
+// ListIdentities returns the external identities linked to the account.
+func (s *AuthService) ListIdentities(ctx context.Context, accountID uuid.UUID) ([]domain.AuthIdentity, error) {
+	if s.identities == nil {
+		return nil, nil
+	}
+	identities, err := s.identities.ListByAccount(ctx, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("service.ListIdentities: %w", err)
+	}
+	return identities, nil
 }
 
 // WithLoginEventService enables login history recording.

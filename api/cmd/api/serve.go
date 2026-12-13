@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/handler"
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/geoip"
+	oidcAdapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/oidc"
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/sse"
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/postgres"
 	redisAdapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/redis"
@@ -24,6 +26,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/buildinfo"
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
 	"github.com/ostrakon-app/ostrakon/api/internal/devseed"
 	"github.com/ostrakon-app/ostrakon/api/internal/telemetry"
@@ -47,9 +50,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load configuration: %w", err)
 	}
 
-	// The providers are validated at boot so a misconfigured one stops the
-	// server; the OIDC service reads them in a later step.
-	if _, err := config.LoadOIDCProviders(cfg, config.Getenv(devseed.EnvName) == devseed.EnvDev, config.Getenv); err != nil {
+	// The providers are validated at boot so a misconfigured one stops the server.
+	oidcProviders, err := config.LoadOIDCProviders(cfg, config.Getenv(devseed.EnvName) == devseed.EnvDev, config.Getenv)
+	if err != nil {
 		return fmt.Errorf("invalid OIDC configuration: %w", err)
 	}
 
@@ -186,6 +189,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	sessionService.WithLoginEventService(loginEventService) // Audit session revocations
 	authService.WithSessionService(sessionService)          // Track active sessions
 	authService.WithLoginEventService(loginEventService)    // Record login history
+	identityRepo := postgres.NewAuthIdentityRepository(db)
+	authService.WithIdentityRepository(identityRepo) // Linked identities on GET /auth/me
 	apiKeyService := service.NewAPIKeyService(apiKeyRepo, triggerRepo)
 	triggerService := service.NewTriggerService(triggerRepo, accountRepo)
 	triggerService.WithTriggerAccessRepo(triggerAccessRepo)
@@ -361,6 +366,32 @@ func runServe(cmd *cobra.Command, args []string) error {
 	}
 	authHandler.WithRateLimiter(rateLimiter)                                        // Enable usage RPM tracking
 	authHandler.WithCookieConfig(cfg.Cookie, int(cfg.Auth.RefreshExpiry.Seconds())) // Enable HttpOnly cookie support
+
+	// OIDC needs Redis for its flows and step-up marks: without it the service and
+	// its routes do not exist (the provider list answers []).
+	var oidcHandler *handler.OIDCHandler
+	if len(oidcProviders) > 0 {
+		providerNames := make(map[string]string, len(oidcProviders))
+		for _, p := range oidcProviders {
+			providerNames[p.ID] = p.Name
+		}
+		authHandler.WithProviderNames(providerNames)
+		if redisClient == nil {
+			slog.Warn("OIDC providers are configured but Redis is unavailable: OIDC login is disabled")
+		} else {
+			httpClient := &http.Client{Timeout: 10 * time.Second}
+			providers := make([]port.OIDCProvider, 0, len(oidcProviders))
+			for _, p := range oidcProviders {
+				providers = append(providers, oidcAdapter.New(p, cfg.Auth.OIDC.RedirectBaseURL, httpClient))
+			}
+			oidcService := service.NewOIDCService(providers, redisAdapter.NewOIDCFlowStore(redisClient.Client()),
+				accountRepo, identityRepo, refreshTokenRepo, authService, loginEventService)
+			authHandler.WithOIDC(oidcService)
+			cookieMaxAge := int(cfg.Auth.RefreshExpiry.Seconds())
+			oidcHandler = handler.NewOIDCHandler(oidcService, cfg.Auth.OIDC.RedirectBaseURL, cfg.Cookie, cookieMaxAge)
+			slog.Info("OIDC enabled", "providers", len(providers))
+		}
+	}
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
 	triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
 	if streamControl != nil {
@@ -401,6 +432,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		PaneHandler:         paneHandler,
 		SessionHandler:      sessionHandler,
 		LoginHistoryHandler: loginHistoryHandler,
+		OIDCHandler:         oidcHandler,
 		SystemInfoHandler:   systemInfoHandler,
 		GeoIPResolver:       geoIPResolver,
 		CORSOrigins:         cfg.CORS.Origins,

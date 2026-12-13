@@ -49,6 +49,7 @@ type Router struct {
 	clientIP            fiber.Handler
 	sessionHandler      *handler.SessionHandler
 	loginHistoryHandler *handler.LoginHistoryHandler
+	oidcHandler         *handler.OIDCHandler
 	systemInfoHandler   *handler.SystemInfoHandler
 	corsOrigins         string
 	cookieConfig        config.CookieConfig
@@ -75,6 +76,7 @@ type RouterConfig struct {
 	PaneHandler         *handler.PaneHandler
 	SessionHandler      *handler.SessionHandler
 	LoginHistoryHandler *handler.LoginHistoryHandler
+	OIDCHandler         *handler.OIDCHandler // Optional: nil without a provider or without Redis
 	SystemInfoHandler   *handler.SystemInfoHandler
 	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata
 	CORSOrigins         string                   // Comma-separated list of allowed origins
@@ -130,6 +132,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		clientIP:            middleware.ClientIP(cfg.ProxyHeader, trustedProxies),
 		sessionHandler:      cfg.SessionHandler,
 		loginHistoryHandler: cfg.LoginHistoryHandler,
+		oidcHandler:         cfg.OIDCHandler,
 		systemInfoHandler:   cfg.SystemInfoHandler,
 		corsOrigins:         cfg.CORSOrigins,
 		cookieConfig:        cfg.CookieConfig,
@@ -228,6 +231,14 @@ func (r *Router) setupRoutes() {
 	auth.Post("/login", r.authHandler.Login)
 	auth.Post("/refresh", r.authHandler.Refresh)
 
+	// OIDC. The provider list always answers ([] when OIDC is off); the flow
+	// routes exist only with a handler.
+	auth.Get("/oidc/providers", r.oidcHandler.Providers)
+	if r.oidcHandler != nil {
+		auth.Get("/oidc/:id/start", r.oidcHandler.Start)
+		auth.Get("/oidc/:id/callback", r.oidcHandler.Callback)
+	}
+
 	// Auth routes (auth required)
 	authProtected := auth.Group("", r.authMiddleware.Required())
 	authProtected.Get("/me", r.authHandler.Me)
@@ -239,6 +250,13 @@ func (r *Router) setupRoutes() {
 
 	// Display name (JWT only - account settings, like password change and deletion)
 	authJWTOnly.Patch("/me", r.authHandler.UpdateMe)
+
+	// OIDC link, unlink and step-up (JWT only, per-account limiter)
+	if r.oidcHandler != nil {
+		authJWTOnly.Post("/oidc/:id/stepup", r.rateLimiter.Middleware(), r.oidcHandler.StepUp)
+		authJWTOnly.Post("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Link)
+		authJWTOnly.Delete("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Unlink)
+	}
 
 	// Logout of every session (JWT only - a leaked API key must not be able to end all sessions)
 	authJWTOnly.Post("/logout-all", r.authHandler.LogoutAll)

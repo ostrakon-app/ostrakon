@@ -60,3 +60,39 @@ func parseSameSite(s string) string {
 		return "lax"
 	}
 }
+
+const (
+	// oidcStateCookie binds an OIDC flow to the browser that started it.
+	oidcStateCookie = "os_oidc_state"
+	oidcStatePath   = "/api/v1/auth/oidc"
+	oidcStateMaxAge = 600 // the flow TTL, 10 minutes
+)
+
+// setOIDCStateCookie sets the OIDC state cookie. It is always SameSite=Lax: the
+// callback is a cross-site top-level GET, which Lax allows and Strict would not.
+func setOIDCStateCookie(c *fiber.Ctx, state string, cfg config.CookieConfig) {
+	c.Cookie(&fiber.Cookie{
+		Name:     oidcStateCookie,
+		Value:    state,
+		Path:     oidcStatePath,
+		Domain:   cfg.Domain,
+		MaxAge:   oidcStateMaxAge,
+		Secure:   cfg.Secure,
+		HTTPOnly: true,
+		SameSite: "lax",
+	})
+}
+
+func clearOIDCStateCookie(c *fiber.Ctx, cfg config.CookieConfig) {
+	c.Cookie(&fiber.Cookie{
+		Name:     oidcStateCookie,
+		Value:    "",
+		Path:     oidcStatePath,
+		Domain:   cfg.Domain,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+		Secure:   cfg.Secure,
+		HTTPOnly: true,
+		SameSite: "lax",
+	})
+}

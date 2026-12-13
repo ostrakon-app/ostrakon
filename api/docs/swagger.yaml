@@ -190,6 +190,12 @@ definitions:
         example: 550e8400-e29b-41d4-a716-446655440000
         format: uuid
         type: string
+      identities:
+        description: Identities lists the linked OIDC identities; only GET /auth/me
+          fills it.
+        items:
+          $ref: '#/definitions/dto.IdentityResponse'
+        type: array
       limits:
         $ref: '#/definitions/dto.LimitsResponse'
       plan:
@@ -204,6 +210,14 @@ definitions:
     - id
     - limits
     - plan
+    type: object
+  dto.AuthorizationURLResponse:
+    properties:
+      authorization_url:
+        example: https://sso.example.com/realms/ostrakon/protocol/openid-connect/auth?client_id=ostrakon
+        type: string
+    required:
+    - authorization_url
     type: object
   dto.BatchEventResponse:
     properties:
@@ -682,6 +696,26 @@ definitions:
     - to
     - total
     type: object
+  dto.IdentityResponse:
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        format: date-time
+        type: string
+      email:
+        example: alice@example.com
+        type: string
+      name:
+        example: Company SSO
+        type: string
+      provider:
+        example: keycloak
+        type: string
+    required:
+    - created_at
+    - name
+    - provider
+    type: object
   dto.InvitationListResponse:
     properties:
       invitations:
@@ -795,6 +829,11 @@ definitions:
       ip:
         example: 203.0.113.7
         type: string
+      metadata:
+        additionalProperties:
+          type: string
+        description: Metadata carries event details, e.g. the OIDC provider id.
+        type: object
       success:
         example: true
         type: boolean
@@ -954,6 +993,28 @@ definitions:
     - applied
     - dirty
     - expected
+    type: object
+  dto.OIDCConfirmRequest:
+    properties:
+      password:
+        example: correct-horse-battery-staple
+        type: string
+    type: object
+  dto.OIDCProviderResponse:
+    properties:
+      id:
+        example: keycloak
+        type: string
+      name:
+        example: Company SSO
+        type: string
+      start_url:
+        example: https://ostrakon.example.com/api/v1/auth/oidc/keycloak/start
+        type: string
+    required:
+    - id
+    - name
+    - start_url
     type: object
   dto.PaneResponse:
     properties:
@@ -1901,6 +1962,9 @@ definitions:
       display_name:
         example: Alice
         type: string
+      username:
+        example: alice.smith
+        type: string
     type: object
   dto.UpdateGroupRequest:
     properties:
@@ -2088,8 +2152,9 @@ paths:
       description: Permanently deletes the account and all its data (triggers, events,
         groups, API keys, sessions). Access is cut immediately (sessions, API keys
         and JWTs revoked), data erasure continues in the background. Requires the
-        current password (or confirm_username for passwordless SSO accounts) as identity
-        confirmation. Irreversible.
+        current password as identity confirmation. An account without a password (SSO-only)
+        needs a recent step-up with its identity provider instead, plus confirm_username
+        as a typo guard. Irreversible.
       parameters:
       - description: Identity confirmation (password or confirm_username)
         in: body
@@ -2113,7 +2178,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "403":
-          description: Invalid confirmation credentials
+          description: Invalid confirmation credentials, or step-up required
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "404":
@@ -2126,6 +2191,10 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Step-up check unavailable
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
@@ -2275,7 +2344,8 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns the profile and plan limits of the authenticated user
+      description: Returns the profile, plan limits and linked OIDC identities of
+        the authenticated user
       produces:
       - application/json
       responses:
@@ -2299,13 +2369,13 @@ paths:
     patch:
       consumes:
       - application/json
-      description: 'Sets or clears the optional display name shown to the members
-        of the tenants the account shares and to the people it invites. display_name:
-        an empty string clears it; absent or null is refused. A name is trimmed, at
-        most 20 characters, letters, digits, space, - _ and . only. Not unique. JWT
-        only.'
+      description: 'display_name: an empty string clears it; absent or null leaves
+        it unchanged. A name is trimmed, at most 20 characters, letters, digits, space,
+        - _ and . only. Not unique. username: renames the account (3 to 32 characters
+        from a-z 0-9 . _ -, case-insensitive, unique), 5 renames per hour. At least
+        one of the two is required. JWT only.'
       parameters:
-      - description: Display name
+      - description: Display name and/or username
         in: body
         name: request
         required: true
@@ -2319,7 +2389,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.AccountResponse'
         "400":
-          description: Invalid request or display name
+          description: Invalid request, display name or username
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":
@@ -2330,22 +2400,262 @@ paths:
           description: Account not found
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Username already taken
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many renames
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Update the account display name
+      summary: Update the account display name or username
       tags:
       - Auth
+  /auth/oidc/{id}/callback:
+    get:
+      description: 'The provider redirects the browser here. Always clears the state
+        cookie and redirects (302) to a fixed path of the instance: /auth/callback
+        after a login (the refresh cookie is set), /settings/security?linked=<id>
+        or ?stepup=ok after a link or a step-up, /auth/login?error=<code> or /settings/security?error=<code>
+        on failure.'
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Flow state
+        in: query
+        name: state
+        type: string
+      - description: Authorization code
+        in: query
+        name: code
+        type: string
+      - description: Provider error
+        in: query
+        name: error
+        type: string
+      responses:
+        "302":
+          description: Redirect to the SPA
+      summary: Complete an OIDC flow
+      tags:
+      - OIDC
+  /auth/oidc/{id}/link:
+    delete:
+      consumes:
+      - application/json
+      description: Confirms with the password (accounts that have one) or a recent
+        step-up. An account without a password keeps at least one linked, configured
+        provider (409 last_login_method). SSO-only accounts send an empty object.
+        JWT only.
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Password confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OIDCConfirmRequest'
+      responses:
+        "204":
+          description: Unlinked
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Invalid password, or step-up required
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Nothing linked for this provider
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Last login method
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Confirmation check unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Unlink a provider from the account
+      tags:
+      - OIDC
+    post:
+      consumes:
+      - application/json
+      description: Confirms with the password (accounts that have one) or a recent
+        step-up, then returns the provider URL. On return the identity is linked and
+        the browser lands on /settings/security?linked=<id>. SSO-only accounts send
+        an empty object. JWT only.
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Password confirmation
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OIDCConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Provider URL
+          schema:
+            $ref: '#/definitions/dto.AuthorizationURLResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Invalid password, or step-up required
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown provider
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Provider unreachable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Confirmation check unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start linking a provider to the account
+      tags:
+      - OIDC
+  /auth/oidc/{id}/start:
+    get:
+      description: Sets the flow state cookie and redirects (302) to the provider.
+        Any failure redirects to /auth/login?error=oidc_failed.
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "302":
+          description: Redirect to the provider
+        "404":
+          description: Unknown provider
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Start an OIDC login
+      tags:
+      - OIDC
+  /auth/oidc/{id}/stepup:
+    post:
+      description: 'For an account without a password: returns the provider URL where
+        the user signs in again. On return, sensitive actions are allowed for 5 minutes
+        on this session. JWT only.'
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Provider URL
+          schema:
+            $ref: '#/definitions/dto.AuthorizationURLResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No session bound to the token, refresh first
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown provider or not linked to the account
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: The account has a password
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Provider unreachable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start a step-up with a linked provider
+      tags:
+      - OIDC
+  /auth/oidc/providers:
+    get:
+      description: Returns the providers configured on this instance, in configuration
+        order, or an empty list when OIDC is off. The sign-in button links to start_url;
+        the instance must be served on the host of redirect_base_url.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Configured providers
+          schema:
+            items:
+              $ref: '#/definitions/dto.OIDCProviderResponse'
+            type: array
+      summary: List the OIDC login providers
+      tags:
+      - OIDC
   /auth/password:
     post:
       consumes:
       - application/json
       description: 'Verifies the current password, sets a new password, and revokes
-        all refresh tokens and active sessions. JWT only: API keys are rejected with
-        403.'
+        all refresh tokens and active sessions. An account without a password (SSO-only)
+        sets its first one without current_password, after a recent step-up with its
+        identity provider (403 stepup_required otherwise). JWT only: API keys are
+        rejected with 403.'
       parameters:
       - description: Current and new password
         in: body
@@ -2369,20 +2679,28 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "403":
-          description: API keys are not allowed
+          description: API keys are not allowed, or step-up required
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Account not found
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: A password is already set
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Step-up check unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Change the account password
+      summary: Change or set the account password
       tags:
       - Auth
   /auth/refresh:
@@ -6278,6 +6596,8 @@ swagger: "2.0"
 tags:
 - description: Authentication (register, login, refresh, logout)
   name: Auth
+- description: OpenID Connect login, account linking and step-up re-authentication
+  name: OIDC
 - description: API key management for programmatic access
   name: API Keys
 - description: Event trigger management
