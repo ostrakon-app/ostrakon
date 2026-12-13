@@ -59,3 +59,30 @@ func TestJWTService_ValidateIssuers(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidToken)
 	})
 }
+
+func TestJWTService_SessionID(t *testing.T) {
+	s := newTestJWTService()
+
+	t.Run("GenerateForSession carries the sid claim", func(t *testing.T) {
+		sid := uuid.New()
+		token, err := s.GenerateForSession(uuid.New(), domain.PlanTier("free"), sid)
+		require.NoError(t, err)
+
+		claims, err := s.Validate(token)
+		require.NoError(t, err)
+		assert.Equal(t, sid, claims.SID)
+	})
+
+	t.Run("Generate has no session", func(t *testing.T) {
+		token, err := s.Generate(uuid.New(), domain.PlanTier("free"))
+		require.NoError(t, err)
+
+		claims, err := s.Validate(token)
+		require.NoError(t, err)
+		assert.Equal(t, uuid.Nil, claims.SID)
+
+		parsed, _, err := jwt.NewParser().ParseUnverified(token, jwt.MapClaims{})
+		require.NoError(t, err)
+		assert.NotContains(t, parsed.Claims.(jwt.MapClaims), "sid", "a token without a session omits the claim")
+	})
+}

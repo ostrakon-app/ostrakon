@@ -20,6 +20,9 @@ type AuthContext struct {
 	Plan      PlanTier
 	AuthType  AuthType
 	Scopes    []string // Empty for JWT (full access), populated for API Keys
+	// SessionID is the refresh token family id of the session (JWT only). It is
+	// the zero UUID for API keys and for tokens issued without a session.
+	SessionID uuid.UUID
 }
 
 // HasFullAccess returns true if auth context has unrestricted access (JWT)

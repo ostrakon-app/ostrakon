@@ -258,3 +258,16 @@ func TestAuthService_ConcurrentRefreshDoesNotForkFamily(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, next.RefreshToken)
 }
+
+func TestAuthService_RefreshReuseGraceKeepsSessionID(t *testing.T) {
+	svc, repo, _ := setupGraceService()
+	oldToken, old, _ := rotateOnce(t, svc, repo)
+	rotatedAgo(repo, old, 2*time.Second)
+
+	result, err := svc.Refresh(context.Background(), oldToken)
+
+	require.NoError(t, err)
+	claims, err := svc.jwtService.Validate(result.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, old.FamilyID, claims.SID)
+}

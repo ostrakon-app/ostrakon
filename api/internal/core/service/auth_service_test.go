@@ -502,3 +502,47 @@ func TestAuthService_ChangePassword(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidCredentials)
 	})
 }
+
+// --- Session id in access tokens ---
+
+func accessSessionID(t *testing.T, svc *AuthService, accessToken string) uuid.UUID {
+	t.Helper()
+	claims, err := svc.jwtService.Validate(accessToken)
+	require.NoError(t, err)
+	return claims.SID
+}
+
+func familyOf(t *testing.T, repo *mock.MockRefreshTokenRepository, rawRefresh string) uuid.UUID {
+	t.Helper()
+	rt, err := repo.GetByHash(context.Background(), HashSHA256(rawRefresh))
+	require.NoError(t, err)
+	require.NotNil(t, rt)
+	return rt.FamilyID
+}
+
+func TestAuthService_AccessTokenCarriesSessionID(t *testing.T) {
+	ctx := context.Background()
+	accountRepo := mock.NewMockAccountRepository()
+	refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+	svc := setupAuthService(accountRepo, refreshTokenRepo)
+
+	reg, err := svc.Register(ctx, "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+	require.NoError(t, err)
+	regFamily := familyOf(t, refreshTokenRepo, reg.RefreshToken)
+	assert.NotEqual(t, uuid.Nil, regFamily)
+	assert.Equal(t, regFamily, accessSessionID(t, svc, reg.AccessToken), "register")
+
+	login, err := svc.Login(ctx, "alice", testPassword, domain.ClientInfo{})
+	require.NoError(t, err)
+	family := familyOf(t, refreshTokenRepo, login.RefreshToken)
+	assert.NotEqual(t, regFamily, family)
+	assert.Equal(t, family, accessSessionID(t, svc, login.AccessToken), "login")
+
+	refreshed, err := svc.Refresh(ctx, login.RefreshToken)
+	require.NoError(t, err)
+	assert.Equal(t, family, accessSessionID(t, svc, refreshed.AccessToken), "refresh keeps the session id")
+
+	again, err := svc.Refresh(ctx, refreshed.RefreshToken)
+	require.NoError(t, err)
+	assert.Equal(t, family, accessSessionID(t, svc, again.AccessToken), "second rotation")
+}

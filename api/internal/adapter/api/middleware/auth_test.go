@@ -421,3 +421,43 @@ func TestScopeMiddlewares_ErrorsCarryMessage(t *testing.T) {
 		})
 	}
 }
+
+func TestAuthMiddleware_Required_SessionID(t *testing.T) {
+	// authenticate issues a token for a stored account through issue and returns
+	// the AuthContext the middleware built from it.
+	authenticate := func(t *testing.T, issue func(*service.JWTService, uuid.UUID) (string, error)) *domain.AuthContext {
+		t.Helper()
+		auth, jwtService, accountRepo, _ := newJWTTestMiddlewareWithRepos()
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+		token, err := issue(jwtService, account.ID)
+		require.NoError(t, err)
+
+		var got *domain.AuthContext
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), func(c *fiber.Ctx) error {
+			got = middleware.GetAuthContext(c)
+			return c.SendStatus(fiber.StatusOK)
+		})
+		resp := ta.PerformRequestNoError(bearerRequest(t, "/me", token))
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+		require.NotNil(t, got)
+		return got
+	}
+
+	t.Run("exposes the sid claim", func(t *testing.T) {
+		sid := uuid.New()
+		got := authenticate(t, func(s *service.JWTService, id uuid.UUID) (string, error) {
+			return s.GenerateForSession(id, domain.PlanFree, sid)
+		})
+		require.Equal(t, sid, got.SessionID)
+	})
+
+	t.Run("a token without sid still authenticates", func(t *testing.T) {
+		got := authenticate(t, func(s *service.JWTService, id uuid.UUID) (string, error) {
+			return s.Generate(id, domain.PlanFree)
+		})
+		require.Equal(t, uuid.Nil, got.SessionID)
+	})
+}

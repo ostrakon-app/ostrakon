@@ -24,6 +24,10 @@ const jwtIssuer = "ostrakon"
 type JWTClaims struct {
 	AccountID uuid.UUID       `json:"account_id"`
 	Plan      domain.PlanTier `json:"plan"`
+	// SID is the refresh token family id of the session the token was issued for.
+	// omitzero: a [16]byte is never "empty" for omitempty, so a token without a
+	// session (issued before sessions were carried, or for tests) would carry a nil uuid.
+	SID uuid.UUID `json:"sid,omitzero"`
 	jwt.RegisteredClaims
 }
 
@@ -41,12 +45,19 @@ func NewJWTService(cfg config.AuthConfig) *JWTService {
 	}
 }
 
-// Generate creates a new JWT for the given account
+// Generate creates a new JWT for the given account, bound to no session.
 func (s *JWTService) Generate(accountID uuid.UUID, plan domain.PlanTier) (string, error) {
+	return s.GenerateForSession(accountID, plan, uuid.Nil)
+}
+
+// GenerateForSession creates a new JWT bound to a session, identified by the
+// refresh token family id. The id stays the same across refresh rotations.
+func (s *JWTService) GenerateForSession(accountID uuid.UUID, plan domain.PlanTier, sid uuid.UUID) (string, error) {
 	now := time.Now()
 	claims := JWTClaims{
 		AccountID: accountID,
 		Plan:      plan,
+		SID:       sid,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        uuid.New().String(),
 			IssuedAt:  jwt.NewNumericDate(now),

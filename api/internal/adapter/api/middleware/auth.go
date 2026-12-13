@@ -168,6 +168,7 @@ func (m *AuthMiddleware) authenticateJWT(c *fiber.Ctx, token string) (*domain.Au
 		Plan:      claims.Plan,
 		AuthType:  domain.AuthTypeJWT,
 		Scopes:    nil, // JWT has full access
+		SessionID: claims.SID,
 	}, nil
 }
 

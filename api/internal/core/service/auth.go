@@ -120,11 +120,6 @@ func (s *AuthService) register(ctx context.Context, username, email, password st
 		return nil, fmt.Errorf("failed to create account: %w", err)
 	}
 
-	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate access token: %w", err)
-	}
-
 	refreshToken, refreshHash, err := GenerateRefreshToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
@@ -135,6 +130,11 @@ func (s *AuthService) register(ctx context.Context, username, email, password st
 		refreshHash,
 		time.Now().Add(s.cfg.RefreshExpiry),
 	)
+
+	accessToken, err := s.jwtService.GenerateForSession(account.ID, account.Plan, rt.FamilyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
 	if err := s.refreshTokenRepo.Create(ctx, rt); err != nil {
 		return nil, fmt.Errorf("failed to store refresh token: %w", err)
 	}
@@ -208,24 +208,25 @@ func (s *AuthService) login(ctx context.Context, identifier, password string, cl
 		return nil, ErrInvalidCredentials
 	}
 
-	// Generate JWT
-	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate access token: %w", err)
-	}
-
 	// Generate refresh token
 	refreshToken, refreshHash, err := GenerateRefreshToken()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
 	}
 
-	// Store refresh token
 	rt := domain.NewRefreshToken(
 		account.ID,
 		refreshHash,
 		time.Now().Add(s.cfg.RefreshExpiry),
 	)
+
+	// Generate JWT, bound to the session the refresh token starts
+	accessToken, err := s.jwtService.GenerateForSession(account.ID, account.Plan, rt.FamilyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	// Store refresh token
 	if err := s.refreshTokenRepo.Create(ctx, rt); err != nil {
 		return nil, fmt.Errorf("failed to store refresh token: %w", err)
 	}
@@ -314,8 +315,8 @@ func (s *AuthService) refresh(ctx context.Context, refreshToken string, outcome 
 		return nil, ErrAccountNotFound
 	}
 
-	// Generate new JWT
-	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
+	// Generate new JWT, same session as the token being rotated
+	accessToken, err := s.jwtService.GenerateForSession(account.ID, account.Plan, rt.FamilyID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate access token: %w", err)
 	}
@@ -432,7 +433,7 @@ func (s *AuthService) refreshWithinGrace(ctx context.Context, rt *domain.Refresh
 		return nil, ErrAccountNotFound
 	}
 
-	accessToken, err := s.jwtService.Generate(account.ID, account.Plan)
+	accessToken, err := s.jwtService.GenerateForSession(account.ID, account.Plan, rt.FamilyID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate access token: %w", err)
 	}
