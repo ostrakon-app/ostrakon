@@ -105,6 +105,13 @@ func TestAuthService_Register(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrInvalidPassword)
 	})
 
+	t.Run("rejects a reserved username", func(t *testing.T) {
+		svc := setupAuthService(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
+
+		_, err := svc.Register(context.Background(), "Admin", "alice@example.com", testPassword, domain.ClientInfo{})
+		assert.ErrorIs(t, err, domain.ErrUsernameReserved)
+	})
+
 	t.Run("returns ErrUsernameTaken on duplicate username", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
@@ -545,4 +552,19 @@ func TestAuthService_AccessTokenCarriesSessionID(t *testing.T) {
 	again, err := svc.Refresh(ctx, refreshed.RefreshToken)
 	require.NoError(t, err)
 	assert.Equal(t, family, accessSessionID(t, svc, again.AccessToken), "second rotation")
+}
+
+func TestAuthService_UpdateUsername_Reserved(t *testing.T) {
+	accountRepo := mock.NewMockAccountRepository()
+	svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+
+	result, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+	require.NoError(t, err)
+
+	_, err = svc.UpdateUsername(context.Background(), result.AccountID, "Admin")
+	assert.ErrorIs(t, err, domain.ErrUsernameReserved)
+
+	account, err := accountRepo.GetByID(context.Background(), result.AccountID)
+	require.NoError(t, err)
+	assert.Equal(t, "alice", *account.Username, "a refused rename keeps the name")
 }

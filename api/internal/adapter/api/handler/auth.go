@@ -106,7 +106,7 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 // @Produce      json
 // @Param        request  body      dto.RegisterRequest   true  "Registration details"
 // @Success      201      {object}  dto.RegisterResponse  "Account created successfully"
-// @Failure      400      {object}  dto.ErrorResponse     "Invalid request or field validation failed"
+// @Failure      400      {object}  dto.ErrorResponse     "Invalid request or field validation failed (invalid_username, username_reserved, ...)"
 // @Failure      403      {object}  dto.ErrorResponse     "Registrations are closed (signup.enabled=false)"
 // @Failure      409      {object}  dto.ErrorResponse     "Username or email already taken"
 // @Failure      500      {object}  dto.ErrorResponse     "Internal error"
@@ -132,6 +132,8 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 				Error:   "invalid_username",
 				Message: fmt.Sprintf("username must be %d to %d characters: lowercase letters, digits, ., _ or -, starting and ending with a letter or digit", domain.MinUsernameLength, domain.MaxUsernameLength),
 			})
+		case errors.Is(err, domain.ErrUsernameReserved):
+			return usernameReserved(c)
 		case errors.Is(err, domain.ErrInvalidEmail):
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_email",
@@ -533,7 +535,7 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 // @Security     BearerAuth
 // @Param        request  body      dto.UpdateAccountRequest  true  "Display name and/or username"
 // @Success      200      {object}  dto.AccountResponse       "Updated account"
-// @Failure      400      {object}  dto.ErrorResponse         "Invalid request, display name or username"
+// @Failure      400      {object}  dto.ErrorResponse         "Invalid request, display name, username or reserved username (username_reserved)"
 // @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
 // @Failure      404      {object}  dto.ErrorResponse         "Account not found"
 // @Failure      409      {object}  dto.ErrorResponse         "Username already taken"
@@ -576,6 +578,9 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 	}
 	if req.Username != nil {
 		if _, err := domain.NormalizeUsername(*req.Username); err != nil {
+			if errors.Is(err, domain.ErrUsernameReserved) {
+				return usernameReserved(c)
+			}
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_username",
 				Message: "username must be 3 to 32 characters: a-z, 0-9, . _ -, starting and ending with a letter or digit",
@@ -616,6 +621,13 @@ const (
 	renameLimit  = 5
 	renameWindow = time.Hour
 )
+
+func usernameReserved(c *fiber.Ctx) error {
+	return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+		Error:   "username_reserved",
+		Message: "this username is reserved, choose another one",
+	})
+}
 
 func invalidDisplayName(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{

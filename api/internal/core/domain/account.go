@@ -113,17 +113,35 @@ const (
 )
 
 var (
-	ErrInvalidUsername = errors.New("invalid username")
-	ErrInvalidEmail    = errors.New("invalid email")
-	ErrInvalidPassword = errors.New("invalid password")
+	ErrInvalidUsername  = errors.New("invalid username")
+	ErrUsernameReserved = errors.New("username reserved")
+	ErrInvalidEmail     = errors.New("invalid email")
+	ErrInvalidPassword  = errors.New("invalid password")
 )
 
 func isASCIIAlphaNum(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
 }
 
+// reservedUsernames are names that clash with routes or roles. Existing accounts
+// keep theirs; only new names (register, rename, SSO derivation) are checked.
+var reservedUsernames = map[string]struct{}{
+	"admin": {}, "administrator": {}, "root": {}, "system": {}, "support": {},
+	"help": {}, "api": {}, "auth": {}, "login": {}, "logout": {}, "register": {},
+	"signup": {}, "settings": {}, "account": {}, "me": {}, "ostrakon": {},
+	"null": {}, "undefined": {}, "www": {}, "mail": {}, "security": {},
+	"docs": {}, "status": {},
+}
+
+// IsReservedUsername reports whether a username is reserved (case-insensitive).
+func IsReservedUsername(name string) bool {
+	_, ok := reservedUsernames[strings.ToLower(strings.TrimSpace(name))]
+	return ok
+}
+
 // NormalizeUsername trims whitespace, lowercases, and validates a username:
 // 3 to 32 ASCII characters from [a-z0-9._-], starting and ending with [a-z0-9].
+// A well-formed but reserved name returns ErrUsernameReserved.
 func NormalizeUsername(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	if len(s) < MinUsernameLength || len(s) > MaxUsernameLength {
@@ -137,6 +155,9 @@ func NormalizeUsername(raw string) (string, error) {
 		if !isASCIIAlphaNum(b) && b != '.' && b != '_' && b != '-' {
 			return "", ErrInvalidUsername
 		}
+	}
+	if IsReservedUsername(s) {
+		return "", ErrUsernameReserved
 	}
 	return s, nil
 }

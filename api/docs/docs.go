@@ -430,7 +430,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid request, display name or username",
+                        "description": "Invalid request, display name, username or reserved username (username_reserved)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -964,7 +964,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Invalid request or field validation failed",
+                        "description": "Invalid request or field validation failed (invalid_username, username_reserved, ...)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

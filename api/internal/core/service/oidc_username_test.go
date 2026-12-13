@@ -41,6 +41,9 @@ func TestDeriveUsername(t *testing.T) {
 		{"no claims", port.OIDCClaims{}, nil, "user"},
 		{"taken gets -2", port.OIDCClaims{PreferredUsername: "alice"}, []string{"alice"}, "alice-2"},
 		{"taken up to -4", port.OIDCClaims{PreferredUsername: "alice"}, []string{"alice", "alice-2", "alice-3"}, "alice-4"},
+		{"reserved preferred username gets -2", port.OIDCClaims{PreferredUsername: "Admin"}, nil, "admin-2"},
+		{"reserved email local part gets -2", port.OIDCClaims{Email: "root@example.com"}, nil, "root-2"},
+		{"reserved base and -2 taken gets -3", port.OIDCClaims{PreferredUsername: "support"}, []string{"support-2"}, "support-3"},
 		{"suffix fits in 32", port.OIDCClaims{PreferredUsername: long}, []string{strings.Repeat("a", 32)}, strings.Repeat("a", 30) + "-2"},
 	}
 	for _, tc := range cases {
