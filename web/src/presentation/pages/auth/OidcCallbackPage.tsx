@@ -16,16 +16,21 @@ export const OidcCallbackPage: React.FC = () => {
     started.current = true;
 
     const run = async () => {
+      const refreshed = await useAuthStore.getState().attemptRefresh().catch(() => false);
+      if (!refreshed) {
+        navigate('/auth/login?error=oidc_failed', { replace: true });
+        return;
+      }
+      // The session exists from here: a failed account load must not bounce
+      // the user to the login page, the app loads the account on its own.
       try {
-        const refreshed = await useAuthStore.getState().attemptRefresh();
-        if (!refreshed) throw new Error('refresh failed');
         const generation = getSessionGeneration();
         const account = await authApi.getMe();
         if (generation === getSessionGeneration()) useAuthStore.getState().setAccount(account);
-        navigate('/', { replace: true });
       } catch {
-        navigate('/auth/login?error=oidc_failed', { replace: true });
+        // Ignored on purpose, see above.
       }
+      navigate('/', { replace: true });
     };
     void run();
   }, [navigate]);

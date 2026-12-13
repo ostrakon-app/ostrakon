@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/shared/i18n';
 import { useAuthStore } from '@/presentation/stores/authStore';
@@ -54,11 +54,12 @@ describe('OidcCallbackPage', () => {
     expect(getMe).not.toHaveBeenCalled();
   });
 
-  it('goes to the login page with oidc_failed when the account cannot be loaded', async () => {
+  it('keeps the session and goes home when the account cannot be loaded', async () => {
     attemptRefresh.mockResolvedValue(true);
     getMe.mockRejectedValue(new Error('boom'));
     renderPage();
 
-    await waitFor(() => expect(screen.getByTestId('login')).toHaveTextContent('?error=oidc_failed'));
+    expect(await screen.findByTestId('home')).toBeInTheDocument();
+    expect(screen.queryByTestId('login')).not.toBeInTheDocument();
   });
 });
