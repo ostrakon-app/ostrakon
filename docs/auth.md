@@ -202,6 +202,13 @@ ostrakon-api set-credentials \
 
 The command reads the password from a masked TTY prompt, or from stdin when piped.
 
+#### OIDC Login
+
+Users can also log in, and link their account, through an OpenID Connect provider configured by the instance
+administrator. Linking and unlinking live in Settings > Security. An account without a password confirms sensitive
+actions with a fresh login at a linked provider (step-up, 5 minutes); the API answers `403 stepup_required` until
+then. Setup and rules are in [Configuration: OIDC login](./configuration.md#oidc-login).
+
 #### JWT Token Structure
 
 The JWT contains the following claims:

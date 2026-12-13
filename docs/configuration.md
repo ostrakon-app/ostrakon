@@ -234,6 +234,56 @@ The error names the key, never the value. Generate one with `openssl rand -base6
 The secret comes from the environment or from the mounted config, never from the repo. Changing it invalidates every
 session (access tokens, 15m, and refresh tokens, 168h): announce it before doing it.
 
+### OIDC login
+
+Ostrakon logs users in through any OpenID Connect provider (Authelia, Authentik, Keycloak, Google...).
+It is off until `OSTRAKON_AUTH_OIDC_PROVIDERS` is set. An instance without it behaves as before.
+
+| Variable | Role |
+|----------|------|
+| `OSTRAKON_AUTH_OIDC_PROVIDERS` | Comma-separated provider ids, each matching `[a-z0-9]{1,32}` |
+| `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | Bare origin of the instance (`https://ostrakon.example.com`, no path). `https` outside `OSTRAKON_ENV=dev` |
+| `OSTRAKON_AUTH_OIDC_<ID>_ISSUER` | Issuer URL of the provider (discovery is read at `<issuer>/.well-known/openid-configuration`) |
+| `OSTRAKON_AUTH_OIDC_<ID>_CLIENT_ID` | Client id registered at the provider |
+| `OSTRAKON_AUTH_OIDC_<ID>_CLIENT_SECRET` | Client secret. Never logged |
+| `OSTRAKON_AUTH_OIDC_<ID>_NAME` | Label of the button. Defaults to the id |
+| `OSTRAKON_AUTH_OIDC_<ID>_ALLOW_SIGNUP` | `true` lets a new user create an account through this provider. Default `false` |
+
+`<ID>` is the provider id in upper case. A missing required value stops the startup with one error per problem.
+
+Rules:
+
+- Register `<redirect_base_url>/api/v1/auth/oidc/<id>/callback` as the redirect URI at the provider.
+  Serve the instance on the `redirect_base_url` host: the flow cookies are set on that host.
+- Provider ids must never change. An identity is stored under the id and the issuer; renaming an id
+  unlinks every user of that provider. An issuer that differs from the stored one is refused.
+- Redis is required. Without it the instance starts, logs a warning and shows no SSO button.
+- `cookie.same_site: strict` is refused when providers are set: the provider callback is a cross-site
+  navigation and a strict cookie never reaches it.
+- Signup through a provider needs both `OSTRAKON_SIGNUP_ENABLED=true` and `ALLOW_SIGNUP=true`. It never
+  creates the first account of an empty instance. Create the owner with a password, or with
+  `ostrakon-api set-credentials`, first.
+- Accounts are never matched by email. A provider email that an existing account already uses gives
+  `oidc_email_taken`: log in with the password and link the provider from Settings > Security.
+- An account without a password confirms linking, unlinking, setting a first password and account deletion
+  with a fresh login at one of its linked providers (step-up, valid 5 minutes).
+- Logging out of Ostrakon does not log out of the provider.
+
+```bash
+OSTRAKON_AUTH_OIDC_PROVIDERS=authelia
+OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL=https://ostrakon.example.com
+OSTRAKON_AUTH_OIDC_AUTHELIA_ISSUER=https://auth.example.com
+OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_ID=ostrakon
+OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_SECRET=<secret>
+OSTRAKON_AUTH_OIDC_AUTHELIA_NAME=Authelia
+OSTRAKON_AUTH_OIDC_AUTHELIA_ALLOW_SIGNUP=false
+```
+
+The dev stack ships a Keycloak profile: `cp docker/oidc.env.example docker/oidc.env`, add `127.0.0.1 keycloak` to
+`/etc/hosts`, then start it with `--profile oidc` (see the comment in `docker/docker-compose.dev.yml`). The test user
+is `alice` / `alice-dev-pw`. In the self-host stack, the per-provider variables need a line each in the `environment:`
+of the `api` service (see `deploy/selfhost/README.md`).
+
 ```bash
 # Server
 OSTRAKON_SERVER_HOST=0.0.0.0

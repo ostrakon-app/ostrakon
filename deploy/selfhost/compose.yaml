@@ -28,6 +28,16 @@ services:
       OSTRAKON_GEOIP_ENABLED: ${OSTRAKON_GEOIP_ENABLED:-false}
       OSTRAKON_GEOIP_DATABASE: /data/GeoLite2-City.mmdb
       OSTRAKON_LOG_LEVEL: ${OSTRAKON_LOG_LEVEL:-info}
+      # OIDC login (empty means off). The per-provider variables are not passed through:
+      # add one line per variable for each id listed in OSTRAKON_AUTH_OIDC_PROVIDERS, for example
+      # for the id "authelia":
+      #   OSTRAKON_AUTH_OIDC_AUTHELIA_ISSUER: ${OSTRAKON_AUTH_OIDC_AUTHELIA_ISSUER}
+      #   OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_ID: ${OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_ID}
+      #   OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_SECRET: ${OSTRAKON_AUTH_OIDC_AUTHELIA_CLIENT_SECRET}
+      #   OSTRAKON_AUTH_OIDC_AUTHELIA_NAME: ${OSTRAKON_AUTH_OIDC_AUTHELIA_NAME:-}
+      #   OSTRAKON_AUTH_OIDC_AUTHELIA_ALLOW_SIGNUP: ${OSTRAKON_AUTH_OIDC_AUTHELIA_ALLOW_SIGNUP:-false}
+      OSTRAKON_AUTH_OIDC_PROVIDERS: ${OSTRAKON_AUTH_OIDC_PROVIDERS:-}
+      OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL: ${OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL:-}
       # Caddy is the only peer that reaches the API (the port is not published) and it
       # overwrites X-Forwarded-For with the real client IP. These are the private ranges
       # Docker allocates networks from.

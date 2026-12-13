@@ -92,7 +92,19 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | `OSTRAKON_COOKIE_SECURE` | `true` | `.env.example` sets `false` for mode a |
 | `OSTRAKON_SIGNUP_ENABLED` | `true` | `false` closes registrations |
 | `OSTRAKON_GEOIP_ENABLED` | `false` | See GeoIP |
+| `OSTRAKON_AUTH_OIDC_PROVIDERS` / `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | empty | OIDC login, see below |
 | `OSTRAKON_TRUSTED_PROXIES` | empty | Another proxy in front of Caddy |
+
+### OIDC login (optional)
+
+Set `OSTRAKON_AUTH_OIDC_PROVIDERS` (comma-separated ids) and `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL`
+(the bare https origin of your instance) in `.env`. Both are already passed to the `api` service.
+The per-provider variables (`OSTRAKON_AUTH_OIDC_<ID>_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_NAME`,
+`_ALLOW_SIGNUP`) are not: add each one to the `environment:` of the `api` service in `compose.yaml`
+(a commented example is there). Register `<redirect base URL>/api/v1/auth/oidc/<id>/callback` at the
+provider. Create the first account with a password before you rely on SSO: a provider never creates
+the first account of an empty instance. The full reference is in
+[configuration](../../docs/configuration.md#oidc-login).
 
 The edition is not set: `community` is the default. The database user and name are `ostrakon`
 (`OSTRAKON_DATABASE_USER`, `OSTRAKON_DATABASE_DATABASE`); they are only applied when the volume is
