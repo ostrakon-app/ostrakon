@@ -90,6 +90,17 @@ func TestAuthHandler_SSOOnly_DeleteAccount(t *testing.T) {
 		assert.Empty(t, f.accounts.DeletionRequestedIDs)
 	})
 
+	t.Run("an account with an empty password hash is asked for a step-up, not a password", func(t *testing.T) {
+		f := newSSOFixture(t, true)
+		f.account.PasswordHash = new(string) // the mock stores the pointer
+
+		status, code := del(t, f, dto.DeleteAccountRequest{ConfirmUsername: "sso-alice"})
+
+		assert.Equal(t, http.StatusForbidden, status)
+		assert.Equal(t, "stepup_required", code)
+		assert.Empty(t, f.accounts.DeletionRequestedIDs)
+	})
+
 	t.Run("without OIDC configured it is refused the same way", func(t *testing.T) {
 		f := newSSOFixture(t, false)
 
@@ -239,6 +250,37 @@ func TestAuthHandler_UpdateMe_Username(t *testing.T) {
 		status, _ := patch(t, f, `{"display_name":"Alice"}`)
 		assert.Equal(t, http.StatusOK, status)
 		assert.Equal(t, "sso-alice", usernameOf(t, f))
+	})
+
+	t.Run("a taken username leaves the display name unchanged when both are sent", func(t *testing.T) {
+		f := newSSOFixture(t, false)
+		other := factory.NewAccountBuilder().WithUsername("bobby").WithEmail("bob@example.com").Build()
+		require.NoError(t, f.accounts.Create(context.Background(), other))
+
+		status, code := patch(t, f, `{"display_name":"Alice","username":"bobby"}`)
+
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, "username_taken", code)
+		stored, err := f.accounts.GetByID(context.Background(), f.account.ID)
+		require.NoError(t, err)
+		assert.Nil(t, stored.DisplayName)
+		assert.Equal(t, "sso-alice", *stored.Username)
+	})
+
+	t.Run("both fields are applied and returned together", func(t *testing.T) {
+		f := newSSOFixture(t, false)
+		resp := f.app(http.MethodPatch, "/auth/me", f.handler.UpdateMe).
+			PerformRequestNoError(testutil.NewRequest(http.MethodPatch, "/auth/me", strings.NewReader(`{"display_name":"Alice","username":"alice-2"}`)))
+		defer resp.Body.Close()
+		var body struct {
+			Username    string `json:"username"`
+			DisplayName string `json:"display_name"`
+		}
+		testutil.ParseJSONResponse(t, resp, &body)
+
+		assert.Equal(t, http.StatusOK, resp.StatusCode)
+		assert.Equal(t, "alice-2", body.Username)
+		assert.Equal(t, "Alice", body.DisplayName)
 	})
 
 	t.Run("neither field is a 400", func(t *testing.T) {

@@ -399,6 +399,23 @@ func TestOIDCHandler_Link(t *testing.T) {
 		assert.Equal(t, "KEYCLOAK", got.Identities[0].Name)
 	})
 
+	t.Run("GET /auth/me still answers, without identities, when listing them fails", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		jwt, _, _ := f.session(t, f.existing)
+		f.identities.ListByAccountErr = errors.New("db down")
+
+		me := f.do(t, http.MethodGet, "/api/v1/auth/me", "", bearer(jwt))
+
+		require.Equal(t, http.StatusOK, me.StatusCode)
+		var got struct {
+			ID         string `json:"id"`
+			Identities []any  `json:"identities"`
+		}
+		f.decode(t, bodyOf(t, me), &got)
+		assert.Equal(t, f.existing.ID.String(), got.ID)
+		assert.Empty(t, got.Identities)
+	})
+
 	t.Run("a link flow completed from another session is refused and links nothing", func(t *testing.T) {
 		f := newOIDCFixture(t, true)
 		jwt, _, _ := f.session(t, f.existing)

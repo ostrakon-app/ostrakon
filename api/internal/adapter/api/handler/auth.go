@@ -423,7 +423,7 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 		})
 	}
 	stepUpConfirmed := false
-	if account.PasswordHash == nil {
+	if !account.HasPassword() {
 		if !h.requireStepUp(c, auth) {
 			return nil
 		}
@@ -500,13 +500,12 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		})
 	}
 
+	// The linked identities are a convenience of this response: without them the
+	// account is still served, so a failing lookup must not lock the user out of /me.
 	identities, err := h.authService.ListIdentities(c.Context(), auth.AccountID)
 	if err != nil {
-		slog.Error("list identities failed", "error", err, "account_id", auth.AccountID)
-		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
-			Error:   "fetch_failed",
-			Message: "failed to get account info",
-		})
+		slog.Warn("list identities failed", "error", err, "account_id", auth.AccountID)
+		identities = nil
 	}
 	resp := h.accountResponse(account)
 	for _, identity := range identities {
@@ -591,21 +590,21 @@ func (h *AuthHandler) UpdateMe(c *fiber.Ctx) error {
 		}
 	}
 
+	// The username goes first: it is the write that can still fail on a conflict
+	// (409), and a refusal must leave the display name unchanged. The display name
+	// write re-reads the account, so it returns the new username too.
 	var account *domain.Account
 	var err error
-	if req.DisplayName != nil {
-		account, err = h.authService.UpdateDisplayName(c.Context(), auth.AccountID, name)
-		if err != nil {
-			return h.updateMeError(c, auth, err)
-		}
-	}
 	if req.Username != nil {
 		account, err = h.authService.UpdateUsername(c.Context(), auth.AccountID, *req.Username)
 		if err != nil {
 			return h.updateMeError(c, auth, err)
 		}
-		if req.DisplayName != nil {
-			account.DisplayName = name
+	}
+	if req.DisplayName != nil {
+		account, err = h.authService.UpdateDisplayName(c.Context(), auth.AccountID, name)
+		if err != nil {
+			return h.updateMeError(c, auth, err)
 		}
 	}
 
@@ -695,7 +694,7 @@ func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
 
 	// An SSO-only account has no current password: it proves the action with a
 	// step-up on this session instead.
-	firstPassword := account.PasswordHash == nil || *account.PasswordHash == ""
+	firstPassword := !account.HasPassword()
 	if req.NewPassword == "" || (!firstPassword && req.CurrentPassword == "") {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",

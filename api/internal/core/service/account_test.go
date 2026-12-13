@@ -71,6 +71,18 @@ func TestAuthService_DeleteAccount(t *testing.T) {
 		assert.Empty(t, accountRepo.DeletionRequestedIDs)
 	})
 
+	t.Run("an empty password hash counts as no password, like a NULL one", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
+		account := factory.NewAccountBuilder().WithUsername("alice").WithEmail("alice@example.com").WithPasswordHash("").Build()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+
+		err := svc.DeleteAccount(context.Background(), account.ID, "", "alice", true)
+
+		require.NoError(t, err, "the step-up path applies, not a password check against an empty hash")
+		assert.Equal(t, []uuid.UUID{account.ID}, accountRepo.DeletionRequestedIDs)
+	})
+
 	t.Run("deletes an SSO-only account with matching confirmUsername", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())

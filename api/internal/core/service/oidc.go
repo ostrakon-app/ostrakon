@@ -157,7 +157,7 @@ func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid
 	if account == nil || account.IsPendingDeletion() {
 		return "", "", ErrAccountNotFound
 	}
-	if account.PasswordHash != nil && *account.PasswordHash != "" {
+	if account.HasPassword() {
 		return "", "", ErrPasswordAccount
 	}
 	identities, err := s.identities.ListByAccount(ctx, accountID)
@@ -547,7 +547,7 @@ func (s *OIDCService) RequireConfirmation(ctx context.Context, accountID, sessio
 	if account == nil || account.IsPendingDeletion() {
 		return ErrAccountNotFound
 	}
-	if account.PasswordHash != nil && *account.PasswordHash != "" {
+	if account.HasPassword() {
 		valid, err := VerifyArgon2(password, *account.PasswordHash, s.auth.cfg)
 		if err != nil || !valid {
 			return ErrInvalidCredentials

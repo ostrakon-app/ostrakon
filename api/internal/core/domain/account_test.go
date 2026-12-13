@@ -190,3 +190,22 @@ func TestValidatePassword(t *testing.T) {
 		})
 	}
 }
+
+func TestAccount_HasPassword(t *testing.T) {
+	hash := "$argon2id$v=19$m=65536,t=1,p=1$c2FsdA$aGFzaA"
+	empty := ""
+	tests := []struct {
+		name string
+		hash *string
+		want bool
+	}{
+		{"SSO-only account (NULL hash)", nil, false},
+		{"empty hash", &empty, false},
+		{"argon2 hash", &hash, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, (&domain.Account{PasswordHash: tt.hash}).HasPassword())
+		})
+	}
+}

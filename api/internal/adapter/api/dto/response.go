@@ -83,7 +83,7 @@ func NewLimitsResponse(limits domain.PlanLimits) LimitsResponse {
 
 // NewAccountResponse creates an account response from domain
 func NewAccountResponse(account *domain.Account) *AccountResponse {
-	hasPassword := account.PasswordHash != nil && *account.PasswordHash != ""
+	hasPassword := account.HasPassword()
 	return &AccountResponse{
 		ID:          account.ID,
 		Username:    account.Username,

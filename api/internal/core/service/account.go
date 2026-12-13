@@ -32,7 +32,7 @@ var ErrConfirmUsernameMismatch = errors.New("confirm_username does not match")
 //
 // Deletion is irreversible, so a live JWT is not enough: accounts with a
 // password must confirm with their current password. SSO-only accounts
-// (PasswordHash == nil) need a step-up confirmation, proved by the caller
+// (no password) need a step-up confirmation, proved by the caller
 // (stepUpConfirmed, see OIDCService.RequireConfirmation), plus their username
 // as a typo guard: the username alone is never proof.
 //
@@ -59,7 +59,7 @@ func (s *AuthService) DeleteAccount(ctx context.Context, accountID uuid.UUID, pa
 		return ErrAccountNotFound
 	}
 
-	if account.PasswordHash != nil {
+	if account.HasPassword() {
 		// An unparseable hash fails verification: such an account cannot confirm
 		// its own deletion.
 		valid, err := VerifyArgon2(password, *account.PasswordHash, s.cfg)

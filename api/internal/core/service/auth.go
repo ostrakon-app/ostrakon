@@ -198,7 +198,7 @@ func (s *AuthService) login(ctx context.Context, identifier, password string, cl
 	// verification. Missing accounts and SSO-only accounts (nil PasswordHash)
 	// verify against dummyArgon2Hash so login timing never leaks existence.
 	hashToVerify := dummyArgon2Hash
-	if account != nil && account.PasswordHash != nil && *account.PasswordHash != "" {
+	if account != nil && account.HasPassword() {
 		hashToVerify = *account.PasswordHash
 	}
 
@@ -207,7 +207,7 @@ func (s *AuthService) login(ctx context.Context, identifier, password string, cl
 	// Reject missing accounts, the reserved system account (uuid.Nil), SSO-only
 	// accounts without a password, wrong passwords, and accounts pending deletion
 	// with the same error so nothing is revealed.
-	if account == nil || account.ID == uuid.Nil || account.PasswordHash == nil || !valid || account.IsPendingDeletion() {
+	if account == nil || account.ID == uuid.Nil || !account.HasPassword() || !valid || account.IsPendingDeletion() {
 		return nil, ErrInvalidCredentials
 	}
 
@@ -546,7 +546,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, accountID uuid.UUID, c
 		return ErrAccountNotFound
 	}
 
-	if account.PasswordHash == nil || *account.PasswordHash == "" {
+	if !account.HasPassword() {
 		return ErrInvalidCredentials
 	}
 	valid, err := VerifyArgon2(currentPassword, *account.PasswordHash, s.cfg)

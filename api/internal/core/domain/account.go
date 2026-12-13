@@ -32,6 +32,13 @@ func (a *Account) IsPendingDeletion() bool {
 	return a.DeletionRequestedAt != nil
 }
 
+// HasPassword reports whether the account can sign in with a password. An
+// account created through an identity provider has none (NULL hash); an empty
+// hash counts as none too.
+func (a *Account) HasPassword() bool {
+	return a.PasswordHash != nil && *a.PasswordHash != ""
+}
+
 func NewAccount(username, email string, passwordHash *string) *Account {
 	var u, e *string
 	if username != "" {
