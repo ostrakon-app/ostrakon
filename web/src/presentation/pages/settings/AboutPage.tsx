@@ -4,9 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Button, toastSuccess } from '@/presentation/components/ui';
 import { useSystemInfo } from '@/presentation/hooks/useSystemInfo';
 import { WEB_BUILD } from '@/shared/buildInfo';
-import { CLI_INSTALL_COMMAND, CLI_RELEASES_URL, LICENSE_URL, REPO_URL, docsUrl } from '@/shared/constants/project';
 import {
-  commitsMismatch,
+  CLI_INSTALL_COMMAND,
+  CLI_RELEASES_URL,
+  LICENSE_URL,
+  REPO_URL,
+  docsUrl,
+} from '@/shared/constants/project';
+import {
+  buildMismatch,
   formatVersionInfo,
   migrationNeedsAttention,
   releaseUrl,
@@ -33,9 +39,9 @@ const copyText = async (text: string): Promise<void> => {
 };
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex items-baseline justify-between gap-4 border-b border-border py-2 last:border-b-0">
+  <div className="border-border flex items-baseline justify-between gap-4 border-b py-2 last:border-b-0">
     <dt className="text-text-secondary">{label}</dt>
-    <dd className="text-right font-mono text-text-primary">{children}</dd>
+    <dd className="text-text-primary text-right font-mono">{children}</dd>
   </div>
 );
 
@@ -51,10 +57,16 @@ export const AboutPage: React.FC = () => {
     void refetch();
   }, [refetch]);
 
-  const mismatch = api !== undefined && commitsMismatch(WEB_BUILD.commit, api.commit);
-  const migrationWarning = api && migrationNeedsAttention(api.migration)
-    ? t(api.migration.dirty ? 'about.migrationDirty' : 'about.migrationBehind')
-    : null;
+  const mismatch = api !== undefined && buildMismatch(WEB_BUILD, api);
+  const migrationWarning =
+    api?.migration && migrationNeedsAttention(api.migration)
+      ? t(api.migration.dirty ? 'about.migrationDirty' : 'about.migrationBehind')
+      : null;
+  // Admins compare commits; the others have no API commit, so the versions are shown.
+  const mismatchLabels =
+    api?.commit !== undefined
+      ? { web: shortCommit(WEB_BUILD.commit), api: shortCommit(api.commit) }
+      : { web: WEB_BUILD.version, api: api?.version ?? '' };
   const changelogUrl = releaseUrl(WEB_BUILD.version);
 
   const handleCopy = async () => {
@@ -71,10 +83,17 @@ export const AboutPage: React.FC = () => {
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">{t('about.title')}</h1>
-          <p className="mt-0.5 text-text-secondary">{t('about.description')}</p>
+          <h1 className="text-text-primary text-2xl font-bold tracking-tight">
+            {t('about.title')}
+          </h1>
+          <p className="text-text-secondary mt-0.5">{t('about.description')}</p>
         </div>
-        <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} onClick={() => void handleCopy()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Copy className="size-4" />}
+          onClick={() => void handleCopy()}
+        >
           {t('about.copy')}
         </Button>
       </div>
@@ -82,26 +101,27 @@ export const AboutPage: React.FC = () => {
       {mismatch && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4"
+          className="border-warning/40 bg-warning/10 flex items-start gap-3 rounded-lg border p-4"
         >
-          <AlertTriangle className="mt-0.5 size-4 flex-none text-warning" aria-hidden="true" />
+          <AlertTriangle className="text-warning mt-0.5 size-4 flex-none" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="font-medium text-text-primary">{t('about.mismatchTitle')}</p>
-            <p className="mt-0.5 text-text-secondary">
-              {t('about.mismatchBody', {
-                web: shortCommit(WEB_BUILD.commit),
-                api: shortCommit(api.commit ?? ''),
-              })}
-            </p>
+            <p className="text-text-primary font-medium">{t('about.mismatchTitle')}</p>
+            <p className="text-text-secondary mt-0.5">{t('about.mismatchBody', mismatchLabels)}</p>
           </div>
-          <Button size="sm" icon={<RefreshCw className="size-4" />} onClick={() => window.location.reload()}>
+          <Button
+            size="sm"
+            icon={<RefreshCw className="size-4" />}
+            onClick={() => window.location.reload()}
+          >
             {t('about.reload')}
           </Button>
         </div>
       )}
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.webTitle')}</h2>
+      <section className="border-border bg-surface rounded-lg border p-4">
+        <h2 className="text-text-secondary text-xs font-medium tracking-widest uppercase">
+          {t('about.webTitle')}
+        </h2>
         <dl className="mt-2">
           <Row label={t('about.version')}>{WEB_BUILD.version}</Row>
           <Row label={t('about.commit')}>{shortCommit(WEB_BUILD.commit)}</Row>
@@ -109,14 +129,20 @@ export const AboutPage: React.FC = () => {
         </dl>
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.apiTitle')}</h2>
+      <section className="border-border bg-surface rounded-lg border p-4">
+        <h2 className="text-text-secondary text-xs font-medium tracking-widest uppercase">
+          {t('about.apiTitle')}
+        </h2>
         {api ? (
           <dl className="mt-2">
             <Row label={t('about.version')}>{api.version}</Row>
-            {api.commit !== undefined && <Row label={t('about.commit')}>{shortCommit(api.commit)}</Row>}
+            {api.commit !== undefined && (
+              <Row label={t('about.commit')}>{shortCommit(api.commit)}</Row>
+            )}
             {api.buildDate !== undefined && <Row label={t('about.buildDate')}>{api.buildDate}</Row>}
-            {api.environment !== undefined && <Row label={t('about.environment')}>{api.environment}</Row>}
+            {api.environment !== undefined && (
+              <Row label={t('about.environment')}>{api.environment}</Row>
+            )}
             {api.migration && (
               <Row label={t('about.migration')}>
                 <span className={migrationWarning ? 'text-warning' : undefined}>
@@ -127,24 +153,28 @@ export const AboutPage: React.FC = () => {
                 </span>
               </Row>
             )}
-            {api.timescaledbVersion !== undefined && api.timescaledbVersion !== '' && <Row label={t('about.timescaledb')}>{api.timescaledbVersion}</Row>}
+            {api.timescaledbVersion !== undefined && api.timescaledbVersion !== '' && (
+              <Row label={t('about.timescaledb')}>{api.timescaledbVersion}</Row>
+            )}
           </dl>
         ) : (
-          isError && <p className="mt-2 text-text-secondary">{t('about.apiUnavailable')}</p>
+          isError && <p className="text-text-secondary mt-2">{t('about.apiUnavailable')}</p>
         )}
         {migrationWarning && (
-          <p role="alert" className="mt-2 flex items-center gap-2 text-warning">
+          <p role="alert" className="text-warning mt-2 flex items-center gap-2">
             <AlertTriangle className="size-4 flex-none" aria-hidden="true" />
             {migrationWarning}
           </p>
         )}
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.cliTitle')}</h2>
-        <p className="mt-2 text-text-secondary">{t('about.cliDescription')}</p>
-        <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface-elevated p-2">
-          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-text-primary">
+      <section className="border-border bg-surface rounded-lg border p-4">
+        <h2 className="text-text-secondary text-xs font-medium tracking-widest uppercase">
+          {t('about.cliTitle')}
+        </h2>
+        <p className="text-text-secondary mt-2">{t('about.cliDescription')}</p>
+        <div className="border-border bg-surface-elevated mt-2 flex items-center gap-2 rounded-md border p-2">
+          <code className="text-text-primary min-w-0 flex-1 overflow-x-auto font-mono whitespace-nowrap">
             {CLI_INSTALL_COMMAND}
           </code>
           <Button
@@ -159,7 +189,12 @@ export const AboutPage: React.FC = () => {
         </div>
         <ul className="mt-3 flex flex-col gap-2">
           <li>
-            <a href={CLI_RELEASES_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            <a
+              href={CLI_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
               {t('about.cliReleases')}
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
@@ -178,12 +213,19 @@ export const AboutPage: React.FC = () => {
         </ul>
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-text-secondary">{t('about.linksTitle')}</h2>
+      <section className="border-border bg-surface rounded-lg border p-4">
+        <h2 className="text-text-secondary text-xs font-medium tracking-widest uppercase">
+          {t('about.linksTitle')}
+        </h2>
         <ul className="mt-2 flex flex-col gap-2">
           {changelogUrl && (
             <li>
-              <a href={changelogUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              <a
+                href={changelogUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
+              >
                 {t('about.changelog')}
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
@@ -196,7 +238,12 @@ export const AboutPage: React.FC = () => {
             </a>
           </li>
           <li>
-            <a href={docsUrl(i18n.language)} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            <a
+              href={docsUrl(i18n.language)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
               {t('about.documentation')}
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>

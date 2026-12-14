@@ -412,7 +412,7 @@
     "migrationBehind": "The database schema does not match this server version.",
     "timescaledb": "TimescaleDB",
     "mismatchTitle": "This tab runs a different build than the server",
-    "mismatchBody": "The web app ({{web}}) and the API ({{api}}) are on different commits. Reload to load the latest build.",
+    "mismatchBody": "The web app ({{web}}) and the API ({{api}}) are on different builds. Reload to load the latest build.",
     "reload": "Reload",
     "linksTitle": "Links",
     "changelog": "Changelog for this version",

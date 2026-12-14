@@ -31,6 +31,8 @@ type systemInfoRouterFixture struct {
 	jwtToken string
 	// adminToken is a JWT of an instance admin (plan admin).
 	adminToken string
+	// adminKey is an API key of an account on the admin plan.
+	adminKey string
 }
 
 func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
@@ -48,6 +50,14 @@ func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
 		WithKeyHash(service.HashSHA256(rawKey)).
 		Build()
 	require.NoError(t, apiKeyRepo.Create(context.Background(), apiKey))
+
+	adminAccount := factory.NewAccountBuilder().WithPlan(domain.PlanAdmin).Build()
+	require.NoError(t, accountRepo.Create(context.Background(), adminAccount))
+	adminKey := "sk_test_system_info_admin"
+	require.NoError(t, apiKeyRepo.Create(context.Background(), factory.NewAPIKeyBuilder().
+		WithAccountID(adminAccount.ID).
+		WithKeyHash(service.HashSHA256(adminKey)).
+		Build()))
 
 	jwtService := service.NewJWTService(config.AuthConfig{
 		JWTSecret: "test-secret-key-for-testing-purposes-only",
@@ -73,7 +83,7 @@ func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
 		SystemInfoHandler: systemInfoHandler,
 	})
 
-	return &systemInfoRouterFixture{router: router, repo: repo, rawKey: rawKey, jwtToken: token, adminToken: adminToken}
+	return &systemInfoRouterFixture{router: router, repo: repo, rawKey: rawKey, jwtToken: token, adminToken: adminToken, adminKey: adminKey}
 }
 
 func TestSystemInfoRoute(t *testing.T) {
@@ -145,6 +155,32 @@ func TestSystemInfoRoute(t *testing.T) {
 		defer resp.Body.Close()
 
 		testutil.AssertStatus(t, http.StatusOK, resp)
+	})
+
+	t.Run("an admin API key gets the full info, another key the reduced one", func(t *testing.T) {
+		f := newSystemInfoRouterFixture(t)
+		defer f.router.Stop()
+
+		get := func(key string) map[string]any {
+			req := testutil.NewGetRequest("/api/v1/system/info")
+			req.Header.Set("X-API-Key", key)
+			resp, err := f.router.App().Test(req, -1)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			testutil.AssertStatus(t, http.StatusOK, resp)
+			var raw map[string]any
+			testutil.ParseJSONResponse(t, resp, &raw)
+			return raw
+		}
+
+		admin := get(f.adminKey)
+		assert.Equal(t, "prod", admin["environment"])
+		assert.Contains(t, admin, "commit")
+		assert.Contains(t, admin, "migration")
+		assert.Contains(t, admin, "timescaledb_version")
+
+		user := get(f.rawKey)
+		assert.Equal(t, map[string]any{"version": "v0.6.1", "edition": "community", "plans_enabled": false}, user)
 	})
 
 	t.Run("a migration lookup failure returns 500", func(t *testing.T) {

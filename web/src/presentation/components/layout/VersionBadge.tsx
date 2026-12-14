@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { WEB_BUILD } from '../../../shared/buildInfo';
-import { commitsMismatch, versionLabel } from '../../../shared/utils/versionInfo';
+import { buildMismatch, versionLabel } from '../../../shared/utils/versionInfo';
 import { useSystemInfo } from '../../hooks/useSystemInfo';
 
 interface VersionBadgeProps {
@@ -14,7 +14,7 @@ interface VersionBadgeProps {
 export const VersionBadge: React.FC<VersionBadgeProps> = ({ onNavigate }) => {
   const { t } = useTranslation('common');
   const { data } = useSystemInfo();
-  const mismatch = data !== undefined && commitsMismatch(WEB_BUILD.commit, data.commit);
+  const mismatch = data !== undefined && buildMismatch(WEB_BUILD, data);
 
   return (
     <Link

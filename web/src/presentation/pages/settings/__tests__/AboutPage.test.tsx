@@ -75,6 +75,21 @@ describe('AboutPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('shows the mismatch banner with versions when a non-admin API version differs', () => {
+    mocks.useSystemInfo.mockReturnValue({
+      data: { version: 'v0.6.2', edition: 'saas', plansEnabled: true },
+      isError: false,
+      refetch: mocks.refetch,
+    });
+    render(
+      <MemoryRouter>
+        <AboutPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('This tab runs a different build than the server')).toBeInTheDocument();
+    expect(screen.getByText(/web app \(v0\.6\.1\) and the API \(v0\.6\.2\)/)).toBeInTheDocument();
+  });
+
   it('refetches the system info when the page mounts', () => {
     renderPage();
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
@@ -82,7 +97,9 @@ describe('AboutPage', () => {
 
   it('hides the mismatch banner when commits match', () => {
     renderPage();
-    expect(screen.queryByText('This tab runs a different build than the server')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('This tab runs a different build than the server'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the mismatch banner with a reload button when commits differ', () => {
@@ -98,12 +115,16 @@ describe('AboutPage', () => {
 
   it('warns when migrations are behind or dirty', () => {
     renderPage({ migration: { applied: 12, expected: 13, dirty: false } });
-    expect(screen.getByText('The database schema does not match this server version.')).toBeInTheDocument();
+    expect(
+      screen.getByText('The database schema does not match this server version.'),
+    ).toBeInTheDocument();
   });
 
   it('warns on a dirty migration', () => {
     renderPage({ migration: { applied: 13, expected: 13, dirty: true } });
-    expect(screen.getByText('The last migration did not finish. Check the API logs.')).toBeInTheDocument();
+    expect(
+      screen.getByText('The last migration did not finish. Check the API logs.'),
+    ).toBeInTheDocument();
   });
 
   it('does not warn when migrations are in sync', () => {
@@ -147,7 +168,9 @@ describe('AboutPage', () => {
     renderPage();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
     expect(hrefs.some((href) => href.includes('/bctl'))).toBe(false);
-    expect(screen.queryByText(new RegExp(`${window.location.origin}/install.sh`))).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(new RegExp(`${window.location.origin}/install.sh`)),
+    ).not.toBeInTheDocument();
   });
 
   it('copies the install command and confirms with a toast', async () => {

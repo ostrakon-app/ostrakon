@@ -412,7 +412,7 @@
     "migrationBehind": "Le schéma de la base ne correspond pas à la version de ce serveur.",
     "timescaledb": "TimescaleDB",
     "mismatchTitle": "Cet onglet tourne sur un autre build que le serveur",
-    "mismatchBody": "L'application web ({{web}}) et l'API ({{api}}) sont sur des commits différents. Rechargez pour récupérer le dernier build.",
+    "mismatchBody": "L'application web ({{web}}) et l'API ({{api}}) sont sur des builds différents. Rechargez pour récupérer le dernier build.",
     "reload": "Recharger",
     "linksTitle": "Liens",
     "changelog": "Changelog de cette version",

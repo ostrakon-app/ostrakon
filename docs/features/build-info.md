@@ -19,7 +19,7 @@ Defaults (no build arg, plain `go build`, `make dev`): `dev` / `unknown` / `unkn
 
 `release.yml` rebuilds both images from the released commit (same Dockerfiles, same build-args shape, same `scope` build cache as `ci.yml`) with `APP_VERSION=vX.Y.Z`, then pushes `:vX.Y.Z` and `:latest`. It does not retag the `main-<short sha>` image, so after a release `GET /api/v1/system/info` returns `version: "vX.Y.Z"` and Settings > About shows the changelog link. `APP_COMMIT` is the commit that was built; the release tag points at the following `chore(release)` changelog commit.
 
-The web client refetches the system info when the tab regains focus and when Settings > About opens (stale after 60 s), so the badge and the "different build" banner notice a deploy without a reload.
+The web client refetches the system info when the tab regains focus and when Settings > About opens (stale after 60 s), so the badge and the "different build" banner notice a deploy without a reload. The stale-bundle check compares the web commit with the API `commit` when the API sends it (instance admin). Other accounts get no commit, so the check compares the web version with the API `version`; an unidentified build (`dev`, `unknown`) on either side never counts as a mismatch.
 
 ## Endpoint
 
@@ -40,10 +40,11 @@ The payload depends on the caller. Instance admins (plan `admin`) get the full b
 }
 ```
 
+- `commit`, `build_date`, `environment`, `migration` and `timescaledb_version` are admin only, absent for any other account.
 - `environment`: value of `OSTRAKON_ENV` (the dev compose stack sets `dev`), `prod` when unset.
 - `edition` (`community` or `saas`) and `plans_enabled`: the effective configuration, see [Editions](./editions.md).
 - `migration.applied` / `dirty`: row of `schema_migrations`. `expected`: highest migration embedded in the binary. `applied < expected` means a pending migration.
-- `timescaledb_version`: `pg_extension`, cached 5 minutes, `""` when the extension is absent or the lookup fails (the endpoint never fails on it).
+- `timescaledb_version`: `pg_extension`, cached 5 minutes, omitted when the extension is absent or the lookup fails (the endpoint never fails on it).
 - A failing `schema_migrations` read returns `500`.
 
 ## Build locally with args

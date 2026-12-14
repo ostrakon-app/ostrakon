@@ -39,6 +39,22 @@ describe('VersionBadge', () => {
     expect(link).toHaveClass('text-warning');
   });
 
+  it('uses the warning state on a version difference when the API sends no commit', () => {
+    mocks.useSystemInfo.mockReturnValue({
+      data: { version: 'v0.6.2', edition: 'saas', plansEnabled: true },
+    });
+    renderBadge();
+    expect(screen.getByRole('link')).toHaveAttribute('data-mismatch', 'true');
+  });
+
+  it('stays muted on equal versions when the API sends no commit', () => {
+    mocks.useSystemInfo.mockReturnValue({
+      data: { version: 'v0.6.1', edition: 'saas', plansEnabled: true },
+    });
+    renderBadge();
+    expect(screen.getByRole('link')).not.toHaveAttribute('data-mismatch');
+  });
+
   it('stays muted when commits match', () => {
     mocks.useSystemInfo.mockReturnValue({ data: { commit: 'aaaaaaa1111111' } });
     renderBadge();

@@ -177,8 +177,9 @@ Retention: events keep the `expires_at` they got when stored. Details in
   curl -H "X-API-Key: <key>" http://localhost:8080/api/v1/system/info
   ```
 
-  The answer carries `version`, `commit`, `build_date`, `environment`, `edition`,
-  `plans_enabled`, `migration` (`applied`, `expected`, `dirty`) and `timescaledb_version`
+  Every account gets `version`, `edition` and `plans_enabled`. `commit`, `build_date`,
+  `environment`, `migration` (`applied`, `expected`, `dirty`) and `timescaledb_version` are
+  sent to the instance admin (the admin plan account) only
   ([details](../../docs/features/build-info.md)). Pulled images report the release tag
   (`v0.9.0`), `dev` / `unknown` means an image built without the `APP_*` variables.
 

@@ -37,7 +37,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/auth/login-history` — Authentication events of the account, newest first (JWT only)
 
 ### System
-- `GET /api/v1/system/info` — `version`, `edition` (`community` or `saas`) and `plans_enabled` for any authenticated account; commit, build date, environment, migration state and TimescaleDB version for instance admins only ( see [build info](./features/build-info.md) and [editions](./features/editions.md))
+- `GET /api/v1/system/info` — `version`, `edition` (`community` or `saas`) and `plans_enabled` for any authenticated account; commit, build date, environment, migration state and TimescaleDB version for instance admins only (see [build info](./features/build-info.md) and [editions](./features/editions.md))
 
 ### API Keys
 - `GET /api/v1/keys` — List API keys
