@@ -164,6 +164,13 @@ describe('authApi', () => {
       expect(mockPost).toHaveBeenCalledWith('/auth/oidc/kc/stepup', {});
     });
 
+    it('startOidcStepUp passes the return page as a query value', async () => {
+      mockPost.mockResolvedValue({ authorization_url: 'https://idp.test/reauth' });
+
+      await authApi.startOidcStepUp('kc', 'danger');
+      expect(mockPost).toHaveBeenCalledWith('/auth/oidc/kc/stepup?return=danger', {});
+    });
+
     it('unlinkOidc sends DELETE with a body, and encodes the provider id', async () => {
       mockDelete.mockResolvedValue({});
 

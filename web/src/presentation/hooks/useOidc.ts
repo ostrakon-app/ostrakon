@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { authApi } from '../../infrastructure/api/authApi';
+import { authApi, type OidcReturn } from '../../infrastructure/api/authApi';
 import { getSessionGeneration, useAuthStore } from '../stores/authStore';
 
 // Reloads GET /auth/me into the store (linked identities, has_password).
@@ -27,7 +27,8 @@ export function useOidcLink() {
 }
 
 export function useOidcStepUp() {
-  return useMutation({ mutationFn: (id: string) => authApi.startOidcStepUp(id) });
+  return useMutation({ mutationFn: ({ id, returnTo }: { id: string; returnTo?: OidcReturn }) =>
+      authApi.startOidcStepUp(id, returnTo) });
 }
 
 export function useOidcUnlink() {

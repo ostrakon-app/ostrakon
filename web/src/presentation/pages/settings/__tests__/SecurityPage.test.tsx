@@ -418,7 +418,7 @@ describe('SecurityPage connections', () => {
     await waitFor(() => expect(unlinkOidc).toHaveBeenCalledWith('github', undefined));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm with Keycloak' }));
 
-    await waitFor(() => expect(startOidcStepUp).toHaveBeenCalledWith('keycloak'));
+    await waitFor(() => expect(startOidcStepUp).toHaveBeenCalledWith('keycloak', undefined));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.test/reauth'));
   });
 

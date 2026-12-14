@@ -105,6 +105,9 @@ const mapAccountResponse = (api: APIAccountResponse): AccountResponse => ({
   }),
 });
 
+// Page the browser comes back to after a step-up.
+export type OidcReturn = 'security' | 'danger';
+
 const oidcPath = (id: string, action: string) => `/auth/oidc/${encodeURIComponent(id)}/${action}`;
 
 export const authApi = {
@@ -194,8 +197,10 @@ export const authApi = {
     return response.authorization_url;
   },
 
-  startOidcStepUp: async (id: string): Promise<string> => {
-    const response = await httpClient.post<APIAuthorizationURL>(oidcPath(id, 'stepup'), {});
+  startOidcStepUp: async (id: string, returnTo?: OidcReturn): Promise<string> => {
+    // The API maps the value to a fixed page; omitted means the security page.
+    const query = returnTo ? `?return=${returnTo}` : '';
+    const response = await httpClient.post<APIAuthorizationURL>(`${oidcPath(id, 'stepup')}${query}`, {});
     return response.authorization_url;
   },
 

@@ -22,14 +22,16 @@ const LoginProbe = () => {
   return <div>{`login page ${pathname}${search}`}</div>;
 };
 
+const SearchProbe = () => <div>{`query [${useLocation().search}]`}</div>;
+
 const httpError = (status: number): HttpError => Object.assign(new Error('boom'), { status });
 
-const renderPage = () =>
+const renderPage = (entry = '/settings/danger') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/settings/danger']}>
+      <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/settings/danger" element={<DangerZonePage />} />
+        <Route path="/settings/danger" element={<><DangerZonePage /><SearchProbe /></>} />
         <Route path="/auth/login" element={<LoginProbe />} />
       </Routes>
       </MemoryRouter>
@@ -154,9 +156,51 @@ describe('DangerZonePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm with Keycloak' }));
 
-    await waitFor(() => expect(startOidcStepUp).toHaveBeenCalledWith('keycloak'));
+    await waitFor(() => expect(startOidcStepUp).toHaveBeenCalledWith('keycloak', 'danger'));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://idp.test/reauth'));
     expect(screen.queryByText('Username does not match.')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it('opens the delete confirmation ready after a step-up (?stepup=ok) and strips the query', async () => {
+    useAuthStore.setState({
+      account: {
+        id: 'acc-1',
+        username: 'alice',
+        hasPassword: false,
+        plan: 'free',
+        limits: { maxTriggers: 5, rpm: 60, retention: '7d', isUnlimited: false },
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    });
+    deleteAccount.mockResolvedValue({ success: true });
+    renderPage('/settings/danger?stepup=ok');
+
+    expect(await screen.findByText(/Confirmed\. You can repeat your action/)).toBeInTheDocument();
+    await screen.findByText('query []');
+    fireEvent.change(screen.getByLabelText('Your username'), { target: { value: 'alice' } });
+    confirm();
+
+    await screen.findByText('login page /auth/login?deleted=1');
+    expect(deleteAccount).toHaveBeenCalledWith({ confirmUsername: 'alice' });
+  });
+
+  it('shows the mapped message for a whitelisted ?error= and does not open the dialog', async () => {
+    renderPage('/settings/danger?error=oidc_stepup_failed');
+
+    expect(
+      await screen.findByText('The confirmation failed. Sign in again at your provider, without reusing an older session.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Confirmed\. You can repeat/)).not.toBeInTheDocument();
+  });
+
+  it('shows the generic message for an unknown ?error= and never the raw value', async () => {
+    renderPage('/settings/danger?error=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+
+    expect(
+      await screen.findByText('Sign-in with your provider failed. Please try again.'),
+    ).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('script');
   });
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { OidcReturn } from '@/infrastructure/api/authApi';
 import { Button } from '@/presentation/components/ui/Button';
 import { useOidcProviders, useOidcStepUp } from '@/presentation/hooks/useOidc';
 import { useAuthStore } from '@/presentation/stores/authStore';
@@ -7,7 +8,8 @@ import { classifyOidcActionError } from '@/shared/auth/oidcCodes';
 
 // Shown when the API answers 403 stepup_required to an account without a
 // password: one button per linked provider that the instance still configures.
-export const StepUpPrompt: React.FC = () => {
+// returnTo is the page the API sends the browser back to once the step-up is done.
+export const StepUpPrompt: React.FC<{ returnTo?: OidcReturn }> = ({ returnTo }) => {
   const { t } = useTranslation('settings');
   const account = useAuthStore((state) => state.account);
   const { data: providers = [] } = useOidcProviders();
@@ -20,7 +22,7 @@ export const StepUpPrompt: React.FC = () => {
   const start = async (id: string) => {
     setFailure(null);
     try {
-      window.location.assign(await stepUp.mutateAsync(id));
+      window.location.assign(await stepUp.mutateAsync({ id, returnTo }));
     } catch (err) {
       setFailure(classifyOidcActionError(err) === 'unavailable' ? 'unavailable' : 'failed');
     }
