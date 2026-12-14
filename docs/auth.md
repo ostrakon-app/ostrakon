@@ -217,6 +217,8 @@ ostrakon-api set-credentials \
 
 The command reads the password from a masked TTY prompt, or from stdin when piped.
 
+When the credentials change, the command also ends every session of the account, like a password change: it deletes the refresh tokens, revokes the sessions and, when Redis is reachable, denies their access tokens (`revoked:sid:<family>`). It prints how many sessions and refresh token families it revoked, so it can be used to recover a compromised account. If Redis is unreachable it warns and still revokes in the database, but access tokens already issued stay valid until they expire (15 minutes at most). A run that changes nothing (same username, email and password) revokes nothing. `--keep-sessions` skips the revocation.
+
 #### OIDC Login
 
 Users can also log in, and link their account, through an OpenID Connect provider configured by the instance
