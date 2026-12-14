@@ -252,7 +252,7 @@ Rate limits: authenticated requests are limited per account and per plan (not at
 
 ## Errors
 
-Errors are `{"error": "<code>", "message": "..."}`. A JSON body carrying a field the endpoint does not declare is a `400` `unknown_field` whose message names the field (`unknown field "icon"`); `metadata` objects are free-form and never rejected for their keys. A body that breaks a validation rule of its endpoint (required field, bound, allowed value, UUID format) is a `400` `invalid_request` whose message names the field and the rule (`field "expires_in_hours" must be at most 168`).
+Errors are `{"error": "<code>", "message": "..."}`. A JSON body carrying a field the endpoint does not declare is a `400` `unknown_field` whose message names the field (`unknown field "icon"`); `metadata` objects are free-form and never rejected for their keys. A body that breaks a validation rule of its endpoint (required field, bound, allowed value, UUID format) is a `400` `invalid_request` whose message names the field and the rule (`field "expires_in_hours" must be at most 720`).
 
 ## Auth details
 

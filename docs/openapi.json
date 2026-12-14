@@ -7123,9 +7123,9 @@
             ],
             "properties": {
                 "expires_in_hours": {
-                    "description": "in hours, 1 to 168 (7 days), default 24",
+                    "description": "in hours, 1 to 720 (30 days), default 24",
                     "type": "integer",
-                    "maximum": 168,
+                    "maximum": 720,
                     "minimum": 1,
                     "example": 24
                 },

@@ -14,7 +14,7 @@ export interface Invitation {
 
 export interface CreateInvitationRequest {
   permissions: string[];
-  expires_in_hours?: number; // 1-168 (1h to 7 days)
+  expires_in_hours?: number; // 1-720 (1h to 30 days)
 }
 
 export interface InvitationListResponse {

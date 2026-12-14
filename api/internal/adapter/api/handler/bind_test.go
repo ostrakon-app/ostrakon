@@ -276,7 +276,7 @@ func TestBindJSON_ValidateTagsEnforced(t *testing.T) {
 	}
 }
 
-// expires_in_hours on POST /triggers/:id/invitations is bounded to 1..168; omitted or 0
+// expires_in_hours on POST /triggers/:id/invitations is bounded to 1..720; omitted or 0
 // keeps the 24 hour default.
 func TestCreateInvitation_ExpiresInHoursBounds(t *testing.T) {
 	cases := []struct {
@@ -288,8 +288,8 @@ func TestCreateInvitation_ExpiresInHoursBounds(t *testing.T) {
 		{"omitted", ``, http.StatusCreated, 24},
 		{"zero", `,"expires_in_hours":0`, http.StatusCreated, 24},
 		{"min", `,"expires_in_hours":1`, http.StatusCreated, 1},
-		{"max", `,"expires_in_hours":168`, http.StatusCreated, 168},
-		{"above max", `,"expires_in_hours":169`, http.StatusBadRequest, 0},
+		{"max", `,"expires_in_hours":720`, http.StatusCreated, 720},
+		{"above max", `,"expires_in_hours":721`, http.StatusBadRequest, 0},
 		{"huge", `,"expires_in_hours":2000000000`, http.StatusBadRequest, 0},
 		{"negative", `,"expires_in_hours":-1`, http.StatusBadRequest, 0},
 	}

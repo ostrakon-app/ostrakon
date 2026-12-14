@@ -19,7 +19,7 @@ type TriggerAccessResponse struct {
 // CreateInvitationRequest represents a request to create a sharing invitation
 type CreateInvitationRequest struct {
 	Permissions    []string `json:"permissions" validate:"required,min=1,dive,oneof=read stats hit manage"`                               // read=metadata, stats=data, hit=events, manage=all
-	ExpiresInHours int      `json:"expires_in_hours,omitempty" validate:"omitempty,min=1,max=168" minimum:"1" maximum:"168" example:"24"` // in hours, 1 to 168 (7 days), default 24
+	ExpiresInHours int      `json:"expires_in_hours,omitempty" validate:"omitempty,min=1,max=720" minimum:"1" maximum:"720" example:"24"` // in hours, 1 to 720 (30 days), default 24
 }
 
 // InvitationResponse represents a sharing invitation
