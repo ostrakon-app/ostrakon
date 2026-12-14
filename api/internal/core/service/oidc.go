@@ -103,6 +103,10 @@ func (s *OIDCService) Provider(id string) (port.OIDCProvider, bool) {
 // Start creates a flow and returns its state and the provider's authorization
 // URL. accountID and sessionID are zero for login; link and step-up need both.
 func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OIDCFlowMode, accountID, sessionID uuid.UUID) (string, string, error) {
+	return s.start(ctx, providerID, mode, port.OIDCReturnSecurity, accountID, sessionID)
+}
+
+func (s *OIDCService) start(ctx context.Context, providerID string, mode port.OIDCFlowMode, ret port.OIDCReturn, accountID, sessionID uuid.UUID) (string, string, error) {
 	provider, ok := s.Provider(providerID)
 	if !ok {
 		return "", "", ErrOIDCFailed
@@ -139,6 +143,7 @@ func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OI
 		CodeVerifier: verifier,
 		AccountID:    accountID,
 		SessionID:    sessionID,
+		Return:       ret,
 	}
 	if err := s.flows.SaveFlow(ctx, state, flow, oidcFlowTTL); err != nil {
 		return "", "", fmt.Errorf("oidc.Start: %w", err)
@@ -147,9 +152,10 @@ func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OI
 }
 
 // StartStepUp starts a step-up flow for an account without a password, through a
-// provider the account is linked to. ErrPasswordAccount when it has a password;
+// provider the account is linked to; ret is the page the callback comes back to.
+// ErrPasswordAccount when it has a password;
 // a wrapped port.ErrIdentityNotFound when it is not linked to that provider.
-func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid.UUID, providerID string) (string, string, error) {
+func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid.UUID, providerID string, ret port.OIDCReturn) (string, string, error) {
 	account, err := s.accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return "", "", fmt.Errorf("oidc.StartStepUp: %w", err)
@@ -174,7 +180,7 @@ func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid
 	if !linked {
 		return "", "", fmt.Errorf("oidc.StartStepUp: %w", port.ErrIdentityNotFound)
 	}
-	return s.Start(ctx, providerID, port.OIDCModeStepUp, accountID, sessionID)
+	return s.start(ctx, providerID, port.OIDCModeStepUp, ret, accountID, sessionID)
 }
 
 // CallbackInput is what the callback handler read from the request.
@@ -193,6 +199,8 @@ type CallbackResult struct {
 	// Silent is set when the user declined at the provider (access_denied): the
 	// handler returns to where the flow started without an error.
 	Silent bool
+	// Return is the page a step-up flow came from.
+	Return port.OIDCReturn
 }
 
 // OIDCFlowError is a callback failure once the flow has been taken from the
@@ -200,7 +208,9 @@ type CallbackResult struct {
 // point (no cookie, unknown state) are returned bare.
 type OIDCFlowError struct {
 	Mode port.OIDCFlowMode
-	Err  error
+	// Return is the page a step-up flow came from.
+	Return port.OIDCReturn
+	Err    error
 }
 
 func (e *OIDCFlowError) Error() string { return e.Err.Error() }
@@ -211,15 +221,15 @@ func (e *OIDCFlowError) Unwrap() error { return e.Err }
 // reaches the provider's token endpoint before the state is consumed. An error
 // after the flow was taken is an *OIDCFlowError.
 func (s *OIDCService) Callback(ctx context.Context, in CallbackInput) (*CallbackResult, error) {
-	var mode port.OIDCFlowMode
-	res, err := s.callback(ctx, in, &mode)
-	if err != nil && mode != "" {
-		return nil, &OIDCFlowError{Mode: mode, Err: err}
+	var taken *port.OIDCFlow
+	res, err := s.callback(ctx, in, &taken)
+	if err != nil && taken != nil {
+		return nil, &OIDCFlowError{Mode: taken.Mode, Return: flowReturn(taken), Err: err}
 	}
 	return res, err
 }
 
-func (s *OIDCService) callback(ctx context.Context, in CallbackInput, mode *port.OIDCFlowMode) (*CallbackResult, error) {
+func (s *OIDCService) callback(ctx context.Context, in CallbackInput, taken **port.OIDCFlow) (*CallbackResult, error) {
 	// 1. The state cookie binds the flow to the browser that started it.
 	if in.CookieState == "" || subtle.ConstantTimeCompare([]byte(in.CookieState), []byte(in.QueryState)) != 1 {
 		return nil, ErrOIDCFailed
@@ -234,7 +244,7 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, mode *port
 	if flow == nil {
 		return nil, ErrOIDCFailed
 	}
-	*mode = flow.Mode
+	*taken = flow
 	if flow.Provider != in.ProviderID {
 		return nil, ErrOIDCFailed
 	}
@@ -245,7 +255,7 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, mode *port
 
 	// 3. The user declined, or the provider refused.
 	if in.IdPError == "access_denied" {
-		return &CallbackResult{Mode: flow.Mode, Silent: true}, nil
+		return &CallbackResult{Mode: flow.Mode, Return: flowReturn(flow), Silent: true}, nil
 	}
 	if in.IdPError != "" {
 		slog.Warn("oidc callback: provider returned an error", "provider", provider.ID(), "error", in.IdPError)
@@ -282,10 +292,19 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, mode *port
 		if err != nil {
 			return nil, err
 		}
-		return &CallbackResult{Mode: flow.Mode}, nil
+		return &CallbackResult{Mode: flow.Mode, Return: flowReturn(flow)}, nil
 	default:
 		return nil, ErrOIDCFailed
 	}
+}
+
+// flowReturn is the page a flow came back to: security unless it says otherwise,
+// and for flows stored before the field existed.
+func flowReturn(flow *port.OIDCFlow) port.OIDCReturn {
+	if flow.Return.Valid() {
+		return flow.Return
+	}
+	return port.OIDCReturnSecurity
 }
 
 // completeLogin logs in the account of a known identity, or signs a new one up.

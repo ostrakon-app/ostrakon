@@ -976,6 +976,37 @@ func TestOIDCService_StepUp(t *testing.T) {
 		}
 	})
 
+	t.Run("the return page travels with the flow to the result and to the failure", func(t *testing.T) {
+		for _, tc := range []struct{ ret, want port.OIDCReturn }{
+			{port.OIDCReturnDanger, port.OIDCReturnDanger},
+			{port.OIDCReturnSecurity, port.OIDCReturnSecurity},
+			{"", port.OIDCReturnSecurity},
+		} {
+			for _, stale := range []bool{false, true} {
+				s := newSetup(t)
+				state, authURL, err := s.h.svc.StartStepUp(context.Background(), s.account.ID, s.sid, "keycloak", tc.ret)
+				require.NoError(t, err)
+				u, err := url.Parse(authURL)
+				require.NoError(t, err)
+				authTime := now
+				if stale {
+					authTime = now.Add(-time.Hour)
+				}
+				s.h.idToken(u.Query().Get("nonce"), "sub-1", map[string]any{"auth_time": authTime.Unix()})
+
+				res, err := s.h.callback("keycloak", state, s.refresh)
+				if stale {
+					var flowErr *OIDCFlowError
+					require.ErrorAs(t, err, &flowErr)
+					assert.Equal(t, tc.want, flowErr.Return, "failure, return %q", tc.ret)
+					continue
+				}
+				require.NoError(t, err)
+				assert.Equal(t, tc.want, res.Return, "success, return %q", tc.ret)
+			}
+		}
+	})
+
 	t.Run("a mark that cannot be stored is not a success", func(t *testing.T) {
 		s := newSetup(t)
 		s.h.flows.MarkStepUpErr = errors.New("redis down")

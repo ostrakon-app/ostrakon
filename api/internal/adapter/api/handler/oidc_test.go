@@ -564,6 +564,56 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	})
 
+	t.Run("return=danger sends the success redirect to the Danger Zone", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		sso := f.ssoAccount(t, "sso", "keycloak")
+		jwt, refresh, _ := f.session(t, sso)
+
+		stateCookie, state, nonce := f.startFlow(t, "/api/v1/auth/oidc/keycloak/stepup?return=danger", ``, jwt)
+		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Unix()})
+		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
+
+		assert.Equal(t, oidcTestBase+"/settings/danger?stepup=ok", resp.Header.Get("Location"))
+	})
+
+	t.Run("return=danger sends the error redirect to the Danger Zone", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		sso := f.ssoAccount(t, "sso", "keycloak")
+		jwt, refresh, _ := f.session(t, sso)
+
+		stateCookie, state, nonce := f.startFlow(t, "/api/v1/auth/oidc/keycloak/stepup?return=danger", ``, jwt)
+		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Add(-time.Hour).Unix()})
+		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
+
+		assert.Equal(t, oidcTestBase+"/settings/danger?error=oidc_stepup_failed", resp.Header.Get("Location"))
+	})
+
+	t.Run("an explicit return=security behaves as the default", func(t *testing.T) {
+		f := newOIDCFixture(t, true)
+		sso := f.ssoAccount(t, "sso", "keycloak")
+		jwt, refresh, _ := f.session(t, sso)
+
+		stateCookie, state, nonce := f.startFlow(t, "/api/v1/auth/oidc/keycloak/stepup?return=security", ``, jwt)
+		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Unix()})
+		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
+
+		assert.Equal(t, oidcTestBase+"/settings/security?stepup=ok", resp.Header.Get("Location"))
+	})
+
+	t.Run("an unknown or URL-like return is 400 and starts no flow", func(t *testing.T) {
+		for _, value := range []string{"nope", "https%3A%2F%2Fevil.test", "%2Fsettings%2Fdanger", "Danger"} {
+			f := newOIDCFixture(t, true)
+			sso := f.ssoAccount(t, "sso", "keycloak")
+			jwt, _, _ := f.session(t, sso)
+
+			resp := f.do(t, http.MethodPost, "/api/v1/auth/oidc/keycloak/stepup?return="+value, ``, bearer(jwt))
+
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode, value)
+			assert.Contains(t, bodyOf(t, resp), `"invalid_request"`, value)
+			assert.Nil(t, cookieOf(resp, oidcStateName), value)
+		}
+	})
+
 	t.Run("a stale auth_time redirects with oidc_stepup_failed to the settings page", func(t *testing.T) {
 		f := newOIDCFixture(t, true)
 		sso := f.ssoAccount(t, "sso", "keycloak")

@@ -54,6 +54,18 @@ const (
 	OIDCModeStepUp OIDCFlowMode = "stepup"
 )
 
+// OIDCReturn is the page a step-up flow comes back to. It is a closed set: the
+// callback maps it to a fixed path, nothing from the client is ever a URL.
+type OIDCReturn string
+
+const (
+	OIDCReturnSecurity OIDCReturn = "security"
+	OIDCReturnDanger   OIDCReturn = "danger"
+)
+
+// Valid reports whether r is one of the known pages.
+func (r OIDCReturn) Valid() bool { return r == OIDCReturnSecurity || r == OIDCReturnDanger }
+
 // OIDCFlow is a pending authorization flow, stored under its state.
 type OIDCFlow struct {
 	Provider     string       `json:"provider"`
@@ -62,6 +74,8 @@ type OIDCFlow struct {
 	CodeVerifier string       `json:"code_verifier"`
 	AccountID    uuid.UUID    `json:"account_id,omitempty"`
 	SessionID    uuid.UUID    `json:"session_id,omitempty"`
+	// Return is set on step-up flows; empty reads as OIDCReturnSecurity.
+	Return OIDCReturn `json:"return,omitempty"`
 }
 
 // OIDCFlowStore keeps pending flows and step-up marks. Every error must be treated

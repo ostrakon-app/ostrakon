@@ -85,7 +85,7 @@ func (h *OIDCHandler) Start(c *fiber.Ctx) error {
 
 // Callback handles GET /api/v1/auth/oidc/:id/callback
 // @Summary      Complete an OIDC flow
-// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> or ?stepup=ok after a link or a step-up, /auth/login?error=<code> or /settings/security?error=<code> on failure.
+// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=<code> or ?error=<code> on the settings page of the flow on failure.
 // @Tags         OIDC
 // @Param        id     path   string  true   "Provider id"
 // @Param        state  query  string  false  "Flow state"
@@ -130,10 +130,11 @@ func (h *OIDCHandler) Callback(c *fiber.Ctx) error {
 		}
 		return h.redirect(c, "/settings/security?linked="+url.QueryEscape(id))
 	case port.OIDCModeStepUp:
+		path := returnPath(result.Return)
 		if result.Silent {
-			return h.redirect(c, "/settings/security")
+			return h.redirect(c, path)
 		}
-		return h.redirect(c, "/settings/security?stepup=ok")
+		return h.redirect(c, path+"?stepup=ok")
 	}
 	return h.redirectError(c, service.ErrOIDCFailed)
 }
@@ -144,8 +145,10 @@ func (h *OIDCHandler) Callback(c *fiber.Ctx) error {
 // @Tags         OIDC
 // @Produce      json
 // @Security     BearerAuth
-// @Param        id   path      string  true  "Provider id"
+// @Param        id      path      string  true   "Provider id"
+// @Param        return  query     string  false  "Page to come back to after the step-up"  Enums(security, danger)  default(security)
 // @Success      200  {object}  dto.AuthorizationURLResponse  "Provider URL"
+// @Failure      400  {object}  dto.ErrorResponse             "Unknown return value"
 // @Failure      401  {object}  dto.ErrorResponse             "Unauthorized"
 // @Failure      403  {object}  dto.ErrorResponse             "No session bound to the token, refresh first"
 // @Failure      404  {object}  dto.ErrorResponse             "Unknown provider or not linked to the account"
@@ -161,12 +164,25 @@ func (h *OIDCHandler) StepUp(c *fiber.Ctx) error {
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
 	}
+	// Copy into a constant: c.Query is only valid during the request.
+	var ret port.OIDCReturn
+	switch c.Query("return", string(port.OIDCReturnSecurity)) {
+	case string(port.OIDCReturnSecurity):
+		ret = port.OIDCReturnSecurity
+	case string(port.OIDCReturnDanger):
+		ret = port.OIDCReturnDanger
+	default:
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "return must be security or danger",
+		})
+	}
 	id := c.Params("id")
 	if _, ok := h.oidc.Provider(id); !ok {
 		return providerNotFound(c)
 	}
 
-	state, authURL, err := h.oidc.StartStepUp(c.Context(), auth.AccountID, auth.SessionID, id)
+	state, authURL, err := h.oidc.StartStepUp(c.Context(), auth.AccountID, auth.SessionID, id, ret)
 	switch {
 	case errors.Is(err, service.ErrPasswordAccount):
 		return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
@@ -387,7 +403,18 @@ func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 	}
 	var flowErr *service.OIDCFlowError
 	if errors.As(err, &flowErr) && (flowErr.Mode == port.OIDCModeLink || flowErr.Mode == port.OIDCModeStepUp) {
+		if flowErr.Mode == port.OIDCModeStepUp {
+			return h.redirect(c, returnPath(flowErr.Return)+"?error="+code)
+		}
 		return h.redirect(c, "/settings/security?error="+code)
 	}
 	return h.redirect(c, "/auth/login?error="+code)
+}
+
+// returnPath maps a step-up return page to its fixed path.
+func returnPath(ret port.OIDCReturn) string {
+	if ret == port.OIDCReturnDanger {
+		return "/settings/danger"
+	}
+	return "/settings/security"
 }

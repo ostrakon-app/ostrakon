@@ -493,7 +493,7 @@ const docTemplate = `{
         },
         "/auth/oidc/{id}/callback": {
             "get": {
-                "description": "The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=\u003cid\u003e or ?stepup=ok after a link or a step-up, /auth/login?error=\u003ccode\u003e or /settings/security?error=\u003ccode\u003e on failure.",
+                "description": "The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=\u003cid\u003e after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=\u003ccode\u003e or ?error=\u003ccode\u003e on the settings page of the flow on failure.",
                 "tags": [
                     "OIDC"
                 ],
@@ -757,6 +757,17 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "enum": [
+                            "security",
+                            "danger"
+                        ],
+                        "type": "string",
+                        "default": "security",
+                        "description": "Page to come back to after the step-up",
+                        "name": "return",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -764,6 +775,12 @@ const docTemplate = `{
                         "description": "Provider URL",
                         "schema": {
                             "$ref": "#/definitions/dto.AuthorizationURLResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Unknown return value",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "401": {

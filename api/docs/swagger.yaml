@@ -2423,8 +2423,9 @@ paths:
       description: 'The provider redirects the browser here. Always clears the state
         cookie and redirects (302) to a fixed path of the instance: /auth/callback
         after a login (the refresh cookie is set), /settings/security?linked=<id>
-        or ?stepup=ok after a link or a step-up, /auth/login?error=<code> or /settings/security?error=<code>
-        on failure.'
+        after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger
+        when the step-up started there), /auth/login?error=<code> or ?error=<code>
+        on the settings page of the flow on failure.'
       parameters:
       - description: Provider id
         in: path
@@ -2599,6 +2600,14 @@ paths:
         name: id
         required: true
         type: string
+      - default: security
+        description: Page to come back to after the step-up
+        enum:
+        - security
+        - danger
+        in: query
+        name: return
+        type: string
       produces:
       - application/json
       responses:
@@ -2606,6 +2615,10 @@ paths:
           description: Provider URL
           schema:
             $ref: '#/definitions/dto.AuthorizationURLResponse'
+        "400":
+          description: Unknown return value
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
