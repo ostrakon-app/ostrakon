@@ -179,8 +179,9 @@ func newRevokeFixture(t *testing.T) *revokeFixture {
 		denylist: mock.NewMockCredentialCache(),
 	}
 	f.sessions = mock.NewMockSessionRepository().WithRefreshTokens(f.refresh)
-	svc := service.NewSessionService(f.sessions).WithSessionDenylist(f.denylist, 15*time.Minute)
-	f.revoker = &sessionRevoker{refreshTokens: f.refresh, sessions: svc}
+	counting := &countingDenylist{SessionDenylist: f.denylist}
+	svc := service.NewSessionService(f.sessions).WithSessionDenylist(counting, 15*time.Minute)
+	f.revoker = newSessionRevoker(false, f.refresh, svc, counting)
 
 	f.account = factory.ValidAccount()
 	require.NoError(t, f.accounts.Create(ctx, f.account))
@@ -237,21 +238,86 @@ func TestApplySetCredentials_RevokesSessions(t *testing.T) {
 		assert.ElementsMatch(t, f.familyIDs, f.deniedFamilies())
 	})
 
-	t.Run("unchanged credentials revoke nothing", func(t *testing.T) {
+	t.Run("unchanged credentials still revoke", func(t *testing.T) {
 		f := newRevokeFixture(t)
 		_, err := applySetCredentials(ctx, f.accounts, nil, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
 		require.NoError(t, err)
 
-		// The account is already in the requested state: sessions must survive.
 		res, err := applySetCredentials(ctx, f.accounts, f.revoker, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
 		require.NoError(t, err)
 		assert.False(t, res.Changed)
-		assert.Zero(t, res.Revoked.Sessions)
+		require.NoError(t, res.Revoked.Err)
+		assert.Equal(t, 2, res.Revoked.Sessions)
 
 		active, err := f.sessions.ListActiveByAccountID(ctx, f.account.ID)
 		require.NoError(t, err)
-		assert.Len(t, active, 2)
-		assert.Empty(t, f.deniedFamilies())
+		assert.Empty(t, active)
+		assert.ElementsMatch(t, f.familyIDs, f.deniedFamilies())
+	})
+
+	t.Run("same username and email with another password is a change", func(t *testing.T) {
+		f := newRevokeFixture(t)
+		_, err := applySetCredentials(ctx, f.accounts, nil, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+
+		res, err := applySetCredentials(ctx, f.accounts, f.revoker, cfg, f.account.ID.String(), "alice", "alice@example.com", "another-long-password")
+		require.NoError(t, err)
+		assert.True(t, res.Changed)
+
+		stored, err := f.accounts.GetByID(ctx, f.account.ID)
+		require.NoError(t, err)
+		ok, err := service.VerifyArgon2("another-long-password", *stored.PasswordHash, cfg)
+		require.NoError(t, err)
+		assert.True(t, ok)
+	})
+
+	t.Run("account without a password is a change", func(t *testing.T) {
+		repo := mock.NewMockAccountRepository()
+		acc := factory.ValidAccount()
+		username, email := "alice", "alice@example.com"
+		acc.Username, acc.Email, acc.PasswordHash = &username, &email, nil
+		require.NoError(t, repo.Create(ctx, acc))
+
+		res, err := applySetCredentials(ctx, repo, nil, cfg, acc.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+		assert.True(t, res.Changed)
+		stored, err := repo.GetByID(ctx, acc.ID)
+		require.NoError(t, err)
+		assert.NotNil(t, stored.PasswordHash)
+	})
+
+	t.Run("email case difference is not a change", func(t *testing.T) {
+		f := newRevokeFixture(t)
+		_, err := applySetCredentials(ctx, f.accounts, nil, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+
+		res, err := applySetCredentials(ctx, f.accounts, nil, cfg, f.account.ID.String(), "Alice", " ALICE@Example.com ", "correct-horse-battery")
+		require.NoError(t, err)
+		assert.False(t, res.Changed)
+	})
+
+	t.Run("failed revocation is reported and a rerun revokes", func(t *testing.T) {
+		f := newRevokeFixture(t)
+		f.sessions.RevokeByAccountIDErr = errors.New("db down")
+
+		res, err := applySetCredentials(ctx, f.accounts, f.revoker, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+		assert.True(t, res.Changed, "the credentials are written")
+		require.Error(t, res.Revoked.Err)
+
+		var out, errOut bytes.Buffer
+		err = reportSetCredentials(&out, &errOut, f.account.ID.String(), res, true, 15*time.Minute)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "rerun the same command")
+
+		f.sessions.RevokeByAccountIDErr = nil
+		res, err = applySetCredentials(ctx, f.accounts, f.revoker, cfg, f.account.ID.String(), "alice", "alice@example.com", "correct-horse-battery")
+		require.NoError(t, err)
+		assert.False(t, res.Changed)
+		require.NoError(t, res.Revoked.Err)
+		active, err := f.sessions.ListActiveByAccountID(ctx, f.account.ID)
+		require.NoError(t, err)
+		assert.Empty(t, active)
 	})
 
 	t.Run("redis down still revokes in the database", func(t *testing.T) {
@@ -267,6 +333,11 @@ func TestApplySetCredentials_RevokesSessions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, active)
 		assert.Empty(t, f.deniedFamilies())
+		assert.Equal(t, 4, res.Revoked.DenyFailures, "denials that failed are counted")
+
+		var out, errOut bytes.Buffer
+		require.NoError(t, reportSetCredentials(&out, &errOut, f.account.ID.String(), res, true, 15*time.Minute))
+		assert.Contains(t, errOut.String(), "stay valid up to 15m0s")
 	})
 
 	t.Run("nil revoker keeps sessions", func(t *testing.T) {
@@ -282,5 +353,14 @@ func TestApplySetCredentials_RevokesSessions(t *testing.T) {
 }
 
 func TestSetCredentials_KeepSessionsFlag(t *testing.T) {
-	assert.NotNil(t, setCredentialsCmd.Flags().Lookup("keep-sessions"))
+	require.NotNil(t, setCredentialsCmd.Flags().Lookup("keep-sessions"))
+
+	f := newRevokeFixture(t)
+	assert.Nil(t, newSessionRevoker(true, f.refresh, nil, nil), "--keep-sessions disables the revoker")
+	assert.NotNil(t, newSessionRevoker(false, f.refresh, nil, nil))
+
+	var out, errOut bytes.Buffer
+	res := &setCredentialsResult{Username: "alice", Email: "alice@example.com", Changed: true}
+	require.NoError(t, reportSetCredentials(&out, &errOut, f.account.ID.String(), res, false, time.Minute))
+	assert.Contains(t, out.String(), "Sessions kept")
 }

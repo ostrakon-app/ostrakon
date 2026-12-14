@@ -70,8 +70,8 @@ loopback-only listener of the Caddyfile, port 8081, which is not published).
 Back up the JWT secret with your database. Changing the JWT secret logs everyone out. To reset an
 account's credentials from the host (no SMTP needed), run
 `docker compose exec api ostrakon-api set-credentials --account-id <uuid> --username <user> --email <email>`.
-It also signs the account out everywhere (sessions and refresh tokens are revoked), so it is safe to
-use on a compromised account; `--keep-sessions` opts out.
+It also signs the account out everywhere on every run (sessions and refresh tokens are revoked, rerun it if
+it reports a failure), so it is safe to use on a compromised account; `--keep-sessions` opts out.
 
 ## Configuration: one file, `.env`
 

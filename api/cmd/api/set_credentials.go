@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,7 +41,8 @@ When the credentials change, every refresh token and session of the account is r
 and, when Redis is reachable, the access tokens of those sessions are denied, so a
 compromised account is locked out. If Redis is unreachable the sessions are still
 revoked, but access tokens already issued stay valid until they expire. Use
---keep-sessions to leave the sessions alone. A run that changes nothing revokes nothing.`,
+--keep-sessions to leave the sessions alone. The sessions are revoked on every run, even when the credentials were already set, so a
+run that failed to revoke can be repeated.`,
 	SilenceUsage: true,
 	RunE:         runSetCredentials,
 }
@@ -93,41 +95,52 @@ func runSetCredentials(cmd *cobra.Command, args []string) error {
 	repo := postgres.NewAccountRepository(db)
 
 	// Redis only carries the access token denylist: without it the sessions are
-	// still revoked in the database.
+	// still revoked in the database. Its own short timeout keeps an unreachable
+	// Redis from eating the budget of the revocation.
 	sessionService := service.NewSessionService(postgres.NewSessionRepository(db))
 	accessTTL := service.NewJWTService(cfg.Auth).GetExpiry()
-	redisClient, redisErr := redisAdapter.New(ctx, cfg.Redis)
+	var denylist *countingDenylist
+	redisCtx, redisCancel := context.WithTimeout(ctx, 3*time.Second)
+	redisClient, redisErr := redisAdapter.New(redisCtx, cfg.Redis)
+	redisCancel()
 	if redisErr != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: redis unreachable (%s): access tokens already issued stay valid up to %s\n",
 			redisErr, accessTTL)
 	} else {
 		defer redisClient.Close()
-		sessionService.WithSessionDenylist(redisAdapter.NewCache(redisClient.Client()), accessTTL)
+		denylist = &countingDenylist{SessionDenylist: redisAdapter.NewCache(redisClient.Client())}
+		sessionService.WithSessionDenylist(denylist, accessTTL)
 	}
 
-	var revoker *sessionRevoker
-	if !setCredKeepSess {
-		revoker = &sessionRevoker{refreshTokens: postgres.NewRefreshTokenRepository(db), sessions: sessionService}
-	}
+	revoker := newSessionRevoker(setCredKeepSess, postgres.NewRefreshTokenRepository(db), sessionService, denylist)
 
 	res, err := applySetCredentials(ctx, repo, revoker, cfg.Auth, setCredAccountID, setCredUsername, setCredEmail, password)
 	if err != nil {
 		return err
 	}
 
-	out := cmd.OutOrStdout()
-	if !res.Changed {
-		fmt.Fprintf(out, "Credentials already up to date for account %s (username=%s, email=%s), nothing changed\n", setCredAccountID, res.Username, res.Email)
+	return reportSetCredentials(cmd.OutOrStdout(), cmd.ErrOrStderr(), setCredAccountID, res, revoker != nil, accessTTL)
+}
+
+// reportSetCredentials prints the outcome and turns a failed revocation into an
+// error: the credentials are already written, so rerunning the same command
+// revokes again.
+func reportSetCredentials(out, errOut io.Writer, accountID string, res *setCredentialsResult, revoked bool, accessTTL time.Duration) error {
+	if res.Changed {
+		fmt.Fprintf(out, "Credentials updated for account %s (username=%s, email=%s)\n", accountID, res.Username, res.Email)
+	} else {
+		fmt.Fprintf(out, "Credentials already up to date for account %s (username=%s, email=%s), nothing changed\n", accountID, res.Username, res.Email)
+	}
+	if !revoked {
+		fmt.Fprintln(out, "Sessions kept (--keep-sessions)")
 		return nil
 	}
-	fmt.Fprintf(out, "Credentials updated for account %s (username=%s, email=%s)\n", setCredAccountID, res.Username, res.Email)
-	switch {
-	case revoker == nil:
-		fmt.Fprintln(out, "Sessions kept (--keep-sessions)")
-	case res.Revoked.Err != nil:
-		return fmt.Errorf("credentials updated but revoking sessions failed: %w", res.Revoked.Err)
-	default:
-		fmt.Fprintf(out, "Revoked %d session(s) and %d refresh token family(ies)\n", res.Revoked.Sessions, res.Revoked.Families)
+	if res.Revoked.Err != nil {
+		return fmt.Errorf("revoking sessions failed, rerun the same command to revoke again: %w", res.Revoked.Err)
+	}
+	fmt.Fprintf(out, "Revoked %d session(s) and %d refresh token family(ies)\n", res.Revoked.Sessions, res.Revoked.Families)
+	if res.Revoked.DenyFailures > 0 {
+		fmt.Fprintf(errOut, "Warning: failed to deny %d session(s) in redis: their access tokens stay valid up to %s\n", res.Revoked.DenyFailures, accessTTL)
 	}
 	return nil
 }
@@ -184,11 +197,13 @@ func readPasswordFromInput(in io.Reader, errOut io.Writer) (string, error) {
 type sessionRevocation struct {
 	Sessions int
 	Families int
-	Err      error
+	// DenyFailures counts the access token denylist writes that failed.
+	DenyFailures int
+	Err          error
 }
 
 // setCredentialsResult is what applySetCredentials did. Revoked is only
-// meaningful when Changed is true and a revoker was given.
+// meaningful when a revoker was given.
 type setCredentialsResult struct {
 	Username string
 	Email    string
@@ -202,6 +217,30 @@ type setCredentialsResult struct {
 type sessionRevoker struct {
 	refreshTokens port.RefreshTokenRepository
 	sessions      *service.SessionService
+	denylist      *countingDenylist // nil without Redis
+}
+
+// newSessionRevoker returns nil when the sessions are to be kept.
+func newSessionRevoker(keepSessions bool, refreshTokens port.RefreshTokenRepository, sessions *service.SessionService, denylist *countingDenylist) *sessionRevoker {
+	if keepSessions {
+		return nil
+	}
+	return &sessionRevoker{refreshTokens: refreshTokens, sessions: sessions, denylist: denylist}
+}
+
+// countingDenylist counts failed denials: SessionService only logs them, which
+// an operator running the CLI would not see.
+type countingDenylist struct {
+	port.SessionDenylist
+	failures atomic.Int32
+}
+
+func (d *countingDenylist) DenySession(ctx context.Context, sessionID uuid.UUID, ttl time.Duration) error {
+	err := d.SessionDenylist.DenySession(ctx, sessionID, ttl)
+	if err != nil {
+		d.failures.Add(1)
+	}
+	return err
 }
 
 func (r *sessionRevoker) revokeAll(ctx context.Context, accountID uuid.UUID) sessionRevocation {
@@ -222,12 +261,16 @@ func (r *sessionRevoker) revokeAll(ctx context.Context, accountID uuid.UUID) ses
 	if err := r.sessions.RevokeAll(ctx, accountID, families...); err != nil {
 		rev.Err = errors.Join(rev.Err, err)
 	}
+	if r.denylist != nil {
+		rev.DenyFailures = int(r.denylist.failures.Load())
+	}
 	return rev
 }
 
-// applySetCredentials writes the credentials and, when they changed and revoker
-// is not nil, revokes the account's sessions. An unchanged account is left
-// untouched.
+// applySetCredentials writes the credentials when they differ and, when revoker
+// is not nil, revokes the account's sessions on every run: a rerun after a
+// failed revocation finds the credentials already set and must still revoke.
+// Revoking is idempotent.
 func applySetCredentials(
 	ctx context.Context,
 	repo port.AccountRepository,
@@ -271,7 +314,11 @@ func applySetCredentials(
 	if account.Username != nil && *account.Username == normUsername &&
 		account.Email != nil && *account.Email == normEmail && account.PasswordHash != nil {
 		if same, err := service.VerifyArgon2(password, *account.PasswordHash, authCfg); err == nil && same {
-			return &setCredentialsResult{Username: normUsername, Email: normEmail}, nil
+			res := &setCredentialsResult{Username: normUsername, Email: normEmail}
+			if revoker != nil {
+				res.Revoked = revoker.revokeAll(ctx, accountID)
+			}
+			return res, nil
 		}
 	}
 

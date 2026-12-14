@@ -4,6 +4,7 @@ dogfood-output
 node_modules/
 .audit/
 bin/
+/api/cmd/api/api
 .claude/worktrees/
 .claude/workflows/
 .worktrees/
