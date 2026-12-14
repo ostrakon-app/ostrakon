@@ -226,6 +226,7 @@ describe('AuthPage OIDC', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Sign-in with your provider failed. Please try again.',
-    );    expect(window.location.hash).toBe('#/auth/login');
+    );
+    expect(window.location.hash).toBe('#/auth/login');
   });
 });

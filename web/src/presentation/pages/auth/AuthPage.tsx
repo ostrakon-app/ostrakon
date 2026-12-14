@@ -59,8 +59,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
 
   // An OIDC login that failed lands here with ?error=<code>: only whitelisted
   // codes get their own message, the raw value is never shown.
-  // Kept in state so the param can be dropped from the URL once read.
-  const [oidcErrorCode] = useState(() => searchParams.get('error'));
+  // Kept in state so the param can be dropped from the URL once read; a later
+  // ?error= while mounted replaces it (state adjusted during render, not in an effect).
+  const urlErrorCode = searchParams.get('error');
+  const [oidcErrorCode, setOidcErrorCode] = useState(urlErrorCode);
+  if (urlErrorCode !== null && urlErrorCode !== oidcErrorCode) setOidcErrorCode(urlErrorCode);
   const oidcErrorKey =
     oidcErrorCode !== null ? toMessageKey(oidcErrorCode, LOGIN_ERROR_CODES) : null;
 
