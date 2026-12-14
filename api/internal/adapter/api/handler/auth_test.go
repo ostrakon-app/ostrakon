@@ -342,6 +342,32 @@ func TestAuthHandler_Refresh(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 		testutil.AssertErrorResponse(t, resp, "invalid_token")
 	})
+
+	t.Run("returns 401 invalid_token when a rotated token is replayed", func(t *testing.T) {
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
+		app := fiber.New()
+		app.Post("/auth/register", authHandler.Register)
+		app.Post("/auth/refresh", authHandler.Refresh)
+
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
+		require.NoError(t, err)
+		var registerResult dto.RegisterResponse
+		testutil.ParseJSONResponse(t, registerResp, &registerResult)
+		registerResp.Body.Close()
+
+		first, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
+		require.NoError(t, err)
+		first.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, first)
+
+		// Replay of the rotated token: same answer as an invalid token.
+		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+		testutil.AssertErrorResponse(t, resp, "invalid_token")
+	})
 }
 
 func TestAuthHandler_Me(t *testing.T) {

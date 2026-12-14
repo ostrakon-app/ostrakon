@@ -171,7 +171,7 @@ func TestSessionRevocation_AccessTokenRejectedAfterRevocation(t *testing.T) {
 
 		// Replaying the rotated token is theft: the whole session is revoked.
 		resp, _ = refresh(login.RefreshToken)
-		require.NotEqual(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 
 		require.Equal(t, http.StatusUnauthorized, stack.me(t, rotated.AccessToken))
 		require.Equal(t, http.StatusUnauthorized, stack.me(t, login.AccessToken))
