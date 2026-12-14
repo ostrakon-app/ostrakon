@@ -7125,15 +7125,15 @@ const docTemplate = `{
         "dto.CreateInvitationRequest": {
             "type": "object",
             "required": [
-                "expires_in_hours",
                 "permissions"
             ],
             "properties": {
                 "expires_in_hours": {
-                    "description": "1h to 7 days",
+                    "description": "in hours, 1 to 168 (7 days), default 24",
                     "type": "integer",
                     "maximum": 168,
-                    "minimum": 1
+                    "minimum": 1,
+                    "example": 24
                 },
                 "permissions": {
                     "description": "read=metadata, stats=data, hit=events, manage=all",

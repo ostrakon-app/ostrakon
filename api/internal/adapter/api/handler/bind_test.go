@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -243,4 +244,86 @@ func TestBindJSON_HostileFieldNameIsCleanedAndTruncated(t *testing.T) {
 	assert.NotContains(t, errResp.Message, "\x1b")
 	assert.NotContains(t, errResp.Message, "\n")
 	assert.True(t, strings.HasPrefix(errResp.Message, `unknown field "bad[31m`), errResp.Message)
+}
+
+// `validate` tags are enforced on every bound body: 400 invalid_request naming the
+// JSON field and the rule, without Go type names.
+func TestBindJSON_ValidateTagsEnforced(t *testing.T) {
+	id := uuid.New().String()
+	tests := []struct {
+		name    string
+		body    string
+		message string
+	}{
+		{"missing required", `{"permissions":["read"]}`, `field "account_id" is required`},
+		{"bad uuid", `{"account_id":"nope","permissions":["read"]}`, `field "account_id" must be a valid UUID`},
+		{"empty slice", `{"account_id":"` + id + `","permissions":[]}`, `field "permissions" must have at least 1 item(s)`},
+		{"bad element", `{"account_id":"` + id + `","permissions":["read","root"]}`, `field "permissions[1]" must be one of: read stats hit manage`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ta := testutil.NewTestApp()
+			ta.SetJWTAuth(uuid.New())
+			ta.RegisterRoute(http.MethodPost, "/triggers/:id/access", ta.MockAuthRequired(), handler.NewSharingHandler(nil).GrantAccess)
+
+			status, errResp := rawRequest(t, ta, http.MethodPost, "/triggers/"+id+"/access", "application/json", tt.body)
+
+			assert.Equal(t, http.StatusBadRequest, status)
+			assert.Equal(t, "invalid_request", errResp.Error)
+			assert.Equal(t, tt.message, errResp.Message)
+			assert.NotContains(t, errResp.Message, "GrantAccessRequest")
+		})
+	}
+}
+
+// expires_in_hours on POST /triggers/:id/invitations is bounded to 1..168; omitted or 0
+// keeps the 24 hour default.
+func TestCreateInvitation_ExpiresInHoursBounds(t *testing.T) {
+	cases := []struct {
+		name      string
+		hours     string
+		wantCode  int
+		wantHours int
+	}{
+		{"omitted", ``, http.StatusCreated, 24},
+		{"zero", `,"expires_in_hours":0`, http.StatusCreated, 24},
+		{"min", `,"expires_in_hours":1`, http.StatusCreated, 1},
+		{"max", `,"expires_in_hours":168`, http.StatusCreated, 168},
+		{"above max", `,"expires_in_hours":169`, http.StatusBadRequest, 0},
+		{"huge", `,"expires_in_hours":2000000000`, http.StatusBadRequest, 0},
+		{"negative", `,"expires_in_hours":-1`, http.StatusBadRequest, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ta := testutil.NewTestApp()
+			ctx := t.Context()
+			account := factory.ValidAccount()
+			require.NoError(t, ta.AccountRepo.Create(ctx, account))
+			trigger := factory.ValidTrigger(account.ID)
+			require.NoError(t, ta.TriggerRepo.Create(ctx, trigger))
+			ta.SetJWTAuth(account.ID)
+			permissionService := service.NewPermissionService(ta.TriggerRepo, ta.TriggerAccessRepo, ta.TriggerInvitationRepo)
+			ta.RegisterRoute(http.MethodPost, "/triggers/:id/invitations", ta.MockAuthRequired(), handler.NewSharingHandler(permissionService).CreateInvitation)
+
+			req := httptest.NewRequest(http.MethodPost, "/triggers/"+trigger.ID.String()+"/invitations",
+				strings.NewReader(`{"permissions":["read"]`+tc.hours+`}`))
+			req.Header.Set("Content-Type", "application/json")
+			resp := ta.PerformRequestNoError(req)
+			defer resp.Body.Close()
+
+			testutil.AssertStatus(t, tc.wantCode, resp)
+			if tc.wantCode != http.StatusCreated {
+				var body dto.ErrorResponse
+				testutil.ParseJSONResponse(t, resp, &body)
+				assert.Equal(t, "invalid_request", body.Error)
+				assert.Contains(t, body.Message, "expires_in_hours")
+				return
+			}
+			var body dto.InvitationResponse
+			testutil.ParseJSONResponse(t, resp, &body)
+			expiresAt, err := time.Parse(time.RFC3339, body.ExpiresAt)
+			require.NoError(t, err)
+			assert.WithinDuration(t, time.Now().Add(time.Duration(tc.wantHours)*time.Hour), expiresAt, time.Minute)
+		})
+	}
 }

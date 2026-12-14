@@ -729,13 +729,7 @@ func (h *TenantHandler) CreateInvitation(c *fiber.Ctx) error {
 		}
 	}
 
-	// expires_in is in hours: omitted or 0 means the 7 day default, otherwise 1 to 720 (30 days)
-	if req.ExpiresIn < 0 || req.ExpiresIn > 720 {
-		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
-			Error:   "invalid_request",
-			Message: "expires_in must be between 1 and 720 hours",
-		})
-	}
+	// expires_in is in hours: omitted or 0 means the 7 day default (1 to 720 is enforced by bindJSON)
 	expiresIn := time.Duration(req.ExpiresIn) * time.Hour
 	if expiresIn == 0 {
 		expiresIn = 168 * time.Hour

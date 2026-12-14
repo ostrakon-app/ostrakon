@@ -359,7 +359,8 @@ definitions:
   dto.CreateInvitationRequest:
     properties:
       expires_in_hours:
-        description: 1h to 7 days
+        description: in hours, 1 to 168 (7 days), default 24
+        example: 24
         maximum: 168
         minimum: 1
         type: integer
@@ -370,7 +371,6 @@ definitions:
         minItems: 1
         type: array
     required:
-    - expires_in_hours
     - permissions
     type: object
   dto.CreatePaneRequest:

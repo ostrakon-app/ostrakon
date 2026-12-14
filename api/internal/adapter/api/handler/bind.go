@@ -5,14 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"reflect"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
 )
+
+var validate = newValidator()
 
 const (
 	unknownFieldPrefix = "json: unknown field "
@@ -66,11 +70,25 @@ func bindJSON(c *fiber.Ctx, dst any) error {
 	if unknown != nil {
 		return unknown
 	}
+	if err := validate.Struct(dst); err != nil {
+		var verrs validator.ValidationErrors
+		if errors.As(err, &verrs) {
+			return &validationError{Message: validationMessage(verrs[0])}
+		}
+		return err
+	}
 	return nil
 }
 
 // bindError writes the 400 response for an error returned by bindJSON.
 func bindError(c *fiber.Ctx, err error) error {
+	var invalid *validationError
+	if errors.As(err, &invalid) {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: invalid.Message,
+		})
+	}
 	var unknown *unknownFieldError
 	if errors.As(err, &unknown) {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
@@ -105,4 +123,50 @@ func unknownFieldName(err error) (string, bool) {
 		name = string(runes[:maxFieldNameRunes]) + "..."
 	}
 	return name, true
+}
+
+// validationError reports the first `validate` tag a decoded request body breaks.
+type validationError struct {
+	Message string
+}
+
+func (e *validationError) Error() string { return e.Message }
+
+// newValidator builds the shared validator; fields are named after their JSON key.
+func newValidator() *validator.Validate {
+	v := validator.New(validator.WithRequiredStructEnabled())
+	v.RegisterTagNameFunc(func(f reflect.StructField) string {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "" || name == "-" {
+			return f.Name
+		}
+		return name
+	})
+	return v
+}
+
+// validationMessage turns a failed tag into `field "x" <rule>`, without Go type names.
+func validationMessage(fe validator.FieldError) string {
+	// Namespace is "Type.field[0]": drop the Go type name.
+	_, field, _ := strings.Cut(fe.Namespace(), ".")
+	field = strconv.Quote(field)
+	switch fe.Tag() {
+	case "required":
+		return "field " + field + " is required"
+	case "min":
+		if fe.Kind() == reflect.Slice || fe.Kind() == reflect.String {
+			return "field " + field + " must have at least " + fe.Param() + " item(s)"
+		}
+		return "field " + field + " must be at least " + fe.Param()
+	case "max":
+		if fe.Kind() == reflect.Slice || fe.Kind() == reflect.String {
+			return "field " + field + " must have at most " + fe.Param() + " item(s)"
+		}
+		return "field " + field + " must be at most " + fe.Param()
+	case "oneof":
+		return "field " + field + " must be one of: " + fe.Param()
+	case "uuid":
+		return "field " + field + " must be a valid UUID"
+	}
+	return "field " + field + " is invalid"
 }
