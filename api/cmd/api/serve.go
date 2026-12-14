@@ -399,6 +399,14 @@ func runServe(cmd *cobra.Command, args []string) error {
 			slog.Info("OIDC enabled", "providers", len(providers))
 		}
 	}
+	// The device login needs Redis for its codes and the public base URL for the confirm page.
+	var deviceHandler *handler.DeviceHandler
+	if redisClient != nil && cfg.Auth.OIDC.RedirectBaseURL != "" {
+		deviceService := service.NewDeviceGrantService(redisAdapter.NewDeviceGrantStore(redisClient.Client()),
+			accountRepo, refreshTokenRepo, authService, loginEventService)
+		deviceHandler = handler.NewDeviceHandler(deviceService, cfg.Auth.OIDC.RedirectBaseURL, cfg.Cookie.Name, rateLimiter)
+		slog.Info("device login enabled")
+	}
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
 	triggerHandler := handler.NewTriggerHandler(triggerService, eventRepo)
 	if streamControl != nil {
@@ -440,6 +448,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		SessionHandler:      sessionHandler,
 		LoginHistoryHandler: loginHistoryHandler,
 		OIDCHandler:         oidcHandler,
+		DeviceHandler:       deviceHandler,
 		SystemInfoHandler:   systemInfoHandler,
 		GeoIPResolver:       geoIPResolver,
 		CORSOrigins:         cfg.CORS.Origins,

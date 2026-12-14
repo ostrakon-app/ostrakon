@@ -230,6 +230,30 @@ administrator. Linking and unlinking live in Settings > Security. An account wit
 actions with a fresh login at a linked provider (step-up, 5 minutes); the API answers `403 stepup_required` until
 then. Setup and rules are in [Configuration: OIDC login](./configuration.md#oidc-login).
 
+#### CLI login (device code)
+
+A terminal without a browser, or an SSO-only account, can log the CLI in through a device code (RFC 8628 style). It
+needs Redis and `auth.oidc.redirect_base_url` (the public URL of the instance); otherwise `POST /auth/device/code`
+answers `404 device_flow_disabled`. Any logged-in account can approve, with or without a password.
+
+1. The CLI calls `POST /api/v1/auth/device/code` and gets a `device_code` (secret, kept by the CLI), a `user_code`
+   shown as `WDJB-MJHT` (8 letters from `BCDFGHJKLMNPQRSTVWXZ`), the `verification_uri` (`<base>/#/device`, with the
+   code pre-filled in `verification_uri_complete`), `expires_in` (600 s) and `interval` (5 s).
+2. The person opens the page, signs in if needed, and checks the details: the client (`ostra CLI`), the IP and user
+   agent that asked, how long ago, and their own IP to compare. They approve only if they just ran the login
+   themselves. Ostrakon never asks anyone to type a code received from someone else.
+3. The CLI polls `POST /api/v1/auth/device/token` `{"device_code": "..."}` every `interval` seconds. Until the
+   decision the answer is `400` with `authorization_pending`; `slow_down` means poll slower (add 5 s);
+   `expired_token` (also for a code already collected) and `access_denied` end the flow. On approval it returns the
+   same tokens as `POST /auth/login` (no cookie), in a session of its own that carries the CLI's IP and user agent.
+   The login history records a `login` event with `method: device`.
+
+Approving or denying (`POST /auth/device/approve` and `/deny` `{"user_code": "..."}`, `/auth/device/lookup` to read
+the request first) needs the access token and the refresh cookie of the same live session, so a stolen access token
+alone is not enough. Both codes are stored hashed and expire after 10 minutes, a decision is single, and lookups,
+approvals and denials are rate limited per account and per IP (a spent budget answers `429`). If Redis is
+unreachable, every device route answers `503`.
+
 #### JWT Token Structure
 
 The JWT contains the following claims:

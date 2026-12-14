@@ -35,6 +35,8 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/auth/sessions` — List the active sessions (JWT only)
 - `DELETE /api/v1/auth/sessions/:id` — Revoke a session and its refresh token (JWT only)
 - `GET /api/v1/auth/login-history` — Authentication events of the account, newest first (JWT only)
+- `POST /api/v1/auth/device/code`, `POST /api/v1/auth/device/token`: CLI login by device code, see [Authentication: CLI login](./auth.md#cli-login-device-code) (`404 device_flow_disabled` without Redis or `redirect_base_url`)
+- `POST /api/v1/auth/device/lookup`, `/approve`, `/deny`: Show, approve or deny a pending device login by `user_code` (JWT only, approve and deny also need the refresh cookie of the token session)
 
 ### System
 - `GET /api/v1/system/info` — `version`, `edition` (`community` or `saas`) and `plans_enabled` for any authenticated account; commit, build date, environment, migration state and TimescaleDB version for instance admins only (see [build info](./features/build-info.md) and [editions](./features/editions.md))
@@ -221,9 +223,9 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 
 | Routes | Auth | Scope |
 |--------|------|-------|
-| `POST /auth/register`, `/auth/login`, `/auth/refresh` | none | none (per-IP limit, registration 5 per hour) |
+| `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/device/code`, `/token` | none | none (per-IP limit, registration 5 per hour) |
 | `GET /auth/me`, `POST /auth/logout`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
-| `PATCH /auth/me`, `POST /auth/password`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history` | JWT only | none |
+| `PATCH /auth/me`, `POST /auth/password`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history`, `/auth/device/lookup`, `/approve`, `/deny` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |
 | `GET /triggers` | JWT or key | `trigger:read:*` |
 | `POST /triggers` | JWT or key | `trigger:create:*` or `trigger:manage:*` |

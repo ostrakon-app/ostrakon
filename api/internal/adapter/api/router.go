@@ -50,6 +50,7 @@ type Router struct {
 	sessionHandler      *handler.SessionHandler
 	loginHistoryHandler *handler.LoginHistoryHandler
 	oidcHandler         *handler.OIDCHandler
+	deviceHandler       *handler.DeviceHandler
 	systemInfoHandler   *handler.SystemInfoHandler
 	corsOrigins         string
 	cookieConfig        config.CookieConfig
@@ -77,6 +78,7 @@ type RouterConfig struct {
 	SessionHandler      *handler.SessionHandler
 	LoginHistoryHandler *handler.LoginHistoryHandler
 	OIDCHandler         *handler.OIDCHandler // Optional: nil without a provider or without Redis
+	DeviceHandler       *handler.DeviceHandler // Optional: nil without Redis or without a public base URL
 	SystemInfoHandler   *handler.SystemInfoHandler
 	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata
 	CORSOrigins         string                   // Comma-separated list of allowed origins
@@ -133,6 +135,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		sessionHandler:      cfg.SessionHandler,
 		loginHistoryHandler: cfg.LoginHistoryHandler,
 		oidcHandler:         cfg.OIDCHandler,
+		deviceHandler:       cfg.DeviceHandler,
 		systemInfoHandler:   cfg.SystemInfoHandler,
 		corsOrigins:         cfg.CORSOrigins,
 		cookieConfig:        cfg.CookieConfig,
@@ -237,6 +240,10 @@ func (r *Router) setupRoutes() {
 	auth.Get("/oidc/:id/start", r.oidcHandler.Start)
 	auth.Get("/oidc/:id/callback", r.oidcHandler.Callback)
 
+	// Device login of the CLI (RFC 8628). A nil handler answers 404 device_flow_disabled.
+	auth.Post("/device/code", r.deviceHandler.Code)
+	auth.Post("/device/token", r.deviceHandler.Token)
+
 	// Auth routes (auth required)
 	authProtected := auth.Group("", r.authMiddleware.Required())
 	authProtected.Get("/me", r.authHandler.Me)
@@ -253,6 +260,11 @@ func (r *Router) setupRoutes() {
 	authJWTOnly.Post("/oidc/:id/stepup", r.rateLimiter.Middleware(), r.oidcHandler.StepUp)
 	authJWTOnly.Post("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Link)
 	authJWTOnly.Delete("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Unlink)
+
+	// Device login confirmation (JWT only, per-account limiter, approve and deny also need the session cookie)
+	authJWTOnly.Post("/device/lookup", r.rateLimiter.Middleware(), r.deviceHandler.Lookup)
+	authJWTOnly.Post("/device/approve", r.rateLimiter.Middleware(), r.deviceHandler.Approve)
+	authJWTOnly.Post("/device/deny", r.rateLimiter.Middleware(), r.deviceHandler.Deny)
 
 	// Logout of every session (JWT only - a leaked API key must not be able to end all sessions)
 	authJWTOnly.Post("/logout-all", r.authHandler.LogoutAll)

@@ -503,6 +503,78 @@ definitions:
     required:
     - transfer_triggers
     type: object
+  dto.DeviceCodeResponse:
+    properties:
+      device_code:
+        example: mHk3dB0pQ1...
+        type: string
+      expires_in:
+        example: 600
+        type: integer
+      interval:
+        example: 5
+        type: integer
+      user_code:
+        example: WDJB-MJHT
+        type: string
+      verification_uri:
+        example: https://ostrakon.example.com/#/device
+        type: string
+      verification_uri_complete:
+        example: https://ostrakon.example.com/#/device?code=WDJB-MJHT
+        type: string
+    required:
+    - device_code
+    - expires_in
+    - interval
+    - user_code
+    - verification_uri
+    - verification_uri_complete
+    type: object
+  dto.DeviceLookupResponse:
+    properties:
+      client:
+        example: ostra CLI
+        type: string
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      ip:
+        example: 203.0.113.7
+        type: string
+      user_agent:
+        example: ostra/0.9.0 (linux; amd64)
+        type: string
+      viewer_ip:
+        description: ViewerIP is the address of the browser asking, to compare with
+          IP.
+        example: 203.0.113.7
+        type: string
+    required:
+    - client
+    - created_at
+    - expires_at
+    - ip
+    - user_agent
+    - viewer_ip
+    type: object
+  dto.DeviceTokenRequest:
+    properties:
+      device_code:
+        example: mHk3dB0pQ1...
+        type: string
+    required:
+    - device_code
+    type: object
+  dto.DeviceUserCodeRequest:
+    properties:
+      user_code:
+        example: WDJB-MJHT
+        type: string
+    required:
+    - user_code
+    type: object
   dto.ErrorResponse:
     properties:
       error:
@@ -2200,6 +2272,211 @@ paths:
       security:
       - BearerAuth: []
       summary: Delete the authenticated account
+      tags:
+      - Auth
+  /auth/device/approve:
+    post:
+      consumes:
+      - application/json
+      description: The CLI that showed the user code gets a session of this account
+        at its next poll. Needs the refresh cookie of the session the access token
+        belongs to, so a stolen access token is not enough. A pending-deletion account
+        is refused. JWT only.
+      parameters:
+      - description: User code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeviceUserCodeRequest'
+      responses:
+        "204":
+          description: Approved
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No live session cookie matching the token (session_required),
+            or account gone (account_not_found)
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown, expired or decided code, or device flow disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many attempts
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Approve a device login
+      tags:
+      - Auth
+  /auth/device/code:
+    post:
+      description: The CLI gets a device code to poll with and a user code the person
+        confirms in the web app at verification_uri. 404 device_flow_disabled when
+        the instance has no public base URL or no Redis.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Device code
+          schema:
+            $ref: '#/definitions/dto.DeviceCodeResponse'
+        "404":
+          description: Device flow disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Start a device login
+      tags:
+      - Auth
+  /auth/device/deny:
+    post:
+      consumes:
+      - application/json
+      description: The CLI gets access_denied at its next poll. Same guards as approve.
+        JWT only.
+      parameters:
+      - description: User code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeviceUserCodeRequest'
+      responses:
+        "204":
+          description: Denied
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No live session cookie matching the token (session_required),
+            or account gone (account_not_found)
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown, expired or decided code, or device flow disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many attempts
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Deny a device login
+      tags:
+      - Auth
+  /auth/device/lookup:
+    post:
+      consumes:
+      - application/json
+      description: 'Shows who asked for a user code: the client, its IP and user agent,
+        and when. Also returns the viewer''s own IP to compare. 404 device_code_not_found
+        for an unknown, expired, malformed or decided code. Counts against a per-account
+        and per-IP budget. JWT only.'
+      parameters:
+      - description: User code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeviceUserCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Pending request
+          schema:
+            $ref: '#/definitions/dto.DeviceLookupResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown code, or device flow disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many attempts
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Look up a device login request
+      tags:
+      - Auth
+  /auth/device/token:
+    post:
+      consumes:
+      - application/json
+      description: Returns the session once the request is approved, the same tokens
+        as a login (no cookie is set). Until then 400 with error authorization_pending,
+        slow_down (polled faster than the interval, add 5 s), expired_token (unknown,
+        expired or already collected) or access_denied.
+      parameters:
+      - description: Device code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeviceTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Approved
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Invalid request or pending, slow_down, expired_token, access_denied
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Device flow disabled
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Poll a device login
       tags:
       - Auth
   /auth/login:

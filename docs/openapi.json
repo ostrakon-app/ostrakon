@@ -137,6 +137,303 @@
                 }
             }
         },
+        "/auth/device/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The CLI that showed the user code gets a session of this account at its next poll. Needs the refresh cookie of the session the access token belongs to, so a stolen access token is not enough. A pending-deletion account is refused. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Approve a device login",
+                "parameters": [
+                    {
+                        "description": "User code",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceUserCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Approved"
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No live session cookie matching the token (session_required), or account gone (account_not_found)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown, expired or decided code, or device flow disabled",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/device/code": {
+            "post": {
+                "description": "The CLI gets a device code to poll with and a user code the person confirms in the web app at verification_uri. 404 device_flow_disabled when the instance has no public base URL or no Redis.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Start a device login",
+                "responses": {
+                    "200": {
+                        "description": "Device code",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceCodeResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Device flow disabled",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/device/deny": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The CLI gets access_denied at its next poll. Same guards as approve. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Deny a device login",
+                "parameters": [
+                    {
+                        "description": "User code",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceUserCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Denied"
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "No live session cookie matching the token (session_required), or account gone (account_not_found)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown, expired or decided code, or device flow disabled",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/device/lookup": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Shows who asked for a user code: the client, its IP and user agent, and when. Also returns the viewer's own IP to compare. 404 device_code_not_found for an unknown, expired, malformed or decided code. Counts against a per-account and per-IP budget. JWT only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Look up a device login request",
+                "parameters": [
+                    {
+                        "description": "User code",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceUserCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pending request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceLookupResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown code, or device flow disabled",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/device/token": {
+            "post": {
+                "description": "Returns the session once the request is approved, the same tokens as a login (no cookie is set). Until then 400 with error authorization_pending, slow_down (polled faster than the interval, add 5 s), expired_token (unknown, expired or already collected) or access_denied.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Poll a device login",
+                "parameters": [
+                    {
+                        "description": "Device code",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeviceTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Approved",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or pending, slow_down, expired_token, access_denied",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Device flow disabled",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/login": {
             "post": {
                 "description": "Authenticates with a username or email and password and returns JWT tokens",
@@ -7308,6 +7605,103 @@
                     "description": "TransferTriggers moves the tenant's triggers to the owner's personal account\n(private, out of any group) instead of deleting them with their events.\nDefaults to false.",
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "dto.DeviceCodeResponse": {
+            "type": "object",
+            "required": [
+                "device_code",
+                "expires_in",
+                "interval",
+                "user_code",
+                "verification_uri",
+                "verification_uri_complete"
+            ],
+            "properties": {
+                "device_code": {
+                    "type": "string",
+                    "example": "mHk3dB0pQ1..."
+                },
+                "expires_in": {
+                    "type": "integer",
+                    "example": 600
+                },
+                "interval": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "user_code": {
+                    "type": "string",
+                    "example": "WDJB-MJHT"
+                },
+                "verification_uri": {
+                    "type": "string",
+                    "example": "https://ostrakon.example.com/#/device"
+                },
+                "verification_uri_complete": {
+                    "type": "string",
+                    "example": "https://ostrakon.example.com/#/device?code=WDJB-MJHT"
+                }
+            }
+        },
+        "dto.DeviceLookupResponse": {
+            "type": "object",
+            "required": [
+                "client",
+                "created_at",
+                "expires_at",
+                "ip",
+                "user_agent",
+                "viewer_ip"
+            ],
+            "properties": {
+                "client": {
+                    "type": "string",
+                    "example": "ostra CLI"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string",
+                    "example": "203.0.113.7"
+                },
+                "user_agent": {
+                    "type": "string",
+                    "example": "ostra/0.9.0 (linux; amd64)"
+                },
+                "viewer_ip": {
+                    "description": "ViewerIP is the address of the browser asking, to compare with IP.",
+                    "type": "string",
+                    "example": "203.0.113.7"
+                }
+            }
+        },
+        "dto.DeviceTokenRequest": {
+            "type": "object",
+            "required": [
+                "device_code"
+            ],
+            "properties": {
+                "device_code": {
+                    "type": "string",
+                    "example": "mHk3dB0pQ1..."
+                }
+            }
+        },
+        "dto.DeviceUserCodeRequest": {
+            "type": "object",
+            "required": [
+                "user_code"
+            ],
+            "properties": {
+                "user_code": {
+                    "type": "string",
+                    "example": "WDJB-MJHT"
                 }
             }
         },
