@@ -114,15 +114,32 @@ func (r *RefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUID) e
 	return nil
 }
 
-func (r *RefreshTokenRepository) DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error {
-	query := `DELETE FROM refresh_tokens WHERE account_id = $1`
+func (r *RefreshTokenRepository) DeleteByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+	query := `DELETE FROM refresh_tokens WHERE account_id = $1 RETURNING family_id`
 
-	_, err := r.db.Pool.Exec(ctx, query, accountID)
+	rows, err := r.db.Pool.Query(ctx, query, accountID)
 	if err != nil {
-		return fmt.Errorf("failed to delete refresh tokens: %w", err)
+		return nil, fmt.Errorf("failed to delete refresh tokens: %w", err)
+	}
+	defer rows.Close()
+
+	seen := make(map[uuid.UUID]struct{})
+	var families []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("failed to scan deleted refresh token family: %w", err)
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			families = append(families, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to delete refresh tokens: %w", err)
 	}
 
-	return nil
+	return families, nil
 }
 
 func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context) (int64, error) {

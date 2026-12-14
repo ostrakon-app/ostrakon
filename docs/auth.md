@@ -193,6 +193,8 @@ Authorization: Bearer <access_token>
 
 An access token carries the id of its session (the refresh token family) in the `sid` claim. When a session is revoked, the API writes a Redis key `revoked:sid:<sid>` that lives as long as an access token (15 minutes), and the auth middleware answers `401 invalid token` to any access token whose `sid` is in it. This covers password change, setting a first password, `POST /auth/logout-all`, `POST /auth/logout`, `DELETE /auth/sessions/:id` and refresh token reuse detection. Account deletion uses its own account-wide denylist. The check costs one Redis `EXISTS` per JWT request and no database lookup. Access tokens without `sid` (issued before it existed) are not covered and expire within 15 minutes.
 
+An open SSE stream (`/events/stream?token=`) is authenticated at connect only: it outlives a revoked session until the client disconnects.
+
 **Redis outage:** the check fails open. If Redis cannot be reached, the token is accepted and an error is logged, because Redis is not a hard dependency of authenticated requests (rate limiting degrades without it, refresh reads PostgreSQL). A revoked access token can then live until its expiry, 15 minutes at most. Revocation writes are best-effort for the same reason: the refresh tokens and session rows are already revoked when the write fails.
 
 #### Admin Credential Recovery

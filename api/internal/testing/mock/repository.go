@@ -503,19 +503,25 @@ func (m *MockRefreshTokenRepository) DeleteByID(ctx context.Context, id uuid.UUI
 	return nil
 }
 
-func (m *MockRefreshTokenRepository) DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error {
+func (m *MockRefreshTokenRepository) DeleteByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	if m.DeleteByAccountIDErr != nil {
-		return m.DeleteByAccountIDErr
+		return nil, m.DeleteByAccountIDErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	seen := make(map[uuid.UUID]struct{})
+	var families []uuid.UUID
 	for id, token := range m.tokens {
 		if token.AccountID == accountID {
+			if _, ok := seen[token.FamilyID]; !ok {
+				seen[token.FamilyID] = struct{}{}
+				families = append(families, token.FamilyID)
+			}
 			delete(m.byHash, token.TokenHash)
 			delete(m.tokens, id)
 		}
 	}
-	return nil
+	return families, nil
 }
 
 func (m *MockRefreshTokenRepository) DeleteExpired(ctx context.Context) (int64, error) {

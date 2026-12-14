@@ -502,19 +502,24 @@ func (s *AuthService) Logout(ctx context.Context, refreshToken string, client do
 		return err
 	}
 
-	s.revokeSessionByToken(ctx, hash)
+	// By family, not by hash: the session row may hold a stale hash when its
+	// rotation tracking failed, and the access token is bound to the family.
+	s.revokeSessionFamily(ctx, rt.FamilyID)
 	s.recordLoginEvent(ctx, rt.AccountID, domain.LoginEventLogout, true, client)
 	return nil
 }
 
 // LogoutAll invalidates all refresh tokens for an account
 func (s *AuthService) LogoutAll(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) error {
-	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+	families, err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID)
+	// Sessions are revoked even when the token delete failed: the caller asked
+	// to end them all.
+	s.revokeAllSessions(ctx, accountID, families)
+	if err != nil {
 		return err
 	}
 
 	telemetry.RecordLogoutAll()
-	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventLogout, true, client)
 	return nil
 }
@@ -567,13 +572,16 @@ func (s *AuthService) ChangePassword(ctx context.Context, accountID uuid.UUID, c
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 
-	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+	families, err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID)
+	// The password is already changed: end the sessions even when the token
+	// delete failed, and still report that failure.
+	s.revokeAllSessions(ctx, accountID, families)
+	if err != nil {
 		return fmt.Errorf("failed to revoke refresh tokens: %w", err)
 	}
 
 	// Best effort from here: password and refresh-token revocation are committed.
 	telemetry.RecordPasswordChange()
-	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)
 
 	return nil
@@ -613,12 +621,15 @@ func (s *AuthService) SetFirstPassword(ctx context.Context, accountID uuid.UUID,
 		return ErrPasswordAlreadySet
 	}
 
-	if err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID); err != nil {
+	families, err := s.refreshTokenRepo.DeleteByAccountID(ctx, accountID)
+	// The password is already set: end the sessions even when the token delete
+	// failed, and still report that failure.
+	s.revokeAllSessions(ctx, accountID, families)
+	if err != nil {
 		return fmt.Errorf("failed to revoke refresh tokens: %w", err)
 	}
 
 	telemetry.RecordPasswordChange()
-	s.revokeAllSessions(ctx, accountID)
 	s.recordLoginEvent(ctx, accountID, domain.LoginEventPasswordChange, true, client)
 
 	return nil
@@ -713,14 +724,6 @@ func (s *AuthService) trackRefresh(ctx context.Context, oldHash, newHash string,
 	_ = s.sessions.TrackRefresh(ctx, oldHash, newHash, expiresAt)
 }
 
-// revokeSessionByToken revokes the session owning a refresh token hash.
-func (s *AuthService) revokeSessionByToken(ctx context.Context, hash string) {
-	if s.sessions == nil {
-		return
-	}
-	_ = s.sessions.RevokeByRefreshToken(ctx, hash)
-}
-
 // revokeSessionFamily revokes the session of a refresh token family.
 func (s *AuthService) revokeSessionFamily(ctx context.Context, familyID uuid.UUID) {
 	if s.sessions == nil {
@@ -730,11 +733,11 @@ func (s *AuthService) revokeSessionFamily(ctx context.Context, familyID uuid.UUI
 }
 
 // revokeAllSessions revokes every session of an account.
-func (s *AuthService) revokeAllSessions(ctx context.Context, accountID uuid.UUID) {
+func (s *AuthService) revokeAllSessions(ctx context.Context, accountID uuid.UUID, tokenFamilies []uuid.UUID) {
 	if s.sessions == nil {
 		return
 	}
-	_ = s.sessions.RevokeAll(ctx, accountID)
+	_ = s.sessions.RevokeAll(ctx, accountID, tokenFamilies...)
 }
 
 // recordLoginEvent appends an audit entry. Credentials are never passed here.

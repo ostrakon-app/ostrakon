@@ -149,7 +149,10 @@ type RefreshTokenRepository interface {
 	// nil. Used to find the direct child of a rotated token.
 	GetByFamilyGeneration(ctx context.Context, familyID uuid.UUID, generation int) (*domain.RefreshToken, error)
 	DeleteByID(ctx context.Context, id uuid.UUID) error
-	DeleteByAccountID(ctx context.Context, accountID uuid.UUID) error
+	// DeleteByAccountID deletes every refresh token of the account and returns the
+	// families they belonged to, so the access tokens of those families can be
+	// denied even when no session row tracks them.
+	DeleteByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
 	DeleteExpired(ctx context.Context) (int64, error)
 
 	// Rotation support methods

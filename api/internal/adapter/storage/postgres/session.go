@@ -206,11 +206,15 @@ func (r *SessionRepository) queryFamilyIDs(ctx context.Context, query string, ar
 
 	var families []uuid.UUID
 	for rows.Next() {
-		var id uuid.UUID
+		// family_id is nullable (legacy rows): a session without one has no
+		// access token bound to it.
+		var id *uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		families = append(families, id)
+		if id != nil {
+			families = append(families, *id)
+		}
 	}
 	return families, rows.Err()
 }

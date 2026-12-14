@@ -135,13 +135,17 @@ func (s *SessionService) RevokeByFamily(ctx context.Context, familyID uuid.UUID)
 	return nil
 }
 
-// RevokeAll revokes every session of an account.
-func (s *SessionService) RevokeAll(ctx context.Context, accountID uuid.UUID) error {
+// RevokeAll revokes every session of an account. tokenFamilies are the refresh
+// token families deleted alongside: a family can have no session row (tracking
+// is best-effort), so its access tokens are denied from the refresh tokens too.
+func (s *SessionService) RevokeAll(ctx context.Context, accountID uuid.UUID, tokenFamilies ...uuid.UUID) error {
 	families, err := s.sessionRepo.RevokeByAccountID(ctx, accountID)
+	// The families are denied even when the session update failed: the refresh
+	// tokens are already gone, so the access tokens must not outlive them.
+	s.denyFamilies(ctx, append(families, tokenFamilies...)...)
 	if err != nil {
 		return fmt.Errorf("session.RevokeAll: %w", err)
 	}
-	s.denyFamilies(ctx, families...)
 	return nil
 }
 

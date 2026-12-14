@@ -59,6 +59,8 @@ func newRevocationStack(t *testing.T) *revocationStack {
 	app := testutil.NewTestApp()
 	app.RegisterRoute(http.MethodGet, "/auth/me", auth.Required(), authHandler.Me)
 	app.RegisterRoute(http.MethodPost, "/auth/password", auth.RequireJWTOnly(), authHandler.ChangePassword)
+	app.RegisterRoute(http.MethodPost, "/auth/logout", authHandler.Logout)
+	app.RegisterRoute(http.MethodPost, "/auth/refresh", authHandler.Refresh)
 	app.RegisterRoute(http.MethodPost, "/auth/logout-all", auth.RequireJWTOnly(), authHandler.LogoutAll)
 	app.RegisterRoute(http.MethodDelete, "/auth/sessions/:id", auth.RequireJWTOnly(), sessionHandler.Revoke)
 
@@ -68,9 +70,15 @@ func newRevocationStack(t *testing.T) *revocationStack {
 // login opens a new session and returns its access token.
 func (s *revocationStack) login(t *testing.T) string {
 	t.Helper()
+	return s.loginFull(t).AccessToken
+}
+
+// loginFull opens a new session and returns both its tokens.
+func (s *revocationStack) loginFull(t *testing.T) *service.LoginResult {
+	t.Helper()
 	result, err := s.authService.Login(context.Background(), testUsername, testPassword, domain.ClientInfo{})
 	require.NoError(t, err)
-	return result.AccessToken
+	return result
 }
 
 func (s *revocationStack) do(t *testing.T, req *http.Request, token string) int {
@@ -128,5 +136,44 @@ func TestSessionRevocation_AccessTokenRejectedAfterRevocation(t *testing.T) {
 
 		require.Equal(t, http.StatusUnauthorized, stack.me(t, revoked))
 		require.Equal(t, http.StatusOK, stack.me(t, keep))
+	})
+
+	t.Run("logout by refresh token only ends that session", func(t *testing.T) {
+		stack := newRevocationStack(t)
+		keep, out := stack.loginFull(t), stack.loginFull(t)
+		require.Equal(t, http.StatusOK, stack.me(t, out.AccessToken))
+
+		resp := stack.app.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/logout", dto.LogoutRequest{RefreshToken: out.RefreshToken}))
+		resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+
+		require.Equal(t, http.StatusUnauthorized, stack.me(t, out.AccessToken))
+		require.Equal(t, http.StatusOK, stack.me(t, keep.AccessToken))
+	})
+
+	t.Run("refresh token reuse ends the session", func(t *testing.T) {
+		stack := newRevocationStack(t)
+		login := stack.loginFull(t)
+
+		refresh := func(token string) (*http.Response, dto.LoginResponse) {
+			resp := stack.app.PerformRequestNoError(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: token}))
+			defer resp.Body.Close()
+			var body dto.LoginResponse
+			if resp.StatusCode == http.StatusOK {
+				testutil.ParseJSONResponse(t, resp, &body)
+			}
+			return resp, body
+		}
+
+		resp, rotated := refresh(login.RefreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, http.StatusOK, stack.me(t, rotated.AccessToken))
+
+		// Replaying the rotated token is theft: the whole session is revoked.
+		resp, _ = refresh(login.RefreshToken)
+		require.NotEqual(t, http.StatusOK, resp.StatusCode)
+
+		require.Equal(t, http.StatusUnauthorized, stack.me(t, rotated.AccessToken))
+		require.Equal(t, http.StatusUnauthorized, stack.me(t, login.AccessToken))
 	})
 }
