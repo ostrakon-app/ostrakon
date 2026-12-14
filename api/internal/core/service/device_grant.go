@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -186,7 +187,8 @@ func (s *DeviceGrantService) checkSession(ctx context.Context, accountID, sessio
 // approved, minted for the CLI (client is the CLI's IP and user agent, never the
 // browser's), and one of the Err* RFC 8628 errors otherwise.
 func (s *DeviceGrantService) Token(ctx context.Context, deviceCode string, client domain.ClientInfo) (*LoginResult, error) {
-	grant, slowDown, err := s.store.Poll(ctx, HashSHA256(deviceCode), DeviceInterval)
+	hash := HashSHA256(deviceCode)
+	grant, slowDown, err := s.store.Poll(ctx, hash, DeviceInterval)
 	if err != nil {
 		return nil, fmt.Errorf("device.Token: %w", err)
 	}
@@ -197,15 +199,33 @@ func (s *DeviceGrantService) Token(ctx context.Context, deviceCode string, clien
 	case port.DeviceStatusDenied:
 		return nil, ErrDeviceAccessDenied
 	case port.DeviceStatusApproved:
-		return s.issue(ctx, grant.AccountID, client)
+		return s.issue(ctx, hash, grant.AccountID, client)
 	}
-	if slowDown {
+	if slowDown { // pending, or issuing under another poller
 		return nil, ErrDeviceSlowDown
 	}
 	return nil, ErrDeviceAuthorizationPending
 }
 
-func (s *DeviceGrantService) issue(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) (*LoginResult, error) {
+// issue mints the session of a claimed grant. The grant is deleted only once the
+// session exists: a failure puts it back so the next poll retries.
+func (s *DeviceGrantService) issue(ctx context.Context, deviceHash string, accountID uuid.UUID, client domain.ClientInfo) (*LoginResult, error) {
+	result, err := s.mint(ctx, accountID, client)
+	if err != nil {
+		if errors.Is(err, ErrDeviceAccessDenied) {
+			_ = s.store.Finish(ctx, deviceHash)
+		} else if relErr := s.store.Release(ctx, deviceHash); relErr != nil {
+			slog.Error("device grant release failed", "error", relErr)
+		}
+		return nil, err
+	}
+	if err := s.store.Finish(ctx, deviceHash); err != nil {
+		slog.Warn("device grant cleanup failed, it expires on its own", "error", err)
+	}
+	return result, nil
+}
+
+func (s *DeviceGrantService) mint(ctx context.Context, accountID uuid.UUID, client domain.ClientInfo) (*LoginResult, error) {
 	account, err := s.accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("device.Token: %w", err)

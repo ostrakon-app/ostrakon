@@ -273,3 +273,43 @@ func TestDeviceGrant_StoreDownFailsClosed(t *testing.T) {
 	assert.ErrorIs(t, err, boom)
 	assert.ErrorIs(t, h.svc.Decide(ctx, a.ID, sid, refresh, code.UserCode, true), boom)
 }
+
+func TestDeviceGrant_MintFailureKeepsTheApproval(t *testing.T) {
+	ctx := context.Background()
+	h := newDeviceHarness(t)
+	a := h.account()
+	refresh, sid := h.session(a)
+	code, _ := h.svc.Create(ctx, cliClient)
+	require.NoError(t, h.svc.Decide(ctx, a.ID, sid, refresh, code.UserCode, true))
+
+	boom := errors.New("db blip")
+	h.accounts.GetByIDErr = boom
+	_, err := h.svc.Token(ctx, code.DeviceCode, cliClient)
+	assert.ErrorIs(t, err, boom)
+
+	h.accounts.GetByIDErr = nil
+	res, err := h.svc.Token(ctx, code.DeviceCode, cliClient)
+	require.NoError(t, err, "the next poll mints the session")
+	assert.NotEmpty(t, res.RefreshToken)
+
+	_, err = h.svc.Token(ctx, code.DeviceCode, cliClient)
+	assert.ErrorIs(t, err, ErrDeviceExpired, "and it is collected once")
+}
+
+func TestDeviceGrant_SecondPollerWhileIssuingDoesNotMint(t *testing.T) {
+	ctx := context.Background()
+	h := newDeviceHarness(t)
+	a := h.account()
+	refresh, sid := h.session(a)
+	code, _ := h.svc.Create(ctx, cliClient)
+	require.NoError(t, h.svc.Decide(ctx, a.ID, sid, refresh, code.UserCode, true))
+
+	// A first poller holds the claim (mints, not finished yet).
+	claimed, _, err := h.store.Poll(ctx, HashSHA256(code.DeviceCode), DeviceInterval)
+	require.NoError(t, err)
+	require.NotNil(t, claimed)
+	h.store.ClearPoll()
+
+	_, err = h.svc.Token(ctx, code.DeviceCode, cliClient)
+	assert.ErrorIs(t, err, ErrDeviceAuthorizationPending)
+}

@@ -68,11 +68,12 @@ func (m *MockDeviceGrantStore) Decide(ctx context.Context, userHash string, stat
 	if !ok {
 		return false, nil
 	}
-	delete(m.byUser, userHash)
 	grant, ok := m.byDev[dev]
-	if !ok {
+	if !ok || grant.Status != port.DeviceStatusPending {
+		delete(m.byUser, userHash)
 		return false, nil
 	}
+	delete(m.byUser, userHash)
 	grant.Status = status
 	if status == port.DeviceStatusApproved {
 		grant.AccountID = accountID
@@ -91,13 +92,42 @@ func (m *MockDeviceGrantStore) Poll(ctx context.Context, deviceHash string, inte
 	if !ok {
 		return nil, false, nil
 	}
-	if grant.Status != port.DeviceStatusPending {
+	switch grant.Status {
+	case port.DeviceStatusDenied:
 		delete(m.byDev, deviceHash)
 		return &grant, false, nil
+	case port.DeviceStatusApproved:
+		claimed := grant
+		grant.Status = port.DeviceStatusIssuing
+		m.byDev[deviceHash] = grant
+		return &claimed, false, nil
 	}
 	slow := m.polled[deviceHash]
 	m.polled[deviceHash] = true
 	return &grant, slow, nil
+}
+
+func (m *MockDeviceGrantStore) Finish(ctx context.Context, deviceHash string) error {
+	if m.Err != nil {
+		return m.Err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.byDev, deviceHash)
+	return nil
+}
+
+func (m *MockDeviceGrantStore) Release(ctx context.Context, deviceHash string) error {
+	if m.Err != nil {
+		return m.Err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if g, ok := m.byDev[deviceHash]; ok && g.Status == port.DeviceStatusIssuing {
+		g.Status = port.DeviceStatusApproved
+		m.byDev[deviceHash] = g
+	}
+	return nil
 }
 
 // ClearPoll forgets the poll marks, as if the interval had passed.

@@ -63,70 +63,84 @@ func (s *DeviceGrantStore) PeekByUserCode(ctx context.Context, userHash string) 
 	return decodeDeviceGrant(data)
 }
 
+// decideScript records the single decision of a user code in one step: it needs a
+// pending grant, sets its status (and the approver) keeping the TTL, and drops the
+// user key only then, so a failure never burns the code. KEYS[1] user key,
+// ARGV[1] device key prefix, ARGV[2] status, ARGV[3] account id ("" for a denial).
+var decideScript = redis.NewScript(`
+local dev = redis.call('GET', KEYS[1])
+if not dev then return 0 end
+local key = ARGV[1] .. dev
+local data = redis.call('GET', key)
+if not data then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+local grant = cjson.decode(data)
+if grant.status ~= 'pending' then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+grant.status = ARGV[2]
+if ARGV[3] ~= '' then grant.account_id = ARGV[3] end
+redis.call('SET', key, cjson.encode(grant), 'KEEPTTL')
+redis.call('DEL', KEYS[1])
+return 1
+`)
+
+// pollScript reads a grant for the token endpoint. A denied grant is deleted and
+// returned once. An approved one is marked issuing (so only one poller mints the
+// session) and returned with its approved status. Anything else is returned as is.
+var pollScript = redis.NewScript(`
+local data = redis.call('GET', KEYS[1])
+if not data then return false end
+local grant = cjson.decode(data)
+if grant.status == 'denied' then
+  redis.call('DEL', KEYS[1])
+elseif grant.status == 'approved' then
+  grant.status = 'issuing'
+  redis.call('SET', KEYS[1], cjson.encode(grant), 'KEEPTTL')
+end
+return data
+`)
+
+// releaseScript puts an issuing grant back to approved after a failed mint.
+var releaseScript = redis.NewScript(`
+local data = redis.call('GET', KEYS[1])
+if not data then return 0 end
+local grant = cjson.decode(data)
+if grant.status ~= 'issuing' then return 0 end
+grant.status = 'approved'
+redis.call('SET', KEYS[1], cjson.encode(grant), 'KEEPTTL')
+return 1
+`)
+
 func (s *DeviceGrantStore) Decide(ctx context.Context, userHash string, status port.DeviceStatus, accountID uuid.UUID) (bool, error) {
-	// GETDEL makes the decision single: a second approve or deny finds nothing.
-	deviceHash, err := s.client.GetDel(ctx, deviceUserPrefix+userHash).Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return false, nil
-		}
-		return false, fmt.Errorf("failed to take device user code: %w", err)
-	}
-	key := deviceCodePrefix + deviceHash
-	data, err := s.client.Get(ctx, key).Bytes()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return false, nil
-		}
-		return false, fmt.Errorf("failed to read device grant: %w", err)
-	}
-	grant, err := decodeDeviceGrant(data)
-	if err != nil {
-		return false, err
-	}
-	grant.Status = status
+	account := ""
 	if status == port.DeviceStatusApproved {
-		grant.AccountID = accountID
+		account = accountID.String()
 	}
-	updated, err := json.Marshal(grant)
+	n, err := decideScript.Run(ctx, s.client, []string{deviceUserPrefix + userHash}, deviceCodePrefix, string(status), account).Int()
 	if err != nil {
-		return false, fmt.Errorf("failed to marshal device grant: %w", err)
-	}
-	// XX KEEPTTL: never resurrect an expired grant, never extend its life.
-	err = s.client.SetArgs(ctx, key, updated, redis.SetArgs{Mode: "XX", KeepTTL: true}).Err()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return false, nil
-		}
 		return false, fmt.Errorf("failed to save device decision: %w", err)
 	}
-	return true, nil
+	return n == 1, nil
 }
 
 func (s *DeviceGrantStore) Poll(ctx context.Context, deviceHash string, interval time.Duration) (*port.DeviceGrant, bool, error) {
-	key := deviceCodePrefix + deviceHash
-	data, err := s.client.Get(ctx, key).Bytes()
+	raw, err := pollScript.Run(ctx, s.client, []string{deviceCodePrefix + deviceHash}).Text()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
 			return nil, false, nil
 		}
 		return nil, false, fmt.Errorf("failed to read device grant: %w", err)
 	}
-	grant, err := decodeDeviceGrant(data)
+	grant, err := decodeDeviceGrant([]byte(raw))
 	if err != nil {
 		return nil, false, err
 	}
-	if grant.Status != port.DeviceStatusPending {
-		// Decided: hand it over once.
-		taken, err := s.client.GetDel(ctx, key).Bytes()
-		if err != nil {
-			if errors.Is(err, redis.Nil) {
-				return nil, false, nil
-			}
-			return nil, false, fmt.Errorf("failed to take device grant: %w", err)
-		}
-		got, err := decodeDeviceGrant(taken)
-		return got, false, err
+	if grant.Status == port.DeviceStatusApproved || grant.Status == port.DeviceStatusDenied {
+		return grant, false, nil
 	}
 	// SET NX: the key is there while the poller must wait.
 	fresh, err := s.client.SetNX(ctx, devicePollPrefix+deviceHash, "1", interval).Result()
@@ -134,6 +148,20 @@ func (s *DeviceGrantStore) Poll(ctx context.Context, deviceHash string, interval
 		return nil, false, fmt.Errorf("failed to mark device poll: %w", err)
 	}
 	return grant, !fresh, nil
+}
+
+func (s *DeviceGrantStore) Finish(ctx context.Context, deviceHash string) error {
+	if err := s.client.Del(ctx, deviceCodePrefix+deviceHash).Err(); err != nil {
+		return fmt.Errorf("failed to delete device grant: %w", err)
+	}
+	return nil
+}
+
+func (s *DeviceGrantStore) Release(ctx context.Context, deviceHash string) error {
+	if err := releaseScript.Run(ctx, s.client, []string{deviceCodePrefix + deviceHash}).Err(); err != nil {
+		return fmt.Errorf("failed to release device grant: %w", err)
+	}
+	return nil
 }
 
 func decodeDeviceGrant(data []byte) (*port.DeviceGrant, error) {

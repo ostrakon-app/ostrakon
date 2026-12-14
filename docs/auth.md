@@ -254,6 +254,20 @@ alone is not enough. Both codes are stored hashed and expire after 10 minutes, a
 approvals and denials are rate limited per account and per IP (a spent budget answers `429`). If Redis is
 unreachable, every device route answers `503`.
 
+Things to know:
+
+- The minted session carries the IP and user agent of the polling client (the CLI), not of the browser that
+  approved. The sessions list labels it `ostra CLI` only when the CLI sends `User-Agent: ostra/<version> (...)`,
+  which the ostra release that adds `--device` does; otherwise the raw user agent is shown.
+- The per-IP budget (30 attempts per 10 minutes) is shared by everyone behind the same address (NAT, office,
+  campus). Several people confirming logins at once from one network can hit `429` for a few minutes.
+- Residual phishing risk: an attacker can start a device login and send the victim the `verification_uri_complete`
+  link, hoping they approve it. Mitigations: the page never approves by itself, it warns to approve only a login you
+  just started, and it shows the requesting IP next to the viewer's own IP so a mismatch is visible. A user who
+  approves anyway gives the attacker a session; it shows in Settings > Sessions and can be revoked there.
+- If the session cannot be minted at poll time (for example a database error), the approval is kept and the next
+  poll retries; a grant is collected once.
+
 #### JWT Token Structure
 
 The JWT contains the following claims:

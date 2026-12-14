@@ -70,9 +70,62 @@ func TestDeviceGrantStore_DecideIsSingleAndKeepsTTL(t *testing.T) {
 	assert.Equal(t, port.DeviceStatusApproved, grant.Status)
 	assert.Equal(t, account, grant.AccountID)
 
+	// Another poller meanwhile sees a grant being issued, never the approval.
 	grant, _, err = store.Poll(ctx, "dev", 5*time.Second)
 	require.NoError(t, err)
-	assert.Nil(t, grant, "a decided grant is collected once")
+	require.NotNil(t, grant)
+	assert.Equal(t, port.DeviceStatusIssuing, grant.Status)
+
+	require.NoError(t, store.Finish(ctx, "dev"))
+	grant, _, err = store.Poll(ctx, "dev", 5*time.Second)
+	require.NoError(t, err)
+	assert.Nil(t, grant, "a finished grant is gone")
+}
+
+func TestDeviceGrantStore_ReleaseLetsTheNextPollRetry(t *testing.T) {
+	store, mr := newTestDeviceStore(t)
+	ctx := context.Background()
+	account := uuid.New()
+	require.NoError(t, store.Create(ctx, "dev", "usr", pendingGrant(), 10*time.Minute))
+	ok, err := store.Decide(ctx, "usr", port.DeviceStatusApproved, account)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	grant, _, err := store.Poll(ctx, "dev", 5*time.Second)
+	require.NoError(t, err)
+	require.NotNil(t, grant)
+	assert.Equal(t, port.DeviceStatusApproved, grant.Status, "the first poll claims it")
+
+	require.NoError(t, store.Release(ctx, "dev"))
+	grant, _, err = store.Poll(ctx, "dev", 5*time.Second)
+	require.NoError(t, err)
+	require.NotNil(t, grant)
+	assert.Equal(t, port.DeviceStatusApproved, grant.Status, "released: the approval is still there")
+	assert.Equal(t, account, grant.AccountID)
+	assert.Equal(t, 10*time.Minute, mr.TTL("device:code:dev"))
+}
+
+func TestDeviceGrantStore_DecideLeavesADecidedGrantAlone(t *testing.T) {
+	store, _ := newTestDeviceStore(t)
+	ctx := context.Background()
+	account := uuid.New()
+	require.NoError(t, store.Create(ctx, "dev", "usr", pendingGrant(), 10*time.Minute))
+	ok, _ := store.Decide(ctx, "usr", port.DeviceStatusApproved, account)
+	require.True(t, ok)
+
+	// A second user key pointing at the same grant cannot overwrite the decision.
+	require.NoError(t, store.Create(ctx, "dev", "usr2", func() port.DeviceGrant {
+		g := pendingGrant()
+		g.Status = port.DeviceStatusApproved
+		g.AccountID = account
+		return g
+	}(), 10*time.Minute))
+	ok, err := store.Decide(ctx, "usr2", port.DeviceStatusDenied, uuid.Nil)
+	require.NoError(t, err)
+	assert.False(t, ok)
+	grant, _, err := store.Poll(ctx, "dev", time.Second)
+	require.NoError(t, err)
+	assert.Equal(t, port.DeviceStatusApproved, grant.Status)
 }
 
 func TestDeviceGrantStore_DecideExpired(t *testing.T) {
