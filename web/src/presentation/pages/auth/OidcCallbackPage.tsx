@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../../../infrastructure/api/authApi';
+import { devicePendingPath } from '../../../shared/utils/devicePending';
 import { getSessionGeneration, useAuthStore } from '../../stores/authStore';
 
 // The API redirects here after an OIDC login and has already set the refresh
@@ -30,7 +31,7 @@ export const OidcCallbackPage: React.FC = () => {
       } catch {
         // Ignored on purpose, see above.
       }
-      navigate('/', { replace: true });
+      navigate(devicePendingPath() ?? '/', { replace: true });
     };
     void run();
   }, [navigate]);

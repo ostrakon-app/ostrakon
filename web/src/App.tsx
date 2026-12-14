@@ -33,6 +33,7 @@ const CreateKeyPage = lazy(() => import('./presentation/pages/profile').then((m)
 const OrganizationsPage = lazy(() => import('./presentation/pages/organizations').then((m) => ({ default: m.OrganizationsPage })));
 const OrganizationPage = lazy(() => import('./presentation/pages/organizations').then((m) => ({ default: m.OrganizationPage })));
 const AcceptInvitationPage = lazy(() => import('./presentation/pages/invitations').then((m) => ({ default: m.AcceptInvitationPage })));
+const DevicePage = lazy(() => import('./presentation/pages/device').then((m) => ({ default: m.DevicePage })));
 const DocsPage = lazy(() => import('./presentation/pages/docs').then((m) => ({ default: m.DocsPage })));
 
 const RouteFallback: React.FC = () => (
@@ -163,6 +164,9 @@ function App() {
 
             {/* Modal Routes */}
             <Route path="/create-key" element={<PrivateRoute><Lazy><CreateKeyPage /></Lazy></PrivateRoute>} />
+
+            {/* CLI login confirmation: handles signed-out visitors itself, it keeps the code for after the login */}
+            <Route path="/device" element={<Lazy><DevicePage /></Lazy>} />
 
             {/* Invitation Routes */}
             <Route path="/invitations/:token" element={<Lazy><AcceptInvitationPage /></Lazy>} />

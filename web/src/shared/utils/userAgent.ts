@@ -7,6 +7,7 @@ const BROWSERS: Array<[RegExp, string]> = [
   [/Chrome\/|CriOS\//, 'Chrome'],
   [/Safari\//, 'Safari'],
   [/curl\//, 'curl'],
+  [/^ostra\//, 'ostra CLI'],
 ];
 
 // Mobile systems first: Android UAs contain "Linux", iOS UAs contain "Mac OS X".

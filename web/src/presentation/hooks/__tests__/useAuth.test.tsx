@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { Account } from '@/domain/entities/Account';
 import { authRepository } from '@/infrastructure/repositories';
+import { saveDevicePending } from '@/shared/utils/devicePending';
 import { queryClient } from '../../providers/queryClient';
 import { useAuthStore, endSession } from '../../stores/authStore';
 import { useLogin, useRegister, useChangePassword, useMe, useAuthListener } from '../useAuth';
@@ -88,6 +89,24 @@ describe('useLogin', () => {
     expect(useAuthStore.getState().accessToken).toBe('access-123');
     expect(useAuthStore.getState().tokenExpiry).not.toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('after login, resumes the device page when a CLI login code is waiting', async () => {
+    saveDevicePending('WDJB-MJHT');
+    routerState.search = `?redirect=${encodeURIComponent('/invitations/tok')}`;
+    vi.mocked(authRepository.login).mockResolvedValue({
+      accessToken: 'access-123',
+      refreshToken: 'refresh-123',
+      expiresIn: 900,
+    });
+    vi.mocked(authRepository.getMe).mockResolvedValue(mockAccount);
+
+    const { result } = renderHook(() => useLogin(), { wrapper: createWrapper() });
+    result.current.mutate({ identifier: 'alice', password: 'pw' });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockNavigate).toHaveBeenCalledWith('/device');
+    sessionStorage.clear();
   });
 
   it.each([

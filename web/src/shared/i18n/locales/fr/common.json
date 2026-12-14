@@ -105,6 +105,43 @@
       "unexpected": "Une erreur inattendue s'est produite."
     }
   },
+  "device": {
+    "title": "Confirmer la connexion du CLI",
+    "subtitle": "Vérifie que cette demande est bien la tienne avant de l'approuver.",
+    "codeLabel": "Code affiché dans ton terminal",
+    "check": "Vérifier",
+    "code": "Code",
+    "client": "Client",
+    "program": "Programme",
+    "requestIp": "Demandé depuis l'IP",
+    "viewerIp": "Ton IP",
+    "requested": "Demandé",
+    "justNow": "à l'instant",
+    "minutesAgo_one": "il y a {{count}} minute",
+    "minutesAgo_other": "il y a {{count}} minutes",
+    "unknown": "Inconnu",
+    "warning": "N'approuve que si tu viens de lancer ostra login toi-même. Ostrakon ne t'envoie jamais de code à saisir. Si l'adresse IP n'est pas la tienne ou que tu n'as rien lancé, refuse.",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "approvedTitle": "C'est fait",
+    "approvedBody": "Retourne dans ton terminal : ostra est maintenant connecté.",
+    "deniedTitle": "Demande refusée",
+    "deniedBody": "Le CLI n'a pas été connecté. Tu peux fermer cette page.",
+    "goHome": "Aller au tableau de bord",
+    "loginRequiredTitle": "Connecte-toi pour continuer",
+    "loginRequiredBody": "Connecte-toi à ton compte Ostrakon pour confirmer la connexion du CLI. Tu reviendras sur cette page.",
+    "logIn": "Se connecter",
+    "createAccount": "Créer un compte",
+    "errors": {
+      "notFound": "Ce code est inconnu, expiré ou déjà utilisé. Relance la connexion dans ton terminal.",
+      "sessionRequired": "Ta session n'a pas pu être confirmée. Déconnecte-toi, reconnecte-toi puis réessaie.",
+      "accountNotFound": "Ce compte n'est plus disponible.",
+      "rateLimited": "Trop de tentatives, réessaie dans quelques minutes.",
+      "disabled": "La connexion du CLI par code n'est pas activée sur cette instance.",
+      "unavailable": "Serveur indisponible, réessaie dans un instant.",
+      "generic": "Une erreur est survenue. Réessaie."
+    }
+  },
   "explore": {
     "title": "Explorer",
     "subtitle": "Les triggers publics de la communauté.",

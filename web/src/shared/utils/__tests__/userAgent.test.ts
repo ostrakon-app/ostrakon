@@ -21,6 +21,7 @@ describe('parseUserAgent', () => {
     ['Chrome on Android', CHROME_ANDROID, { browser: 'Chrome', os: 'Android' }],
     ['Edge (not Chrome)', EDGE_WIN, { browser: 'Edge', os: 'Windows' }],
     ['curl', 'curl/8.4.0', { browser: 'curl', os: '' }],
+    ['the ostra CLI', 'ostra/0.9.0 (Linux; amd64)', { browser: 'ostra CLI', os: 'Linux' }],
   ])('parses %s', (_name, ua, expected) => {
     expect(parseUserAgent(ua)).toEqual(expected);
   });
@@ -46,5 +47,16 @@ describe('formatUserAgent', () => {
 
   it('uses the label for an empty user agent', () => {
     expect(formatUserAgent('', 'Unknown device')).toBe('Unknown device');
+  });
+});
+
+describe('formatUserAgent for the ostra CLI', () => {
+  it('labels the CLI whatever the system string looks like', () => {
+    expect(formatUserAgent('ostra/0.9.0 (Linux; amd64)', 'Unknown')).toBe('ostra CLI · Linux');
+    expect(formatUserAgent('ostra/0.9.0 (darwin; arm64)', 'Unknown')).toBe('ostra CLI');
+  });
+
+  it('does not take a browser UA that merely mentions ostra for the CLI', () => {
+    expect(parseUserAgent('Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0 ostra/1')?.browser).toBe('Firefox');
   });
 });

@@ -15,6 +15,7 @@ import {
   getMeUseCase,
   updateDisplayNameUseCase,
 } from '../../shared/useCases/auth';
+import { devicePendingPath } from '../../shared/utils/devicePending';
 import { postAuthPath, safeRedirectPath } from '../../shared/utils/safeRedirect';
 import { endSession, getSessionGeneration, useAuthStore } from '../stores/authStore';
 
@@ -42,7 +43,7 @@ export function useLogin() {
           // Non-critical
         }
         track(events.login);
-        navigate(postAuthPath(searchParams.get('redirect')));
+        navigate(devicePendingPath() ?? postAuthPath(searchParams.get('redirect')));
       }
     },
   });
@@ -78,7 +79,7 @@ export function useRegister() {
           // Non-critical
         }
         track(events.signup);
-        navigate(postAuthPath(searchParams.get('redirect')));
+        navigate(devicePendingPath() ?? postAuthPath(searchParams.get('redirect')));
       }
     },
   });

@@ -105,6 +105,43 @@
       "unexpected": "An unexpected error occurred."
     }
   },
+  "device": {
+    "title": "Confirm CLI login",
+    "subtitle": "Check that this request is yours before you approve it.",
+    "codeLabel": "Code shown in your terminal",
+    "check": "Check",
+    "code": "Code",
+    "client": "Client",
+    "program": "Program",
+    "requestIp": "Requested from IP",
+    "viewerIp": "Your IP",
+    "requested": "Requested",
+    "justNow": "just now",
+    "minutesAgo_one": "{{count}} minute ago",
+    "minutesAgo_other": "{{count}} minutes ago",
+    "unknown": "Unknown",
+    "warning": "Only approve if you just ran ostra login yourself. Ostrakon never sends you a code to enter. If the IP address is not yours or you did not start this, deny it.",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approvedTitle": "Done",
+    "approvedBody": "Return to your terminal: ostra is now signed in.",
+    "deniedTitle": "Request denied",
+    "deniedBody": "The CLI was not signed in. You can close this page.",
+    "goHome": "Go to the dashboard",
+    "loginRequiredTitle": "Sign in to continue",
+    "loginRequiredBody": "Sign in to your Ostrakon account to confirm the CLI login. You will come back to this page.",
+    "logIn": "Log in",
+    "createAccount": "Create an account",
+    "errors": {
+      "notFound": "This code is unknown, expired or already used. Run the login again in your terminal.",
+      "sessionRequired": "Your session could not be confirmed. Log out, sign in again and retry.",
+      "accountNotFound": "This account is no longer available.",
+      "rateLimited": "Too many attempts, try again in a few minutes.",
+      "disabled": "CLI login by code is not enabled on this instance.",
+      "unavailable": "Server unavailable, try again in a moment.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
   "explore": {
     "title": "Explore",
     "subtitle": "Public triggers from the community.",
