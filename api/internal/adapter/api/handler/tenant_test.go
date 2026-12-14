@@ -3,7 +3,9 @@ package handler_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -270,4 +272,48 @@ func TestTenantRoutes_DeleteNameConflict(t *testing.T) {
 	testutil.ParseJSONResponse(t, resp, &body)
 	assert.Equal(t, "trigger_name_conflict", body.Error)
 	assert.Equal(t, []string{"signups", "deploys"}, body.Names)
+}
+
+// TestTenantRoutes_CreateInvitationExpiresIn covers OST-408: expires_in is in
+// hours, omitted or 0 means the 7 day default, and anything outside 1..720 is
+// a 400 instead of a quasi-permanent invitation.
+func TestTenantRoutes_CreateInvitationExpiresIn(t *testing.T) {
+	cases := []struct {
+		name      string
+		body      string
+		wantCode  int
+		wantHours int
+	}{
+		{"omitted", `{"role":"member"}`, http.StatusCreated, 168},
+		{"zero", `{"role":"member","expires_in":0}`, http.StatusCreated, 168},
+		{"min", `{"role":"member","expires_in":1}`, http.StatusCreated, 1},
+		{"max", `{"role":"member","expires_in":720}`, http.StatusCreated, 720},
+		{"above max", `{"role":"member","expires_in":721}`, http.StatusBadRequest, 0},
+		{"seconds misuse", `{"role":"member","expires_in":604800}`, http.StatusBadRequest, 0},
+		{"negative", `{"role":"member","expires_in":-1}`, http.StatusBadRequest, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			app, account, tenant := newTenantFixture(t)
+			tenantHandler := handler.NewTenantHandler(service.NewTenantService(app.TenantRepo, app.TenantMemberRepo, app.TenantInvitationRepo, app.AccountRepo))
+			app.RegisterProtectedRoute(http.MethodPost, "/tenants/:id/invitations", tenantHandler.CreateInvitation)
+			app.SetJWTAuth(account.ID)
+
+			req := testutil.NewRequest(http.MethodPost, "/tenants/"+tenant.ID.String()+"/invitations", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			resp := app.PerformRequestNoError(req)
+			defer resp.Body.Close()
+
+			testutil.AssertStatus(t, tc.wantCode, resp)
+			if tc.wantCode != http.StatusCreated {
+				var body dto.ErrorResponse
+				testutil.ParseJSONResponse(t, resp, &body)
+				assert.Equal(t, "invalid_request", body.Error)
+				return
+			}
+			var body dto.TenantInvitationResponse
+			testutil.ParseJSONResponse(t, resp, &body)
+			assert.WithinDuration(t, time.Now().Add(time.Duration(tc.wantHours)*time.Hour), body.ExpiresAt, time.Minute)
+		})
+	}
 }

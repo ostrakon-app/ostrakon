@@ -45,7 +45,7 @@ type UpdateMemberRoleRequest struct {
 // CreateTenantInvitationRequest represents the create tenant invitation request body
 type CreateTenantInvitationRequest struct {
 	Role      string `json:"role" example:"member"`
-	ExpiresIn int    `json:"expires_in,omitempty" example:"168"` // hours, default 168 (7 days)
+	ExpiresIn int    `json:"expires_in,omitempty" validate:"omitempty,min=1,max=720" minimum:"1" maximum:"720" example:"168"` // in hours (not seconds), 1 to 720 (30 days), default 168 (7 days)
 }
 
 // TransferTriggerRequest represents the transfer trigger request body

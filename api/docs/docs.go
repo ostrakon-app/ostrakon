@@ -4530,7 +4530,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a new invitation link. Requires admin or owner role.",
+                "description": "Creates a new invitation link. Requires admin or owner role. The expires_in field is in hours (1 to 720, default 168), not seconds.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7179,8 +7179,10 @@ const docTemplate = `{
             ],
             "properties": {
                 "expires_in": {
-                    "description": "hours, default 168 (7 days)",
+                    "description": "in hours (not seconds), 1 to 720 (30 days), default 168 (7 days)",
                     "type": "integer",
+                    "maximum": 720,
+                    "minimum": 1,
                     "example": 168
                 },
                 "role": {

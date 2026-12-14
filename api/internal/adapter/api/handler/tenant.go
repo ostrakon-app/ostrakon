@@ -682,7 +682,7 @@ func (h *TenantHandler) ListInvitations(c *fiber.Ctx) error {
 
 // CreateInvitation handles POST /api/v1/tenants/:id/invitations
 // @Summary      Create an invitation
-// @Description  Creates a new invitation link. Requires admin or owner role.
+// @Description  Creates a new invitation link. Requires admin or owner role. The expires_in field is in hours (1 to 720, default 168), not seconds.
 // @Tags         Tenant Invitations
 // @Accept       json
 // @Produce      json
@@ -729,9 +729,15 @@ func (h *TenantHandler) CreateInvitation(c *fiber.Ctx) error {
 		}
 	}
 
-	// Default expiration is 7 days (168 hours)
+	// expires_in is in hours: omitted or 0 means the 7 day default, otherwise 1 to 720 (30 days)
+	if req.ExpiresIn < 0 || req.ExpiresIn > 720 {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "expires_in must be between 1 and 720 hours",
+		})
+	}
 	expiresIn := time.Duration(req.ExpiresIn) * time.Hour
-	if expiresIn <= 0 {
+	if expiresIn == 0 {
 		expiresIn = 168 * time.Hour
 	}
 
