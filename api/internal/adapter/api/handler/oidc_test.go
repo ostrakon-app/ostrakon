@@ -269,7 +269,7 @@ func TestOIDCHandler_Start(t *testing.T) {
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/start", "")
 
 		require.Equal(t, http.StatusFound, resp.StatusCode)
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=oidc_failed", resp.Header.Get("Location"))
 		assert.Nil(t, cookieOf(resp, oidcStateName))
 		assert.Equal(t, 0, f.flows.Flows())
 	})
@@ -284,7 +284,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 		resp := f.callback(t, "keycloak", stateCookie, state)
 
 		require.Equal(t, http.StatusFound, resp.StatusCode)
-		assert.Equal(t, oidcTestBase+"/auth/callback", resp.Header.Get("Location"), "fixed path, next and redirect_uri are ignored")
+		assert.Equal(t, oidcTestBase+"/#/auth/callback", resp.Header.Get("Location"), "fixed path, next and redirect_uri are ignored")
 		refresh := cookieOf(resp, oidcRefreshName)
 		require.NotNil(t, refresh)
 		assert.NotEmpty(t, refresh.Value)
@@ -309,7 +309,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?code=c&state="+url.QueryEscape(state), "")
 
 		assert.Equal(t, http.StatusFound, resp.StatusCode)
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=oidc_failed", resp.Header.Get("Location"))
 		assert.Empty(t, f.idp.TokenRequests())
 		assert.Nil(t, cookieOf(resp, oidcRefreshName))
 	})
@@ -321,7 +321,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 
 		resp := f.callback(t, "keycloak", "attacker-state", state)
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=oidc_failed", resp.Header.Get("Location"))
 		assert.Empty(t, f.idp.TokenRequests())
 	})
 
@@ -331,10 +331,10 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 		f.token(nonce, "sub-replay", map[string]any{"email": "r@example.com", "email_verified": true})
 
 		first := f.callback(t, "keycloak", stateCookie, state)
-		assert.Equal(t, oidcTestBase+"/auth/callback", first.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/callback", first.Header.Get("Location"))
 		second := f.callback(t, "keycloak", stateCookie, state)
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", second.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=oidc_failed", second.Header.Get("Location"))
 		assert.Len(t, f.idp.TokenRequests(), 1)
 	})
 
@@ -347,7 +347,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 
 		resp := f.callback(t, "keycloak", stateCookie, state)
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=registration_conflict", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=registration_conflict", resp.Header.Get("Location"))
 		after, err := f.accounts.GetAll(context.Background())
 		require.NoError(t, err)
 		assert.Len(t, after, len(before))
@@ -359,7 +359,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=access_denied&state="+url.QueryEscape(state), "", cookies(oidcStateName, stateCookie))
 
-		assert.Equal(t, oidcTestBase+"/auth/login", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login", resp.Header.Get("Location"))
 		assert.Empty(t, f.idp.TokenRequests())
 	})
 }
@@ -390,7 +390,7 @@ func TestOIDCHandler_Link(t *testing.T) {
 		f.token(nonce, "sub-link", nil)
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?linked=keycloak", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?linked=keycloak", resp.Header.Get("Location"))
 		me := f.do(t, http.MethodGet, "/api/v1/auth/me", "", bearer(jwt))
 		require.Equal(t, http.StatusOK, me.StatusCode)
 		var got struct {
@@ -428,7 +428,7 @@ func TestOIDCHandler_Link(t *testing.T) {
 		f.token(nonce, "sub-link", nil)
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, otherRefresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?error=oidc_failed", resp.Header.Get("Location"))
 		ids, err := f.identities.ListByAccount(context.Background(), f.existing.ID)
 		require.NoError(t, err)
 		assert.Empty(t, ids)
@@ -501,7 +501,7 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		stateCookie, state, nonce := f.startFlow(t, "/api/v1/auth/oidc/keycloak/stepup", ``, jwt)
 		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Unix()})
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
-		assert.Equal(t, oidcTestBase+"/settings/security?stepup=ok", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?stepup=ok", resp.Header.Get("Location"))
 
 		done := f.do(t, http.MethodDelete, "/api/v1/auth/oidc/other/link", `{}`, bearer(jwt))
 		assert.Equal(t, http.StatusNoContent, done.StatusCode)
@@ -573,7 +573,7 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Unix()})
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/danger?stepup=ok", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/danger?stepup=ok", resp.Header.Get("Location"))
 	})
 
 	t.Run("return=danger sends the error redirect to the Danger Zone", func(t *testing.T) {
@@ -585,7 +585,7 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Add(-time.Hour).Unix()})
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/danger?error=oidc_stepup_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/danger?error=oidc_stepup_failed", resp.Header.Get("Location"))
 	})
 
 	t.Run("an explicit return=security behaves as the default", func(t *testing.T) {
@@ -597,7 +597,7 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Unix()})
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?stepup=ok", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?stepup=ok", resp.Header.Get("Location"))
 	})
 
 	t.Run("an unknown or URL-like return is 400 and starts no flow", func(t *testing.T) {
@@ -623,7 +623,7 @@ func TestOIDCHandler_StepUpAndUnlink(t *testing.T) {
 		f.token(nonce, "sso-keycloak", map[string]any{"auth_time": time.Now().Add(-time.Hour).Unix()})
 		resp := f.callback(t, "keycloak", stateCookie, state, cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_stepup_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?error=oidc_stepup_failed", resp.Header.Get("Location"))
 		marked, err := f.flows.HasStepUp(context.Background(), sid)
 		require.NoError(t, err)
 		assert.False(t, marked)
@@ -639,7 +639,7 @@ func TestOIDCHandler_ErrorRedirectsByFlowMode(t *testing.T) {
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
 			cookies(oidcStateName, stateCookie), cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?error=oidc_failed", resp.Header.Get("Location"))
 	})
 
 	t.Run("a step-up flow that fails with oidc_failed returns to the settings page", func(t *testing.T) {
@@ -651,7 +651,7 @@ func TestOIDCHandler_ErrorRedirectsByFlowMode(t *testing.T) {
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
 			cookies(oidcStateName, stateCookie), cookies(oidcRefreshName, refresh))
 
-		assert.Equal(t, oidcTestBase+"/settings/security?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/settings/security?error=oidc_failed", resp.Header.Get("Location"))
 	})
 
 	t.Run("a login flow that fails goes to the login page", func(t *testing.T) {
@@ -661,6 +661,6 @@ func TestOIDCHandler_ErrorRedirectsByFlowMode(t *testing.T) {
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?error=server_error&state="+url.QueryEscape(state), "",
 			cookies(oidcStateName, stateCookie))
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_failed", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/#/auth/login?error=oidc_failed", resp.Header.Get("Location"))
 	})
 }

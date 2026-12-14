@@ -242,7 +242,7 @@ It is off until `OSTRAKON_AUTH_OIDC_PROVIDERS` is set. An instance without it be
 | Variable | Role |
 |----------|------|
 | `OSTRAKON_AUTH_OIDC_PROVIDERS` | Comma-separated provider ids, each matching `[a-z0-9]{1,32}` |
-| `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | Bare origin of the instance (`https://ostrakon.example.com`, no path). `https` outside `OSTRAKON_ENV=dev` |
+| `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | Plain origin of the instance (`https://ostrakon.example.com`): no path, no trailing slash, no `#`. The web app uses hash routes, the API appends `/#/<route>` itself when it sends the browser back. `https` outside `OSTRAKON_ENV=dev` |
 | `OSTRAKON_AUTH_OIDC_<ID>_ISSUER` | Issuer URL of the provider (discovery is read at `<issuer>/.well-known/openid-configuration`) |
 | `OSTRAKON_AUTH_OIDC_<ID>_CLIENT_ID` | Client id registered at the provider |
 | `OSTRAKON_AUTH_OIDC_<ID>_CLIENT_SECRET` | Client secret. Never logged |

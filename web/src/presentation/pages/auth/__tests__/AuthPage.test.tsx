@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { HashRouter, MemoryRouter } from 'react-router-dom';
 import '@/shared/i18n';
 import { AuthPage } from '../AuthPage';
 
@@ -210,4 +210,21 @@ describe('AuthPage OIDC', () => {
       expect(alert).not.toHaveTextContent(value);
     },
   );
+
+  it('reads ?error= from the hash route the API redirects to', () => {
+    stubProviders([]);
+    window.history.replaceState(null, '', '/#/auth/login?error=oidc_failed');
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HashRouter>
+          <AuthPage mode="login" />
+        </HashRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Sign-in with your provider failed. Please try again.',
+    );
+    window.history.replaceState(null, '', '/');
+  });
 });

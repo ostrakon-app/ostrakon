@@ -20,18 +20,18 @@ import (
 // OIDCHandler handles the OpenID Connect login, link and step-up endpoints.
 type OIDCHandler struct {
 	oidc            *service.OIDCService
-	redirectBaseURL string // no trailing slash
+	redirectBaseURL string // plain origin: no trailing slash, no fragment
 	cookieCfg       config.CookieConfig
 	refreshMaxAge   int // refresh cookie max-age in seconds (from Auth.RefreshExpiry)
 }
 
 // NewOIDCHandler creates the handler. redirectBaseURL is the public base URL of
-// the instance (auth.oidc.redirect_base_url): every redirect goes to a fixed path
-// under it.
+// the instance (auth.oidc.redirect_base_url): every redirect goes to a fixed route
+// of the SPA under it. A trailing slash or "#" on the base is dropped.
 func NewOIDCHandler(oidc *service.OIDCService, redirectBaseURL string, cookieCfg config.CookieConfig, refreshMaxAge int) *OIDCHandler {
 	return &OIDCHandler{
 		oidc:            oidc,
-		redirectBaseURL: strings.TrimRight(redirectBaseURL, "/"),
+		redirectBaseURL: normalizeBaseURL(redirectBaseURL),
 		cookieCfg:       cookieCfg,
 		refreshMaxAge:   refreshMaxAge,
 	}
@@ -380,10 +380,21 @@ func (h *OIDCHandler) startError(c *fiber.Ctx, providerID, accountID string, err
 	})
 }
 
-// redirect sends the browser to a fixed path of the instance. Callers pass
+// normalizeBaseURL reduces a configured base URL to its plain origin.
+func normalizeBaseURL(base string) string {
+	return strings.TrimRight(base, "/#")
+}
+
+// spaURL builds the URL of a SPA route. The web app uses a hash router, so the
+// route and its query live in the fragment: <base>/#<path>?<query>.
+func spaURL(base, path string) string {
+	return base + "/#" + path
+}
+
+// redirect sends the browser to a fixed route of the SPA. Callers pass
 // literals only: nothing from the request picks the destination.
 func (h *OIDCHandler) redirect(c *fiber.Ctx, path string) error {
-	return c.Redirect(h.redirectBaseURL+path, fiber.StatusFound)
+	return c.Redirect(spaURL(h.redirectBaseURL, path), fiber.StatusFound)
 }
 
 // redirectError redirects with the code of a service sentinel, anything else is
