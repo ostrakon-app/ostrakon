@@ -201,6 +201,7 @@ describe('DangerZonePage', () => {
     expect(
       await screen.findByText('Sign-in with your provider failed. Please try again.'),
     ).toBeInTheDocument();
-    expect(document.body.innerHTML).not.toContain('script');
+    expect(document.body.innerHTML).not.toContain('<script');
+    expect(document.body.innerHTML).not.toContain('alert(1)');
   });
 });

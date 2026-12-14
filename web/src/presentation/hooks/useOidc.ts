@@ -27,8 +27,10 @@ export function useOidcLink() {
 }
 
 export function useOidcStepUp() {
-  return useMutation({ mutationFn: ({ id, returnTo }: { id: string; returnTo?: OidcReturn }) =>
-      authApi.startOidcStepUp(id, returnTo) });
+  return useMutation({
+    mutationFn: ({ id, returnTo }: { id: string; returnTo?: OidcReturn }) =>
+      authApi.startOidcStepUp(id, returnTo),
+  });
 }
 
 export function useOidcUnlink() {

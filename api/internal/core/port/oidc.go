@@ -74,7 +74,8 @@ type OIDCFlow struct {
 	CodeVerifier string       `json:"code_verifier"`
 	AccountID    uuid.UUID    `json:"account_id,omitempty"`
 	SessionID    uuid.UUID    `json:"session_id,omitempty"`
-	// Return is set on step-up flows; empty reads as OIDCReturnSecurity.
+	// Return is the page the callback comes back to (used by step-up flows); empty
+	// reads as OIDCReturnSecurity.
 	Return OIDCReturn `json:"return,omitempty"`
 }
 
