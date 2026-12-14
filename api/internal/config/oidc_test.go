@@ -107,6 +107,8 @@ func TestLoadOIDCProviders(t *testing.T) {
 			{"http redirect base url", oidcConfig("http://o.example.com", "keycloak"), keycloakEnv(), false, "redirect_base_url must use https"},
 			{"redirect base url with path", oidcConfig("https://o.example.com/app", "keycloak"), keycloakEnv(), false, "redirect_base_url must not have a path"},
 			{"redirect base url with query", oidcConfig("https://o.example.com?x=1", "keycloak"), keycloakEnv(), false, "redirect_base_url must not have a path"},
+			{"redirect base url with empty fragment", oidcConfig("https://o.example.com#", "keycloak"), keycloakEnv(), false, "redirect_base_url must not have a path"},
+			{"redirect base url with empty query", oidcConfig("https://o.example.com?", "keycloak"), keycloakEnv(), false, "redirect_base_url must not have a path"},
 			{"redirect base url with trailing slash", oidcConfig("https://o.example.com/", "keycloak"), keycloakEnv(), false, "redirect_base_url must not have a path"},
 			{"redirect base url without host", oidcConfig("https://", "keycloak"), keycloakEnv(), false, "redirect_base_url"},
 			{"missing issuer", oidcConfig("https://o.example.com", "keycloak"), without("AUTH_OIDC_KEYCLOAK_ISSUER"), false, "AUTH_OIDC_KEYCLOAK_ISSUER is required"},

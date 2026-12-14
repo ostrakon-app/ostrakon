@@ -211,6 +211,8 @@ describe('AuthPage OIDC', () => {
     },
   );
 
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
   it('reads ?error= from the hash route the API redirects to', () => {
     stubProviders([]);
     window.history.replaceState(null, '', '/#/auth/login?error=oidc_failed');
@@ -224,7 +226,6 @@ describe('AuthPage OIDC', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Sign-in with your provider failed. Please try again.',
-    );
-    window.history.replaceState(null, '', '/');
+    );    expect(window.location.hash).toBe('#/auth/login');
   });
 });

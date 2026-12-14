@@ -133,7 +133,7 @@ func checkURL(name, raw string, devMode, origin bool) error {
 	if u.Scheme != "https" && !(devMode && u.Scheme == "http") {
 		return fmt.Errorf("%s must use https", name)
 	}
-	if origin && (u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil) {
+	if origin && (strings.ContainsAny(raw, "#?") || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil) {
 		return fmt.Errorf("%s must not have a path, query or trailing slash (origin only)", name)
 	}
 	return nil

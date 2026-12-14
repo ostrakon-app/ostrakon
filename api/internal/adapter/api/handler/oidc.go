@@ -85,7 +85,7 @@ func (h *OIDCHandler) Start(c *fiber.Ctx) error {
 
 // Callback handles GET /api/v1/auth/oidc/:id/callback
 // @Summary      Complete an OIDC flow
-// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed path of the instance: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=<code> or ?error=<code> on the settings page of the flow on failure.
+// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed hash route of the SPA (<base>/#<route>): /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=<code> or ?error=<code> on the settings page of the flow on failure.
 // @Tags         OIDC
 // @Param        id     path   string  true   "Provider id"
 // @Param        state  query  string  false  "Flow state"
@@ -380,7 +380,8 @@ func (h *OIDCHandler) startError(c *fiber.Ctx, providerID, accountID string, err
 	})
 }
 
-// normalizeBaseURL reduces a configured base URL to its plain origin.
+// normalizeBaseURL reduces a configured base URL to its plain origin. Config
+// validation already refuses a "/" or "#" suffix; this is defensive only.
 func normalizeBaseURL(base string) string {
 	return strings.TrimRight(base, "/#")
 }

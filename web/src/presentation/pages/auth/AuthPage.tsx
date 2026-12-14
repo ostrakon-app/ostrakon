@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Info, X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -53,15 +53,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode: initialMode = 'login' 
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
 
   // Purely informative: only the exact value set by the account deletion flow counts.
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const showDeletedNotice = searchParams.get('deleted') === '1' && !noticeDismissed;
 
   // An OIDC login that failed lands here with ?error=<code>: only whitelisted
   // codes get their own message, the raw value is never shown.
-  const oidcErrorCode = searchParams.get('error');
+  // Kept in state so the param can be dropped from the URL once read.
+  const [oidcErrorCode] = useState(() => searchParams.get('error'));
   const oidcErrorKey =
     oidcErrorCode !== null ? toMessageKey(oidcErrorCode, LOGIN_ERROR_CODES) : null;
+
+  useEffect(() => {
+    if (!searchParams.has('error')) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('error');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, setSearchParams]);
 
   // No provider (or a failed fetch) means the password form alone, as before.
   const { data: providers = [] } = useOidcProviders();
