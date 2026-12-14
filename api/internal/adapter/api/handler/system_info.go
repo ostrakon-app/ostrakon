@@ -6,6 +6,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/service"
 )
 
@@ -21,7 +23,7 @@ func NewSystemInfoHandler(systemInfoService *service.SystemInfoService) *SystemI
 
 // Get handles GET /api/v1/system/info
 // @Summary      System info
-// @Description  Returns the build identity (version, commit, build date), the environment, the edition (community or saas) and whether plans are enabled, the schema migration state and the TimescaleDB version. Available to any authenticated account.
+// @Description  Returns the version, the edition (community or saas) and whether plans are enabled to any authenticated account. Instance admins (plan admin) also get the commit, build date, environment, schema migration state and TimescaleDB version.
 // @Tags         System
 // @Produce      json
 // @Security     BearerAuth
@@ -35,5 +37,7 @@ func (h *SystemInfoHandler) Get(c *fiber.Ctx) error {
 		slog.Error("get system info failed", "error", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{Error: "internal error"})
 	}
-	return c.JSON(dto.NewSystemInfoResponse(info))
+	auth := middleware.GetAuthContext(c)
+	admin := auth != nil && auth.Plan == domain.PlanAdmin
+	return c.JSON(dto.NewSystemInfoResponse(info, admin))
 }

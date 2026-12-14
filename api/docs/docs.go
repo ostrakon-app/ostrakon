@@ -3958,7 +3958,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the build identity (version, commit, build date), the environment, the edition (community or saas) and whether plans are enabled, the schema migration state and the TimescaleDB version. Available to any authenticated account.",
+                "description": "Returns the version, the edition (community or saas) and whether plans are enabled to any authenticated account. Instance admins (plan admin) also get the commit, build date, environment, schema migration state and TimescaleDB version.",
                 "produces": [
                     "application/json"
                 ],
@@ -8724,13 +8724,8 @@ const docTemplate = `{
         "dto.SystemInfoResponse": {
             "type": "object",
             "required": [
-                "build_date",
-                "commit",
                 "edition",
-                "environment",
-                "migration",
                 "plans_enabled",
-                "timescaledb_version",
                 "version"
             ],
             "properties": {
@@ -8739,6 +8734,7 @@ const docTemplate = `{
                     "example": "2026-11-18T10:30:00Z"
                 },
                 "commit": {
+                    "description": "Commit, BuildDate and Environment are instance admin only.",
                     "type": "string",
                     "example": "bcd0d51a3f9e2c7b8d4e5f6a7b8c9d0e1f2a3b4c"
                 },
@@ -8752,7 +8748,12 @@ const docTemplate = `{
                     "example": "prod"
                 },
                 "migration": {
-                    "$ref": "#/definitions/dto.MigrationStatusResponse"
+                    "description": "Migration and TimescaleDBVersion are instance admin only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dto.MigrationStatusResponse"
+                        }
+                    ]
                 },
                 "plans_enabled": {
                     "description": "PlansEnabled tells whether plan limits and quotas apply on this instance.",

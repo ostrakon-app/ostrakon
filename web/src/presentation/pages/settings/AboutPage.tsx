@@ -90,7 +90,7 @@ export const AboutPage: React.FC = () => {
             <p className="mt-0.5 text-text-secondary">
               {t('about.mismatchBody', {
                 web: shortCommit(WEB_BUILD.commit),
-                api: shortCommit(api.commit),
+                api: shortCommit(api.commit ?? ''),
               })}
             </p>
           </div>
@@ -114,18 +114,20 @@ export const AboutPage: React.FC = () => {
         {api ? (
           <dl className="mt-2">
             <Row label={t('about.version')}>{api.version}</Row>
-            <Row label={t('about.commit')}>{shortCommit(api.commit)}</Row>
-            <Row label={t('about.buildDate')}>{api.buildDate}</Row>
-            <Row label={t('about.environment')}>{api.environment}</Row>
-            <Row label={t('about.migration')}>
-              <span className={migrationWarning ? 'text-warning' : undefined}>
-                {t('about.migrationValue', {
-                  applied: api.migration.applied,
-                  expected: api.migration.expected,
-                })}
-              </span>
-            </Row>
-            {api.timescaledbVersion !== '' && <Row label={t('about.timescaledb')}>{api.timescaledbVersion}</Row>}
+            {api.commit !== undefined && <Row label={t('about.commit')}>{shortCommit(api.commit)}</Row>}
+            {api.buildDate !== undefined && <Row label={t('about.buildDate')}>{api.buildDate}</Row>}
+            {api.environment !== undefined && <Row label={t('about.environment')}>{api.environment}</Row>}
+            {api.migration && (
+              <Row label={t('about.migration')}>
+                <span className={migrationWarning ? 'text-warning' : undefined}>
+                  {t('about.migrationValue', {
+                    applied: api.migration.applied,
+                    expected: api.migration.expected,
+                  })}
+                </span>
+              </Row>
+            )}
+            {api.timescaledbVersion !== undefined && api.timescaledbVersion !== '' && <Row label={t('about.timescaledb')}>{api.timescaledbVersion}</Row>}
           </dl>
         ) : (
           isError && <p className="mt-2 text-text-secondary">{t('about.apiUnavailable')}</p>

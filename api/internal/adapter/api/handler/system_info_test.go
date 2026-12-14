@@ -29,6 +29,8 @@ type systemInfoRouterFixture struct {
 	repo     *mock.MockSystemInfoRepository
 	rawKey   string
 	jwtToken string
+	// adminToken is a JWT of an instance admin (plan admin).
+	adminToken string
 }
 
 func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
@@ -54,6 +56,9 @@ func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
 	token, err := jwtService.Generate(account.ID, domain.PlanFree)
 	require.NoError(t, err)
 
+	adminToken, err := jwtService.Generate(account.ID, domain.PlanAdmin)
+	require.NoError(t, err)
+
 	repo := mock.NewMockSystemInfoRepository()
 	repo.Applied, repo.Expected, repo.Timescale = 42, 42, "2.24.0"
 	systemInfoHandler := handler.NewSystemInfoHandler(service.NewSystemInfoService(repo, buildinfo.Info{
@@ -68,7 +73,7 @@ func newSystemInfoRouterFixture(t *testing.T) *systemInfoRouterFixture {
 		SystemInfoHandler: systemInfoHandler,
 	})
 
-	return &systemInfoRouterFixture{router: router, repo: repo, rawKey: rawKey, jwtToken: token}
+	return &systemInfoRouterFixture{router: router, repo: repo, rawKey: rawKey, jwtToken: token, adminToken: adminToken}
 }
 
 func TestSystemInfoRoute(t *testing.T) {
@@ -83,12 +88,12 @@ func TestSystemInfoRoute(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
 	})
 
-	t.Run("returns build, environment, migration and timescaledb info for a JWT", func(t *testing.T) {
+	t.Run("returns the full info to an instance admin", func(t *testing.T) {
 		f := newSystemInfoRouterFixture(t)
 		defer f.router.Stop()
 
 		req := testutil.NewGetRequest("/api/v1/system/info")
-		req.Header.Set("Authorization", "Bearer "+f.jwtToken)
+		req.Header.Set("Authorization", "Bearer "+f.adminToken)
 		resp, err := f.router.App().Test(req, -1)
 		require.NoError(t, err)
 		defer resp.Body.Close()
@@ -102,10 +107,31 @@ func TestSystemInfoRoute(t *testing.T) {
 		assert.Equal(t, "prod", result.Environment)
 		assert.Equal(t, "community", result.Edition)
 		assert.False(t, result.PlansEnabled)
+		require.NotNil(t, result.Migration)
 		assert.EqualValues(t, 42, result.Migration.Applied)
 		assert.EqualValues(t, 42, result.Migration.Expected)
 		assert.False(t, result.Migration.Dirty)
 		assert.Equal(t, "2.24.0", result.TimescaleDBVersion)
+	})
+
+	t.Run("returns only version, edition and plans flag to a non-admin", func(t *testing.T) {
+		f := newSystemInfoRouterFixture(t)
+		defer f.router.Stop()
+
+		req := testutil.NewGetRequest("/api/v1/system/info")
+		req.Header.Set("Authorization", "Bearer "+f.jwtToken)
+		resp, err := f.router.App().Test(req, -1)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		testutil.AssertStatus(t, http.StatusOK, resp)
+
+		var raw map[string]any
+		testutil.ParseJSONResponse(t, resp, &raw)
+		assert.Equal(t, map[string]any{
+			"version":       "v0.6.1",
+			"edition":       "community",
+			"plans_enabled": false,
+		}, raw)
 	})
 
 	t.Run("accepts an API key", func(t *testing.T) {

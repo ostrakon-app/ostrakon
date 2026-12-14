@@ -53,6 +53,28 @@ describe('AboutPage', () => {
     expect(screen.getByText('2.24.0')).toBeInTheDocument();
   });
 
+  it('hides the admin-only rows and the warnings when the API sends the reduced payload', () => {
+    mocks.useSystemInfo.mockReturnValue({
+      data: { version: 'v0.6.1', edition: 'saas', plansEnabled: true },
+      isError: false,
+      refetch: mocks.refetch,
+    });
+    render(
+      <MemoryRouter>
+        <AboutPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText('v0.6.1')).toHaveLength(2);
+    // Only the web block keeps its commit, build date rows
+    expect(screen.getAllByText('Commit')).toHaveLength(1);
+    expect(screen.getAllByText('Build date')).toHaveLength(1);
+    expect(screen.queryByText('Environment')).not.toBeInTheDocument();
+    expect(screen.queryByText('Migrations')).not.toBeInTheDocument();
+    expect(screen.queryByText('TimescaleDB')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('refetches the system info when the page mounts', () => {
     renderPage();
     expect(mocks.refetch).toHaveBeenCalledTimes(1);

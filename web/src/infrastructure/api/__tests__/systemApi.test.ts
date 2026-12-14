@@ -50,4 +50,21 @@ describe('systemApi', () => {
     expect(info.edition).toBe('saas');
     expect(info.plansEnabled).toBe(true);
   });
+
+  it('maps the reduced payload of a non-admin without admin-only fields', async () => {
+    vi.mocked(httpClient.get).mockResolvedValue({ version: 'v0.6.1', edition: 'community', plans_enabled: false });
+
+    const info = await systemApi.info();
+
+    expect(info).toEqual({
+      version: 'v0.6.1',
+      commit: undefined,
+      buildDate: undefined,
+      environment: undefined,
+      edition: 'community',
+      plansEnabled: false,
+      migration: undefined,
+      timescaledbVersion: undefined,
+    });
+  });
 });

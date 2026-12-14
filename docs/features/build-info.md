@@ -25,6 +25,8 @@ The web client refetches the system info when the tab regains focus and when Set
 
 `GET /api/v1/system/info`, any authenticated account (JWT or API key), rate limited like the other authenticated GETs. Not part of `/health` nor of any unauthenticated route.
 
+The payload depends on the caller. Instance admins (plan `admin`) get the full body below. Any other account gets only `version`, `edition` and `plans_enabled`: `commit`, `build_date`, `environment`, `migration` and `timescaledb_version` are omitted.
+
 ```json
 {
   "version": "main-bcd0d51",

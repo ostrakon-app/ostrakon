@@ -10,14 +10,16 @@ export type Edition = 'community' | 'saas';
 
 export interface SystemInfo {
   version: string;
-  commit: string;
-  buildDate: string;
-  environment: string;
+  // commit, buildDate, environment, migration and timescaledbVersion are only
+  // sent to instance admins (plan admin); absent for any other account
+  commit?: string;
+  buildDate?: string;
+  environment?: string;
   edition: Edition;
   // false on a community instance: no plan limits, no quotas, so no plan UI
   plansEnabled: boolean;
-  migration: MigrationState;
-  timescaledbVersion: string; // Empty when the extension is not installed
+  migration?: MigrationState;
+  timescaledbVersion?: string; // Absent when the extension is not installed
 }
 
 // Identity of the running web bundle, baked in at build time
