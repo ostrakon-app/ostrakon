@@ -67,6 +67,9 @@ func (h *OIDCHandler) Providers(c *fiber.Ctx) error {
 // @Failure      404  {object}  dto.ErrorResponse  "Unknown provider"
 // @Router       /auth/oidc/{id}/start [get]
 func (h *OIDCHandler) Start(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
 	id := c.Params("id")
 	if _, ok := h.oidc.Provider(id); !ok {
 		return providerNotFound(c)
@@ -89,8 +92,13 @@ func (h *OIDCHandler) Start(c *fiber.Ctx) error {
 // @Param        code   query  string  false  "Authorization code"
 // @Param        error  query  string  false  "Provider error"
 // @Success      302    "Redirect to the SPA"
+// @Failure      404    {object}  dto.ErrorResponse  "OIDC is not configured"
 // @Router       /auth/oidc/{id}/callback [get]
 func (h *OIDCHandler) Callback(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
+
 	// The state cookie is single use, whatever happens next.
 	cookieState := c.Cookies(oidcStateCookie)
 	clearOIDCStateCookie(c, h.cookieCfg)
@@ -146,6 +154,9 @@ func (h *OIDCHandler) Callback(c *fiber.Ctx) error {
 // @Failure      502  {object}  dto.ErrorResponse             "Provider unreachable"
 // @Router       /auth/oidc/{id}/stepup [post]
 func (h *OIDCHandler) StepUp(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
@@ -197,6 +208,9 @@ func (h *OIDCHandler) StepUp(c *fiber.Ctx) error {
 // @Failure      503      {object}  dto.ErrorResponse         "Confirmation check unavailable"
 // @Router       /auth/oidc/{id}/link [post]
 func (h *OIDCHandler) Link(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})
@@ -242,6 +256,9 @@ func (h *OIDCHandler) Link(c *fiber.Ctx) error {
 // @Failure      503      {object}  dto.ErrorResponse  "Confirmation check unavailable"
 // @Router       /auth/oidc/{id}/link [delete]
 func (h *OIDCHandler) Unlink(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
 	auth := middleware.GetAuthContext(c)
 	if auth == nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: "unauthorized"})

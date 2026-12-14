@@ -207,7 +207,7 @@ func TestOIDCHandler_Providers(t *testing.T) {
 			{"id":"other","name":"OTHER","start_url":"`+oidcTestBase+`/api/v1/auth/oidc/other/start"}]`, bodyOf(t, resp))
 	})
 
-	t.Run("without OIDC (no providers, or no Redis at boot) it answers [] and nothing else is routed or panics", func(t *testing.T) {
+	t.Run("without OIDC (no providers, or no Redis at boot) it answers [] and the flow routes answer 404 provider_not_found", func(t *testing.T) {
 		f := newOIDCFixture(t, false)
 		resp := f.do(t, http.MethodGet, "/api/v1/auth/oidc/providers", "")
 		require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -217,8 +217,9 @@ func TestOIDCHandler_Providers(t *testing.T) {
 			{http.MethodGet, "/api/v1/auth/oidc/keycloak/start"},
 			{http.MethodGet, "/api/v1/auth/oidc/keycloak/callback?state=x&code=y"},
 		} {
-			// Unrouted paths fall through to the auth-required group (401) or 404.
-			assert.Contains(t, []int{http.StatusUnauthorized, http.StatusNotFound}, f.do(t, tc.method, tc.path, "").StatusCode, tc.path)
+			r := f.do(t, tc.method, tc.path, "")
+			assert.Equal(t, http.StatusNotFound, r.StatusCode, tc.path)
+			assert.JSONEq(t, `{"error":"provider_not_found","message":"unknown provider"}`, bodyOf(t, r), tc.path)
 		}
 		token, _, _ := f.session(t, f.existing)
 		for _, tc := range []struct{ method, path string }{
@@ -226,7 +227,9 @@ func TestOIDCHandler_Providers(t *testing.T) {
 			{http.MethodDelete, "/api/v1/auth/oidc/keycloak/link"},
 			{http.MethodPost, "/api/v1/auth/oidc/keycloak/stepup"},
 		} {
-			assert.Equal(t, http.StatusNotFound, f.do(t, tc.method, tc.path, `{}`, bearer(token)).StatusCode, tc.path)
+			r := f.do(t, tc.method, tc.path, `{}`, bearer(token))
+			assert.Equal(t, http.StatusNotFound, r.StatusCode, tc.path)
+			assert.JSONEq(t, `{"error":"provider_not_found","message":"unknown provider"}`, bodyOf(t, r), tc.path)
 		}
 	})
 }

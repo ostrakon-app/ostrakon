@@ -232,12 +232,10 @@ func (r *Router) setupRoutes() {
 	auth.Post("/refresh", r.authHandler.Refresh)
 
 	// OIDC. The provider list always answers ([] when OIDC is off); the flow
-	// routes exist only with a handler.
+	// routes are always registered, a nil handler answers 404 like an unknown provider.
 	auth.Get("/oidc/providers", r.oidcHandler.Providers)
-	if r.oidcHandler != nil {
-		auth.Get("/oidc/:id/start", r.oidcHandler.Start)
-		auth.Get("/oidc/:id/callback", r.oidcHandler.Callback)
-	}
+	auth.Get("/oidc/:id/start", r.oidcHandler.Start)
+	auth.Get("/oidc/:id/callback", r.oidcHandler.Callback)
 
 	// Auth routes (auth required)
 	authProtected := auth.Group("", r.authMiddleware.Required())
@@ -252,11 +250,9 @@ func (r *Router) setupRoutes() {
 	authJWTOnly.Patch("/me", r.authHandler.UpdateMe)
 
 	// OIDC link, unlink and step-up (JWT only, per-account limiter)
-	if r.oidcHandler != nil {
-		authJWTOnly.Post("/oidc/:id/stepup", r.rateLimiter.Middleware(), r.oidcHandler.StepUp)
-		authJWTOnly.Post("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Link)
-		authJWTOnly.Delete("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Unlink)
-	}
+	authJWTOnly.Post("/oidc/:id/stepup", r.rateLimiter.Middleware(), r.oidcHandler.StepUp)
+	authJWTOnly.Post("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Link)
+	authJWTOnly.Delete("/oidc/:id/link", r.rateLimiter.Middleware(), r.oidcHandler.Unlink)
 
 	// Logout of every session (JWT only - a leaked API key must not be able to end all sessions)
 	authJWTOnly.Post("/logout-all", r.authHandler.LogoutAll)

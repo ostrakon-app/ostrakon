@@ -528,6 +528,12 @@ const docTemplate = `{
                 "responses": {
                     "302": {
                         "description": "Redirect to the SPA"
+                    },
+                    "404": {
+                        "description": "OIDC is not configured",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
                     }
                 }
             }
