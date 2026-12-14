@@ -18,6 +18,7 @@ const (
 	apiKeyCachePrefix     = "cache:apikey:"
 	apiKeyCacheTTL        = 5 * time.Minute
 	accountDenylistPrefix = "denylist:account:"
+	sessionDenylistPrefix = "revoked:sid:"
 )
 
 // CachedAPIKey represents cached API key data
@@ -198,6 +199,34 @@ func (c *Cache) IsAccountDenied(ctx context.Context, accountID uuid.UUID) (bool,
 	if err != nil {
 		telemetry.RecordRedisError(telemetry.RedisOpCache)
 		return false, fmt.Errorf("failed to check account denylist: %w", err)
+	}
+
+	return n > 0, nil
+}
+
+// DenySession marks the access tokens bound to a session (their sid claim, the
+// refresh token family id) as revoked for ttl. ttl should be the access token
+// lifetime, after which no token issued for the session can be valid.
+func (c *Cache) DenySession(ctx context.Context, sessionID uuid.UUID, ttl time.Duration) error {
+	key := sessionDenylistPrefix + sessionID.String()
+
+	if err := c.client.Set(ctx, key, "1", ttl).Err(); err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
+		return fmt.Errorf("failed to deny session: %w", err)
+	}
+
+	return nil
+}
+
+// IsSessionDenied reports whether the session's access tokens are revoked. It
+// costs one EXISTS.
+func (c *Cache) IsSessionDenied(ctx context.Context, sessionID uuid.UUID) (bool, error) {
+	key := sessionDenylistPrefix + sessionID.String()
+
+	n, err := c.client.Exists(ctx, key).Result()
+	if err != nil {
+		telemetry.RecordRedisError(telemetry.RedisOpCache)
+		return false, fmt.Errorf("failed to check session denylist: %w", err)
 	}
 
 	return n > 0, nil

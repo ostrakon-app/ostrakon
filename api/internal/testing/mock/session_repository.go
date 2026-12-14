@@ -141,19 +141,21 @@ func (m *MockSessionRepository) Revoke(ctx context.Context, id, accountID uuid.U
 	return revoked, nil
 }
 
-func (m *MockSessionRepository) RevokeByRefreshTokenHash(ctx context.Context, hash string) error {
+func (m *MockSessionRepository) RevokeByRefreshTokenHash(ctx context.Context, hash string) ([]uuid.UUID, error) {
 	if m.RevokeByRefreshTokenHashErr != nil {
-		return m.RevokeByRefreshTokenHashErr
+		return nil, m.RevokeByRefreshTokenHashErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
+	var families []uuid.UUID
 	for _, session := range m.sessions {
 		if session.RefreshTokenHash == hash && session.RevokedAt == nil {
 			session.RevokedAt = &now
+			families = append(families, session.FamilyID)
 		}
 	}
-	return nil
+	return families, nil
 }
 
 func (m *MockSessionRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.UUID) error {
@@ -171,19 +173,21 @@ func (m *MockSessionRepository) RevokeByFamilyID(ctx context.Context, familyID u
 	return nil
 }
 
-func (m *MockSessionRepository) RevokeByAccountID(ctx context.Context, accountID uuid.UUID) error {
+func (m *MockSessionRepository) RevokeByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	if m.RevokeByAccountIDErr != nil {
-		return m.RevokeByAccountIDErr
+		return nil, m.RevokeByAccountIDErr
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
+	var families []uuid.UUID
 	for _, session := range m.sessions {
 		if session.AccountID == accountID && session.RevokedAt == nil {
 			session.RevokedAt = &now
+			families = append(families, session.FamilyID)
 		}
 	}
-	return nil
+	return families, nil
 }
 
 func (m *MockSessionRepository) DeleteExpired(ctx context.Context) (int64, error) {

@@ -252,6 +252,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 		// A deleted account must not keep authenticating from a cached API key
 		// or with an unexpired JWT.
 		authService.WithCredentialRevocation(cache, cache)
+		// A revoked session (password change, logout, session revoke) must not
+		// keep authenticating from an unexpired access token.
+		sessionService.WithSessionDenylist(cache, jwtService.GetExpiry())
 	}
 
 	// Initialize middleware
@@ -259,6 +262,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	if cache != nil {
 		authMiddleware.WithCache(cache)
 		authMiddleware.WithAccountDenylist(cache)
+		authMiddleware.WithSessionDenylist(cache)
 	}
 
 	var rateLimiter *middleware.RateLimiter

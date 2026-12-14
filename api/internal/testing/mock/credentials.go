@@ -16,6 +16,12 @@ type DeniedAccount struct {
 	TTL       time.Duration
 }
 
+// DeniedSession records a DenySession call and the TTL it was given.
+type DeniedSession struct {
+	SessionID uuid.UUID
+	TTL       time.Duration
+}
+
 // MockCredentialCache implements port.APIKeyCache and port.AccountDenylist for
 // testing. It records every revocation so a test can assert that deleting an
 // account purges its cached API keys and denies its JWTs.
@@ -24,17 +30,22 @@ type MockCredentialCache struct {
 	invalidatedAccountIDs []uuid.UUID
 	deniedAccounts        []DeniedAccount
 	denied                map[uuid.UUID]bool
+	deniedSessions        []DeniedSession
+	sessionDenied         map[uuid.UUID]bool
 
 	// Error injection
 	InvalidateAPIKeyErr    error
 	InvalidateByAccountErr error
 	DenyAccountErr         error
 	IsAccountDeniedErr     error
+	DenySessionErr         error
+	IsSessionDeniedErr     error
 }
 
 func NewMockCredentialCache() *MockCredentialCache {
 	return &MockCredentialCache{
-		denied: make(map[uuid.UUID]bool),
+		denied:        make(map[uuid.UUID]bool),
+		sessionDenied: make(map[uuid.UUID]bool),
 	}
 }
 
@@ -205,4 +216,33 @@ func (m *MockStreamRegistry) Unsubscribed() []TriggerSubscription {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]TriggerSubscription(nil), m.unsubscribed...)
+}
+
+// DenySession records an access token denylist write for a session.
+func (m *MockCredentialCache) DenySession(ctx context.Context, sessionID uuid.UUID, ttl time.Duration) error {
+	if m.DenySessionErr != nil {
+		return m.DenySessionErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.deniedSessions = append(m.deniedSessions, DeniedSession{SessionID: sessionID, TTL: ttl})
+	m.sessionDenied[sessionID] = true
+	return nil
+}
+
+// IsSessionDenied reports whether the session was denied.
+func (m *MockCredentialCache) IsSessionDenied(ctx context.Context, sessionID uuid.UUID) (bool, error) {
+	if m.IsSessionDeniedErr != nil {
+		return false, m.IsSessionDeniedErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.sessionDenied[sessionID], nil
+}
+
+// DeniedSessions returns the session denylist writes, in order.
+func (m *MockCredentialCache) DeniedSessions() []DeniedSession {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]DeniedSession(nil), m.deniedSessions...)
 }

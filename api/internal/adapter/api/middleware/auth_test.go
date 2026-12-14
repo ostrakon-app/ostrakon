@@ -12,6 +12,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/dto"
 	"github.com/ostrakon-app/ostrakon/api/internal/adapter/api/middleware"
 	redisadapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/redis"
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
@@ -459,5 +460,84 @@ func TestAuthMiddleware_Required_SessionID(t *testing.T) {
 			return s.Generate(id, domain.PlanFree)
 		})
 		require.Equal(t, uuid.Nil, got.SessionID)
+	})
+}
+
+// TestAuthMiddleware_Required_SessionDenylist covers the revocation of the access
+// tokens of a revoked session: the sid claim is checked against the denylist.
+func TestAuthMiddleware_Required_SessionDenylist(t *testing.T) {
+	status := func(t *testing.T, auth *middleware.AuthMiddleware, token string) (int, dto.ErrorResponse) {
+		t.Helper()
+		ta := testutil.NewTestApp()
+		ta.RegisterRoute(http.MethodGet, "/me", auth.Required(), okHandler)
+		resp := ta.PerformRequestNoError(bearerRequest(t, "/me", token))
+		defer resp.Body.Close()
+		var errResp dto.ErrorResponse
+		if resp.StatusCode != http.StatusOK {
+			testutil.ParseJSONResponse(t, resp, &errResp)
+		}
+		return resp.StatusCode, errResp
+	}
+	seed := func(t *testing.T) (*middleware.AuthMiddleware, *service.JWTService, *domain.Account) {
+		t.Helper()
+		auth, jwtService, accountRepo, _ := newJWTTestMiddlewareWithRepos()
+		account := factory.ValidAccount()
+		require.NoError(t, accountRepo.Create(context.Background(), account))
+		return auth, jwtService, account
+	}
+
+	t.Run("rejects a token whose session is denied, with the invalid token shape", func(t *testing.T) {
+		auth, jwtService, account := seed(t)
+		cache := newRedisTestCache(t)
+		auth.WithSessionDenylist(cache)
+		sid := uuid.New()
+		token, err := jwtService.GenerateForSession(account.ID, domain.PlanFree, sid)
+		require.NoError(t, err)
+
+		code, _ := status(t, auth, token)
+		require.Equal(t, http.StatusOK, code, "valid before the revocation")
+
+		require.NoError(t, cache.DenySession(context.Background(), sid, time.Minute))
+
+		code, errResp := status(t, auth, token)
+		require.Equal(t, http.StatusUnauthorized, code)
+		require.Equal(t, "unauthorized", errResp.Error)
+		require.Equal(t, "invalid token", errResp.Message)
+	})
+
+	t.Run("a denied session does not affect the account's other sessions", func(t *testing.T) {
+		auth, jwtService, account := seed(t)
+		cache := newRedisTestCache(t)
+		auth.WithSessionDenylist(cache)
+		require.NoError(t, cache.DenySession(context.Background(), uuid.New(), time.Minute))
+		token, err := jwtService.GenerateForSession(account.ID, domain.PlanFree, uuid.New())
+		require.NoError(t, err)
+
+		code, _ := status(t, auth, token)
+		require.Equal(t, http.StatusOK, code)
+	})
+
+	t.Run("a token without sid is left alone", func(t *testing.T) {
+		auth, jwtService, account := seed(t)
+		denylist := mock.NewMockCredentialCache()
+		denylist.IsSessionDeniedErr = context.DeadlineExceeded
+		auth.WithSessionDenylist(denylist)
+		token, err := jwtService.Generate(account.ID, domain.PlanFree)
+		require.NoError(t, err)
+
+		code, _ := status(t, auth, token)
+		require.Equal(t, http.StatusOK, code, "no sid: the denylist is not even consulted")
+	})
+
+	t.Run("fails open when the denylist is unavailable", func(t *testing.T) {
+		auth, jwtService, account := seed(t)
+		denylist := mock.NewMockCredentialCache()
+		denylist.IsSessionDeniedErr = context.DeadlineExceeded
+		auth.WithSessionDenylist(denylist)
+		token, err := jwtService.GenerateForSession(account.ID, domain.PlanFree, uuid.New())
+		require.NoError(t, err)
+
+		code, _ := status(t, auth, token)
+		require.Equal(t, http.StatusOK, code)
 	})
 }

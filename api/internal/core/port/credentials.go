@@ -24,3 +24,14 @@ type AccountDenylist interface {
 	// IsAccountDenied reports whether the account's tokens are revoked.
 	IsAccountDenied(ctx context.Context, accountID uuid.UUID) (bool, error)
 }
+
+// SessionDenylist revokes the access tokens of a revoked session before they
+// expire on their own. An access token carries the refresh token family of its
+// session as the sid claim, so denying the family makes every token issued for
+// it unusable at once.
+type SessionDenylist interface {
+	// DenySession marks the access tokens of the session as revoked for ttl.
+	DenySession(ctx context.Context, sessionID uuid.UUID, ttl time.Duration) error
+	// IsSessionDenied reports whether the session's access tokens are revoked.
+	IsSessionDenied(ctx context.Context, sessionID uuid.UUID) (bool, error)
+}

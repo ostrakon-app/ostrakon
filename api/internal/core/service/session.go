@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,6 +22,8 @@ var ErrSessionNotFound = errors.New("session not found")
 type SessionService struct {
 	sessionRepo port.SessionRepository
 	loginEvents *LoginEventService
+	denylist    port.SessionDenylist
+	denyTTL     time.Duration
 }
 
 // NewSessionService creates a new SessionService.
@@ -32,6 +35,39 @@ func NewSessionService(sessionRepo port.SessionRepository) *SessionService {
 func (s *SessionService) WithLoginEventService(events *LoginEventService) *SessionService {
 	s.loginEvents = events
 	return s
+}
+
+// WithSessionDenylist makes every session revocation also deny the access tokens
+// bound to the session (sid claim) for ttl, which must be the access token
+// lifetime. Without it, an access token outlives its revoked session until it
+// expires.
+func (s *SessionService) WithSessionDenylist(denylist port.SessionDenylist, ttl time.Duration) *SessionService {
+	s.denylist = denylist
+	s.denyTTL = ttl
+	return s
+}
+
+// denyFamilies denies the access tokens of revoked sessions. It is the single
+// point every revocation path goes through. The refresh token and session rows
+// are already revoked when it runs, so a failure is logged and never turned
+// into an error; the context is detached from the request so a client hanging
+// up cannot leave a token valid, but bounded so a hung cache cannot stall.
+func (s *SessionService) denyFamilies(ctx context.Context, familyIDs ...uuid.UUID) {
+	if s.denylist == nil || len(familyIDs) == 0 {
+		return
+	}
+	denyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationTimeout)
+	defer cancel()
+
+	for _, familyID := range familyIDs {
+		if familyID == uuid.Nil {
+			continue
+		}
+		if err := s.denylist.DenySession(denyCtx, familyID, s.denyTTL); err != nil {
+			slog.Error("failed to deny access tokens of revoked session",
+				"error", err, "session_id", familyID)
+		}
+	}
 }
 
 // TrackLogin creates the session for a freshly issued refresh token. familyID
@@ -77,9 +113,11 @@ func (s *SessionService) IsFamilyRevoked(ctx context.Context, familyID uuid.UUID
 // RevokeByRefreshToken revokes the session owning a refresh token hash. Used on
 // logout.
 func (s *SessionService) RevokeByRefreshToken(ctx context.Context, hash string) error {
-	if err := s.sessionRepo.RevokeByRefreshTokenHash(ctx, hash); err != nil {
+	families, err := s.sessionRepo.RevokeByRefreshTokenHash(ctx, hash)
+	if err != nil {
 		return fmt.Errorf("session.RevokeByRefreshToken: %w", err)
 	}
+	s.denyFamilies(ctx, families...)
 	return nil
 }
 
@@ -93,14 +131,17 @@ func (s *SessionService) RevokeByFamily(ctx context.Context, familyID uuid.UUID)
 	if err := s.sessionRepo.RevokeByFamilyID(ctx, familyID); err != nil {
 		return fmt.Errorf("session.RevokeByFamily: %w", err)
 	}
+	s.denyFamilies(ctx, familyID)
 	return nil
 }
 
 // RevokeAll revokes every session of an account.
 func (s *SessionService) RevokeAll(ctx context.Context, accountID uuid.UUID) error {
-	if err := s.sessionRepo.RevokeByAccountID(ctx, accountID); err != nil {
+	families, err := s.sessionRepo.RevokeByAccountID(ctx, accountID)
+	if err != nil {
 		return fmt.Errorf("session.RevokeAll: %w", err)
 	}
+	s.denyFamilies(ctx, families...)
 	return nil
 }
 
@@ -127,6 +168,7 @@ func (s *SessionService) Revoke(ctx context.Context, accountID, sessionID uuid.U
 	if session == nil {
 		return ErrSessionNotFound
 	}
+	s.denyFamilies(ctx, session.FamilyID)
 
 	if s.loginEvents != nil {
 		// Best-effort: a failed audit write must not fail the revocation.

@@ -291,3 +291,94 @@ func TestSessionService_DeleteExpired(t *testing.T) {
 	require.Len(t, remaining, 1)
 	assert.Equal(t, active.ID, remaining[0].ID)
 }
+
+func TestSessionService_DeniesRevokedSessions(t *testing.T) {
+	const ttl = 15 * time.Minute
+	ctx := context.Background()
+	newSvc := func() (*SessionService, *mock.MockSessionRepository, *mock.MockCredentialCache) {
+		svc, sessionRepo, _ := setupSessionService()
+		denylist := mock.NewMockCredentialCache()
+		return svc.WithSessionDenylist(denylist, ttl), sessionRepo, denylist
+	}
+	login := func(t *testing.T, svc *SessionService, accountID uuid.UUID, hash string) uuid.UUID {
+		t.Helper()
+		familyID := uuid.New()
+		require.NoError(t, svc.TrackLogin(ctx, accountID, familyID, hash, domain.ClientInfo{}, time.Now().Add(time.Hour)))
+		return familyID
+	}
+	denied := func(d *mock.MockCredentialCache) []uuid.UUID {
+		var ids []uuid.UUID
+		for _, s := range d.DeniedSessions() {
+			assert.Equal(t, ttl, s.TTL)
+			ids = append(ids, s.SessionID)
+		}
+		return ids
+	}
+
+	t.Run("Revoke denies the session family", func(t *testing.T) {
+		svc, sessionRepo, denylist := newSvc()
+		account := factory.ValidAccount()
+		familyID := login(t, svc, account.ID, "hash-1")
+		session, err := sessionRepo.GetByFamilyID(ctx, familyID)
+		require.NoError(t, err)
+
+		require.NoError(t, svc.Revoke(ctx, account.ID, session.ID, domain.ClientInfo{}))
+
+		assert.Equal(t, []uuid.UUID{familyID}, denied(denylist))
+	})
+
+	t.Run("Revoke of another account's session denies nothing", func(t *testing.T) {
+		svc, sessionRepo, denylist := newSvc()
+		account := factory.ValidAccount()
+		familyID := login(t, svc, account.ID, "hash-1")
+		session, err := sessionRepo.GetByFamilyID(ctx, familyID)
+		require.NoError(t, err)
+
+		require.ErrorIs(t, svc.Revoke(ctx, uuid.New(), session.ID, domain.ClientInfo{}), ErrSessionNotFound)
+
+		assert.Empty(t, denylist.DeniedSessions())
+	})
+
+	t.Run("RevokeAll denies every session family of the account only", func(t *testing.T) {
+		svc, _, denylist := newSvc()
+		account := factory.ValidAccount()
+		first := login(t, svc, account.ID, "hash-1")
+		second := login(t, svc, account.ID, "hash-2")
+		login(t, svc, uuid.New(), "hash-other")
+
+		require.NoError(t, svc.RevokeAll(ctx, account.ID))
+
+		assert.ElementsMatch(t, []uuid.UUID{first, second}, denied(denylist))
+	})
+
+	t.Run("RevokeByRefreshToken denies the session family", func(t *testing.T) {
+		svc, _, denylist := newSvc()
+		familyID := login(t, svc, uuid.New(), "hash-1")
+
+		require.NoError(t, svc.RevokeByRefreshToken(ctx, "hash-1"))
+
+		assert.Equal(t, []uuid.UUID{familyID}, denied(denylist))
+	})
+
+	t.Run("RevokeByFamily denies the family", func(t *testing.T) {
+		svc, _, denylist := newSvc()
+		familyID := login(t, svc, uuid.New(), "hash-1")
+
+		require.NoError(t, svc.RevokeByFamily(ctx, familyID))
+
+		assert.Equal(t, []uuid.UUID{familyID}, denied(denylist))
+	})
+
+	t.Run("a denylist failure does not fail the revocation", func(t *testing.T) {
+		svc, sessionRepo, denylist := newSvc()
+		denylist.DenySessionErr = context.DeadlineExceeded
+		account := factory.ValidAccount()
+		familyID := login(t, svc, account.ID, "hash-1")
+
+		require.NoError(t, svc.RevokeAll(ctx, account.ID))
+
+		session, err := sessionRepo.GetByFamilyID(ctx, familyID)
+		require.NoError(t, err)
+		assert.NotNil(t, session.RevokedAt)
+	})
+}

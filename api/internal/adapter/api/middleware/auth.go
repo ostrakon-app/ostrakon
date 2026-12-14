@@ -32,6 +32,7 @@ type AuthMiddleware struct {
 	accountRepo port.AccountRepository
 	cache       *redis.Cache
 	denylist    port.AccountDenylist
+	sessions    port.SessionDenylist
 }
 
 // NewAuthMiddleware creates a new auth middleware
@@ -58,6 +59,14 @@ func (m *AuthMiddleware) WithCache(cache *redis.Cache) *AuthMiddleware {
 // accounts. Without it, a deleted account's token stays valid until it expires.
 func (m *AuthMiddleware) WithAccountDenylist(denylist port.AccountDenylist) *AuthMiddleware {
 	m.denylist = denylist
+	return m
+}
+
+// WithSessionDenylist adds the denylist that revokes the access tokens of
+// revoked sessions (password change, logout, session revoke). Without it, such
+// a token stays valid until it expires.
+func (m *AuthMiddleware) WithSessionDenylist(sessions port.SessionDenylist) *AuthMiddleware {
+	m.sessions = sessions
 	return m
 }
 
@@ -161,6 +170,11 @@ func (m *AuthMiddleware) authenticateJWT(c *fiber.Ctx, token string) (*domain.Au
 	}
 	if denied {
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "account deleted")
+	}
+
+	// The token's session may have been revoked since it was issued.
+	if m.isSessionDenied(c, claims.SID) {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, "invalid token")
 	}
 
 	return &domain.AuthContext{
@@ -279,6 +293,33 @@ func (m *AuthMiddleware) deniedByDenylist(c *fiber.Ctx, accountID uuid.UUID) (bo
 	defer cancel()
 
 	return m.denylist.IsAccountDenied(ctx, accountID)
+}
+
+// isSessionDenied reports whether the session the token was issued for was
+// revoked. A token without sid (issued before access tokens carried it) is never
+// denied: it expires within the access token lifetime.
+//
+// It fails open: when the check errors the token is accepted and the error
+// logged. Redis is not a hard dependency of authenticated requests (the rate
+// limiter runs degraded without it, the account denylist falls back to the
+// account table, refresh reads Postgres), and the exposure is bounded by the
+// access token lifetime, so an outage must not turn into a full API outage.
+// One EXISTS per request, no database lookup.
+func (m *AuthMiddleware) isSessionDenied(c *fiber.Ctx, sessionID uuid.UUID) bool {
+	if m.sessions == nil || sessionID == uuid.Nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(c.Context(), denylistCheckTimeout)
+	defer cancel()
+
+	denied, err := m.sessions.IsSessionDenied(ctx, sessionID)
+	if err != nil {
+		slog.Error("session denylist check failed, accepting the token",
+			"error", err, "session_id", sessionID)
+		return false
+	}
+	return denied
 }
 
 // isAccountDenied is deniedByDenylist with a fallback to the account table when

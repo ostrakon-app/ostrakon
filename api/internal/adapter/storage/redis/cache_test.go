@@ -111,3 +111,34 @@ func TestCache_AccountDenylist(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, denied)
 }
+
+func TestCache_SessionDenylist(t *testing.T) {
+	mr := miniredis.RunT(t)
+	client := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	cache := redisadapter.NewCache(client)
+	ctx := context.Background()
+	sessionID := uuid.New()
+
+	denied, err := cache.IsSessionDenied(ctx, sessionID)
+	require.NoError(t, err)
+	assert.False(t, denied)
+
+	require.NoError(t, cache.DenySession(ctx, sessionID, 15*time.Minute))
+	assert.True(t, mr.Exists("revoked:sid:"+sessionID.String()))
+
+	denied, err = cache.IsSessionDenied(ctx, sessionID)
+	require.NoError(t, err)
+	assert.True(t, denied)
+
+	other, err := cache.IsSessionDenied(ctx, uuid.New())
+	require.NoError(t, err)
+	assert.False(t, other, "another session is not affected")
+
+	// The entry must expire with the last access token it revokes.
+	mr.FastForward(15*time.Minute + time.Second)
+
+	denied, err = cache.IsSessionDenied(ctx, sessionID)
+	require.NoError(t, err)
+	assert.False(t, denied)
+}

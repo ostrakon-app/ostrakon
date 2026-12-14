@@ -180,9 +180,12 @@ type SessionRepository interface {
 	// returns the session, or nil when it does not exist or belongs to another
 	// account.
 	Revoke(ctx context.Context, id, accountID uuid.UUID) (*domain.Session, error)
-	RevokeByRefreshTokenHash(ctx context.Context, hash string) error
+	// RevokeByRefreshTokenHash and RevokeByAccountID return the refresh token
+	// families of the sessions they revoked, so the access tokens bound to those
+	// families (the sid claim) can be denied too.
+	RevokeByRefreshTokenHash(ctx context.Context, hash string) ([]uuid.UUID, error)
 	RevokeByFamilyID(ctx context.Context, familyID uuid.UUID) error
-	RevokeByAccountID(ctx context.Context, accountID uuid.UUID) error
+	RevokeByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
 	// DeleteExpired removes expired sessions and sessions revoked more than a
 	// grace period ago, returning the number of deleted rows.
 	DeleteExpired(ctx context.Context) (int64, error)

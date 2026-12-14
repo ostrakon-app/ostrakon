@@ -162,14 +162,16 @@ func (r *SessionRepository) Revoke(ctx context.Context, id, accountID uuid.UUID)
 	return session, nil
 }
 
-func (r *SessionRepository) RevokeByRefreshTokenHash(ctx context.Context, hash string) error {
+func (r *SessionRepository) RevokeByRefreshTokenHash(ctx context.Context, hash string) ([]uuid.UUID, error) {
 	query := `UPDATE sessions SET revoked_at = NOW()
-		WHERE refresh_token_hash = $1 AND revoked_at IS NULL`
+		WHERE refresh_token_hash = $1 AND revoked_at IS NULL
+		RETURNING family_id`
 
-	if _, err := r.db.Pool.Exec(ctx, query, hash); err != nil {
-		return fmt.Errorf("failed to revoke session by refresh token: %w", err)
+	families, err := r.queryFamilyIDs(ctx, query, hash)
+	if err != nil {
+		return nil, fmt.Errorf("failed to revoke session by refresh token: %w", err)
 	}
-	return nil
+	return families, nil
 }
 
 func (r *SessionRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.UUID) error {
@@ -182,14 +184,35 @@ func (r *SessionRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.
 	return nil
 }
 
-func (r *SessionRepository) RevokeByAccountID(ctx context.Context, accountID uuid.UUID) error {
+func (r *SessionRepository) RevokeByAccountID(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	query := `UPDATE sessions SET revoked_at = NOW()
-		WHERE account_id = $1 AND revoked_at IS NULL`
+		WHERE account_id = $1 AND revoked_at IS NULL
+		RETURNING family_id`
 
-	if _, err := r.db.Pool.Exec(ctx, query, accountID); err != nil {
-		return fmt.Errorf("failed to revoke account sessions: %w", err)
+	families, err := r.queryFamilyIDs(ctx, query, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to revoke account sessions: %w", err)
 	}
-	return nil
+	return families, nil
+}
+
+// queryFamilyIDs runs a statement that RETURNs family_id and collects the ids.
+func (r *SessionRepository) queryFamilyIDs(ctx context.Context, query string, args ...any) ([]uuid.UUID, error) {
+	rows, err := r.db.Pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var families []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		families = append(families, id)
+	}
+	return families, rows.Err()
 }
 
 func (r *SessionRepository) DeleteExpired(ctx context.Context) (int64, error) {
