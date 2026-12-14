@@ -264,8 +264,8 @@ Rules:
   creates the first account of an empty instance. Create the owner with a password, or with
   `ostrakon-api set-credentials`, first.
 - Accounts are never matched by email. A provider email that an existing account already uses gives
-  the generic `registration_conflict` (so the redirect does not reveal that the email has an account): log in
-  with the password and link the provider from Settings > Security.
+  the generic `registration_conflict` (the redirect does not name the email). If you already have an
+  account, log in with its password and link the provider from Settings > Security.
 - An account without a password confirms linking, unlinking, setting a first password and account deletion
   with a fresh login at one of its linked providers (step-up, valid 5 minutes).
 - Logging out of Ostrakon does not log out of the provider.

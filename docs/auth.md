@@ -73,6 +73,13 @@ POST /api/v1/auth/register
 
 Registration also sets the HttpOnly refresh cookie and logs the account in immediately.
 
+A taken email answers `409 registration_conflict` ("an account cannot be created with these details"),
+and a taken username answers `409 username_taken` (usernames are public). When both are taken the
+answer is `username_taken`. This removes the explicit "email taken" label, but it does not make email
+existence unknowable: a fresh username still gives `201` for a free email and `409` for a taken one, so
+the email remains inferable. The registration rate limit (5 per hour per source) is the mitigation. A
+full fix needs email verification, which is not implemented.
+
 ---
 
 ## Authentication Methods

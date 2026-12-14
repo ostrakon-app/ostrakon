@@ -120,7 +120,11 @@ func (s *AuthService) register(ctx context.Context, username, email, password st
 		if errors.Is(err, port.ErrEmailTaken) {
 			// The unique indexes do not say which one fires first when both are
 			// taken: username wins, so the answer never depends on the email alone.
-			if taken, lookupErr := s.accountRepo.UsernameExists(ctx, normUsername); lookupErr == nil && taken {
+			taken, lookupErr := s.accountRepo.UsernameExists(ctx, normUsername)
+			if lookupErr != nil {
+				return nil, fmt.Errorf("failed to check username: %w", lookupErr)
+			}
+			if taken {
 				return nil, ErrUsernameTaken
 			}
 			return nil, ErrRegistrationConflict

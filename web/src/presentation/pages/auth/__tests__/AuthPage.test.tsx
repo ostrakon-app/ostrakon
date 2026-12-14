@@ -150,11 +150,7 @@ describe('AuthPage password manager inputs', () => {
 
 describe('AuthPage OIDC', () => {
   const providers = [
-    {
-      id: 'keycloak',
-      name: 'Keycloak',
-      start_url: 'https://o.test/api/v1/auth/oidc/keycloak/start',
-    },
+    { id: 'keycloak', name: 'Keycloak', start_url: 'https://o.test/api/v1/auth/oidc/keycloak/start' },
     { id: 'github', name: 'GitHub', start_url: 'https://o.test/api/v1/auth/oidc/github/start' },
   ];
   const stubProviders = (body: unknown, status = 200) =>
@@ -183,20 +179,17 @@ describe('AuthPage OIDC', () => {
     expect(screen.getByLabelText('Username or email')).toBeInTheDocument();
   });
 
-  it.each(['login', 'register'] as const)(
-    'links one button per provider to its start_url in %s mode',
-    async (mode) => {
-      stubProviders(providers);
-      renderAt(`/auth/${mode}`, mode);
+  it.each(['login', 'register'] as const)('links one button per provider to its start_url in %s mode', async (mode) => {
+    stubProviders(providers);
+    renderAt(`/auth/${mode}`, mode);
 
-      const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' });
-      expect(keycloak).toHaveAttribute('href', providers[0].start_url);
-      expect(screen.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute(
-        'href',
-        providers[1].start_url,
-      );
-    },
-  );
+    const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' });
+    expect(keycloak).toHaveAttribute('href', providers[0].start_url);
+    expect(screen.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute(
+      'href',
+      providers[1].start_url,
+    );
+  });
 
   it('shows the message of a whitelisted ?error= code', () => {
     stubProviders([]);

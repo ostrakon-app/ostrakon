@@ -181,6 +181,8 @@ func TestAuthHandler_Register(t *testing.T) {
 		testutil.AssertStatus(t, http.StatusConflict, dupEmail)
 		testutil.AssertErrorResponse(t, dupEmail, "registration_conflict")
 
+		// Contract: both taken answers username_taken (the mock checks the username first;
+		// the store-order case is covered in the service tests).
 		both, err := app.Test(testutil.NewPostRequest(t, "/auth/register", dto.RegisterRequest{
 			Username: testUsername,
 			Email:    testEmail,

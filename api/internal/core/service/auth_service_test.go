@@ -150,6 +150,18 @@ func TestAuthService_Register(t *testing.T) {
 		assert.ErrorIs(t, err, ErrUsernameTaken)
 	})
 
+	t.Run("returns a plain error when the username lookup fails after an email conflict", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		accountRepo.UsernameExistsErr = assert.AnError
+		cfg := testAuthConfig()
+		svc := NewAuthService(emailFirstRepo{accountRepo}, mock.NewMockRefreshTokenRepository(), NewJWTService(cfg), cfg)
+
+		result, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, assert.AnError)
+		assert.NotErrorIs(t, err, ErrRegistrationConflict)
+	})
+
 	t.Run("returns error on repo failure", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		accountRepo.CreateErr = fmt.Errorf("db error")
