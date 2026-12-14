@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -362,6 +363,23 @@ func TestAuthService_Refresh(t *testing.T) {
 		finalResult, err := svc.Refresh(context.Background(), refreshResult.RefreshToken)
 		assert.Nil(t, finalResult)
 		assert.ErrorIs(t, err, ErrInvalidRefreshToken)
+	})
+
+	t.Run("keeps the repository error when revoking the family fails", func(t *testing.T) {
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		svc := setupAuthService(mock.NewMockAccountRepository(), refreshTokenRepo)
+
+		regResult, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		require.NoError(t, err)
+		_, err = svc.Refresh(context.Background(), regResult.RefreshToken)
+		require.NoError(t, err)
+
+		dbErr := errors.New("db down")
+		refreshTokenRepo.RevokeFamilyErr = dbErr
+		_, err = svc.Refresh(context.Background(), regResult.RefreshToken)
+
+		assert.ErrorIs(t, err, ErrRefreshTokenReuse)
+		assert.ErrorIs(t, err, dbErr)
 	})
 }
 

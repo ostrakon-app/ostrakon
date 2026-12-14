@@ -385,7 +385,7 @@ func (s *AuthService) handleRotatedReplay(ctx context.Context, rt *domain.Refres
 	// SECURITY: Token was already rotated - potential theft!
 	// Revoke entire family to invalidate attacker's stolen token
 	if err := s.refreshTokenRepo.RevokeFamily(ctx, rt.FamilyID); err != nil {
-		return nil, fmt.Errorf("failed to revoke token family after reuse detection: %w", ErrRefreshTokenReuse)
+		return nil, fmt.Errorf("revoke family after reuse: %w: %w", ErrRefreshTokenReuse, err)
 	}
 	// The session of the token family is compromised too: the replayed
 	// hash was already rotated away, so revoke by the stable family.

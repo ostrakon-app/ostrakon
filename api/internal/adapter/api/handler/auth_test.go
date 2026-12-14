@@ -2,8 +2,11 @@ package handler_test
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -343,8 +346,10 @@ func TestAuthHandler_Refresh(t *testing.T) {
 		testutil.AssertErrorResponse(t, resp, "invalid_token")
 	})
 
-	t.Run("returns 401 invalid_token when a rotated token is replayed", func(t *testing.T) {
-		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), mock.NewMockRefreshTokenRepository())
+	t.Run("replayed rotated token answers exactly like an invalid one and clears the cookie", func(t *testing.T) {
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), refreshTokenRepo).
+			WithCookieConfig(config.CookieConfig{Name: "os_refresh", Path: "/api/v1/auth"}, 3600)
 		app := fiber.New()
 		app.Post("/auth/register", authHandler.Register)
 		app.Post("/auth/refresh", authHandler.Refresh)
@@ -360,7 +365,49 @@ func TestAuthHandler_Refresh(t *testing.T) {
 		first.Body.Close()
 		testutil.AssertStatus(t, http.StatusOK, first)
 
-		// Replay of the rotated token: same answer as an invalid token.
+		post := func(token string) (*http.Response, []byte) {
+			resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: token}))
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			return resp, body
+		}
+		assertCleared := func(resp *http.Response) {
+			cookie := strings.Join(resp.Header.Values("Set-Cookie"), ";")
+			assert.Contains(t, cookie, "os_refresh=;")
+			assert.Contains(t, cookie, "expires=Thu, 01 Jan 1970")
+		}
+
+		invalidResp, invalidBody := post("invalid-token")
+		testutil.AssertStatus(t, http.StatusUnauthorized, invalidResp)
+		assertCleared(invalidResp)
+
+		// Replay of the rotated token: same status and body as an invalid token.
+		resp, body := post(registerResult.RefreshToken)
+		testutil.AssertStatus(t, http.StatusUnauthorized, resp)
+		assert.JSONEq(t, string(invalidBody), string(body))
+		assertCleared(resp)
+	})
+
+	t.Run("returns 401 when revoking the family fails after reuse", func(t *testing.T) {
+		refreshTokenRepo := mock.NewMockRefreshTokenRepository()
+		authHandler := setupAuthHandler(mock.NewMockAccountRepository(), refreshTokenRepo)
+		app := fiber.New()
+		app.Post("/auth/register", authHandler.Register)
+		app.Post("/auth/refresh", authHandler.Refresh)
+
+		registerResp, err := app.Test(testutil.NewPostRequest(t, "/auth/register", defaultRegisterRequest()))
+		require.NoError(t, err)
+		var registerResult dto.RegisterResponse
+		testutil.ParseJSONResponse(t, registerResp, &registerResult)
+		registerResp.Body.Close()
+
+		first, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
+		require.NoError(t, err)
+		first.Body.Close()
+
+		refreshTokenRepo.RevokeFamilyErr = errors.New("db down")
 		resp, err := app.Test(testutil.NewPostRequest(t, "/auth/refresh", dto.RefreshRequest{RefreshToken: registerResult.RefreshToken}))
 		require.NoError(t, err)
 		defer resp.Body.Close()

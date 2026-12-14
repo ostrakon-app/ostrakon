@@ -259,16 +259,17 @@ func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 	result, err := h.authService.Refresh(c.Context(), refreshToken)
 	if err != nil {
 		// Reuse answers like an invalid token: the caller learns nothing about the
-		// detection, the family is already revoked.
-		if errors.Is(err, service.ErrRefreshTokenReuse) {
-			slog.Warn("refresh token reuse detected, token family revoked")
-			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
-				Error:   "invalid_token",
-				Message: "invalid or expired refresh token",
-			})
-		}
-		if errors.Is(err, service.ErrInvalidRefreshToken) {
-			slog.Debug("refresh failed: invalid token")
+		// detection. A wrapped error means the family revocation itself failed.
+		if errors.Is(err, service.ErrRefreshTokenReuse) || errors.Is(err, service.ErrInvalidRefreshToken) {
+			switch {
+			case err != service.ErrRefreshTokenReuse && errors.Is(err, service.ErrRefreshTokenReuse):
+				slog.Error("refresh token reuse detected", "error", err)
+			case errors.Is(err, service.ErrRefreshTokenReuse):
+				slog.Warn("refresh token reuse detected")
+			default:
+				slog.Debug("refresh failed: invalid token")
+			}
+			ClearRefreshCookie(c, h.cookieCfg)
 			return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{
 				Error:   "invalid_token",
 				Message: "invalid or expired refresh token",
