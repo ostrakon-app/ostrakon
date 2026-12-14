@@ -7,7 +7,7 @@ export type AuthErrorKind =
   | 'unavailable'
   | 'rateLimited'
   | 'usernameTaken'
-  | 'emailTaken'
+  | 'registrationConflict'
   | 'invalidUsername'
   | 'usernameReserved'
   | 'invalidEmail'
@@ -24,7 +24,7 @@ export const classifyAuthError = (err: unknown): AuthErrorKind => {
   const code = typeof httpErr?.data?.error === 'string' ? httpErr.data.error : '';
   if (status === 409) {
     if (code === 'username_taken') return 'usernameTaken';
-    if (code === 'email_taken') return 'emailTaken';
+    if (code === 'registration_conflict') return 'registrationConflict';
   }
   if (status === 400) {
     if (code === 'invalid_username') return 'invalidUsername';

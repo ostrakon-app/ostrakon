@@ -9,8 +9,8 @@ export const authErrorKey = (flow: 'login' | 'register', kind: AuthErrorKind): s
       return 'auth.errors.rateLimited';
     case 'usernameTaken':
       return 'auth.errors.usernameTaken';
-    case 'emailTaken':
-      return 'auth.errors.emailTaken';
+    case 'registrationConflict':
+      return 'auth.errors.registrationConflict';
     case 'invalidUsername':
       return 'auth.errors.invalidUsername';
     case 'usernameReserved':

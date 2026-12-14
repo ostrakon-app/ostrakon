@@ -23,7 +23,9 @@ describe('toMessageKey', () => {
 
   it('only accepts the codes of the page that asks', () => {
     expect(toMessageKey('oidc_already_linked', LOGIN_ERROR_CODES)).toBe('auth.oidc.errors.generic');
-    expect(toMessageKey('oidc_email_taken', SETTINGS_ERROR_CODES)).toBe('auth.oidc.errors.generic');
+    expect(toMessageKey('registration_conflict', SETTINGS_ERROR_CODES)).toBe(
+      'auth.oidc.errors.generic',
+    );
   });
 });
 

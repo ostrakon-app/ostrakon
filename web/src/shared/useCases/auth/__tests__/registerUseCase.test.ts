@@ -71,9 +71,9 @@ describe('registerUseCase', () => {
       'usernameTaken',
     ],
     [
-      '409 email_taken',
-      Object.assign(new Error('taken'), { status: 409, data: { error: 'email_taken' } }),
-      'emailTaken',
+      '409 registration_conflict',
+      Object.assign(new Error('taken'), { status: 409, data: { error: 'registration_conflict' } }),
+      'registrationConflict',
     ],
     [
       '400 invalid_username',

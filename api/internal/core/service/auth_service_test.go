@@ -13,6 +13,7 @@ import (
 
 	"github.com/ostrakon-app/ostrakon/api/internal/config"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
@@ -125,7 +126,7 @@ func TestAuthService_Register(t *testing.T) {
 		assert.ErrorIs(t, err, ErrUsernameTaken)
 	})
 
-	t.Run("returns ErrEmailTaken on duplicate email", func(t *testing.T) {
+	t.Run("returns ErrRegistrationConflict on duplicate email", func(t *testing.T) {
 		accountRepo := mock.NewMockAccountRepository()
 		svc := setupAuthService(accountRepo, mock.NewMockRefreshTokenRepository())
 
@@ -134,7 +135,19 @@ func TestAuthService_Register(t *testing.T) {
 
 		result, err := svc.Register(context.Background(), "bob", "ALICE@EXAMPLE.COM", testPassword, domain.ClientInfo{})
 		assert.Nil(t, result)
-		assert.ErrorIs(t, err, ErrEmailTaken)
+		assert.ErrorIs(t, err, ErrRegistrationConflict)
+	})
+
+	t.Run("returns ErrUsernameTaken when both are taken and the store reports the email first", func(t *testing.T) {
+		accountRepo := mock.NewMockAccountRepository()
+		cfg := testAuthConfig()
+		svc := NewAuthService(emailFirstRepo{accountRepo}, mock.NewMockRefreshTokenRepository(), NewJWTService(cfg), cfg)
+		seed := domain.NewAccount("alice", "alice@example.com", nil)
+		require.NoError(t, accountRepo.Create(context.Background(), seed))
+
+		result, err := svc.Register(context.Background(), "alice", "alice@example.com", testPassword, domain.ClientInfo{})
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, ErrUsernameTaken)
 	})
 
 	t.Run("returns error on repo failure", func(t *testing.T) {
@@ -585,4 +598,12 @@ func TestAuthService_UpdateUsername_Reserved(t *testing.T) {
 	account, err := accountRepo.GetByID(context.Background(), result.AccountID)
 	require.NoError(t, err)
 	assert.Equal(t, "alice", *account.Username, "a refused rename keeps the name")
+}
+
+// emailFirstRepo reports the email conflict even when the username conflicts
+// too, like a store whose unique indexes fire in the other order.
+type emailFirstRepo struct{ *mock.MockAccountRepository }
+
+func (emailFirstRepo) CreateBootstrap(context.Context, *domain.Account) error {
+	return port.ErrEmailTaken
 }

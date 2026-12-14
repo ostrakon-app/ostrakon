@@ -20,15 +20,15 @@ import (
 // Error codes of the OIDC flows, each mapped 1:1 to the string the handler
 // redirects or answers with.
 var (
-	ErrOIDCFailed         = errors.New("oidc_failed")
-	ErrOIDCSignupDisabled = errors.New("oidc_signup_disabled")
-	ErrOIDCEmailRequired  = errors.New("oidc_email_required")
-	ErrOIDCEmailTaken     = errors.New("oidc_email_taken")
-	ErrOIDCAlreadyLinked  = errors.New("oidc_already_linked")
-	ErrOIDCProviderLinked = errors.New("oidc_provider_already_linked")
-	ErrOIDCStepUpFailed   = errors.New("oidc_stepup_failed")
-	ErrStepUpRequired     = errors.New("stepup_required")
-	ErrLastLoginMethod    = errors.New("last_login_method")
+	ErrOIDCFailed               = errors.New("oidc_failed")
+	ErrOIDCSignupDisabled       = errors.New("oidc_signup_disabled")
+	ErrOIDCEmailRequired        = errors.New("oidc_email_required")
+	ErrOIDCRegistrationConflict = errors.New("registration_conflict")
+	ErrOIDCAlreadyLinked        = errors.New("oidc_already_linked")
+	ErrOIDCProviderLinked       = errors.New("oidc_provider_already_linked")
+	ErrOIDCStepUpFailed         = errors.New("oidc_stepup_failed")
+	ErrStepUpRequired           = errors.New("stepup_required")
+	ErrLastLoginMethod          = errors.New("last_login_method")
 	// ErrPasswordAccount: step-up only exists for accounts without a password.
 	ErrPasswordAccount = errors.New("password_account")
 )
@@ -406,7 +406,7 @@ func (s *OIDCService) signup(ctx context.Context, provider port.OIDCProvider, cl
 		return nil, nil, ErrOIDCFailed
 	}
 	if taken {
-		return nil, nil, ErrOIDCEmailTaken
+		return nil, nil, ErrOIDCRegistrationConflict
 	}
 
 	// The unique index decides: one retry after a lost username race.
@@ -428,7 +428,7 @@ func (s *OIDCService) signup(ctx context.Context, provider port.OIDCProvider, cl
 		case errors.Is(err, port.ErrIdentityTaken):
 			return nil, nil, err
 		case errors.Is(err, port.ErrEmailTaken):
-			return nil, nil, ErrOIDCEmailTaken
+			return nil, nil, ErrOIDCRegistrationConflict
 		case errors.Is(err, port.ErrUsernameTaken):
 			continue
 		default:

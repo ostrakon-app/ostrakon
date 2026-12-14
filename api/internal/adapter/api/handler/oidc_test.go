@@ -338,7 +338,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 		assert.Len(t, f.idp.TokenRequests(), 1)
 	})
 
-	t.Run("an unverified-email unknown identity whose email is taken redirects with oidc_email_taken and creates nothing", func(t *testing.T) {
+	t.Run("an unverified-email unknown identity whose email is taken redirects with registration_conflict and creates nothing", func(t *testing.T) {
 		f := newOIDCFixture(t, true)
 		before, err := f.accounts.GetAll(context.Background())
 		require.NoError(t, err)
@@ -347,7 +347,7 @@ func TestOIDCHandler_LoginCallback(t *testing.T) {
 
 		resp := f.callback(t, "keycloak", stateCookie, state)
 
-		assert.Equal(t, oidcTestBase+"/auth/login?error=oidc_email_taken", resp.Header.Get("Location"))
+		assert.Equal(t, oidcTestBase+"/auth/login?error=registration_conflict", resp.Header.Get("Location"))
 		after, err := f.accounts.GetAll(context.Background())
 		require.NoError(t, err)
 		assert.Len(t, after, len(before))

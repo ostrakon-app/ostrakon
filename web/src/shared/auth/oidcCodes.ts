@@ -5,7 +5,7 @@ export const LOGIN_ERROR_CODES = [
   'oidc_failed',
   'oidc_signup_disabled',
   'oidc_email_required',
-  'oidc_email_taken',
+  'registration_conflict',
 ] as const;
 
 export const SETTINGS_ERROR_CODES = [

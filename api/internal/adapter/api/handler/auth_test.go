@@ -179,7 +179,17 @@ func TestAuthHandler_Register(t *testing.T) {
 		require.NoError(t, err)
 		defer dupEmail.Body.Close()
 		testutil.AssertStatus(t, http.StatusConflict, dupEmail)
-		testutil.AssertErrorResponse(t, dupEmail, "email_taken")
+		testutil.AssertErrorResponse(t, dupEmail, "registration_conflict")
+
+		both, err := app.Test(testutil.NewPostRequest(t, "/auth/register", dto.RegisterRequest{
+			Username: testUsername,
+			Email:    testEmail,
+			Password: testPassword,
+		}))
+		require.NoError(t, err)
+		defer both.Body.Close()
+		testutil.AssertStatus(t, http.StatusConflict, both)
+		testutil.AssertErrorResponse(t, both, "username_taken")
 	})
 
 	t.Run("returns 500 when account creation fails", func(t *testing.T) {

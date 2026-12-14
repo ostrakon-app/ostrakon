@@ -393,7 +393,7 @@ func (h *OIDCHandler) redirect(c *fiber.Ctx, path string) error {
 func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 	code := "oidc_failed"
 	for _, known := range []error{
-		service.ErrOIDCSignupDisabled, service.ErrOIDCEmailRequired, service.ErrOIDCEmailTaken,
+		service.ErrOIDCSignupDisabled, service.ErrOIDCEmailRequired, service.ErrOIDCRegistrationConflict,
 		service.ErrOIDCAlreadyLinked, service.ErrOIDCProviderLinked, service.ErrOIDCStepUpFailed,
 	} {
 		if errors.Is(err, known) {

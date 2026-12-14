@@ -108,7 +108,7 @@ func (h *AuthHandler) WithCookieConfig(cfg config.CookieConfig, refreshMaxAge in
 // @Success      201      {object}  dto.RegisterResponse  "Account created successfully"
 // @Failure      400      {object}  dto.ErrorResponse     "Invalid request or field validation failed (invalid_username, username_reserved, ...)"
 // @Failure      403      {object}  dto.ErrorResponse     "Registrations are closed (signup.enabled=false)"
-// @Failure      409      {object}  dto.ErrorResponse     "Username or email already taken"
+// @Failure      409      {object}  dto.ErrorResponse     "Username already taken (username_taken) or the account cannot be created with these details (registration_conflict)"
 // @Failure      500      {object}  dto.ErrorResponse     "Internal error"
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
@@ -149,10 +149,10 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 				Error:   "username_taken",
 				Message: "username is already taken",
 			})
-		case errors.Is(err, service.ErrEmailTaken):
+		case errors.Is(err, service.ErrRegistrationConflict):
 			return c.Status(fiber.StatusConflict).JSON(dto.ErrorResponse{
-				Error:   "email_taken",
-				Message: "email is already taken",
+				Error:   "registration_conflict",
+				Message: "an account cannot be created with these details",
 			})
 		default:
 			slog.Error("registration failed", "error", err)

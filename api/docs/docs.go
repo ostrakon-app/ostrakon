@@ -999,7 +999,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Username or email already taken",
+                        "description": "Username already taken (username_taken) or the account cannot be created with these details (registration_conflict)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }

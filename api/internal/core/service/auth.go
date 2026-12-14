@@ -17,13 +17,13 @@ import (
 )
 
 var (
-	ErrInvalidCredentials  = errors.New("invalid credentials")
-	ErrUsernameTaken       = errors.New("username already taken")
-	ErrEmailTaken          = errors.New("email already taken")
-	ErrInvalidRefreshToken = errors.New("invalid refresh token")
-	ErrRefreshTokenReuse   = errors.New("refresh token reuse detected")
-	ErrAccountNotFound     = errors.New("account not found")
-	ErrPasswordAlreadySet  = errors.New("password already set")
+	ErrInvalidCredentials   = errors.New("invalid credentials")
+	ErrUsernameTaken        = errors.New("username already taken")
+	ErrRegistrationConflict = errors.New("registration conflict")
+	ErrInvalidRefreshToken  = errors.New("invalid refresh token")
+	ErrRefreshTokenReuse    = errors.New("refresh token reuse detected")
+	ErrAccountNotFound      = errors.New("account not found")
+	ErrPasswordAlreadySet   = errors.New("password already set")
 )
 
 // dummyArgon2Hash is a valid Argon2id hash used to prevent timing attacks.
@@ -118,7 +118,12 @@ func (s *AuthService) register(ctx context.Context, username, email, password st
 			return nil, ErrUsernameTaken
 		}
 		if errors.Is(err, port.ErrEmailTaken) {
-			return nil, ErrEmailTaken
+			// The unique indexes do not say which one fires first when both are
+			// taken: username wins, so the answer never depends on the email alone.
+			if taken, lookupErr := s.accountRepo.UsernameExists(ctx, normUsername); lookupErr == nil && taken {
+				return nil, ErrUsernameTaken
+			}
+			return nil, ErrRegistrationConflict
 		}
 		return nil, fmt.Errorf("failed to create account: %w", err)
 	}

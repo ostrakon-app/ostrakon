@@ -121,9 +121,11 @@ describe('AuthPage registration', () => {
     expect(await screen.findByText('This username is already taken.')).toBeInTheDocument();
   });
 
-  it('shows email taken error on 409 email_taken', async () => {
-    fillAndSubmitRegister(reply(409, { error: 'email_taken', message: 'email taken' }));
-    expect(await screen.findByText('This email is already in use.')).toBeInTheDocument();
+  it('shows the generic conflict message on 409 registration_conflict', async () => {
+    fillAndSubmitRegister(reply(409, { error: 'registration_conflict', message: 'conflict' }));
+    expect(
+      await screen.findByText('An account cannot be created with these details.'),
+    ).toBeInTheDocument();
   });
 
   it('shows the unavailable message when registration hits a 500', async () => {
@@ -148,7 +150,11 @@ describe('AuthPage password manager inputs', () => {
 
 describe('AuthPage OIDC', () => {
   const providers = [
-    { id: 'keycloak', name: 'Keycloak', start_url: 'https://o.test/api/v1/auth/oidc/keycloak/start' },
+    {
+      id: 'keycloak',
+      name: 'Keycloak',
+      start_url: 'https://o.test/api/v1/auth/oidc/keycloak/start',
+    },
     { id: 'github', name: 'GitHub', start_url: 'https://o.test/api/v1/auth/oidc/github/start' },
   ];
   const stubProviders = (body: unknown, status = 200) =>
@@ -177,23 +183,26 @@ describe('AuthPage OIDC', () => {
     expect(screen.getByLabelText('Username or email')).toBeInTheDocument();
   });
 
-  it.each(['login', 'register'] as const)('links one button per provider to its start_url in %s mode', async (mode) => {
-    stubProviders(providers);
-    renderAt(`/auth/${mode}`, mode);
+  it.each(['login', 'register'] as const)(
+    'links one button per provider to its start_url in %s mode',
+    async (mode) => {
+      stubProviders(providers);
+      renderAt(`/auth/${mode}`, mode);
 
-    const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' });
-    expect(keycloak).toHaveAttribute('href', providers[0].start_url);
-    expect(screen.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute(
-      'href',
-      providers[1].start_url,
-    );
-  });
+      const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' });
+      expect(keycloak).toHaveAttribute('href', providers[0].start_url);
+      expect(screen.getByRole('link', { name: 'Continue with GitHub' })).toHaveAttribute(
+        'href',
+        providers[1].start_url,
+      );
+    },
+  );
 
   it('shows the message of a whitelisted ?error= code', () => {
     stubProviders([]);
-    renderAt('/auth/login?error=oidc_email_taken');
+    renderAt('/auth/login?error=registration_conflict');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('link your provider from Settings');
+    expect(screen.getByRole('alert')).toHaveTextContent('cannot be created with these details');
   });
 
   it.each(['<script>alert(1)</script>', 'oidc_already_linked', 'nope'])(

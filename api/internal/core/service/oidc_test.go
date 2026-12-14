@@ -542,7 +542,7 @@ func TestOIDCService_Signup(t *testing.T) {
 		existing := h.account("victim", "new.user@example.test", true)
 
 		_, err := h.login("keycloak", "sub-new", verified)
-		assert.ErrorIs(t, err, ErrOIDCEmailTaken)
+		assert.ErrorIs(t, err, ErrOIDCRegistrationConflict)
 		assert.Equal(t, 1, h.accountCount(), "no account created")
 		assert.Equal(t, 0, h.identityCount(existing.ID), "no identity attached to the existing account")
 		assert.Equal(t, 0, h.tokens.Count())
