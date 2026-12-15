@@ -4,8 +4,8 @@ import {
   devicePendingPath,
   formatDeviceCode,
   isCompleteDeviceCode,
-  peekDevicePending,
-  saveDevicePending,
+  hasDevicePending,
+  markDevicePending,
 } from '../devicePending';
 
 afterEach(() => {
@@ -13,30 +13,35 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('device pending code', () => {
-  it('keeps a code until it is cleared and points at /device meanwhile', () => {
+describe('device pending flag', () => {
+  it('stays set until cleared and points at /device meanwhile', () => {
     expect(devicePendingPath()).toBeNull();
-    saveDevicePending('WDJB-MJHT');
-    expect(peekDevicePending()).toBe('WDJB-MJHT');
-    expect(peekDevicePending()).toBe('WDJB-MJHT');
+    markDevicePending();
+    expect(hasDevicePending()).toBe(true);
+    expect(hasDevicePending()).toBe(true);
     expect(devicePendingPath()).toBe('/device');
     clearDevicePending();
     expect(devicePendingPath()).toBeNull();
   });
 
-  it('drops a code older than ten minutes', () => {
+  it('stores no code', () => {
+    markDevicePending();
+    expect(sessionStorage.getItem(DEVICE_PENDING_KEY)).not.toMatch(/[A-Z]{4}/);
+  });
+
+  it('expires after ten minutes', () => {
     vi.useFakeTimers();
-    saveDevicePending('WDJB-MJHT');
+    markDevicePending();
     vi.advanceTimersByTime(10 * 60 * 1000 + 1);
-    expect(peekDevicePending()).toBeNull();
+    expect(hasDevicePending()).toBe(false);
     expect(devicePendingPath()).toBeNull();
   });
 
   it('ignores a malformed entry', () => {
     sessionStorage.setItem(DEVICE_PENDING_KEY, 'not json');
-    expect(peekDevicePending()).toBeNull();
-    sessionStorage.setItem(DEVICE_PENDING_KEY, JSON.stringify({ code: 1, at: 'x' }));
-    expect(peekDevicePending()).toBeNull();
+    expect(hasDevicePending()).toBe(false);
+    sessionStorage.setItem(DEVICE_PENDING_KEY, JSON.stringify({ at: 'x' }));
+    expect(hasDevicePending()).toBe(false);
   });
 });
 
@@ -49,6 +54,7 @@ describe('formatDeviceCode', () => {
     ['wdjbm', 'WDJB-M'],
     ['wdjb-mjhtxyz', 'WDJB-MJHT'],
     ['12-34', ''],
+    ['wdjb\tmjht\n', 'WDJB-MJHT'],
   ])('formats %j as %j', (raw, expected) => {
     expect(formatDeviceCode(raw)).toBe(expected);
   });
@@ -56,5 +62,6 @@ describe('formatDeviceCode', () => {
   it('knows a complete code', () => {
     expect(isCompleteDeviceCode('WDJB-MJHT')).toBe(true);
     expect(isCompleteDeviceCode('WDJB-MJH')).toBe(false);
+    expect(isCompleteDeviceCode('AEIO-UAEI')).toBe(false);
   });
 });

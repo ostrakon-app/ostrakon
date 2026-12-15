@@ -108,7 +108,7 @@
   "device": {
     "title": "Confirm CLI login",
     "subtitle": "Check that this request is yours before you approve it.",
-    "codeLabel": "Code shown in your terminal",
+    "codeLabel": "Paste the code shown in your terminal",
     "check": "Check",
     "code": "Code",
     "client": "Client",

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@/shared/i18n';
 import { useAuthStore } from '@/presentation/stores/authStore';
-import { DEVICE_PENDING_KEY, saveDevicePending } from '@/shared/utils/devicePending';
+import { DEVICE_PENDING_KEY, hasDevicePending, markDevicePending } from '@/shared/utils/devicePending';
 import { DevicePage } from '../DevicePage';
 
 const { lookup, approve, deny } = vi.hoisted(() => ({ lookup: vi.fn(), approve: vi.fn(), deny: vi.fn() }));
@@ -21,7 +21,7 @@ const request = {
 const apiError = (status: number, error: string) =>
   Object.assign(new Error(error), { status, data: { error } });
 
-const renderPage = (url = '/device?code=WDJB-MJHT') =>
+const renderPage = (url = '/device') =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
@@ -32,6 +32,13 @@ const renderPage = (url = '/device?code=WDJB-MJHT') =>
       </Routes>
     </MemoryRouter>,
   );
+
+// Pastes the code and presses Check.
+const checkCode = async (code = 'wdjb mjht') => {
+  renderPage();
+  fireEvent.change(screen.getByLabelText('Paste the code shown in your terminal'), { target: { value: code } });
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+};
 
 const signIn = (signedIn: boolean) =>
   useAuthStore.setState({
@@ -48,16 +55,27 @@ beforeEach(() => {
 });
 
 describe('DevicePage signed in', () => {
-  it('pre-fills the code from the link and never checks or approves by itself', () => {
-    renderPage();
-    expect(screen.getByLabelText('Code shown in your terminal')).toHaveValue('WDJB-MJHT');
+  it('never pre-fills from a ?code= in the URL, and focuses the input', () => {
+    renderPage('/device?code=WDJB-MJHT');
+    const input = screen.getByLabelText('Paste the code shown in your terminal');
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
     expect(lookup).not.toHaveBeenCalled();
     expect(approve).not.toHaveBeenCalled();
   });
 
+  it.each(['wdjbmjht', 'WDJB-MJHT', ' wdjb mjht ', 'wdjb-mjht\n'])('accepts the pasted code %j', (pasted) => {
+    renderPage('/device');
+    const input = screen.getByLabelText('Paste the code shown in your terminal');
+    fireEvent.change(input, { target: { value: pasted } });
+    expect(input).toHaveValue('WDJB-MJHT');
+    expect(screen.getByRole('button', { name: 'Check' })).toBeEnabled();
+  });
+
   it('keeps the Check button off until the code is complete and normalises typing', () => {
     renderPage('/device');
-    const input = screen.getByLabelText('Code shown in your terminal');
+    const input = screen.getByLabelText('Paste the code shown in your terminal');
     const check = screen.getByRole('button', { name: 'Check' });
     expect(check).toBeDisabled();
     fireEvent.change(input, { target: { value: 'wdjb mjht' } });
@@ -67,8 +85,7 @@ describe('DevicePage signed in', () => {
 
   it('shows the request, the warning and both IPs after Check', async () => {
     lookup.mockResolvedValue(request);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await checkCode();
 
     expect(await screen.findByText('203.0.113.7')).toBeInTheDocument();
     expect(lookup).toHaveBeenCalledWith('WDJB-MJHT');
@@ -83,8 +100,7 @@ describe('DevicePage signed in', () => {
   it('approves and tells the user to go back to the terminal', async () => {
     lookup.mockResolvedValue(request);
     approve.mockResolvedValue(undefined);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await checkCode();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
 
     expect(await screen.findByText('Done')).toBeInTheDocument();
@@ -96,8 +112,7 @@ describe('DevicePage signed in', () => {
   it('denies', async () => {
     lookup.mockResolvedValue(request);
     deny.mockResolvedValue(undefined);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await checkCode();
     fireEvent.click(await screen.findByRole('button', { name: 'Deny' }));
 
     expect(await screen.findByText('Request denied')).toBeInTheDocument();
@@ -112,8 +127,7 @@ describe('DevicePage signed in', () => {
     [500, 'boom', /Something went wrong/],
   ])('shows the lookup failure %i %s', async (status, code, text) => {
     lookup.mockRejectedValue(apiError(status, code));
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await checkCode();
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
@@ -121,8 +135,7 @@ describe('DevicePage signed in', () => {
   it('shows the missing-session refusal on approve and stays on the card', async () => {
     lookup.mockResolvedValue(request);
     approve.mockRejectedValue(apiError(403, 'session_required'));
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await checkCode();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/session could not be confirmed/);
@@ -130,31 +143,25 @@ describe('DevicePage signed in', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
-  it('picks up a code kept across a login and clears it', async () => {
-    saveDevicePending('BCDF-GHJK');
-    renderPage('/device');
-    expect(screen.getByLabelText('Code shown in your terminal')).toHaveValue('BCDF-GHJK');
-    await waitFor(() => expect(sessionStorage.getItem(DEVICE_PENDING_KEY)).toBeNull());
+  it('clears the resume flag once shown to a signed-in user', async () => {
+    markDevicePending();
+    renderPage();
+    await waitFor(() => expect(hasDevicePending()).toBe(false));
   });
 });
 
 describe('DevicePage signed out', () => {
   beforeEach(() => signIn(false));
 
-  it('keeps the code for after the login and offers to log in', async () => {
-    renderPage();
+  it('flags the resume and keeps no code, even from a ?code= link', async () => {
+    renderPage('/device?code=WDJB-MJHT');
     expect(screen.getByText('Sign in to continue')).toBeInTheDocument();
-    await waitFor(() => expect(sessionStorage.getItem(DEVICE_PENDING_KEY)).toContain('WDJB-MJHT'));
+    await waitFor(() => expect(hasDevicePending()).toBe(true));
+    expect(sessionStorage.getItem(DEVICE_PENDING_KEY)).not.toContain('WDJB');
     expect(lookup).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     expect(await screen.findByTestId('login')).toBeInTheDocument();
-  });
-
-  it('keeps nothing when the link has no valid code', () => {
-    renderPage('/device?code=nope');
-    expect(screen.getByText('Sign in to continue')).toBeInTheDocument();
-    expect(sessionStorage.getItem(DEVICE_PENDING_KEY)).toBeNull();
   });
 
   it('waits for the session to settle before choosing', () => {

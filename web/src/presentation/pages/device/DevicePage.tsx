@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, ShieldAlert, Terminal, XCircle } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Button, Spinner } from '@/presentation/components/ui';
 import { deviceApi, type DeviceRequest } from '../../../infrastructure/api/deviceApi';
@@ -10,8 +10,7 @@ import {
   clearDevicePending,
   formatDeviceCode,
   isCompleteDeviceCode,
-  peekDevicePending,
-  saveDevicePending,
+  markDevicePending,
 } from '../../../shared/utils/devicePending';
 import { formatUserAgent } from '../../../shared/utils/userAgent';
 import { useIsAuthenticated } from '../../hooks/useIsAuthenticated';
@@ -53,17 +52,15 @@ const Row: React.FC<{ label: string; value: string; mono?: boolean }> = ({ label
 );
 
 // Confirms a CLI login (ostra login --sso --device). The code comes from the
-// link the CLI printed (?code=), from a code kept across a login, or is typed.
+// terminal: it is pasted or typed, never pre-filled from the URL.
 export const DevicePage: React.FC = () => {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const hasHydrated = useAuthStore((state) => state._hasHydrated);
   const isRefreshing = useAuthStore((state) => state.isRefreshing);
   const isAuthenticated = useIsAuthenticated();
 
-  const initialCode = useRef(formatDeviceCode(searchParams.get('code') ?? peekDevicePending() ?? '')).current;
-  const [code, setCode] = useState(initialCode);
+  const [code, setCode] = useState('');
   const [step, setStep] = useState<Step>('code');
   const [request, setRequest] = useState<DeviceRequest | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,15 +68,15 @@ export const DevicePage: React.FC = () => {
 
   const settled = hasHydrated && !isRefreshing;
 
-  // The saved code has done its job once the page holds it.
+  // The resume flag has done its job once the page is shown to a signed-in user.
   useEffect(() => {
     if (settled && isAuthenticated) clearDevicePending();
   }, [settled, isAuthenticated]);
 
-  // Signed out: keep the code for after the login.
+  // Signed out: come back here after the login. The code itself is never kept.
   useEffect(() => {
-    if (settled && !isAuthenticated && isCompleteDeviceCode(initialCode)) saveDevicePending(initialCode);
-  }, [settled, isAuthenticated, initialCode]);
+    if (settled && !isAuthenticated) markDevicePending();
+  }, [settled, isAuthenticated]);
 
   const fail = (e: unknown) => setError(t(`device.errors.${errorKey(e)}`));
 
@@ -196,6 +193,7 @@ export const DevicePage: React.FC = () => {
               id="device-code"
               className="text-center font-mono text-lg uppercase tracking-widest"
               autoComplete="off"
+              autoFocus
               autoCapitalize="characters"
               spellCheck={false}
               placeholder="XXXX-XXXX"

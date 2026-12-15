@@ -108,7 +108,7 @@
   "device": {
     "title": "Confirmer la connexion du CLI",
     "subtitle": "Vérifie que cette demande est bien la tienne avant de l'approuver.",
-    "codeLabel": "Code affiché dans ton terminal",
+    "codeLabel": "Colle le code affiché dans ton terminal",
     "check": "Vérifier",
     "code": "Code",
     "client": "Client",

@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { Account } from '@/domain/entities/Account';
 import { authRepository } from '@/infrastructure/repositories';
-import { saveDevicePending } from '@/shared/utils/devicePending';
+import { markDevicePending } from '@/shared/utils/devicePending';
 import { queryClient } from '../../providers/queryClient';
 import { useAuthStore, endSession } from '../../stores/authStore';
 import { useLogin, useRegister, useChangePassword, useMe, useAuthListener } from '../useAuth';
@@ -92,7 +92,7 @@ describe('useLogin', () => {
   });
 
   it('after login, resumes the device page when a CLI login code is waiting', async () => {
-    saveDevicePending('WDJB-MJHT');
+    markDevicePending();
     routerState.search = `?redirect=${encodeURIComponent('/invitations/tok')}`;
     vi.mocked(authRepository.login).mockResolvedValue({
       accessToken: 'access-123',

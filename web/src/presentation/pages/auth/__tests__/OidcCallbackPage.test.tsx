@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/shared/i18n';
 import { useAuthStore } from '@/presentation/stores/authStore';
-import { saveDevicePending } from '@/shared/utils/devicePending';
+import { markDevicePending } from '@/shared/utils/devicePending';
 import { OidcCallbackPage } from '../OidcCallbackPage';
 
 const { getMe, attemptRefresh } = vi.hoisted(() => ({ getMe: vi.fn(), attemptRefresh: vi.fn() }));
@@ -67,7 +67,7 @@ describe('OidcCallbackPage', () => {
   });
 
   it('resumes the device login page when a code is waiting', async () => {
-    saveDevicePending('WDJB-MJHT');
+    markDevicePending();
     attemptRefresh.mockResolvedValue(true);
     getMe.mockResolvedValue(account);
     renderPage();

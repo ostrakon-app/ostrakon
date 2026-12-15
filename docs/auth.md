@@ -237,9 +237,10 @@ needs Redis and `auth.oidc.redirect_base_url` (the public URL of the instance); 
 answers `404 device_flow_disabled`. Any logged-in account can approve, with or without a password.
 
 1. The CLI calls `POST /api/v1/auth/device/code` and gets a `device_code` (secret, kept by the CLI), a `user_code`
-   shown as `WDJB-MJHT` (8 letters from `BCDFGHJKLMNPQRSTVWXZ`), the `verification_uri` (`<base>/#/device`, with the
-   code pre-filled in `verification_uri_complete`), `expires_in` (600 s) and `interval` (5 s).
-2. The person opens the page, signs in if needed, and checks the details: the client (`ostra CLI`), the IP and user
+   shown as `WDJB-MJHT` (8 letters from `BCDFGHJKLMNPQRSTVWXZ`), the `verification_uri` (`<base>/#/device`), `expires_in`
+   (600 s) and `interval` (5 s). There is no link that carries the code: nothing pre-fills it.
+2. The person opens the page, signs in if needed (they come back to the page after the login), copies the code from
+   their own terminal and pastes it (lower case, spaces and the hyphen are accepted), then checks the details: the client (`ostra CLI`), the IP and user
    agent that asked, how long ago, and their own IP to compare. They approve only if they just ran the login
    themselves. Ostrakon never asks anyone to type a code received from someone else.
 3. The CLI polls `POST /api/v1/auth/device/token` `{"device_code": "..."}` every `interval` seconds. Until the
@@ -261,10 +262,11 @@ Things to know:
   which the ostra release that adds `--device` does; otherwise the raw user agent is shown.
 - The per-IP budget (30 attempts per 10 minutes) is shared by everyone behind the same address (NAT, office,
   campus). Several people confirming logins at once from one network can hit `429` for a few minutes.
-- Residual phishing risk: an attacker can start a device login and send the victim the `verification_uri_complete`
-  link, hoping they approve it. Mitigations: the page never approves by itself, it warns to approve only a login you
-  just started, and it shows the requesting IP next to the viewer's own IP so a mismatch is visible. A user who
-  approves anyway gives the attacker a session; it shows in Settings > Sessions and can be revoked there.
+- Residual phishing risk: an attacker can start a device login and trick the victim into pasting the attacker's code
+  on the page. There are no pre-filled links, so the code must be copied by hand from a terminal the user believes
+  is theirs. Mitigations: the page never approves by itself, it warns to approve only a login you just started, and
+  it shows the requesting IP next to the viewer's own IP so a mismatch is visible. A user who approves anyway gives
+  the attacker a session; it shows in Settings > Sessions and can be revoked there.
 - If the session cannot be minted at poll time (for example a database error), the approval is kept and the next
   poll retries; a grant is collected once.
 
