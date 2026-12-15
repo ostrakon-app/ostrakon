@@ -3,6 +3,77 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.11.0] - 2026-12-15
+
+### Bug Fixes
+- Tighten oidc env allowlist and cookie check (9b2e567)
+- Harden oidc session revocation and signup policy (d38372d)
+- Redirect oidc flow errors by flow mode (25e96ba)
+- Make account updates consistent and me resilient (7fb5d73)
+- Keep session when callback cannot load the account (33931c2)
+- Prompt step-up for sso-only account deletion (90ea9a1)
+- Treat empty password hash as none in sql (12b1219)
+- Return 403 on a wrong current password at /auth/password (118d592)
+- Read a wrong current password as 403 on password change (fca9421)
+- Answer 404 on OIDC flow routes when OIDC is off (989fec3)
+- Bound tenant invitation expires_in to 1-720 hours (892ec33)
+- Limit system info details to instance admins (afee963)
+- Keep stale bundle detection for non-admin accounts (974ea9d)
+- Reject access tokens of revoked sessions (e4c23e7)
+- Deny access tokens of families without a session row (cf4ac5a)
+- Return 401 on refresh token reuse (6ea7371)
+- Keep revoke error and clear cookie on refresh 401 (d2e6910)
+- Enforce validate tags in bindJSON (64fc962)
+- Allow 720 hours on trigger invitations (5f71c1c)
+- Stop register and OIDC signup from revealing taken emails (847967f)
+- Surface username lookup errors on register conflict (ec6a280)
+- Revoke sessions when set-credentials changes an account (4afeb93)
+- Revoke on every set-credentials run and surface denylist errors (52abcc4)
+- Redirect OIDC flows to hash routes of the SPA (34ff03b)
+- Refuse a fragment or query on the OIDC redirect base URL (ea0cd19)
+- Follow a later error param on the login page (d9e352a)
+- Make the device decision and collection atomic (1a2e00a)
+- Drop the pre-filled link from the device code response (84d8590)
+- Paste the device code instead of pre-filling it (d8a10c8)
+- Release the device grant even when the request is cancelled (788968e)
+- Stop storing the browser's IP and user agent on CLI flows (d119768)
+- Keep the OIDC error message when the page strips its query param (e60c710)
+- Fix logout toast, password message, event labels, date locale (66f7d34)
+- Flag logout after a password change, cache date formatters (522f11b)
+- Ignore 401s from signed-out requests, fix password revoke text (219f73b)
+
+### Build
+- Add keycloak dev profile for oidc (9ef9445)
+- Pin air and pnpm in dev images (f2da5db)
+
+### Documentation
+- Document oidc providers, linking and step-up (3115775)
+- Describe the CLI SSO loopback login (c68d73c)
+
+### Features
+- Add oidc identity issuer and login event metadata (f6de72f)
+- Add auth identity repository and username update (ac0816f)
+- Load and validate oidc providers from env (56068c2)
+- Carry the session id in access tokens (e3a8c22)
+- Add oidc provider adapter with pkce and id token checks (f0fdebc)
+- Store oidc flows and step-up marks in redis (99e733d)
+- Add oidc login, signup, link and step-up service (c37aa28)
+- Allow username rename and step-up confirmed account changes (fe310d0)
+- Expose oidc login, link and step-up endpoints (4b994d9)
+- Add oidc login, provider linking and username rename (6729e54)
+- Reserve usernames that clash with routes or roles (fe5b569)
+- Show a message for reserved usernames (e2d3695)
+- Return to the Danger Zone after an OIDC step-up (755b816)
+- Return to the Danger Zone after an OIDC step-up (6af1d8f)
+- Add the device login grant for the CLI (47118a4)
+- Add the CLI login confirm page (ae5a1b1)
+- Add the ostra CLI SSO loopback login (a729e12)
+- Add the CLI login confirmation page (6edaff0)
+
+### Refactor
+- Check reserved usernames only when creating or renaming (e85a87e)
+- Tidy the OIDC return page comment, hook format and test assertion (5cf8f63)
+
 ## [0.10.0] - 2026-12-09
 
 ### Bug Fixes
