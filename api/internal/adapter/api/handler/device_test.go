@@ -108,7 +108,6 @@ type deviceStart struct {
 	DeviceCode              string `json:"device_code"`
 	UserCode                string `json:"user_code"`
 	VerificationURI         string `json:"verification_uri"`
-	VerificationURIComplete string `json:"verification_uri_complete"`
 	ExpiresIn               int64  `json:"expires_in"`
 	Interval                int64  `json:"interval"`
 }
@@ -150,7 +149,7 @@ func TestDeviceHandler_Code(t *testing.T) {
 	f := newDeviceFixture(t, true)
 	got := f.start(t)
 	assert.Equal(t, deviceBase+"/#/device", got.VerificationURI)
-	assert.Equal(t, deviceBase+"/#/device?code="+got.UserCode, got.VerificationURIComplete)
+	assert.NotContains(t, bodyOf(t, f.do(t, "code", "")), "verification_uri_complete")
 	assert.Regexp(t, `^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$`, got.UserCode)
 	assert.EqualValues(t, 600, got.ExpiresIn)
 	assert.EqualValues(t, 5, got.Interval)

@@ -47,7 +47,7 @@ func NewDeviceHandler(device *service.DeviceGrantService, redirectBaseURL, cooki
 
 // Code handles POST /api/v1/auth/device/code
 // @Summary      Start a device login
-// @Description  The CLI gets a device code to poll with and a user code the person confirms in the web app at verification_uri. 404 device_flow_disabled when the instance has no public base URL or no Redis.
+// @Description  The CLI gets a device code to poll with and a user code the person confirms in the web app at verification_uri by pasting it (no link carries the code). 404 device_flow_disabled when the instance has no public base URL or no Redis.
 // @Tags         Auth
 // @Produce      json
 // @Success      200  {object}  dto.DeviceCodeResponse  "Device code"
@@ -72,7 +72,6 @@ func (h *DeviceHandler) Code(c *fiber.Ctx) error {
 		DeviceCode:              code.DeviceCode,
 		UserCode:                code.UserCode,
 		VerificationURI:         spaURL(h.redirectBaseURL, "/device"),
-		VerificationURIComplete: spaURL(h.redirectBaseURL, "/device?code="+code.UserCode),
 		ExpiresIn:               code.ExpiresIn,
 		Interval:                code.Interval,
 	})

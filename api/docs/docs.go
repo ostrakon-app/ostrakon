@@ -214,7 +214,7 @@ const docTemplate = `{
         },
         "/auth/device/code": {
             "post": {
-                "description": "The CLI gets a device code to poll with and a user code the person confirms in the web app at verification_uri. 404 device_flow_disabled when the instance has no public base URL or no Redis.",
+                "description": "The CLI gets a device code to poll with and a user code the person confirms in the web app at verification_uri by pasting it (no link carries the code). 404 device_flow_disabled when the instance has no public base URL or no Redis.",
                 "produces": [
                     "application/json"
                 ],
@@ -7621,8 +7621,7 @@ const docTemplate = `{
                 "expires_in",
                 "interval",
                 "user_code",
-                "verification_uri",
-                "verification_uri_complete"
+                "verification_uri"
             ],
             "properties": {
                 "device_code": {
@@ -7644,10 +7643,6 @@ const docTemplate = `{
                 "verification_uri": {
                     "type": "string",
                     "example": "https://ostrakon.example.com/#/device"
-                },
-                "verification_uri_complete": {
-                    "type": "string",
-                    "example": "https://ostrakon.example.com/#/device?code=WDJB-MJHT"
                 }
             }
         },
