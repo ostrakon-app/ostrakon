@@ -26,6 +26,9 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `POST /api/v1/auth/register` — Register new account
 - `POST /api/v1/auth/login` — Login
 - `POST /api/v1/auth/refresh` — Refresh access token
+- `GET /api/v1/auth/oidc/:id/cli/start` — Start an SSO login for the `ostra` CLI (loopback redirect, PKCE S256), see [Authentication: CLI login](./auth.md#cli-login-loopback)
+- `POST /api/v1/auth/oidc/cli/confirm/lookup` and `POST /api/v1/auth/oidc/cli/confirm` — Confirmation step of that flow, done in the browser that ran the provider login (cookie, no JWT): describe the pending request, then approve or cancel it and get the loopback URL to go to
+- `POST /api/v1/auth/cli/token` — Trade the one-time code of that flow for a session (same body as login)
 - `GET /api/v1/auth/me` — Get current account info
 - `PATCH /api/v1/auth/me` — Set or clear the display name. Body `{"display_name": "Alice"}`, `""` clears it, absent or `null` is refused with `400`; at most 20 characters (letters, digits, space, `-`, `_`, `.`), trimmed, not unique (JWT only)
 - `POST /api/v1/auth/logout` — Logout current session
@@ -223,7 +226,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 
 | Routes | Auth | Scope |
 |--------|------|-------|
-| `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/device/code`, `/token` | none | none (per-IP limit, registration 5 per hour) |
+| `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/device/code`, `/token`, `/auth/cli/token`, `/auth/oidc/cli/confirm*`, `GET /auth/oidc/:id/cli/start` | none | none (per-IP limit, registration 5 per hour) |
 | `GET /auth/me`, `POST /auth/logout`, `GET /account/usage`, `GET /system/info` | JWT or key | none |
 | `PATCH /auth/me`, `POST /auth/password`, `/auth/logout-all`, `DELETE /auth/account`, `/auth/sessions*`, `GET /auth/login-history`, `/auth/device/lookup`, `/approve`, `/deny` | JWT only | none |
 | `/keys*` | JWT only | none (`key:manage` opens nothing) |

@@ -270,6 +270,62 @@ Things to know:
 - If the session cannot be minted at poll time (for example a database error), the approval is kept and the next
   poll retries; a grant is collected once.
 
+#### CLI login (loopback)
+
+An SSO-only account has no password for `POST /auth/login`, so the `ostra` CLI signs in through the API with a
+loopback redirect (RFC 8252) and PKCE S256 between the CLI and the API. The API stays the only client of the
+identity provider: its tokens never reach the CLI, which only gets an Ostrakon session (access token and refresh
+token, the same body as `POST /auth/login`). The provider needs no extra redirect URL, the CLI flow comes back on
+the same `/api/v1/auth/oidc/<id>/callback`.
+
+1. The CLI listens on `127.0.0.1` (or `[::1]`) on a free port, creates a random `code_verifier`, its S256
+   `code_challenge` and a random `state`, and opens in the browser
+   `GET /api/v1/auth/oidc/<id>/cli/start?redirect_uri=http://127.0.0.1:<port>/&code_challenge=<c>&code_challenge_method=S256&state=<s>`.
+2. The API validates the request, then redirects to the provider like a browser login. A bad request is a `400`
+   `invalid_request` in JSON, no redirect. The rules: `redirect_uri` is `http` on exactly `127.0.0.1` or `[::1]`
+   (not `localhost`), with a port from 1 to 65535, the path `/`, and no userinfo, query or fragment;
+   `code_challenge_method` is `S256` (`plain` is refused) and `code_challenge` is 43 base64url characters;
+   `state` is 16 to 128 URL-safe characters.
+3. After the provider call, the API resolves the account (signup included) but makes no code yet. It stores a
+   pending approval in Redis (5 minutes), sets the HttpOnly cookie `os_oidc_cli_confirm` on the browser that ran
+   the login, and redirects to the web app page `/cli/confirm?req=<id>`. That page says "Sign in the ostra CLI as
+   <username>?" with the provider, the time and the warning "Only continue if you just ran ostra login on this
+   computer". The browser has no Ostrakon session at that point, so these two routes use the cookie, not a JWT:
+   `POST /auth/oidc/cli/confirm/lookup {req}` returns `{username, display_name, provider, client, created_at}`
+   and consumes nothing; `POST /auth/oidc/cli/confirm {req, approve}` settles the request once and returns
+   `{redirect}`, the CLI's loopback URL: `redirect_uri?code=<code>&state=<s>` on approve (the one-time code is
+   created here only), `redirect_uri?error=access_denied&state=<s>` on cancel. The page navigates to it and the
+   cookie is cleared. Both answer `404 cli_request_not_found` for an unknown, expired or already decided request
+   or another browser's cookie, and `503 service_unavailable` when Redis is down.
+   A failure at the provider (or a declined login there) skips the confirm page: the browser is redirected to
+   `redirect_uri?error=<code>&state=<s>` directly (the codes of the web login, plus `access_denied`). This is the
+   one redirect to a client-chosen target, and it only reaches the machine running the browser. The browser's own
+   Ostrakon session is not read, replaced or revoked. A callback without a known flow (missing cookie, replay)
+   goes to the web login error page.
+4. The CLI checks `state`, then `POST /api/v1/auth/cli/token` with `{"code", "code_verifier", "redirect_uri"}`.
+   It answers `200 {"access_token", "refresh_token", "expires_in"}`, `400 invalid_request` for a missing field,
+   `400 invalid_grant` for an unknown, expired or used code, a wrong verifier, another `redirect_uri` or an
+   account that is gone or pending deletion, and `503 service_unavailable` when Redis is down.
+
+The flow has its own state cookie (`os_oidc_cli_state`), so starting a CLI login never replaces the state of a
+browser login in progress.
+
+Residual risk (RFC 8252): anyone can craft a link that starts a CLI flow toward a loopback port, and a hostile
+local process listening on that port would receive the code. The confirmation step breaks the one-click version
+of that attack: after the provider login the user still has to press Continue on a page that names the account
+and warns to continue only after running `ostra login`. A user who presses Continue anyway, on a link they
+did not start, still hands the code to the listener; the code is useless without the verifier of the link's
+`code_challenge`, which only the party that built the link has. The resulting login is recorded as `client: ostra`
+in the login history and its session shows in the sessions list, so it can be spotted and revoked. On a shared
+machine, prefer the device flow (`--device`).
+
+An SSO signup through the CLI creates the account at callback time, even if the code is never exchanged or the
+confirmation is cancelled.
+
+The code is random, stored in Redis only as a SHA-256 hash, valid 60 seconds and spent by the first attempt,
+right or wrong. The session lists the CLI's IP and `User-Agent`, and the login history records `oidc_login` or
+`oidc_signup` with `client: ostra`.
+
 #### JWT Token Structure
 
 The JWT contains the following claims:
