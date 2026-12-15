@@ -115,10 +115,13 @@ function AuthManager() {
 }
 
 // Route-level safety net: a throw that escapes the shell still leaves a way
-// back. Remounting on `location.key` clears the fallback on every navigation.
-function RouterErrorBoundary({ children }: { children: React.ReactNode }) {
-  const location = useLocation();
-  return <ErrorBoundary key={location.key}>{children}</ErrorBoundary>;
+// back. Remounting on `pathname` clears the fallback when the user goes to another
+// page. It must not key on `location.key`: that changes on a replace that only
+// drops a query param (`?error=`, `?stepup=`), which would remount the page and
+// lose the message it just read from the URL.
+export function RouterErrorBoundary({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
 }
 
 function App() {
