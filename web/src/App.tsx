@@ -16,6 +16,7 @@ import { isChunkLoadError, reloadOnceForStaleChunk } from './shared/utils/chunkR
 // Routes are split per page folder so the first screen only downloads what it
 // renders (map and chart libraries ride along with the pages that use them).
 const AuthPage = lazy(() => import('./presentation/pages/auth').then((m) => ({ default: m.AuthPage })));
+const CliConfirmPage = lazy(() => import('./presentation/pages/auth').then((m) => ({ default: m.CliConfirmPage })));
 const OidcCallbackPage = lazy(() => import('./presentation/pages/auth').then((m) => ({ default: m.OidcCallbackPage })));
 const DashboardPage = lazy(() => import('./presentation/pages/dashboard').then((m) => ({ default: m.DashboardPage })));
 const EventsPage = lazy(() => import('./presentation/pages/events').then((m) => ({ default: m.EventsPage })));
@@ -141,6 +142,8 @@ function App() {
             <Route path="/auth/register" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
             {/* Not a PublicRoute: it must run while the browser still looks signed out, and it replaces the session by itself */}
             <Route path="/auth/callback" element={<Lazy><OidcCallbackPage /></Lazy>} />
+            {/* The browser has no session when a CLI login asks to be confirmed: public, not PrivateRoute */}
+            <Route path="/cli/confirm" element={<Lazy><CliConfirmPage /></Lazy>} />
             <Route path="/auth/generate" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
 
             {/* Public pages: AppShell for auth users, MarketingShell (guest header and footer) for guests */}

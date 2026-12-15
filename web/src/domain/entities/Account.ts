@@ -15,6 +15,15 @@ export interface OidcProvider {
   startUrl: string;
 }
 
+// A CLI login waiting for the user's confirmation in the browser.
+export interface CliConfirmRequest {
+  username: string;
+  displayName?: string;
+  provider: string;
+  client: string;
+  createdAt: string;
+}
+
 export interface Account {
   id: string;
   username?: string;

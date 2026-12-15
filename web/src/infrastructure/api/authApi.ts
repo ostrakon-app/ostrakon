@@ -5,6 +5,7 @@ import {
   DeleteAccountRequest,
   AccountResponse,
   OidcProvider,
+  CliConfirmRequest,
   SuccessResponse,
 } from '../../domain/entities/Account';
 import { httpClient } from './httpClient';
@@ -55,6 +56,14 @@ interface APIOidcProvider {
   id: string;
   name: string;
   start_url: string;
+}
+
+interface APICliConfirmLookup {
+  username: string;
+  display_name?: string;
+  provider: string;
+  client: string;
+  created_at: string;
 }
 
 interface APIAuthorizationURL {
@@ -127,6 +136,26 @@ export const authApi = {
       true,
     );
     return mapLoginResponse(response);
+  },
+
+  // The confirmation of an ostra CLI login. The browser holds no session here: the
+  // API checks the cookie it set at the provider callback, so no token is sent.
+  lookupCliConfirm: async (req: string): Promise<CliConfirmRequest> => {
+    const response = await httpClient.post<APICliConfirmLookup>('/auth/oidc/cli/confirm/lookup', { req }, true);
+    return {
+      username: response.username,
+      displayName: response.display_name,
+      provider: response.provider,
+      client: response.client,
+      createdAt: response.created_at,
+    };
+  },
+
+  // Returns the loopback URL of the CLI to navigate to: it carries the code, or
+  // error=access_denied when cancelled.
+  decideCliConfirm: async (req: string, approve: boolean): Promise<string> => {
+    const response = await httpClient.post<{ redirect: string }>('/auth/oidc/cli/confirm', { req, approve }, true);
+    return response.redirect;
   },
 
   logout: async (): Promise<SuccessResponse> => {

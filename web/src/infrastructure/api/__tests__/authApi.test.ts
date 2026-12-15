@@ -267,4 +267,38 @@ describe('authApi', () => {
       expect(result.displayName).toBeUndefined();
     });
   });
+
+  describe('CLI login confirmation', () => {
+    it('looks the request up without a token and maps the answer', async () => {
+      mockPost.mockResolvedValue({
+        username: 'alice',
+        display_name: 'Alice',
+        provider: 'Company SSO',
+        client: 'ostra CLI',
+        created_at: '2026-12-15T10:00:00Z',
+      });
+
+      const result = await authApi.lookupCliConfirm('abc');
+
+      expect(mockPost).toHaveBeenCalledWith('/auth/oidc/cli/confirm/lookup', { req: 'abc' }, true);
+      expect(result).toEqual({
+        username: 'alice',
+        displayName: 'Alice',
+        provider: 'Company SSO',
+        client: 'ostra CLI',
+        createdAt: '2026-12-15T10:00:00Z',
+      });
+    });
+
+    it('sends the decision without a token and returns the redirect', async () => {
+      mockPost.mockResolvedValue({ redirect: 'http://127.0.0.1:1234/?code=c&state=s' });
+
+      await expect(authApi.decideCliConfirm('abc', true)).resolves.toBe('http://127.0.0.1:1234/?code=c&state=s');
+      expect(mockPost).toHaveBeenCalledWith('/auth/oidc/cli/confirm', { req: 'abc', approve: true }, true);
+
+      mockPost.mockResolvedValue({ redirect: 'x' });
+      await authApi.decideCliConfirm('abc', false);
+      expect(mockPost).toHaveBeenLastCalledWith('/auth/oidc/cli/confirm', { req: 'abc', approve: false }, true);
+    });
+  });
 });

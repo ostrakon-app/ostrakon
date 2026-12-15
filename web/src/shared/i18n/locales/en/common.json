@@ -274,6 +274,23 @@
         "oidc_provider_already_linked": "Your account is already linked to a different account at this provider. Unlink it first.",
         "oidc_stepup_failed": "The confirmation failed. Sign in again at your provider, without reusing an older session."
       }
+    },
+    "cli": {
+      "loading": "Checking the request...",
+      "title": "Sign in the ostra CLI as {{username}}?",
+      "name": "Name",
+      "provider": "Provider",
+      "client": "Client",
+      "requestedAt": "Requested",
+      "warning": "Only continue if you just ran ostra login on this computer.",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "done": "Done, return to your terminal.",
+      "errors": {
+        "notFound": "This login request is unknown, expired or already used. Run ostra login again.",
+        "unavailable": "The request could not be checked, try again in a moment.",
+        "failed": "Something went wrong. Run ostra login again."
+      }
     }
   },
   "appShell": {
