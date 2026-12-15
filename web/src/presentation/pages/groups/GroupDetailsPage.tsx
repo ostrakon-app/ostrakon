@@ -43,7 +43,7 @@ import { GroupExploreTab } from './GroupExploreTab';
 const TRIGGER_STATS = { from: 'now-24h', interval: '1h' };
 
 export const GroupDetailsPage: React.FC = () => {
-  const { t } = useTranslation(['triggers', 'common']);
+  const { t, i18n } = useTranslation(['triggers', 'common']);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -155,7 +155,7 @@ export const GroupDetailsPage: React.FC = () => {
   const total24h = triggers.reduce((sum, trigger) => sum + trigger.count, 0);
   const hasUnavailable = triggers.some((trigger) => trigger.statsUnavailable);
   const triggerCount = isLoadingGroupTriggers ? group.triggerCount : triggers.length;
-  const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange);
+  const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange, i18n.language);
   const shareOf = (count: number) => (total24h > 0 ? Math.round((count / total24h) * 100) : 0);
 
   const rangeLabel =

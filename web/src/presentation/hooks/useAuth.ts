@@ -97,7 +97,6 @@ export function useLogout() {
 }
 
 export function useChangePassword() {
-  const queryClient = useQueryClient();
   const changePassword = changePasswordUseCase(authRepository);
 
   return useMutation({
@@ -110,9 +109,9 @@ export function useChangePassword() {
     }) => changePassword(currentPassword, newPassword),
     onSuccess: (result) => {
       if (result.success) {
+        // The server ended every session, this one included: no refetch, the
+        // page signs out and the next requests would only 401.
         track(events.passwordChange);
-        queryClient.invalidateQueries({ queryKey: ['sessions'] });
-        queryClient.invalidateQueries({ queryKey: ['loginHistory'] });
       }
     },
   });

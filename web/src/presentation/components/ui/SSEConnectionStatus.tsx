@@ -41,7 +41,7 @@ export const SSEConnectionStatus: React.FC<SSEConnectionStatusProps> = ({
   lastHeartbeat,
   showDetails = false,
 }) => {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const config = stateConfig[state];
 
   return (
@@ -52,7 +52,7 @@ export const SSEConnectionStatus: React.FC<SSEConnectionStatusProps> = ({
       <span className="text-text-secondary">{t(config.labelKey)}</span>
       {showDetails && lastHeartbeat && state === SSEConnectionState.CONNECTED && (
         <span className="text-text-secondary text-xs">
-          {t('sse.lastPing', { time: lastHeartbeat.toLocaleTimeString() })}
+          {t('sse.lastPing', { time: lastHeartbeat.toLocaleTimeString(i18n.language) })}
         </span>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { getSessionGeneration, useAuthStore } from '../../presentation/stores/authStore';
+import { getSessionGeneration, isVoluntaryLogout, useAuthStore } from '../../presentation/stores/authStore';
 import { API_CONFIG } from '../../shared/constants/config';
 import { CLIENT_ID_HEADER, getClientId } from './clientId';
 
@@ -110,6 +110,10 @@ class HttpClient {
     // PrivateRoute/PublicShell refresh all coalesce into one POST /auth/refresh.
     if (response.status === 401 && !skipAuth && !skipRefresh) {
       const currentToken = useAuthStore.getState().accessToken;
+      // The user is logging out: no refresh round-trip and no expiry notification.
+      if (isVoluntaryLogout()) {
+        throw new Error('Session changed');
+      }
       // Token changed under us: another request already refreshed (retry) or
       // logged out (session gone, fail without a second rotation).
       const refreshed =

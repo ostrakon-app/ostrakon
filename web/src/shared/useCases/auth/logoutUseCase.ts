@@ -1,8 +1,9 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
-import { endSession } from '@/presentation/stores/authStore';
+import { endSession, markVoluntaryLogout } from '@/presentation/stores/authStore';
 
 export const logoutUseCase = (authRepository: AuthRepository) => {
   return async (): Promise<void> => {
+    markVoluntaryLogout();
     try {
       await authRepository.logout();
     } catch {

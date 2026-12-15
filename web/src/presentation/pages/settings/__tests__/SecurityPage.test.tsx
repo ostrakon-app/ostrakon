@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import '@/shared/i18n';
+import { toast } from 'sonner';
 import type { Account, OidcProvider } from '@/domain/entities/Account';
 import type { HttpError } from '@/infrastructure/api/httpClient';
 import { useAuthStore } from '@/presentation/stores/authStore';
@@ -36,6 +37,7 @@ const {
       sessionsEmpty: false,
       historyError: false,
       historyEmpty: false,
+      historyEventTypes: ['login'] as string[],
     },
   }));
 
@@ -90,16 +92,14 @@ vi.mock('@/presentation/hooks/useSessions', () => ({
     data: state.historyEmpty ? undefined : {
       pages: [
         {
-          events: [
-            {
-              id: 'ev-1',
-              eventType: 'login',
-              success: false,
-              ip: '192.0.2.44',
-              device: 'curl/8.4.0',
-              createdAt: '2026-11-15T09:00:00Z',
-            },
-          ],
+          events: state.historyEventTypes.map((eventType, i) => ({
+            id: `ev-${i}`,
+            eventType,
+            success: false,
+            ip: '192.0.2.44',
+            device: 'curl/8.4.0',
+            createdAt: '2026-11-15T09:00:00Z',
+          })),
           hasMore: true,
           nextCursor: 'c',
         },
@@ -131,6 +131,7 @@ describe('SecurityPage sessions', () => {
       sessionsEmpty: false,
       historyError: false,
       historyEmpty: false,
+      historyEventTypes: ['login'],
     });
   });
 
@@ -176,6 +177,26 @@ describe('SecurityPage sessions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(fetchNextPage).toHaveBeenCalled();
+  });
+
+  it('labels every API login event type and falls back for unknown codes', () => {
+    state.historyEventTypes = [
+      'oidc_login',
+      'oidc_signup',
+      'oidc_link',
+      'oidc_unlink',
+      'password_change',
+      'future_event',
+    ];
+    renderPage();
+
+    expect(screen.getByText('Sign-in with a provider')).toBeInTheDocument();
+    expect(screen.getByText('Registration with a provider')).toBeInTheDocument();
+    expect(screen.getByText('Provider linked')).toBeInTheDocument();
+    expect(screen.getByText('Provider unlinked')).toBeInTheDocument();
+    expect(screen.getByText('Password changed')).toBeInTheDocument();
+    expect(screen.getByText('Other event (future_event)')).toBeInTheDocument();
+    expect(screen.queryByText('oidc_login')).not.toBeInTheDocument();
   });
 
   it('shows the full history error when no page was loaded', () => {
@@ -226,7 +247,7 @@ describe('SecurityPage change password', () => {
     });
   });
 
-  it('submits current and new password and clears inputs on success', async () => {
+  it('submits current and new password then signs out with a dedicated message', async () => {
     changePasswordMutateAsync.mockResolvedValue({ success: true });
     renderPage();
 
@@ -245,7 +266,13 @@ describe('SecurityPage change password', () => {
         newPassword: 'new-password-456',
       }),
     );
-    await waitFor(() => expect(current.value).toBe(''));
+    // Every session is revoked server-side: sign out with a dedicated message.
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Password updated. Sign in again with your new password.',
+      ),
+    );
+    expect(useAuthStore.getState().account).toBeNull();
   });
 
   it('shows an error when the current password is wrong', async () => {

@@ -8,7 +8,7 @@ interface EventRowProps {
 }
 
 export const EventRow: React.FC<EventRowProps> = ({ event, isNew = false }) => {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const customMetadata: Record<string, unknown> = {};
   let sourceIp: string | undefined;
 
@@ -24,7 +24,7 @@ export const EventRow: React.FC<EventRowProps> = ({ event, isNew = false }) => {
     ? Object.entries(customMetadata).slice(0, 3).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')
     : sourceIp ? `IP: ${sourceIp}` : null;
 
-  const timeStr = event.time ? new Date(event.time).toLocaleTimeString() : '';
+  const timeStr = event.time ? new Date(event.time).toLocaleTimeString(i18n.language) : '';
 
   return (
     <div className={`flex items-center gap-4 py-3 border-b border-border last:border-0 ${isNew ? 'animate-pulse' : ''}`}>

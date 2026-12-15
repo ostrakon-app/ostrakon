@@ -1,6 +1,6 @@
 import { AuthRepository } from '@/domain/repositories/AuthRepository';
 import { queryClient } from '@/presentation/providers/queryClient';
-import { useAuthStore } from '@/presentation/stores/authStore';
+import { isVoluntaryLogout, useAuthStore } from '@/presentation/stores/authStore';
 import { logoutUseCase } from '../logoutUseCase';
 
 const makeAuthRepo = (overrides: Partial<AuthRepository> = {}): AuthRepository => ({
@@ -23,6 +23,20 @@ beforeEach(() => {
 });
 
 describe('logoutUseCase', () => {
+  it('flags the logout while the server call is in flight', async () => {
+    let flagged = false;
+    const repo = makeAuthRepo({
+      logout: vi.fn().mockImplementation(async () => {
+        flagged = isVoluntaryLogout();
+      }),
+    });
+
+    await logoutUseCase(repo)();
+
+    expect(flagged).toBe(true);
+    expect(isVoluntaryLogout()).toBe(false);
+  });
+
   it('calls server logout, ends the local session and purges the cache', async () => {
     const repo = makeAuthRepo({ logout: vi.fn().mockResolvedValue(undefined) });
 

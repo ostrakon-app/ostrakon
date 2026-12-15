@@ -100,7 +100,6 @@
       "confirmLabel": "Confirmer le nouveau mot de passe",
       "hint": "Au moins {{min}} caractères.",
       "submit": "Mettre à jour le mot de passe",
-      "success": "Mot de passe mis à jour.",
       "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
       "invalidCurrent": "Le mot de passe actuel est incorrect.",
       "invalidNew": "Le nouveau mot de passe doit contenir au moins {{min}} caractères.",
@@ -109,7 +108,7 @@
       "setDescription": "Ajoutez un mot de passe pour vous connecter sans votre fournisseur.",
       "setWarning": "Définir un mot de passe vous déconnecte partout, y compris de ce navigateur. Vous vous reconnecterez ensuite.",
       "setSubmit": "Définir le mot de passe",
-      "setSuccess": "Mot de passe défini. Reconnectez-vous."
+      "updatedSignIn": "Mot de passe mis à jour. Reconnectez-vous avec votre nouveau mot de passe."
     },
     "sessions": {
       "title": "Sessions",
@@ -156,7 +155,12 @@
         "logout": "Déconnexion",
         "password_change": "Changement de mot de passe",
         "rotate": "Rotation du mot de passe",
-        "revoke": "Session révoquée"
+        "revoke": "Session révoquée",
+        "oidc_login": "Connexion via un fournisseur",
+        "oidc_signup": "Inscription via un fournisseur",
+        "oidc_link": "Fournisseur lié",
+        "oidc_unlink": "Fournisseur délié",
+        "unknown": "Autre événement ({{code}})"
       },
       "success": "Réussie",
       "failure": "Échouée"

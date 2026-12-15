@@ -100,7 +100,6 @@
       "confirmLabel": "Confirm new password",
       "hint": "At least {{min}} characters.",
       "submit": "Update password",
-      "success": "Password updated.",
       "mismatch": "New passwords do not match.",
       "invalidCurrent": "Current password is incorrect.",
       "invalidNew": "New password must be at least {{min}} characters.",
@@ -109,7 +108,7 @@
       "setDescription": "Add a password to sign in without your provider.",
       "setWarning": "Setting a password signs you out everywhere, including this browser. You will sign in again afterwards.",
       "setSubmit": "Set password",
-      "setSuccess": "Password set. Sign in again."
+      "updatedSignIn": "Password updated. Sign in again with your new password."
     },
     "sessions": {
       "title": "Sessions",
@@ -156,7 +155,12 @@
         "logout": "Sign-out",
         "password_change": "Password changed",
         "rotate": "Password rotation",
-        "revoke": "Session revoked"
+        "revoke": "Session revoked",
+        "oidc_login": "Sign-in with a provider",
+        "oidc_signup": "Registration with a provider",
+        "oidc_link": "Provider linked",
+        "oidc_unlink": "Provider unlinked",
+        "unknown": "Other event ({{code}})"
       },
       "success": "Success",
       "failure": "Failed"

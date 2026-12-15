@@ -36,7 +36,7 @@ const RECENT_EVENTS_LIMIT = 6;
 export const PublicTriggerDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const { format: formatDate } = useDateFormatter();
   const isInAppShell = useIsAuthenticated();
   const controls = useChartControls();
@@ -62,7 +62,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const isLive = connectionState === SSEConnectionState.CONNECTED;
 
   const chartData = stats?.buckets?.map((bucket) => ({
-    label: formatBucketLabel(bucket.time, controls.timeRange),
+    label: formatBucketLabel(bucket.time, controls.timeRange, i18n.language),
     value: bucket.count,
   })) || [];
 

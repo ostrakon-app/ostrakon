@@ -1,4 +1,4 @@
-import { endSession, useAuthStore } from '@/presentation/stores/authStore';
+import { endSession, markVoluntaryLogout, useAuthStore } from '@/presentation/stores/authStore';
 import { getClientId } from '../clientId';
 import { httpClient } from '../httpClient';
 
@@ -195,6 +195,37 @@ describe('HttpClient.getBlob', () => {
     expect(url).not.toContain('old-token');
     expect(authHeader(init)).toBe('Bearer old-token');
     expect(result).toEqual({ blob, filename: 't-events.csv' });
+  });
+});
+
+describe('HttpClient voluntary logout', () => {
+  it('neither refreshes nor notifies auth:logout on a 401 racing the logout', async () => {
+    const fetchMock = vi.fn(async () => unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    markVoluntaryLogout();
+    await expect(httpClient.get('/triggers')).rejects.toThrow('Session changed');
+
+    expect(refreshCalls(fetchMock)).toHaveLength(0);
+    expect(onLogout).not.toHaveBeenCalled();
+    window.removeEventListener('auth:logout', onLogout);
+  });
+
+  it('still reports a real expiry once the logout flag is cleared by endSession', async () => {
+    const fetchMock = vi.fn(async () => unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    markVoluntaryLogout();
+    endSession();
+    useAuthStore.getState().startSession('tok-b', 900);
+    await expect(httpClient.get('/triggers')).rejects.toThrow('Session expired');
+
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    window.removeEventListener('auth:logout', onLogout);
   });
 });
 

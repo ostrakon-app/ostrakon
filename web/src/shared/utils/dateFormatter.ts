@@ -1,8 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import { useDateFormatStore, type DateFormat } from '@/presentation/stores/dateFormatStore';
-
-const LOCALE = 'fr-FR';
-
-const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+import i18n from '@/shared/i18n';
 
 const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
   { amount: 60, name: 'seconds' },
@@ -14,7 +12,8 @@ const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
   { amount: Number.POSITIVE_INFINITY, name: 'years' },
 ];
 
-function formatRelative(date: Date): string {
+function formatRelative(date: Date, locale: string): string {
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   let duration = (date.getTime() - Date.now()) / 1000;
 
   for (const division of DIVISIONS) {
@@ -27,8 +26,8 @@ function formatRelative(date: Date): string {
   return rtf.format(Math.round(duration), 'years');
 }
 
-function formatAbsolute(date: Date): string {
-  return date.toLocaleDateString(LOCALE, {
+function formatAbsolute(date: Date, locale: string): string {
+  return date.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -41,7 +40,12 @@ function formatISO(date: Date): string {
   return date.toISOString();
 }
 
-export function formatDate(input: string | Date, format: DateFormat): string {
+// `locale` defaults to the app language (i18n), never the browser's.
+export function formatDate(
+  input: string | Date,
+  format: DateFormat,
+  locale: string = i18n.language,
+): string {
   const date = typeof input === 'string' ? new Date(input) : input;
 
   if (isNaN(date.getTime())) {
@@ -50,21 +54,23 @@ export function formatDate(input: string | Date, format: DateFormat): string {
 
   switch (format) {
     case 'relative':
-      return formatRelative(date);
+      return formatRelative(date, locale);
     case 'absolute':
-      return formatAbsolute(date);
+      return formatAbsolute(date, locale);
     case 'iso':
       return formatISO(date);
     default:
-      return formatRelative(date);
+      return formatRelative(date, locale);
   }
 }
 
 export function useDateFormatter() {
   const dateFormat = useDateFormatStore((state) => state.dateFormat);
+  // Subscribes to the language so dates re-render when it changes.
+  const { i18n: i18nInstance } = useTranslation();
 
   return {
-    format: (input: string | Date) => formatDate(input, dateFormat),
+    format: (input: string | Date) => formatDate(input, dateFormat, i18nInstance.language),
     dateFormat,
   };
 }

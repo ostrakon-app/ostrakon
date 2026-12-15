@@ -33,6 +33,16 @@ interface AuthState {
 let sessionGeneration = 0;
 export const getSessionGeneration = (): number => sessionGeneration;
 
+// Set while the user logs out on purpose. The server drops the session before the
+// local state is cleared, so a request still in flight can 401 in between: it must
+// neither try a refresh (the cookie is gone, the API answers 400) nor report an
+// expired session. Cleared by endSession and startSession.
+let voluntaryLogout = false;
+export const isVoluntaryLogout = (): boolean => voluntaryLogout;
+export const markVoluntaryLogout = (): void => {
+  voluntaryLogout = true;
+};
+
 // In-flight cookie refresh, shared by every caller (PrivateRoute, PublicShell,
 // rehydration, the httpClient 401 interceptor) so concurrent attempts coalesce
 // into a single request.
@@ -54,6 +64,7 @@ export const REFRESH_TIMEOUT_MS = 10_000;
 // The access token going null also closes the SSE streams (useSSE gates on it).
 export function endSession(): void {
   sessionGeneration++;
+  voluntaryLogout = false;
   refreshInFlight = null;
   useAuthStore.setState({
     accessToken: null,
@@ -90,6 +101,7 @@ export const useAuthStore = create<AuthState>()(
 
       startSession: (accessToken: string, expiresIn: number) => {
         sessionGeneration++;
+        voluntaryLogout = false;
         refreshInFlight = null;
         void queryClient.cancelQueries();
         queryClient.clear();

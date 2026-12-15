@@ -56,18 +56,11 @@ export const SecurityPage: React.FC = () => {
     }
 
     const result = await changePassword({ currentPassword, newPassword });
-    if (result.success && !hasPassword) {
-      // Setting the first password ends every session, this one included.
-      toast.success(t('settings:security.password.setSuccess'));
+    if (result.success) {
+      // Setting or changing the password ends every session, this one included.
+      toast.success(t('settings:security.password.updatedSignIn'));
       endSession();
       navigate('/auth/login');
-      return;
-    }
-    if (result.success) {
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      toast.success(t('settings:security.password.success'));
       return;
     }
     if (result.error === 'stepup_required') {
@@ -407,7 +400,9 @@ const LoginHistorySection: React.FC = () => {
                   <div className="text-sm text-text-secondary">{formatDate(event.createdAt)}</div>
                   <div className="truncate text-sm text-text-primary">
                     {t(`settings:security.loginHistory.events.${event.eventType}`, {
-                      defaultValue: event.eventType,
+                      defaultValue: t('settings:security.loginHistory.events.unknown', {
+                        code: event.eventType,
+                      }),
                     })}
                   </div>
                   <div className="truncate text-sm text-text-secondary" title={event.device}>

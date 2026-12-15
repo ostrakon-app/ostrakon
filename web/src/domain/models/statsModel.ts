@@ -18,7 +18,7 @@ export const calculateTotalFromBuckets = (buckets: BucketResponse[]): number => 
   return buckets.reduce((acc, cur) => acc + cur.count, 0);
 };
 
-export const formatBucketLabel = (bucket: string, timeRange: string): string => {
+export const formatBucketLabel = (bucket: string, timeRange: string, locale?: string): string => {
   const date = new Date(bucket);
 
   switch (timeRange) {
@@ -35,7 +35,7 @@ export const formatBucketLabel = (bucket: string, timeRange: string): string => 
       return `${date.getDate()}/${date.getMonth() + 1}`;
     case '6m':
     case '1y':
-      return `${date.toLocaleString('default', { month: 'short' })} ${date.getDate()}`;
+      return `${date.toLocaleString(locale ?? 'default', { month: 'short' })} ${date.getDate()}`;
     default:
       return `${date.getDate()}/${date.getMonth() + 1}`;
   }

@@ -9,7 +9,7 @@ import { useTrigger, useDeleteTrigger } from '../hooks/useTriggers';
 
 export function useTriggerDetailsViewModel(triggerId: string | undefined) {
   const navigate = useNavigate();
-  const { t } = useTranslation('triggers');
+  const { t, i18n } = useTranslation('triggers');
   const { confirm } = useConfirm();
   const controls = useChartControls({ range: usePageRange() });
 
@@ -48,7 +48,7 @@ export function useTriggerDetailsViewModel(triggerId: string | undefined) {
     navigate(-1);
   };
 
-  const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange);
+  const formatBucket = (bucket: string) => formatBucketLabel(bucket, controls.timeRange, i18n.language);
 
   return {
     trigger,
