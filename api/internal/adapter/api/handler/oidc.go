@@ -114,7 +114,7 @@ func (h *OIDCHandler) CLIStart(c *fiber.Ctx) error {
 			Message: "code_challenge_method must be S256",
 		})
 	}
-	state, authURL, err := h.oidc.StartCLI(c.Context(), id, redirectURI, challenge, cliState, clientInfo(c))
+	state, authURL, err := h.oidc.StartCLI(c.Context(), id, redirectURI, challenge, cliState)
 	var invalid *service.InvalidCLIRequestError
 	switch {
 	case errors.As(err, &invalid):

@@ -138,7 +138,7 @@ func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OI
 // StartCLI starts a login flow for the ostra CLI. redirectURI must be a loopback
 // URL (RFC 8252), challenge the PKCE S256 challenge, cliState the CLI's own state.
 // An *InvalidCLIRequestError says which input is refused.
-func (s *OIDCService) StartCLI(ctx context.Context, providerID, redirectURI, challenge, cliState string, client domain.ClientInfo) (string, string, error) {
+func (s *OIDCService) StartCLI(ctx context.Context, providerID, redirectURI, challenge, cliState string) (string, string, error) {
 	if err := validateLoopbackRedirect(redirectURI); err != nil {
 		return "", "", err
 	}
@@ -152,8 +152,6 @@ func (s *OIDCService) StartCLI(ctx context.Context, providerID, redirectURI, cha
 		f.RedirectURI = redirectURI
 		f.CodeChallenge = challenge
 		f.CLIState = cliState
-		f.ClientIP = client.IP
-		f.ClientUserAgent = client.UserAgent
 	})
 }
 
@@ -504,16 +502,14 @@ func (s *OIDCService) completeCLI(ctx context.Context, provider port.OIDCProvide
 		return "", "", ErrOIDCFailed
 	}
 	err = s.flows.SavePendingCLI(ctx, HashSHA256(req), port.OIDCCLIPending{
-		AccountID:       account.ID,
-		Provider:        provider.ID(),
-		RedirectURI:     flow.RedirectURI,
-		CLIState:        flow.CLIState,
-		Challenge:       flow.CodeChallenge,
-		Event:           event,
-		CreatedAt:       s.now(),
-		ClientIP:        flow.ClientIP,
-		ClientUserAgent: flow.ClientUserAgent,
-		BinderHash:      HashSHA256(binder),
+		AccountID:   account.ID,
+		Provider:    provider.ID(),
+		RedirectURI: flow.RedirectURI,
+		CLIState:    flow.CLIState,
+		Challenge:   flow.CodeChallenge,
+		Event:       event,
+		CreatedAt:   s.now(),
+		BinderHash:  HashSHA256(binder),
 	}, oidcCLIPendingTTL)
 	if err != nil {
 		slog.Warn("oidc cli: saving the approval failed", "provider", provider.ID(), "error", err)

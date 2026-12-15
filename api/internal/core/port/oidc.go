@@ -86,25 +86,20 @@ type OIDCFlow struct {
 	RedirectURI   string `json:"redirect_uri,omitempty"`
 	CodeChallenge string `json:"code_challenge,omitempty"`
 	CLIState      string `json:"cli_state,omitempty"`
-	// ClientIP and ClientUserAgent are the CLI's, from the start request (cli flows only).
-	ClientIP        string `json:"client_ip,omitempty"`
-	ClientUserAgent string `json:"client_user_agent,omitempty"`
 }
 
 // OIDCCLIPending is a CLI login the browser has authenticated and that waits for
 // the user's confirmation, stored under the hash of its id. BinderHash is the hash
 // of a secret kept in a cookie of that browser.
 type OIDCCLIPending struct {
-	AccountID       uuid.UUID             `json:"account_id"`
-	Provider        string                `json:"provider"`
-	RedirectURI     string                `json:"redirect_uri"`
-	CLIState        string                `json:"cli_state"`
-	Challenge       string                `json:"challenge"`
-	Event           domain.LoginEventType `json:"event"`
-	CreatedAt       time.Time             `json:"created_at"`
-	ClientIP        string                `json:"client_ip,omitempty"`
-	ClientUserAgent string                `json:"client_user_agent,omitempty"`
-	BinderHash      string                `json:"binder_hash"`
+	AccountID   uuid.UUID             `json:"account_id"`
+	Provider    string                `json:"provider"`
+	RedirectURI string                `json:"redirect_uri"`
+	CLIState    string                `json:"cli_state"`
+	Challenge   string                `json:"challenge"`
+	Event       domain.LoginEventType `json:"event"`
+	CreatedAt   time.Time             `json:"created_at"`
+	BinderHash  string                `json:"binder_hash"`
 }
 
 // OIDCCLICode is what a one-time CLI code stands for, stored under the hash of the code.

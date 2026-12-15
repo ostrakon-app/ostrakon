@@ -170,7 +170,7 @@ func TestOIDCFlowStore_PendingCLI(t *testing.T) {
 	p := port.OIDCCLIPending{
 		AccountID: uuid.New(), Provider: "keycloak", RedirectURI: "http://127.0.0.1:53412/", CLIState: "st",
 		Challenge: "ch", Event: domain.LoginEventOIDCSignup, CreatedAt: time.Now().UTC().Truncate(time.Second),
-		ClientIP: "203.0.113.9", ClientUserAgent: "ostra/1.0", BinderHash: "bh",
+		BinderHash: "bh",
 	}
 	require.NoError(t, store.SavePendingCLI(ctx, "h1", p, 5*time.Minute))
 	assert.Equal(t, 5*time.Minute, mr.TTL("oidc:cli:pending:h1"))

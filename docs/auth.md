@@ -313,11 +313,12 @@ browser login in progress.
 Residual risk (RFC 8252): anyone can craft a link that starts a CLI flow toward a loopback port, and a hostile
 local process listening on that port would receive the code. The confirmation step breaks the one-click version
 of that attack: after the provider login the user still has to press Continue on a page that names the account
-and warns to continue only after running `ostra login`. A user who presses Continue anyway, on a link they
-did not start, still hands the code to the listener; the code is useless without the verifier of the link's
-`code_challenge`, which only the party that built the link has. The resulting login is recorded as `client: ostra`
-in the login history and its session shows in the sessions list, so it can be spotted and revoked. On a shared
-machine, prefer the device flow (`--device`).
+and warns to continue only after running `ostra login`. The page cannot prove that the user did run it. A user
+who presses Continue on a link they did not start still hands the code to whoever listens on that port. The code
+alone is not enough, the exchange needs the verifier of the link's `code_challenge`, but the party that built the
+link has it, so against that party the confirmation is the only protection. The resulting login is recorded as
+`client: ostra` in the login history and its session shows in the sessions list, so it can be spotted and
+revoked. On a shared machine, prefer the device flow (`--device`).
 
 An SSO signup through the CLI creates the account at callback time, even if the code is never exchanged or the
 confirmation is cancelled.

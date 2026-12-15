@@ -23,8 +23,6 @@ const (
 	cliState    = "cli-state-0123456789"
 )
 
-var oidcCLIClient = domain.ClientInfo{IP: "203.0.113.9", UserAgent: "ostra/1.0 (linux; amd64)"}
-
 // approve confirms the pending login of a callback and returns the one-time code.
 func (h *oidcHarness) approve(res *CallbackResult) string {
 	h.t.Helper()
@@ -46,7 +44,7 @@ func cliChallenge(verifier string) string {
 // beginCLI starts a cli flow and returns the state and the nonce.
 func (h *oidcHarness) beginCLI(provider string) (state, nonce string) {
 	h.t.Helper()
-	state, authURL, err := h.svc.StartCLI(context.Background(), provider, cliRedirect, cliChallenge(cliVerifier), cliState, oidcCLIClient)
+	state, authURL, err := h.svc.StartCLI(context.Background(), provider, cliRedirect, cliChallenge(cliVerifier), cliState)
 	require.NoError(h.t, err)
 	u, err := url.Parse(authURL)
 	require.NoError(h.t, err)
@@ -131,7 +129,7 @@ func TestOIDCService_StartCLI(t *testing.T) {
 
 	t.Run("saves a cli flow with the request values", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
-		state, authURL, err := h.svc.StartCLI(ctx, "keycloak", cliRedirect, challenge, cliState, oidcCLIClient)
+		state, authURL, err := h.svc.StartCLI(ctx, "keycloak", cliRedirect, challenge, cliState)
 		require.NoError(t, err)
 		assert.NotEmpty(t, authURL)
 		flow, err := h.flows.TakeFlow(ctx, state)
@@ -157,7 +155,7 @@ func TestOIDCService_StartCLI(t *testing.T) {
 		for name, c := range cases {
 			t.Run(name, func(t *testing.T) {
 				h := newOIDCHarness(t, nil)
-				_, _, err := h.svc.StartCLI(ctx, "keycloak", c[0], c[1], c[2], oidcCLIClient)
+				_, _, err := h.svc.StartCLI(ctx, "keycloak", c[0], c[1], c[2])
 				var invalid *InvalidCLIRequestError
 				assert.ErrorAs(t, err, &invalid)
 				assert.Equal(t, 0, h.flows.Flows())
@@ -167,7 +165,7 @@ func TestOIDCService_StartCLI(t *testing.T) {
 
 	t.Run("an unknown provider is refused", func(t *testing.T) {
 		h := newOIDCHarness(t, nil)
-		_, _, err := h.svc.StartCLI(ctx, "nope", cliRedirect, challenge, cliState, oidcCLIClient)
+		_, _, err := h.svc.StartCLI(ctx, "nope", cliRedirect, challenge, cliState)
 		assert.ErrorIs(t, err, ErrOIDCFailed)
 	})
 }
@@ -534,13 +532,11 @@ func TestOIDCService_CLIApproval(t *testing.T) {
 		assert.ErrorIs(t, err, ErrCLIStoreUnavailable)
 	})
 
-	t.Run("the pending approval keeps the CLI client of the start request", func(t *testing.T) {
+	t.Run("the pending approval stores the binder hashed", func(t *testing.T) {
 		h, _, cb := setup(t)
 		p, err := h.flows.GetPendingCLI(ctx, HashSHA256(cb.Req))
 		require.NoError(t, err)
 		require.NotNil(t, p)
-		assert.Equal(t, oidcCLIClient.IP, p.ClientIP)
-		assert.Equal(t, oidcCLIClient.UserAgent, p.ClientUserAgent)
 		assert.Equal(t, domain.LoginEventOIDCLogin, p.Event)
 		assert.NotEqual(t, cb.Binder, p.BinderHash, "the binder is stored hashed")
 	})
