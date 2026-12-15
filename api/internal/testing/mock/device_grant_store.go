@@ -108,6 +108,9 @@ func (m *MockDeviceGrantStore) Poll(ctx context.Context, deviceHash string, inte
 }
 
 func (m *MockDeviceGrantStore) Finish(ctx context.Context, deviceHash string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if m.Err != nil {
 		return m.Err
 	}
@@ -118,6 +121,9 @@ func (m *MockDeviceGrantStore) Finish(ctx context.Context, deviceHash string) er
 }
 
 func (m *MockDeviceGrantStore) Release(ctx context.Context, deviceHash string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if m.Err != nil {
 		return m.Err
 	}

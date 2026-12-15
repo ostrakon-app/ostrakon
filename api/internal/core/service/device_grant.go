@@ -36,6 +36,8 @@ const (
 	// deviceUserCodeAlphabet has no vowels and no look-alikes (RFC 8628 6.1).
 	deviceUserCodeAlphabet = "BCDFGHJKLMNPQRSTVWXZ"
 	deviceUserCodeLen      = 8
+	// deviceCleanupTimeout bounds the release or deletion of a claimed grant.
+	deviceCleanupTimeout = 3 * time.Second
 	// deviceUserAgentMax bounds the user agent kept in Redis.
 	deviceUserAgentMax = 256
 )
@@ -211,15 +213,19 @@ func (s *DeviceGrantService) Token(ctx context.Context, deviceCode string, clien
 // session exists: a failure puts it back so the next poll retries.
 func (s *DeviceGrantService) issue(ctx context.Context, deviceHash string, accountID uuid.UUID, client domain.ClientInfo) (*LoginResult, error) {
 	result, err := s.mint(ctx, accountID, client)
+	// The cleanup must survive a cancelled request: a grant left issuing would
+	// block the next polls until it expires.
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), deviceCleanupTimeout)
+	defer cancel()
 	if err != nil {
 		if errors.Is(err, ErrDeviceAccessDenied) {
-			_ = s.store.Finish(ctx, deviceHash)
-		} else if relErr := s.store.Release(ctx, deviceHash); relErr != nil {
+			_ = s.store.Finish(cleanup, deviceHash)
+		} else if relErr := s.store.Release(cleanup, deviceHash); relErr != nil {
 			slog.Error("device grant release failed", "error", relErr)
 		}
 		return nil, err
 	}
-	if err := s.store.Finish(ctx, deviceHash); err != nil {
+	if err := s.store.Finish(cleanup, deviceHash); err != nil {
 		slog.Warn("device grant cleanup failed, it expires on its own", "error", err)
 	}
 	return result, nil

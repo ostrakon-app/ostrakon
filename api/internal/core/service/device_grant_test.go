@@ -313,3 +313,23 @@ func TestDeviceGrant_SecondPollerWhileIssuingDoesNotMint(t *testing.T) {
 	_, err = h.svc.Token(ctx, code.DeviceCode, cliClient)
 	assert.ErrorIs(t, err, ErrDeviceAuthorizationPending)
 }
+
+func TestDeviceGrant_CancelledRequestStillReleasesTheGrant(t *testing.T) {
+	h := newDeviceHarness(t)
+	a := h.account()
+	refresh, sid := h.session(a)
+	code, _ := h.svc.Create(context.Background(), cliClient)
+	require.NoError(t, h.svc.Decide(context.Background(), a.ID, sid, refresh, code.UserCode, true))
+
+	// The request is cancelled and the mint fails: the release must still go through.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.accounts.GetByIDErr = errors.New("cancelled mid-mint")
+	_, err := h.svc.Token(ctx, code.DeviceCode, cliClient)
+	require.Error(t, err)
+
+	h.accounts.GetByIDErr = nil
+	res, err := h.svc.Token(context.Background(), code.DeviceCode, cliClient)
+	require.NoError(t, err, "the grant is back to approved, not stuck issuing")
+	assert.NotEmpty(t, res.RefreshToken)
+}

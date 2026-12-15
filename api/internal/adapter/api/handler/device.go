@@ -69,11 +69,11 @@ func (h *DeviceHandler) Code(c *fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(dto.DeviceCodeResponse{
-		DeviceCode:              code.DeviceCode,
-		UserCode:                code.UserCode,
-		VerificationURI:         spaURL(h.redirectBaseURL, "/device"),
-		ExpiresIn:               code.ExpiresIn,
-		Interval:                code.Interval,
+		DeviceCode:      code.DeviceCode,
+		UserCode:        code.UserCode,
+		VerificationURI: spaURL(h.redirectBaseURL, "/device"),
+		ExpiresIn:       code.ExpiresIn,
+		Interval:        code.Interval,
 	})
 }
 

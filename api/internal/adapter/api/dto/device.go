@@ -4,11 +4,11 @@ import "time"
 
 // DeviceCodeResponse is what the CLI gets to start a device login (RFC 8628).
 type DeviceCodeResponse struct {
-	DeviceCode              string `json:"device_code" example:"mHk3dB0pQ1..."`
-	UserCode                string `json:"user_code" example:"WDJB-MJHT"`
-	VerificationURI         string `json:"verification_uri" example:"https://ostrakon.example.com/#/device"`
-	ExpiresIn               int64  `json:"expires_in" example:"600"`
-	Interval                int64  `json:"interval" example:"5"`
+	DeviceCode      string `json:"device_code" example:"mHk3dB0pQ1..."`
+	UserCode        string `json:"user_code" example:"WDJB-MJHT"`
+	VerificationURI string `json:"verification_uri" example:"https://ostrakon.example.com/#/device"`
+	ExpiresIn       int64  `json:"expires_in" example:"600"`
+	Interval        int64  `json:"interval" example:"5"`
 }
 
 // DeviceTokenRequest is the body of the CLI poll.

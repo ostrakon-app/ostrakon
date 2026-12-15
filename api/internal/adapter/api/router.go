@@ -77,7 +77,7 @@ type RouterConfig struct {
 	PaneHandler         *handler.PaneHandler
 	SessionHandler      *handler.SessionHandler
 	LoginHistoryHandler *handler.LoginHistoryHandler
-	OIDCHandler         *handler.OIDCHandler // Optional: nil without a provider or without Redis
+	OIDCHandler         *handler.OIDCHandler   // Optional: nil without a provider or without Redis
 	DeviceHandler       *handler.DeviceHandler // Optional: nil without Redis or without a public base URL
 	SystemInfoHandler   *handler.SystemInfoHandler
 	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata

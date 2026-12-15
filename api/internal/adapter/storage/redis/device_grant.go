@@ -63,6 +63,9 @@ func (s *DeviceGrantStore) PeekByUserCode(ctx context.Context, userHash string) 
 	return decodeDeviceGrant(data)
 }
 
+// The scripts below build the device key from ARGV or from a stored value, which is
+// not Redis Cluster safe (keys must be declared in KEYS). Single node Redis only.
+
 // decideScript records the single decision of a user code in one step: it needs a
 // pending grant, sets its status (and the approver) keeping the TTL, and drops the
 // user key only then, so a failure never burns the code. KEYS[1] user key,
