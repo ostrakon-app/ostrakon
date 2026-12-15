@@ -239,6 +239,10 @@ func (r *Router) setupRoutes() {
 	auth.Get("/oidc/providers", r.oidcHandler.Providers)
 	auth.Get("/oidc/:id/start", r.oidcHandler.Start)
 	auth.Get("/oidc/:id/callback", r.oidcHandler.Callback)
+	auth.Get("/oidc/:id/cli/start", r.oidcHandler.CLIStart)
+	auth.Post("/cli/token", r.oidcHandler.CLIToken)
+	auth.Post("/oidc/cli/confirm/lookup", r.oidcHandler.CLIConfirmLookup)
+	auth.Post("/oidc/cli/confirm", r.oidcHandler.CLIConfirm)
 
 	// Device login of the CLI (RFC 8628). A nil handler answers 404 device_flow_disabled.
 	auth.Post("/device/code", r.deviceHandler.Code)

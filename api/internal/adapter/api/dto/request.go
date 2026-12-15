@@ -31,6 +31,25 @@ type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`
 }
 
+// CLITokenRequest trades the one-time code of an ostra CLI SSO login (loopback flow)
+// for a session. RedirectURI is the one given to the start endpoint.
+type CLITokenRequest struct {
+	Code         string `json:"code" validate:"required,max=256" example:"VQqz9Zl0..."`
+	CodeVerifier string `json:"code_verifier" validate:"required,max=128" example:"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"`
+	RedirectURI  string `json:"redirect_uri" validate:"required,max=64" example:"http://127.0.0.1:53412/"`
+}
+
+// CLIConfirmLookupRequest names the pending CLI login a confirmation page describes.
+type CLIConfirmLookupRequest struct {
+	Req string `json:"req" validate:"required,max=128" example:"VQqz9Zl0..."`
+}
+
+// CLIConfirmRequest approves or cancels a pending CLI login.
+type CLIConfirmRequest struct {
+	Req     string `json:"req" validate:"required,max=128" example:"VQqz9Zl0..."`
+	Approve *bool  `json:"approve" validate:"required" example:"true"`
+}
+
 // LogoutRequest represents the logout request body
 type LogoutRequest struct {
 	RefreshToken string `json:"refresh_token" example:"a1b2c3d4e5f6g7h8i9j0..."`

@@ -143,6 +143,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/cli/token": {
+            "post": {
+                "description": "Ends the ostra CLI loopback SSO flow: returns the same tokens as POST /auth/login. The code is single use and valid 60 seconds; code_verifier must match the code_challenge of the start request and redirect_uri must be the same. No cookie is set.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Trade a CLI login code for a session",
+                "parameters": [
+                    {
+                        "description": "Code, PKCE verifier and redirect URI",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLITokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Session tokens",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request (missing field) or invalid_grant (unknown, expired or used code, wrong verifier or redirect_uri, account gone)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "OIDC is not configured",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Code store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/device/approve": {
             "post": {
                 "security": [
@@ -765,6 +823,116 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/oidc/cli/confirm": {
+            "post": {
+                "description": "Settles the confirmation of a CLI flow, once. Needs the os_oidc_cli_confirm cookie. On approve the one-time code is created and redirect is \u003cloopback\u003e?code=\u003ccode\u003e\u0026state=\u003cstate\u003e; on cancel it is \u003cloopback\u003e?error=access_denied\u0026state=\u003cstate\u003e. The SPA navigates to it. Clears the cookie.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Approve or cancel a pending CLI login",
+                "parameters": [
+                    {
+                        "description": "Pending request id and decision",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Where to send the browser",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIConfirmResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "cli_request_not_found: unknown, expired, decided, or another browser",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/cli/confirm/lookup": {
+            "post": {
+                "description": "For the confirmation page the SPA shows after the provider login of a CLI flow. Needs the os_oidc_cli_confirm cookie set by the callback in the browser that ran the login; no JWT, that browser has no session. Consumes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Describe a pending CLI login",
+                "parameters": [
+                    {
+                        "description": "Pending request id",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIConfirmLookupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Account and request details",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CLIConfirmLookupResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "cli_request_not_found: unknown, expired, decided, or another browser",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/oidc/providers": {
             "get": {
                 "description": "Returns the providers configured on this instance, in configuration order, or an empty list when OIDC is off. The sign-in button links to start_url; the instance must be served on the host of redirect_base_url.",
@@ -790,7 +958,7 @@ const docTemplate = `{
         },
         "/auth/oidc/{id}/callback": {
             "get": {
-                "description": "The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed hash route of the SPA (\u003cbase\u003e/#\u003croute\u003e): /auth/callback after a login (the refresh cookie is set), /settings/security?linked=\u003cid\u003e after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=\u003ccode\u003e or ?error=\u003ccode\u003e on the settings page of the flow on failure.",
+                "description": "The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed hash route of the SPA (\u003cbase\u003e/#\u003croute\u003e), or, for a CLI flow, to /cli/confirm?req=\u003cid\u003e of the SPA (a confirmation step, with the os_oidc_cli_confirm cookie), or to the loopback redirect_uri of the CLI with error and state on failure: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=\u003cid\u003e after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=\u003ccode\u003e or ?error=\u003ccode\u003e on the settings page of the flow on failure.",
                 "tags": [
                     "OIDC"
                 ],
@@ -828,6 +996,72 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "OIDC is not configured",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oidc/{id}/cli/start": {
+            "get": {
+                "description": "RFC 8252 loopback flow with PKCE S256. Validates the request, sets the CLI flow state cookie (os_oidc_cli_state, apart from the browser login cookie) and redirects (302) to the provider; the shared callback then redirects the browser to the SPA confirmation page (/cli/confirm), and only after the user approves there (POST /auth/oidc/cli/confirm) does the browser go to redirect_uri?code=\u003ccode\u003e\u0026state=\u003cstate\u003e. On failure the callback redirects to redirect_uri?error=\u003ccode\u003e\u0026state=\u003cstate\u003e (access_denied when the user declined at the provider or cancelled). The code is single use, valid 60 seconds, traded at POST /auth/cli/token. The browser's own session is not touched. An unknown or replayed flow falls back to the SPA login error page.",
+                "tags": [
+                    "OIDC"
+                ],
+                "summary": "Start an OIDC login for the ostra CLI (loopback)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Loopback URL of the CLI: http://127.0.0.1:\u003cport\u003e/ or http://[::1]:\u003cport\u003e/",
+                        "name": "redirect_uri",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "PKCE challenge, base64url SHA-256 of the verifier (43 characters)",
+                        "name": "code_challenge",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "S256"
+                        ],
+                        "type": "string",
+                        "description": "Must be S256",
+                        "name": "code_challenge_method",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "CLI state, 16 to 128 URL-safe characters, echoed back",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the provider"
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown provider or OIDC off",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -7322,6 +7556,104 @@ const docTemplate = `{
                     "description": "Value is the sum of the key over the bucket, present with measure=sum:\u003ckey\u003e only.",
                     "type": "number",
                     "example": 1.25
+                }
+            }
+        },
+        "dto.CLIConfirmLookupRequest": {
+            "type": "object",
+            "required": [
+                "req"
+            ],
+            "properties": {
+                "req": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "VQqz9Zl0..."
+                }
+            }
+        },
+        "dto.CLIConfirmLookupResponse": {
+            "type": "object",
+            "required": [
+                "client",
+                "created_at",
+                "provider",
+                "username"
+            ],
+            "properties": {
+                "client": {
+                    "type": "string",
+                    "example": "ostra CLI"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "display_name": {
+                    "type": "string",
+                    "example": "Alice"
+                },
+                "provider": {
+                    "type": "string",
+                    "example": "Company SSO"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
+        "dto.CLIConfirmRequest": {
+            "type": "object",
+            "required": [
+                "approve",
+                "req"
+            ],
+            "properties": {
+                "approve": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "req": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "VQqz9Zl0..."
+                }
+            }
+        },
+        "dto.CLIConfirmResponse": {
+            "type": "object",
+            "required": [
+                "redirect"
+            ],
+            "properties": {
+                "redirect": {
+                    "type": "string",
+                    "example": "http://127.0.0.1:53412/?code=VQqz9Zl0\u0026state=abc"
+                }
+            }
+        },
+        "dto.CLITokenRequest": {
+            "type": "object",
+            "required": [
+                "code",
+                "code_verifier",
+                "redirect_uri"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "example": "VQqz9Zl0..."
+                },
+                "code_verifier": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+                },
+                "redirect_uri": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "http://127.0.0.1:53412/"
                 }
             }
         },

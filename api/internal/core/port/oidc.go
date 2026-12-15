@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 )
 
 // ErrOIDCUnavailable is returned when discovery or a call to the identity provider
@@ -52,6 +54,9 @@ const (
 	OIDCModeLogin  OIDCFlowMode = "login"
 	OIDCModeLink   OIDCFlowMode = "link"
 	OIDCModeStepUp OIDCFlowMode = "stepup"
+	// OIDCModeCLI is a login for the ostra CLI: the callback hands a one-time code to
+	// the CLI's loopback redirect and never touches the browser's session.
+	OIDCModeCLI OIDCFlowMode = "cli"
 )
 
 // OIDCReturn is the page a step-up flow comes back to. It is a closed set: the
@@ -77,6 +82,38 @@ type OIDCFlow struct {
 	// Return is the page the callback comes back to (used by step-up flows); empty
 	// reads as OIDCReturnSecurity.
 	Return OIDCReturn `json:"return,omitempty"`
+	// RedirectURI, CodeChallenge (PKCE S256) and CLIState are set on a cli flow only.
+	RedirectURI   string `json:"redirect_uri,omitempty"`
+	CodeChallenge string `json:"code_challenge,omitempty"`
+	CLIState      string `json:"cli_state,omitempty"`
+	// ClientIP and ClientUserAgent are the CLI's, from the start request (cli flows only).
+	ClientIP        string `json:"client_ip,omitempty"`
+	ClientUserAgent string `json:"client_user_agent,omitempty"`
+}
+
+// OIDCCLIPending is a CLI login the browser has authenticated and that waits for
+// the user's confirmation, stored under the hash of its id. BinderHash is the hash
+// of a secret kept in a cookie of that browser.
+type OIDCCLIPending struct {
+	AccountID       uuid.UUID             `json:"account_id"`
+	Provider        string                `json:"provider"`
+	RedirectURI     string                `json:"redirect_uri"`
+	CLIState        string                `json:"cli_state"`
+	Challenge       string                `json:"challenge"`
+	Event           domain.LoginEventType `json:"event"`
+	CreatedAt       time.Time             `json:"created_at"`
+	ClientIP        string                `json:"client_ip,omitempty"`
+	ClientUserAgent string                `json:"client_user_agent,omitempty"`
+	BinderHash      string                `json:"binder_hash"`
+}
+
+// OIDCCLICode is what a one-time CLI code stands for, stored under the hash of the code.
+type OIDCCLICode struct {
+	AccountID   uuid.UUID             `json:"account_id"`
+	Provider    string                `json:"provider"`
+	Challenge   string                `json:"challenge"`
+	RedirectURI string                `json:"redirect_uri"`
+	Event       domain.LoginEventType `json:"event"`
 }
 
 // OIDCFlowStore keeps pending flows and step-up marks. Every error must be treated
@@ -86,6 +123,18 @@ type OIDCFlowStore interface {
 	// TakeFlow reads and deletes the flow in one step. It returns nil, nil when the
 	// state is unknown, expired or already taken.
 	TakeFlow(ctx context.Context, state string) (*OIDCFlow, error)
+	// SavePendingCLI stores a pending CLI approval under the hash of its id.
+	SavePendingCLI(ctx context.Context, idHash string, p OIDCCLIPending, ttl time.Duration) error
+	// GetPendingCLI reads a pending approval without consuming it. It returns
+	// nil, nil when unknown or expired.
+	GetPendingCLI(ctx context.Context, idHash string) (*OIDCCLIPending, error)
+	// TakePendingCLI reads and deletes the approval in one step (nil, nil when absent).
+	TakePendingCLI(ctx context.Context, idHash string) (*OIDCCLIPending, error)
+	// SaveCLICode stores a CLI code under its hash.
+	SaveCLICode(ctx context.Context, codeHash string, code OIDCCLICode, ttl time.Duration) error
+	// TakeCLICode reads and deletes the code in one step. It returns nil, nil when
+	// the hash is unknown, expired or already taken.
+	TakeCLICode(ctx context.Context, codeHash string) (*OIDCCLICode, error)
 	// MarkStepUp rejects uuid.Nil.
 	MarkStepUp(ctx context.Context, sessionID uuid.UUID, ttl time.Duration) error
 	// HasStepUp returns false, nil for uuid.Nil.

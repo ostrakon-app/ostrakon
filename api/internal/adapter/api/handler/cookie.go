@@ -64,28 +64,39 @@ func parseSameSite(s string) string {
 const (
 	// oidcStateCookie binds an OIDC flow to the browser that started it.
 	oidcStateCookie = "os_oidc_state"
-	oidcStatePath   = "/api/v1/auth/oidc"
-	oidcStateMaxAge = 600 // the flow TTL, 10 minutes
+	// oidcCLIStateCookie binds a CLI login flow, so starting one never overwrites
+	// the state of a login the same browser has in progress.
+	oidcCLIStateCookie = "os_oidc_cli_state"
+	// oidcCLIConfirmCookie binds the pending confirmation of a CLI login to the
+	// browser that ran the provider login.
+	oidcCLIConfirmCookie = "os_oidc_cli_confirm"
+	oidcCLIConfirmMaxAge = 300 // the pending approval TTL, 5 minutes
+	oidcStatePath        = "/api/v1/auth/oidc"
+	oidcStateMaxAge      = 600 // the flow TTL, 10 minutes
 )
 
 // setOIDCStateCookie sets the OIDC state cookie. It is always SameSite=Lax: the
 // callback is a cross-site top-level GET, which Lax allows and Strict would not.
 func setOIDCStateCookie(c *fiber.Ctx, state string, cfg config.CookieConfig) {
+	setNamedOIDCStateCookie(c, oidcStateCookie, state, cfg, oidcStateMaxAge)
+}
+
+func setNamedOIDCStateCookie(c *fiber.Ctx, name, state string, cfg config.CookieConfig, maxAge int) {
 	c.Cookie(&fiber.Cookie{
-		Name:     oidcStateCookie,
+		Name:     name,
 		Value:    state,
 		Path:     oidcStatePath,
 		Domain:   cfg.Domain,
-		MaxAge:   oidcStateMaxAge,
+		MaxAge:   maxAge,
 		Secure:   cfg.Secure,
 		HTTPOnly: true,
 		SameSite: "lax",
 	})
 }
 
-func clearOIDCStateCookie(c *fiber.Ctx, cfg config.CookieConfig) {
+func clearOIDCStateCookie(c *fiber.Ctx, name string, cfg config.CookieConfig) {
 	c.Cookie(&fiber.Cookie{
-		Name:     oidcStateCookie,
+		Name:     name,
 		Value:    "",
 		Path:     oidcStatePath,
 		Domain:   cfg.Domain,

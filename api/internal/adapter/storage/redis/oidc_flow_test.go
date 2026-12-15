@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	redisadapter "github.com/ostrakon-app/ostrakon/api/internal/adapter/storage/redis"
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
@@ -110,4 +111,107 @@ func TestOIDCFlowStore_FailsClosedWhenRedisIsDown(t *testing.T) {
 	has, err := store.HasStepUp(ctx, uuid.New())
 	assert.Error(t, err, "a Redis failure is an error, never false, nil")
 	assert.False(t, has)
+}
+
+func TestOIDCFlowStore_CLICodeIsSingleUseAndExpires(t *testing.T) {
+	store, mr, _ := newTestOIDCFlowStore(t)
+	ctx := context.Background()
+	code := port.OIDCCLICode{
+		AccountID: uuid.New(), Provider: "keycloak", Challenge: "c", RedirectURI: "http://127.0.0.1:53412/",
+		Event: domain.LoginEventOIDCLogin,
+	}
+	require.NoError(t, store.SaveCLICode(ctx, "hash-1", code, 60*time.Second))
+	assert.Equal(t, 60*time.Second, mr.TTL("oidc:cli:code:hash-1"))
+
+	got, err := store.TakeCLICode(ctx, "hash-1")
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, code, *got)
+
+	again, err := store.TakeCLICode(ctx, "hash-1")
+	require.NoError(t, err)
+	assert.Nil(t, again, "a code works once")
+
+	require.NoError(t, store.SaveCLICode(ctx, "hash-2", code, 60*time.Second))
+	mr.FastForward(61 * time.Second)
+	expired, err := store.TakeCLICode(ctx, "hash-2")
+	require.NoError(t, err)
+	assert.Nil(t, expired)
+}
+
+func TestOIDCFlowStore_CLICodeRedisDownFailsClosed(t *testing.T) {
+	store, mr, _ := newTestOIDCFlowStore(t)
+	mr.Close()
+	ctx := context.Background()
+
+	assert.Error(t, store.SaveCLICode(ctx, "h", port.OIDCCLICode{}, time.Minute))
+	got, err := store.TakeCLICode(ctx, "h")
+	assert.Error(t, err)
+	assert.Nil(t, got)
+}
+
+func TestOIDCFlowStore_CLIFlowFieldsRoundTrip(t *testing.T) {
+	store, _, _ := newTestOIDCFlowStore(t)
+	ctx := context.Background()
+	flow := port.OIDCFlow{
+		Provider: "keycloak", Mode: port.OIDCModeCLI, Nonce: "n", CodeVerifier: "v",
+		RedirectURI: "http://127.0.0.1:53412/", CodeChallenge: "ch", CLIState: "st",
+	}
+	require.NoError(t, store.SaveFlow(ctx, "s", flow, time.Minute))
+	got, err := store.TakeFlow(ctx, "s")
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, flow, *got)
+}
+
+func TestOIDCFlowStore_PendingCLI(t *testing.T) {
+	store, mr, _ := newTestOIDCFlowStore(t)
+	ctx := context.Background()
+	p := port.OIDCCLIPending{
+		AccountID: uuid.New(), Provider: "keycloak", RedirectURI: "http://127.0.0.1:53412/", CLIState: "st",
+		Challenge: "ch", Event: domain.LoginEventOIDCSignup, CreatedAt: time.Now().UTC().Truncate(time.Second),
+		ClientIP: "203.0.113.9", ClientUserAgent: "ostra/1.0", BinderHash: "bh",
+	}
+	require.NoError(t, store.SavePendingCLI(ctx, "h1", p, 5*time.Minute))
+	assert.Equal(t, 5*time.Minute, mr.TTL("oidc:cli:pending:h1"))
+
+	t.Run("get does not consume", func(t *testing.T) {
+		for i := 0; i < 2; i++ {
+			got, err := store.GetPendingCLI(ctx, "h1")
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, p, *got)
+		}
+	})
+
+	t.Run("take is single use", func(t *testing.T) {
+		got, err := store.TakePendingCLI(ctx, "h1")
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		again, err := store.TakePendingCLI(ctx, "h1")
+		require.NoError(t, err)
+		assert.Nil(t, again)
+		gone, err := store.GetPendingCLI(ctx, "h1")
+		require.NoError(t, err)
+		assert.Nil(t, gone)
+	})
+
+	t.Run("it expires", func(t *testing.T) {
+		require.NoError(t, store.SavePendingCLI(ctx, "h2", p, 5*time.Minute))
+		mr.FastForward(5*time.Minute + time.Second)
+		got, err := store.GetPendingCLI(ctx, "h2")
+		require.NoError(t, err)
+		assert.Nil(t, got)
+	})
+
+	t.Run("redis down fails closed", func(t *testing.T) {
+		mr.Close()
+		assert.Error(t, store.SavePendingCLI(ctx, "h", p, time.Minute))
+		got, err := store.GetPendingCLI(ctx, "h")
+		assert.Error(t, err)
+		assert.Nil(t, got)
+		got, err = store.TakePendingCLI(ctx, "h")
+		assert.Error(t, err)
+		assert.Nil(t, got)
+	})
 }

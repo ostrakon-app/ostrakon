@@ -58,6 +58,21 @@ type OIDCProviderResponse struct {
 	StartURL string `json:"start_url" example:"https://ostrakon.example.com/api/v1/auth/oidc/keycloak/start"`
 }
 
+// CLIConfirmLookupResponse describes a pending CLI login for its confirmation page.
+type CLIConfirmLookupResponse struct {
+	Username    string    `json:"username" example:"alice"`
+	DisplayName string    `json:"display_name,omitempty" example:"Alice"`
+	Provider    string    `json:"provider" example:"Company SSO"`
+	Client      string    `json:"client" example:"ostra CLI"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// CLIConfirmResponse is where the browser goes after the decision: the loopback
+// URL of the CLI with code or error and state.
+type CLIConfirmResponse struct {
+	Redirect string `json:"redirect" example:"http://127.0.0.1:53412/?code=VQqz9Zl0&state=abc"`
+}
+
 // AuthorizationURLResponse carries the provider URL the browser must go to.
 type AuthorizationURLResponse struct {
 	AuthorizationURL string `json:"authorization_url" example:"https://sso.example.com/realms/ostrakon/protocol/openid-connect/auth?client_id=ostrakon"`

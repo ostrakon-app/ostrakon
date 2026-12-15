@@ -3,11 +3,16 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,7 +36,20 @@ var (
 	ErrLastLoginMethod          = errors.New("last_login_method")
 	// ErrPasswordAccount: step-up only exists for accounts without a password.
 	ErrPasswordAccount = errors.New("password_account")
+	// ErrCLIGrantInvalid: the CLI code is unknown, expired, used, or does not match
+	// the verifier or redirect URI it was issued for (RFC 6749 invalid_grant).
+	ErrCLIGrantInvalid = errors.New("invalid_grant")
+	// ErrCLIStoreUnavailable: the code store failed, nothing is issued.
+	ErrCLIStoreUnavailable = errors.New("cli code store unavailable")
+	// ErrCLIRequestNotFound: the pending CLI approval is unknown, expired, decided,
+	// or the cookie of the browser does not match it.
+	ErrCLIRequestNotFound = errors.New("cli_request_not_found")
 )
+
+// InvalidCLIRequestError is a refused CLI login start: Message says which input.
+type InvalidCLIRequestError struct{ Message string }
+
+func (e *InvalidCLIRequestError) Error() string { return "invalid cli request: " + e.Message }
 
 const (
 	// oidcFlowTTL is how long a started flow stays valid.
@@ -40,6 +58,17 @@ const (
 	oidcStepUpTTL = 5 * time.Minute
 	// oidcAuthTimeWindow is how fresh the provider's auth_time must be for a step-up.
 	oidcAuthTimeWindow = 2 * time.Minute
+	// oidcCLICodeTTL is how long a one-time CLI code can be traded for a session.
+	oidcCLICodeTTL = 60 * time.Second
+	// oidcCLIPendingTTL is how long the user has to confirm a CLI login in the browser.
+	oidcCLIPendingTTL = 5 * time.Minute
+)
+
+var (
+	// cliChallengeRe is a base64url SHA-256 (43 chars, no padding).
+	cliChallengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+	cliVerifierRe  = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
+	cliStateRe     = regexp.MustCompile(`^[A-Za-z0-9._~-]{16,128}$`)
 )
 
 // OIDCService holds the OIDC login, signup, link and step-up rules.
@@ -103,15 +132,70 @@ func (s *OIDCService) Provider(id string) (port.OIDCProvider, bool) {
 // Start creates a flow and returns its state and the provider's authorization
 // URL. accountID and sessionID are zero for login; link and step-up need both.
 func (s *OIDCService) Start(ctx context.Context, providerID string, mode port.OIDCFlowMode, accountID, sessionID uuid.UUID) (string, string, error) {
-	return s.start(ctx, providerID, mode, port.OIDCReturnSecurity, accountID, sessionID)
+	return s.start(ctx, providerID, mode, port.OIDCReturnSecurity, accountID, sessionID, nil)
 }
 
-func (s *OIDCService) start(ctx context.Context, providerID string, mode port.OIDCFlowMode, ret port.OIDCReturn, accountID, sessionID uuid.UUID) (string, string, error) {
+// StartCLI starts a login flow for the ostra CLI. redirectURI must be a loopback
+// URL (RFC 8252), challenge the PKCE S256 challenge, cliState the CLI's own state.
+// An *InvalidCLIRequestError says which input is refused.
+func (s *OIDCService) StartCLI(ctx context.Context, providerID, redirectURI, challenge, cliState string, client domain.ClientInfo) (string, string, error) {
+	if err := validateLoopbackRedirect(redirectURI); err != nil {
+		return "", "", err
+	}
+	if !cliChallengeRe.MatchString(challenge) {
+		return "", "", &InvalidCLIRequestError{Message: "code_challenge must be a 43 character base64url SHA-256"}
+	}
+	if !cliStateRe.MatchString(cliState) {
+		return "", "", &InvalidCLIRequestError{Message: "state must be 16 to 128 URL-safe characters"}
+	}
+	return s.start(ctx, providerID, port.OIDCModeCLI, port.OIDCReturnSecurity, uuid.Nil, uuid.Nil, func(f *port.OIDCFlow) {
+		f.RedirectURI = redirectURI
+		f.CodeChallenge = challenge
+		f.CLIState = cliState
+		f.ClientIP = client.IP
+		f.ClientUserAgent = client.UserAgent
+	})
+}
+
+// validateLoopbackRedirect accepts http://127.0.0.1:<port>/ and http://[::1]:<port>/
+// only: no localhost (RFC 8252 section 8.3), no userinfo, query or fragment.
+func validateLoopbackRedirect(raw string) error {
+	bad := func(msg string) error { return &InvalidCLIRequestError{Message: "redirect_uri " + msg} }
+	// url.Parse accepts a bare "#" or "?"; the raw string must not carry them at all.
+	if !strings.HasPrefix(raw, "http://") || len(raw) > 64 || strings.ContainsAny(raw, "?#@\\") {
+		return bad("must be http://127.0.0.1:<port>/ or http://[::1]:<port>/")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return bad("must be http://127.0.0.1:<port>/ or http://[::1]:<port>/")
+	}
+	if h := u.Hostname(); h != "127.0.0.1" && h != "::1" {
+		return bad("host must be 127.0.0.1 or [::1]")
+	}
+	// The host:port form must be canonical: "[::1]" or "127.0.0.1" plus a plain port.
+	n, err := strconv.Atoi(u.Port())
+	if err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != u.Port() || u.Host != hostPort(u.Hostname(), u.Port()) {
+		return bad("needs a port between 1 and 65535")
+	}
+	if u.Path != "/" {
+		return bad("path must be /")
+	}
+	return nil
+}
+
+func hostPort(host, p string) string {
+	if host == "::1" {
+		host = "[::1]"
+	}
+	return host + ":" + p
+}
+
+func (s *OIDCService) start(ctx context.Context, providerID string, mode port.OIDCFlowMode, ret port.OIDCReturn, accountID, sessionID uuid.UUID, decorate func(*port.OIDCFlow)) (string, string, error) {
 	provider, ok := s.Provider(providerID)
 	if !ok {
 		return "", "", ErrOIDCFailed
 	}
-	if mode != port.OIDCModeLogin && (accountID == uuid.Nil || sessionID == uuid.Nil) {
+	if mode != port.OIDCModeLogin && mode != port.OIDCModeCLI && (accountID == uuid.Nil || sessionID == uuid.Nil) {
 		return "", "", ErrStepUpRequired
 	}
 
@@ -144,6 +228,9 @@ func (s *OIDCService) start(ctx context.Context, providerID string, mode port.OI
 		AccountID:    accountID,
 		SessionID:    sessionID,
 		Return:       ret,
+	}
+	if decorate != nil {
+		decorate(&flow)
 	}
 	if err := s.flows.SaveFlow(ctx, state, flow, oidcFlowTTL); err != nil {
 		return "", "", fmt.Errorf("oidc.Start: %w", err)
@@ -180,12 +267,15 @@ func (s *OIDCService) StartStepUp(ctx context.Context, accountID, sessionID uuid
 	if !linked {
 		return "", "", fmt.Errorf("oidc.StartStepUp: %w", port.ErrIdentityNotFound)
 	}
-	return s.start(ctx, providerID, port.OIDCModeStepUp, ret, accountID, sessionID)
+	return s.start(ctx, providerID, port.OIDCModeStepUp, ret, accountID, sessionID, nil)
 }
 
 // CallbackInput is what the callback handler read from the request.
 type CallbackInput struct {
 	ProviderID, CookieState, QueryState, Code, IdPError string
+	// CLICookieState is the state cookie of CLI flows, apart from CookieState so
+	// that a CLI flow never replaces the browser's own.
+	CLICookieState string
 	// RefreshToken is the raw refresh cookie, may be empty.
 	RefreshToken string
 	Client       domain.ClientInfo
@@ -201,6 +291,17 @@ type CallbackResult struct {
 	Silent bool
 	// Return is the page a step-up flow came from.
 	Return port.OIDCReturn
+	// CLI is set for a cli flow, on success and when the user declined (Silent).
+	CLI *CLICallback
+}
+
+// CLICallback tells the handler what to do with a cli flow. When the user declined
+// at the provider (Silent), the browser goes back to RedirectURI with State. On
+// success the login waits for the user's confirmation in the SPA: Req is the id of
+// the pending approval, Binder the secret that goes in a cookie of this browser.
+type CLICallback struct {
+	RedirectURI, State string
+	Req, Binder        string
 }
 
 // OIDCFlowError is a callback failure once the flow has been taken from the
@@ -210,7 +311,9 @@ type OIDCFlowError struct {
 	Mode port.OIDCFlowMode
 	// Return is the page a step-up flow came from.
 	Return port.OIDCReturn
-	Err    error
+	// RedirectURI and CLIState are set for a cli flow: the failure goes to the CLI.
+	RedirectURI, CLIState string
+	Err                   error
 }
 
 func (e *OIDCFlowError) Error() string { return e.Err.Error() }
@@ -224,14 +327,19 @@ func (s *OIDCService) Callback(ctx context.Context, in CallbackInput) (*Callback
 	var taken *port.OIDCFlow
 	res, err := s.callback(ctx, in, &taken)
 	if err != nil && taken != nil {
-		return nil, &OIDCFlowError{Mode: taken.Mode, Return: flowReturn(taken), Err: err}
+		return nil, &OIDCFlowError{
+			Mode: taken.Mode, Return: flowReturn(taken), RedirectURI: taken.RedirectURI, CLIState: taken.CLIState, Err: err,
+		}
 	}
 	return res, err
 }
 
 func (s *OIDCService) callback(ctx context.Context, in CallbackInput, taken **port.OIDCFlow) (*CallbackResult, error) {
-	// 1. The state cookie binds the flow to the browser that started it.
-	if in.CookieState == "" || subtle.ConstantTimeCompare([]byte(in.CookieState), []byte(in.QueryState)) != 1 {
+	// 1. A state cookie binds the flow to the browser that started it. One of the
+	// two must match before the store is read; which one is checked once the mode is known.
+	browserOK := in.CookieState != "" && subtle.ConstantTimeCompare([]byte(in.CookieState), []byte(in.QueryState)) == 1
+	cliOK := in.CLICookieState != "" && subtle.ConstantTimeCompare([]byte(in.CLICookieState), []byte(in.QueryState)) == 1
+	if !browserOK && !cliOK {
 		return nil, ErrOIDCFailed
 	}
 
@@ -245,6 +353,9 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, taken **po
 		return nil, ErrOIDCFailed
 	}
 	*taken = flow
+	if (flow.Mode == port.OIDCModeCLI && !cliOK) || (flow.Mode != port.OIDCModeCLI && !browserOK) {
+		return nil, ErrOIDCFailed
+	}
 	if flow.Provider != in.ProviderID {
 		return nil, ErrOIDCFailed
 	}
@@ -255,7 +366,11 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, taken **po
 
 	// 3. The user declined, or the provider refused.
 	if in.IdPError == "access_denied" {
-		return &CallbackResult{Mode: flow.Mode, Return: flowReturn(flow), Silent: true}, nil
+		res := &CallbackResult{Mode: flow.Mode, Return: flowReturn(flow), Silent: true}
+		if flow.Mode == port.OIDCModeCLI {
+			res.CLI = &CLICallback{RedirectURI: flow.RedirectURI, State: flow.CLIState}
+		}
+		return res, nil
 	}
 	if in.IdPError != "" {
 		slog.Warn("oidc callback: provider returned an error", "provider", provider.ID(), "error", in.IdPError)
@@ -280,6 +395,12 @@ func (s *OIDCService) callback(ctx context.Context, in CallbackInput, taken **po
 			return nil, err
 		}
 		return &CallbackResult{Mode: flow.Mode, Login: login}, nil
+	case port.OIDCModeCLI:
+		req, binder, err := s.completeCLI(ctx, provider, claims, flow)
+		if err != nil {
+			return nil, err
+		}
+		return &CallbackResult{Mode: flow.Mode, CLI: &CLICallback{RedirectURI: flow.RedirectURI, State: flow.CLIState, Req: req, Binder: binder}}, nil
 	case port.OIDCModeLink, port.OIDCModeStepUp:
 		if err := s.checkFlowSession(ctx, flow, in.RefreshToken); err != nil {
 			return nil, err
@@ -309,13 +430,24 @@ func flowReturn(flow *port.OIDCFlow) port.OIDCReturn {
 
 // completeLogin logs in the account of a known identity, or signs a new one up.
 func (s *OIDCService) completeLogin(ctx context.Context, provider port.OIDCProvider, claims *port.OIDCClaims, in CallbackInput) (*LoginResult, error) {
+	account, event, err := s.resolveAccount(ctx, provider, claims)
+	if err != nil {
+		return nil, err
+	}
+	return s.issueIdentitySession(ctx, provider, account, event, in)
+}
+
+// resolveAccount finds the account of a verified identity, or signs a new one up,
+// and says which event the login is. It issues nothing.
+func (s *OIDCService) resolveAccount(ctx context.Context, provider port.OIDCProvider, claims *port.OIDCClaims) (*domain.Account, domain.LoginEventType, error) {
 	identity, err := s.identities.GetByProviderSubject(ctx, provider.ID(), claims.Subject)
 	if err != nil {
 		slog.Warn("oidc login: identity lookup failed", "provider", provider.ID(), "error", err)
-		return nil, ErrOIDCFailed
+		return nil, "", ErrOIDCFailed
 	}
 	if identity != nil {
-		return s.loginIdentity(ctx, provider, identity, domain.LoginEventOIDCLogin, in)
+		account, err := s.identityAccount(ctx, provider, identity)
+		return account, domain.LoginEventOIDCLogin, err
 	}
 
 	account, identity, err := s.signup(ctx, provider, claims)
@@ -324,17 +456,18 @@ func (s *OIDCService) completeLogin(ctx context.Context, provider port.OIDCProvi
 			// A concurrent callback created the identity first: log that account in.
 			identity, err = s.identities.GetByProviderSubject(ctx, provider.ID(), claims.Subject)
 			if err != nil || identity == nil {
-				return nil, ErrOIDCFailed
+				return nil, "", ErrOIDCFailed
 			}
-			return s.loginIdentity(ctx, provider, identity, domain.LoginEventOIDCLogin, in)
+			account, err := s.identityAccount(ctx, provider, identity)
+			return account, domain.LoginEventOIDCLogin, err
 		}
-		return nil, err
+		return nil, "", err
 	}
-	return s.issueIdentitySession(ctx, provider, account, domain.LoginEventOIDCSignup, in)
+	return account, domain.LoginEventOIDCSignup, nil
 }
 
-// loginIdentity logs in the account that owns a stored identity.
-func (s *OIDCService) loginIdentity(ctx context.Context, provider port.OIDCProvider, identity *domain.AuthIdentity, event domain.LoginEventType, in CallbackInput) (*LoginResult, error) {
+// identityAccount returns the account that owns a stored identity.
+func (s *OIDCService) identityAccount(ctx context.Context, provider port.OIDCProvider, identity *domain.AuthIdentity) (*domain.Account, error) {
 	// The provider id now points at another issuer: the stored sub means nothing.
 	if identity.Issuer != provider.Issuer() {
 		slog.Error("oidc login: identity issuer differs from the configured issuer",
@@ -349,7 +482,201 @@ func (s *OIDCService) loginIdentity(ctx context.Context, provider port.OIDCProvi
 	if account == nil || account.IsPendingDeletion() {
 		return nil, ErrOIDCFailed
 	}
-	return s.issueIdentitySession(ctx, provider, account, event, in)
+	return account, nil
+}
+
+// completeCLI resolves the account like a login and stores a pending approval for
+// it: the user confirms in the browser before any code is made. The browser's own
+// session is not touched and no session is issued here.
+func (s *OIDCService) completeCLI(ctx context.Context, provider port.OIDCProvider, claims *port.OIDCClaims, flow *port.OIDCFlow) (string, string, error) {
+	account, event, err := s.resolveAccount(ctx, provider, claims)
+	if err != nil {
+		return "", "", err
+	}
+	req, err := randomURLToken()
+	if err != nil {
+		slog.Error("oidc cli: id generation failed", "provider", provider.ID(), "error", err)
+		return "", "", ErrOIDCFailed
+	}
+	binder, err := randomURLToken()
+	if err != nil {
+		slog.Error("oidc cli: binder generation failed", "provider", provider.ID(), "error", err)
+		return "", "", ErrOIDCFailed
+	}
+	err = s.flows.SavePendingCLI(ctx, HashSHA256(req), port.OIDCCLIPending{
+		AccountID:       account.ID,
+		Provider:        provider.ID(),
+		RedirectURI:     flow.RedirectURI,
+		CLIState:        flow.CLIState,
+		Challenge:       flow.CodeChallenge,
+		Event:           event,
+		CreatedAt:       s.now(),
+		ClientIP:        flow.ClientIP,
+		ClientUserAgent: flow.ClientUserAgent,
+		BinderHash:      HashSHA256(binder),
+	}, oidcCLIPendingTTL)
+	if err != nil {
+		slog.Warn("oidc cli: saving the approval failed", "provider", provider.ID(), "error", err)
+		return "", "", ErrOIDCFailed
+	}
+	return req, binder, nil
+}
+
+// CLIApproval is what the confirmation page shows.
+type CLIApproval struct {
+	Username    string
+	DisplayName string
+	Provider    string // display name of the provider
+	CreatedAt   time.Time
+}
+
+// CLIDecision is the outcome of a confirmation: the loopback target of the CLI
+// with either a code (approved) or error=access_denied (cancelled).
+type CLIDecision struct {
+	RedirectURI, State, Code string
+	Denied                   bool
+}
+
+// pendingCLI reads the pending approval and checks it belongs to the browser that
+// holds binder, without consuming it. Anything else is ErrCLIRequestNotFound.
+func (s *OIDCService) pendingCLI(ctx context.Context, req, binder string) (*port.OIDCCLIPending, error) {
+	if req == "" || binder == "" {
+		return nil, ErrCLIRequestNotFound
+	}
+	p, err := s.flows.GetPendingCLI(ctx, HashSHA256(req))
+	if err != nil {
+		slog.Warn("oidc cli confirm: store failed", "error", err)
+		return nil, ErrCLIStoreUnavailable
+	}
+	if p == nil || subtle.ConstantTimeCompare([]byte(HashSHA256(binder)), []byte(p.BinderHash)) != 1 {
+		return nil, ErrCLIRequestNotFound
+	}
+	return p, nil
+}
+
+// cliAccount returns the account of an approval, nil when gone or pending deletion.
+func (s *OIDCService) cliAccount(ctx context.Context, p *port.OIDCCLIPending) (*domain.Account, error) {
+	account, err := s.accounts.GetByID(ctx, p.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("oidc.cliAccount: %w", err)
+	}
+	if account == nil || account.IsPendingDeletion() {
+		return nil, ErrCLIRequestNotFound
+	}
+	return account, nil
+}
+
+// LookupCLIApproval returns what the confirmation page shows. It consumes nothing.
+func (s *OIDCService) LookupCLIApproval(ctx context.Context, req, binder string) (*CLIApproval, error) {
+	p, err := s.pendingCLI(ctx, req, binder)
+	if err != nil {
+		return nil, err
+	}
+	account, err := s.cliAccount(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	name := p.Provider
+	if provider, ok := s.Provider(p.Provider); ok {
+		name = provider.Name()
+	}
+	approval := &CLIApproval{Provider: name, CreatedAt: p.CreatedAt}
+	if account.Username != nil {
+		approval.Username = *account.Username
+	}
+	if account.DisplayName != nil {
+		approval.DisplayName = *account.DisplayName
+	}
+	return approval, nil
+}
+
+// DecideCLIApproval settles a pending approval once. Approving creates the
+// one-time code (the only place it is made); cancelling hands back access_denied.
+// The approval is consumed by the decision. ErrCLIRequestNotFound when it is
+// unknown, expired, already decided or the binder does not match,
+// ErrCLIStoreUnavailable when the store fails.
+func (s *OIDCService) DecideCLIApproval(ctx context.Context, req, binder string, approve bool) (*CLIDecision, error) {
+	if _, err := s.pendingCLI(ctx, req, binder); err != nil {
+		return nil, err
+	}
+	// The decision counts once, even when two requests race.
+	p, err := s.flows.TakePendingCLI(ctx, HashSHA256(req))
+	if err != nil {
+		slog.Warn("oidc cli confirm: store failed", "error", err)
+		return nil, ErrCLIStoreUnavailable
+	}
+	if p == nil {
+		return nil, ErrCLIRequestNotFound
+	}
+	if !approve {
+		return &CLIDecision{RedirectURI: p.RedirectURI, State: p.CLIState, Denied: true}, nil
+	}
+	account, err := s.cliAccount(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	code, err := randomURLToken()
+	if err != nil {
+		return nil, fmt.Errorf("oidc.DecideCLIApproval: %w", err)
+	}
+	err = s.flows.SaveCLICode(ctx, HashSHA256(code), port.OIDCCLICode{
+		AccountID:   account.ID,
+		Provider:    p.Provider,
+		Challenge:   p.Challenge,
+		RedirectURI: p.RedirectURI,
+		Event:       p.Event,
+	}, oidcCLICodeTTL)
+	if err != nil {
+		slog.Warn("oidc cli confirm: saving the code failed", "provider", p.Provider, "error", err)
+		return nil, ErrCLIStoreUnavailable
+	}
+	return &CLIDecision{RedirectURI: p.RedirectURI, State: p.CLIState, Code: code}, nil
+}
+
+// CLITokenInput is a trade of a CLI code for a session.
+type CLITokenInput struct {
+	Code, CodeVerifier, RedirectURI string
+	// Client is the CLI's own IP and user agent, never the browser's.
+	Client domain.ClientInfo
+}
+
+// ExchangeCLICode trades a one-time CLI code for a session. The code is spent
+// whatever the outcome. ErrCLIGrantInvalid for anything wrong with the grant,
+// ErrCLIStoreUnavailable when the store fails.
+func (s *OIDCService) ExchangeCLICode(ctx context.Context, in CLITokenInput) (*LoginResult, error) {
+	stored, err := s.flows.TakeCLICode(ctx, HashSHA256(in.Code))
+	if err != nil {
+		slog.Warn("oidc cli token: code store failed", "error", err)
+		return nil, ErrCLIStoreUnavailable
+	}
+	if stored == nil {
+		return nil, ErrCLIGrantInvalid
+	}
+	if !cliVerifierRe.MatchString(in.CodeVerifier) || subtle.ConstantTimeCompare([]byte(in.RedirectURI), []byte(stored.RedirectURI)) != 1 {
+		return nil, ErrCLIGrantInvalid
+	}
+	sum := sha256.Sum256([]byte(in.CodeVerifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	if subtle.ConstantTimeCompare([]byte(challenge), []byte(stored.Challenge)) != 1 {
+		return nil, ErrCLIGrantInvalid
+	}
+
+	account, err := s.accounts.GetByID(ctx, stored.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("oidc.ExchangeCLICode: %w", err)
+	}
+	if account == nil || account.IsPendingDeletion() {
+		return nil, ErrCLIGrantInvalid
+	}
+	result, err := s.auth.issueSession(ctx, account, in.Client)
+	if err != nil {
+		return nil, fmt.Errorf("oidc.ExchangeCLICode: %w", err)
+	}
+	if s.events != nil {
+		_ = s.events.RecordWithMetadata(ctx, account.ID, stored.Event, true, in.Client,
+			map[string]string{"provider": stored.Provider, "client": "ostra"})
+	}
+	return result, nil
 }
 
 // issueIdentitySession replaces the browser's current session, if any, by a new

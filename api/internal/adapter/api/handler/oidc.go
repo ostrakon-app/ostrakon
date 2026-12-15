@@ -83,9 +83,194 @@ func (h *OIDCHandler) Start(c *fiber.Ctx) error {
 	return c.Redirect(authURL, fiber.StatusFound)
 }
 
+// CLIStart handles GET /api/v1/auth/oidc/:id/cli/start
+// @Summary      Start an OIDC login for the ostra CLI (loopback)
+// @Description  RFC 8252 loopback flow with PKCE S256. Validates the request, sets the CLI flow state cookie (os_oidc_cli_state, apart from the browser login cookie) and redirects (302) to the provider; the shared callback then redirects the browser to the SPA confirmation page (/cli/confirm), and only after the user approves there (POST /auth/oidc/cli/confirm) does the browser go to redirect_uri?code=<code>&state=<state>. On failure the callback redirects to redirect_uri?error=<code>&state=<state> (access_denied when the user declined at the provider or cancelled). The code is single use, valid 60 seconds, traded at POST /auth/cli/token. The browser's own session is not touched. An unknown or replayed flow falls back to the SPA login error page.
+// @Tags         OIDC
+// @Param        id                     path   string  true  "Provider id"
+// @Param        redirect_uri           query  string  true  "Loopback URL of the CLI: http://127.0.0.1:<port>/ or http://[::1]:<port>/"
+// @Param        code_challenge         query  string  true  "PKCE challenge, base64url SHA-256 of the verifier (43 characters)"
+// @Param        code_challenge_method  query  string  true  "Must be S256"  Enums(S256)
+// @Param        state                  query  string  true  "CLI state, 16 to 128 URL-safe characters, echoed back"
+// @Success      302  "Redirect to the provider"
+// @Failure      400  {object}  dto.ErrorResponse  "Invalid request"
+// @Failure      404  {object}  dto.ErrorResponse  "Unknown provider or OIDC off"
+// @Router       /auth/oidc/{id}/cli/start [get]
+func (h *OIDCHandler) CLIStart(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
+	id := c.Params("id")
+	if _, ok := h.oidc.Provider(id); !ok {
+		return providerNotFound(c)
+	}
+	// Copy out of the request: fiber reuses the buffers, and these are stored.
+	redirectURI := strings.Clone(c.Query("redirect_uri"))
+	challenge := strings.Clone(c.Query("code_challenge"))
+	cliState := strings.Clone(c.Query("state"))
+	if method := c.Query("code_challenge_method"); method != "S256" {
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_request",
+			Message: "code_challenge_method must be S256",
+		})
+	}
+	state, authURL, err := h.oidc.StartCLI(c.Context(), id, redirectURI, challenge, cliState, clientInfo(c))
+	var invalid *service.InvalidCLIRequestError
+	switch {
+	case errors.As(err, &invalid):
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{Error: "invalid_request", Message: invalid.Message})
+	case err != nil:
+		// The request is valid here: tell the CLI instead of leaving it waiting.
+		slog.Warn("oidc cli start failed", "provider", id, "error", err)
+		return redirectLoopback(c, redirectURI, url.Values{"error": {"oidc_failed"}, "state": {cliState}})
+	}
+	setNamedOIDCStateCookie(c, oidcCLIStateCookie, state, h.cookieCfg, oidcStateMaxAge)
+	return c.Redirect(authURL, fiber.StatusFound)
+}
+
+// CLIToken handles POST /api/v1/auth/cli/token
+// @Summary      Trade a CLI login code for a session
+// @Description  Ends the ostra CLI loopback SSO flow: returns the same tokens as POST /auth/login. The code is single use and valid 60 seconds; code_verifier must match the code_challenge of the start request and redirect_uri must be the same. No cookie is set.
+// @Tags         OIDC
+// @Accept       json
+// @Produce      json
+// @Param        request  body      dto.CLITokenRequest  true  "Code, PKCE verifier and redirect URI"
+// @Success      200      {object}  dto.LoginResponse    "Session tokens"
+// @Failure      400      {object}  dto.ErrorResponse    "invalid_request (missing field) or invalid_grant (unknown, expired or used code, wrong verifier or redirect_uri, account gone)"
+// @Failure      404      {object}  dto.ErrorResponse    "OIDC is not configured"
+// @Failure      500      {object}  dto.ErrorResponse    "Internal error"
+// @Failure      503      {object}  dto.ErrorResponse    "Code store unavailable"
+// @Router       /auth/cli/token [post]
+func (h *OIDCHandler) CLIToken(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
+	var req dto.CLITokenRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
+	}
+	c.Set("Cache-Control", "no-store")
+	result, err := h.oidc.ExchangeCLICode(c.Context(), service.CLITokenInput{
+		Code: req.Code, CodeVerifier: req.CodeVerifier, RedirectURI: req.RedirectURI, Client: clientInfo(c),
+	})
+	switch {
+	case errors.Is(err, service.ErrCLIGrantInvalid):
+		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+			Error:   "invalid_grant",
+			Message: "the code is invalid, expired or already used",
+		})
+	case errors.Is(err, service.ErrCLIStoreUnavailable):
+		return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+			Error:   "service_unavailable",
+			Message: "could not verify the code, try again",
+		})
+	case err != nil:
+		slog.Error("oidc cli token failed", "error", err)
+		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+			Error:   "token_failed",
+			Message: "failed to issue the session",
+		})
+	}
+	return c.JSON(dto.LoginResponse{
+		AccessToken:  result.AccessToken,
+		RefreshToken: result.RefreshToken,
+		ExpiresIn:    result.ExpiresIn,
+	})
+}
+
+// CLIConfirmLookup handles POST /api/v1/auth/oidc/cli/confirm/lookup
+// @Summary      Describe a pending CLI login
+// @Description  For the confirmation page the SPA shows after the provider login of a CLI flow. Needs the os_oidc_cli_confirm cookie set by the callback in the browser that ran the login; no JWT, that browser has no session. Consumes nothing.
+// @Tags         OIDC
+// @Accept       json
+// @Produce      json
+// @Param        request  body      dto.CLIConfirmLookupRequest   true  "Pending request id"
+// @Success      200      {object}  dto.CLIConfirmLookupResponse  "Account and request details"
+// @Failure      400      {object}  dto.ErrorResponse  "Invalid request"
+// @Failure      404      {object}  dto.ErrorResponse  "cli_request_not_found: unknown, expired, decided, or another browser"
+// @Failure      503      {object}  dto.ErrorResponse  "Store unavailable"
+// @Router       /auth/oidc/cli/confirm/lookup [post]
+func (h *OIDCHandler) CLIConfirmLookup(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
+	var req dto.CLIConfirmLookupRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
+	}
+	c.Set("Cache-Control", "no-store")
+	approval, err := h.oidc.LookupCLIApproval(c.Context(), req.Req, c.Cookies(oidcCLIConfirmCookie))
+	if err != nil {
+		return cliConfirmError(c, err)
+	}
+	return c.JSON(dto.CLIConfirmLookupResponse{
+		Username:    approval.Username,
+		DisplayName: approval.DisplayName,
+		Provider:    approval.Provider,
+		Client:      "ostra CLI",
+		CreatedAt:   approval.CreatedAt,
+	})
+}
+
+// CLIConfirm handles POST /api/v1/auth/oidc/cli/confirm
+// @Summary      Approve or cancel a pending CLI login
+// @Description  Settles the confirmation of a CLI flow, once. Needs the os_oidc_cli_confirm cookie. On approve the one-time code is created and redirect is <loopback>?code=<code>&state=<state>; on cancel it is <loopback>?error=access_denied&state=<state>. The SPA navigates to it. Clears the cookie.
+// @Tags         OIDC
+// @Accept       json
+// @Produce      json
+// @Param        request  body      dto.CLIConfirmRequest   true  "Pending request id and decision"
+// @Success      200      {object}  dto.CLIConfirmResponse  "Where to send the browser"
+// @Failure      400      {object}  dto.ErrorResponse  "Invalid request"
+// @Failure      404      {object}  dto.ErrorResponse  "cli_request_not_found: unknown, expired, decided, or another browser"
+// @Failure      500      {object}  dto.ErrorResponse  "Internal error"
+// @Failure      503      {object}  dto.ErrorResponse  "Store unavailable"
+// @Router       /auth/oidc/cli/confirm [post]
+func (h *OIDCHandler) CLIConfirm(c *fiber.Ctx) error {
+	if h == nil {
+		return providerNotFound(c)
+	}
+	var req dto.CLIConfirmRequest
+	if err := bindJSON(c, &req); err != nil {
+		return bindError(c, err)
+	}
+	c.Set("Cache-Control", "no-store")
+	decision, err := h.oidc.DecideCLIApproval(c.Context(), req.Req, c.Cookies(oidcCLIConfirmCookie), *req.Approve)
+	if err != nil {
+		return cliConfirmError(c, err)
+	}
+	clearOIDCStateCookie(c, oidcCLIConfirmCookie, h.cookieCfg)
+	q := url.Values{"state": {decision.State}}
+	if decision.Denied {
+		q.Set("error", "access_denied")
+	} else {
+		q.Set("code", decision.Code)
+	}
+	return c.JSON(dto.CLIConfirmResponse{Redirect: decision.RedirectURI + "?" + q.Encode()})
+}
+
+func cliConfirmError(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, service.ErrCLIRequestNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+			Error:   "cli_request_not_found",
+			Message: "this login request is unknown, expired or already used",
+		})
+	case errors.Is(err, service.ErrCLIStoreUnavailable):
+		return c.Status(fiber.StatusServiceUnavailable).JSON(dto.ErrorResponse{
+			Error:   "service_unavailable",
+			Message: "could not check the request, try again",
+		})
+	}
+	slog.Error("oidc cli confirm failed", "error", err)
+	return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{
+		Error:   "confirm_failed",
+		Message: "failed to complete the request",
+	})
+}
+
 // Callback handles GET /api/v1/auth/oidc/:id/callback
 // @Summary      Complete an OIDC flow
-// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed hash route of the SPA (<base>/#<route>): /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=<code> or ?error=<code> on the settings page of the flow on failure.
+// @Description  The provider redirects the browser here. Always clears the state cookie and redirects (302) to a fixed hash route of the SPA (<base>/#<route>), or, for a CLI flow, to /cli/confirm?req=<id> of the SPA (a confirmation step, with the os_oidc_cli_confirm cookie), or to the loopback redirect_uri of the CLI with error and state on failure: /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger when the step-up started there), /auth/login?error=<code> or ?error=<code> on the settings page of the flow on failure.
 // @Tags         OIDC
 // @Param        id     path   string  true   "Provider id"
 // @Param        state  query  string  false  "Flow state"
@@ -99,25 +284,43 @@ func (h *OIDCHandler) Callback(c *fiber.Ctx) error {
 		return providerNotFound(c)
 	}
 
-	// The state cookie is single use, whatever happens next.
+	// The state cookies are single use, whatever happens next. A flow answers to
+	// one of them: the CLI cookie for a cli flow, the browser one otherwise. Only
+	// the one that matches the query state is cleared, so a CLI flow never ends a
+	// login the same browser has in progress.
 	cookieState := c.Cookies(oidcStateCookie)
-	clearOIDCStateCookie(c, h.cookieCfg)
+	cliCookieState := c.Cookies(oidcCLIStateCookie)
+	queryState := strings.Clone(c.Query("state"))
+	if cliCookieState != "" && cliCookieState == queryState {
+		clearOIDCStateCookie(c, oidcCLIStateCookie, h.cookieCfg)
+	} else {
+		clearOIDCStateCookie(c, oidcStateCookie, h.cookieCfg)
+	}
 
 	id := c.Params("id")
 	result, err := h.oidc.Callback(c.Context(), service.CallbackInput{
-		ProviderID:   id,
-		CookieState:  cookieState,
-		QueryState:   c.Query("state"),
-		Code:         c.Query("code"),
-		IdPError:     c.Query("error"),
-		RefreshToken: c.Cookies(h.cookieCfg.Name),
-		Client:       clientInfo(c),
+		ProviderID:     id,
+		CookieState:    cookieState,
+		CLICookieState: cliCookieState,
+		QueryState:     queryState,
+		Code:           c.Query("code"),
+		IdPError:       c.Query("error"),
+		RefreshToken:   c.Cookies(h.cookieCfg.Name),
+		Client:         clientInfo(c),
 	})
 	if err != nil {
 		return h.redirectError(c, err)
 	}
 
 	switch result.Mode {
+	case port.OIDCModeCLI:
+		// The loopback is the CLI, not the SPA: no refresh cookie, no spaURL.
+		if result.Silent {
+			return redirectLoopback(c, result.CLI.RedirectURI, url.Values{"error": {"access_denied"}, "state": {result.CLI.State}})
+		}
+		// No code yet: the user confirms in the SPA, bound to this browser by a cookie.
+		setNamedOIDCStateCookie(c, oidcCLIConfirmCookie, result.CLI.Binder, h.cookieCfg, oidcCLIConfirmMaxAge)
+		return h.redirect(c, "/cli/confirm?req="+result.CLI.Req)
 	case port.OIDCModeLogin:
 		if result.Silent {
 			return h.redirect(c, "/auth/login")
@@ -414,6 +617,9 @@ func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 		}
 	}
 	var flowErr *service.OIDCFlowError
+	if errors.As(err, &flowErr) && flowErr.Mode == port.OIDCModeCLI && flowErr.RedirectURI != "" {
+		return redirectLoopback(c, flowErr.RedirectURI, url.Values{"error": {code}, "state": {flowErr.CLIState}})
+	}
 	if errors.As(err, &flowErr) && (flowErr.Mode == port.OIDCModeLink || flowErr.Mode == port.OIDCModeStepUp) {
 		if flowErr.Mode == port.OIDCModeStepUp {
 			return h.redirect(c, returnPath(flowErr.Return)+"?error="+code)
@@ -421,6 +627,14 @@ func (h *OIDCHandler) redirectError(c *fiber.Ctx, err error) error {
 		return h.redirect(c, "/settings/security?error="+code)
 	}
 	return h.redirect(c, "/auth/login?error="+code)
+}
+
+// redirectLoopback sends the browser to the CLI's loopback redirect_uri, which was
+// validated at start and kept server side. It is the only redirect to a
+// client-chosen URL, and only reaches the machine running the browser.
+func redirectLoopback(c *fiber.Ctx, redirectURI string, q url.Values) error {
+	c.Set("Cache-Control", "no-store")
+	return c.Redirect(redirectURI+"?"+q.Encode(), fiber.StatusFound)
 }
 
 // returnPath maps a step-up return page to its fixed path.

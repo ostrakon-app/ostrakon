@@ -290,6 +290,77 @@ definitions:
     - count
     - time
     type: object
+  dto.CLIConfirmLookupRequest:
+    properties:
+      req:
+        example: VQqz9Zl0...
+        maxLength: 128
+        type: string
+    required:
+    - req
+    type: object
+  dto.CLIConfirmLookupResponse:
+    properties:
+      client:
+        example: ostra CLI
+        type: string
+      created_at:
+        type: string
+      display_name:
+        example: Alice
+        type: string
+      provider:
+        example: Company SSO
+        type: string
+      username:
+        example: alice
+        type: string
+    required:
+    - client
+    - created_at
+    - provider
+    - username
+    type: object
+  dto.CLIConfirmRequest:
+    properties:
+      approve:
+        example: true
+        type: boolean
+      req:
+        example: VQqz9Zl0...
+        maxLength: 128
+        type: string
+    required:
+    - approve
+    - req
+    type: object
+  dto.CLIConfirmResponse:
+    properties:
+      redirect:
+        example: http://127.0.0.1:53412/?code=VQqz9Zl0&state=abc
+        type: string
+    required:
+    - redirect
+    type: object
+  dto.CLITokenRequest:
+    properties:
+      code:
+        example: VQqz9Zl0...
+        maxLength: 256
+        type: string
+      code_verifier:
+        example: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+        maxLength: 128
+        type: string
+      redirect_uri:
+        example: http://127.0.0.1:53412/
+        maxLength: 64
+        type: string
+    required:
+    - code
+    - code_verifier
+    - redirect_uri
+    type: object
   dto.ChangePasswordRequest:
     properties:
       current_password:
@@ -2270,6 +2341,48 @@ paths:
       summary: Delete the authenticated account
       tags:
       - Auth
+  /auth/cli/token:
+    post:
+      consumes:
+      - application/json
+      description: 'Ends the ostra CLI loopback SSO flow: returns the same tokens
+        as POST /auth/login. The code is single use and valid 60 seconds; code_verifier
+        must match the code_challenge of the start request and redirect_uri must be
+        the same. No cookie is set.'
+      parameters:
+      - description: Code, PKCE verifier and redirect URI
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CLITokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Session tokens
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: invalid_request (missing field) or invalid_grant (unknown,
+            expired or used code, wrong verifier or redirect_uri, account gone)
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: OIDC is not configured
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Code store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Trade a CLI login code for a session
+      tags:
+      - OIDC
   /auth/device/approve:
     post:
       consumes:
@@ -2695,11 +2808,14 @@ paths:
   /auth/oidc/{id}/callback:
     get:
       description: 'The provider redirects the browser here. Always clears the state
-        cookie and redirects (302) to a fixed hash route of the SPA (<base>/#<route>):
-        /auth/callback after a login (the refresh cookie is set), /settings/security?linked=<id>
-        after a link, ?stepup=ok after a step-up (on /settings/security, or /settings/danger
-        when the step-up started there), /auth/login?error=<code> or ?error=<code>
-        on the settings page of the flow on failure.'
+        cookie and redirects (302) to a fixed hash route of the SPA (<base>/#<route>),
+        or, for a CLI flow, to /cli/confirm?req=<id> of the SPA (a confirmation step,
+        with the os_oidc_cli_confirm cookie), or to the loopback redirect_uri of the
+        CLI with error and state on failure: /auth/callback after a login (the refresh
+        cookie is set), /settings/security?linked=<id> after a link, ?stepup=ok after
+        a step-up (on /settings/security, or /settings/danger when the step-up started
+        there), /auth/login?error=<code> or ?error=<code> on the settings page of
+        the flow on failure.'
       parameters:
       - description: Provider id
         in: path
@@ -2726,6 +2842,60 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Complete an OIDC flow
+      tags:
+      - OIDC
+  /auth/oidc/{id}/cli/start:
+    get:
+      description: RFC 8252 loopback flow with PKCE S256. Validates the request, sets
+        the CLI flow state cookie (os_oidc_cli_state, apart from the browser login
+        cookie) and redirects (302) to the provider; the shared callback then redirects
+        the browser to the SPA confirmation page (/cli/confirm), and only after the
+        user approves there (POST /auth/oidc/cli/confirm) does the browser go to redirect_uri?code=<code>&state=<state>.
+        On failure the callback redirects to redirect_uri?error=<code>&state=<state>
+        (access_denied when the user declined at the provider or cancelled). The code
+        is single use, valid 60 seconds, traded at POST /auth/cli/token. The browser's
+        own session is not touched. An unknown or replayed flow falls back to the
+        SPA login error page.
+      parameters:
+      - description: Provider id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Loopback URL of the CLI: http://127.0.0.1:<port>/ or http://[::1]:<port>/'
+        in: query
+        name: redirect_uri
+        required: true
+        type: string
+      - description: PKCE challenge, base64url SHA-256 of the verifier (43 characters)
+        in: query
+        name: code_challenge
+        required: true
+        type: string
+      - description: Must be S256
+        enum:
+        - S256
+        in: query
+        name: code_challenge_method
+        required: true
+        type: string
+      - description: CLI state, 16 to 128 URL-safe characters, echoed back
+        in: query
+        name: state
+        required: true
+        type: string
+      responses:
+        "302":
+          description: Redirect to the provider
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Unknown provider or OIDC off
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Start an OIDC login for the ostra CLI (loopback)
       tags:
       - OIDC
   /auth/oidc/{id}/link:
@@ -2920,6 +3090,86 @@ paths:
       security:
       - BearerAuth: []
       summary: Start a step-up with a linked provider
+      tags:
+      - OIDC
+  /auth/oidc/cli/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Settles the confirmation of a CLI flow, once. Needs the os_oidc_cli_confirm
+        cookie. On approve the one-time code is created and redirect is <loopback>?code=<code>&state=<state>;
+        on cancel it is <loopback>?error=access_denied&state=<state>. The SPA navigates
+        to it. Clears the cookie.
+      parameters:
+      - description: Pending request id and decision
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CLIConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Where to send the browser
+          schema:
+            $ref: '#/definitions/dto.CLIConfirmResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: 'cli_request_not_found: unknown, expired, decided, or another
+            browser'
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Approve or cancel a pending CLI login
+      tags:
+      - OIDC
+  /auth/oidc/cli/confirm/lookup:
+    post:
+      consumes:
+      - application/json
+      description: For the confirmation page the SPA shows after the provider login
+        of a CLI flow. Needs the os_oidc_cli_confirm cookie set by the callback in
+        the browser that ran the login; no JWT, that browser has no session. Consumes
+        nothing.
+      parameters:
+      - description: Pending request id
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CLIConfirmLookupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Account and request details
+          schema:
+            $ref: '#/definitions/dto.CLIConfirmLookupResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: 'cli_request_not_found: unknown, expired, decided, or another
+            browser'
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Store unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Describe a pending CLI login
       tags:
       - OIDC
   /auth/oidc/providers:
