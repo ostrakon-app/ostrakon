@@ -94,7 +94,7 @@
     },
     "password": {
       "title": "Changer le mot de passe",
-      "description": "Changer votre mot de passe révoque tous les refresh tokens actifs. Les access tokens déjà émis restent valides jusqu'à leur expiration (15 minutes max).",
+      "description": "Changer votre mot de passe déconnecte toutes les sessions, celle-ci comprise.",
       "currentLabel": "Mot de passe actuel",
       "newLabel": "Nouveau mot de passe",
       "confirmLabel": "Confirmer le nouveau mot de passe",

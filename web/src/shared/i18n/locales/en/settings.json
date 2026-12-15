@@ -94,7 +94,7 @@
     },
     "password": {
       "title": "Change password",
-      "description": "Changing your password revokes all active refresh tokens. Access tokens already issued stay valid until they expire (15 minutes max).",
+      "description": "Changing your password signs out every session, this one included.",
       "currentLabel": "Current password",
       "newLabel": "New password",
       "confirmLabel": "Confirm new password",

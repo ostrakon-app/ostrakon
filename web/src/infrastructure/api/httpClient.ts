@@ -114,6 +114,11 @@ class HttpClient {
       if (isVoluntaryLogout()) {
         throw new Error('Session changed');
       }
+      // Signed out (no token sent, none now, no account): a straggler query that
+      // fired after the session ended. Nothing to refresh, nothing to report.
+      if (!tokenUsed && !currentToken && !useAuthStore.getState().account) {
+        throw new Error('Session changed');
+      }
       // Token changed under us: another request already refreshed (retry) or
       // logged out (session gone, fail without a second rotation).
       const refreshed =

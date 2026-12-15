@@ -310,3 +310,43 @@ describe('HttpClient tab identity', () => {
     expect(headersOf(1)['X-Ostrakon-Client-Id']).toBeUndefined();
   });
 });
+
+describe('HttpClient signed-out stragglers', () => {
+  it('queries firing after a voluntary logout neither refresh nor notify', async () => {
+    const fetchMock = vi.fn(async () => unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    markVoluntaryLogout();
+    endSession();
+    const results = await Promise.allSettled([
+      httpClient.get('/tenants'),
+      httpClient.get('/groups?owner=all'),
+      httpClient.get('/triggers?owner=all'),
+    ]);
+
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    expect(refreshCalls(fetchMock)).toHaveLength(0);
+    expect(onLogout).not.toHaveBeenCalled();
+    window.removeEventListener('auth:logout', onLogout);
+  });
+
+  it('still refreshes and notifies when a session (account) exists without a token', async () => {
+    const fetchMock = vi.fn(async (url: unknown) => (isRefresh(url) ? ({ ok: false, status: 400 } as Response) : unauthorized()));
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    useAuthStore.setState({
+      accessToken: null,
+      tokenExpiry: null,
+      account: { id: 'a1' } as never,
+    });
+    await expect(httpClient.get('/tenants')).rejects.toThrow('Session expired');
+
+    expect(refreshCalls(fetchMock)).toHaveLength(1);
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    window.removeEventListener('auth:logout', onLogout);
+  });
+});
