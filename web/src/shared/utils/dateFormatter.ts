@@ -12,8 +12,16 @@ const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
   { amount: Number.POSITIVE_INFINITY, name: 'years' },
 ];
 
+// Intl formatters are costly to build and these run once per rendered row.
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+const absoluteFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function formatRelative(date: Date, locale: string): string {
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  let rtf = relativeFormatters.get(locale);
+  if (!rtf) {
+    rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    relativeFormatters.set(locale, rtf);
+  }
   let duration = (date.getTime() - Date.now()) / 1000;
 
   for (const division of DIVISIONS) {
@@ -27,13 +35,18 @@ function formatRelative(date: Date, locale: string): string {
 }
 
 function formatAbsolute(date: Date, locale: string): string {
-  return date.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  let formatter = absoluteFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    absoluteFormatters.set(locale, formatter);
+  }
+  return formatter.format(date);
 }
 
 function formatISO(date: Date): string {

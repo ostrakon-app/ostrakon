@@ -17,7 +17,7 @@ import {
 } from '../../shared/useCases/auth';
 import { devicePendingPath } from '../../shared/utils/devicePending';
 import { postAuthPath, safeRedirectPath } from '../../shared/utils/safeRedirect';
-import { endSession, getSessionGeneration, useAuthStore } from '../stores/authStore';
+import { endSession, getSessionGeneration, markVoluntaryLogout, useAuthStore } from '../stores/authStore';
 
 export function useLogin() {
   const navigate = useNavigate();
@@ -110,7 +110,9 @@ export function useChangePassword() {
     onSuccess: (result) => {
       if (result.success) {
         // The server ended every session, this one included: no refetch, the
-        // page signs out and the next requests would only 401.
+        // page signs out and the next requests would only 401. An in-flight 401
+        // must not refresh nor report an expiry meanwhile.
+        markVoluntaryLogout();
         track(events.passwordChange);
       }
     },

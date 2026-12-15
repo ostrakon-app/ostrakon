@@ -5,7 +5,7 @@ import { Account } from '@/domain/entities/Account';
 import { authRepository } from '@/infrastructure/repositories';
 import { markDevicePending } from '@/shared/utils/devicePending';
 import { queryClient } from '../../providers/queryClient';
-import { useAuthStore, endSession } from '../../stores/authStore';
+import { useAuthStore, endSession, isVoluntaryLogout } from '../../stores/authStore';
 import { useLogin, useRegister, useChangePassword, useMe, useAuthListener } from '../useAuth';
 
 // Mock react-router-dom
@@ -217,6 +217,25 @@ describe('useChangePassword', () => {
       'old-password-123',
       'new-password-456',
     );
+    // Sessions are revoked server-side: in-flight 401s must not report an expiry.
+    expect(isVoluntaryLogout()).toBe(true);
+    endSession();
+  });
+
+  it('does not flag a logout when the change fails', async () => {
+    vi.mocked(authRepository.changePassword).mockRejectedValue(
+      Object.assign(new Error('bad'), { status: 403, data: { error: 'invalid_credentials' } }),
+    );
+
+    const { result } = renderHook(() => useChangePassword(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ currentPassword: 'wrong', newPassword: 'new-password-456' });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toMatchObject({ success: false });
+    expect(isVoluntaryLogout()).toBe(false);
   });
 });
 

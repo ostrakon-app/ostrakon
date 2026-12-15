@@ -23,6 +23,16 @@ beforeEach(() => {
 });
 
 describe('logoutUseCase', () => {
+  it('ends the session and clears the flag when the server call rejects', async () => {
+    useAuthStore.setState({ accessToken: 'tok', tokenExpiry: Date.now() + 900_000 });
+    const repo = makeAuthRepo({ logout: vi.fn().mockRejectedValue(new Error('down')) });
+
+    await logoutUseCase(repo)();
+
+    expect(isVoluntaryLogout()).toBe(false);
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
   it('flags the logout while the server call is in flight', async () => {
     let flagged = false;
     const repo = makeAuthRepo({

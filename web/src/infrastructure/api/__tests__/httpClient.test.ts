@@ -213,6 +213,20 @@ describe('HttpClient voluntary logout', () => {
     window.removeEventListener('auth:logout', onLogout);
   });
 
+  it('a new session alone clears the logout flag: a real expiry notifies', async () => {
+    const fetchMock = vi.fn(async () => unauthorized());
+    vi.stubGlobal('fetch', fetchMock);
+    const onLogout = vi.fn();
+    window.addEventListener('auth:logout', onLogout);
+
+    markVoluntaryLogout();
+    useAuthStore.getState().startSession('tok-b', 900);
+    await expect(httpClient.get('/triggers')).rejects.toThrow('Session expired');
+
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    window.removeEventListener('auth:logout', onLogout);
+  });
+
   it('still reports a real expiry once the logout flag is cleared by endSession', async () => {
     const fetchMock = vi.fn(async () => unauthorized());
     vi.stubGlobal('fetch', fetchMock);
