@@ -31,6 +31,7 @@ import { resolveWorkspaceId } from '../../../shared/workspace';
 import { useLogout } from '../../hooks/useAuth';
 import { useGroups } from '../../hooks/useGroups';
 import { usePlansEnabled } from '../../hooks/usePlansEnabled';
+import { usePublicTriggersEnabled } from '../../hooks/usePublicTriggersEnabled';
 import { useTenantRoles, useTenants } from '../../hooks/useTenants';
 import { useTriggers } from '../../hooks/useTriggers';
 import { useAuthStore } from '../../stores/authStore';
@@ -57,10 +58,12 @@ interface NavItem {
   exact?: boolean;
 }
 
+const EXPLORE_PATH = '/explore';
+
 const MAIN_NAV: NavItem[] = [
   { labelKey: 'nav.overview', path: '/dashboard', exact: true, icon: <LayoutDashboard className="size-4" /> },
   { labelKey: 'nav.events', path: '/events', exact: true, icon: <Activity className="size-4" /> },
-  { labelKey: 'nav.explore', path: '/explore', exact: false, icon: <Compass className="size-4" /> },
+  { labelKey: 'nav.explore', path: EXPLORE_PATH, exact: false, icon: <Compass className="size-4" /> },
   { labelKey: 'nav.organizations', path: '/orgs', exact: false, icon: <Building2 className="size-4" /> },
 ];
 
@@ -342,6 +345,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
   const { data: triggers = [] } = useTriggers();
   const account = useAuthStore((s) => s.account);
   const { plansEnabled } = usePlansEnabled();
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const logout = useLogout();
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
 
@@ -394,7 +398,7 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       <WorkspaceSwitcher onNavigate={onNavigate} />
 
       <nav aria-label={t('a11y.mainNav')} className="flex-1 overflow-y-auto px-2 py-3">
-        <div className="flex flex-col gap-0.5">{MAIN_NAV.map(renderNavItem)}</div>
+        <div className="flex flex-col gap-0.5">{MAIN_NAV.filter((item) => publicTriggersEnabled || item.path !== EXPLORE_PATH).map(renderNavItem)}</div>
 
         <div className="mt-4 mb-1 flex items-center px-2.5">
           <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">

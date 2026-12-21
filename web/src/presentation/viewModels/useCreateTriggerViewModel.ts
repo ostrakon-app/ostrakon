@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
+import { isPublicTriggersDisabledError } from '../../shared/utils/apiErrors';
 import { resolveChartColor } from '../../shared/utils/chartColor';
 import { useCreateWorkspace } from '../hooks/useCreateWorkspace';
 import { useCreateTrigger } from '../hooks/useTriggers';
@@ -103,8 +104,12 @@ export function useCreateTriggerViewModel(options: CreateTriggerViewModelOptions
         owner: workspace.owner,
       });
       onSuccess?.();
-    } catch {
-      toast.error(t('create.error'));
+    } catch (err) {
+      toast.error(
+        isPublicTriggersDisabledError(err)
+          ? t('create.visibility.disabledError')
+          : t('create.error'),
+      );
     }
   };
 

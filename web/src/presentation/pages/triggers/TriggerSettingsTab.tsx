@@ -31,6 +31,7 @@ import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useInvitations, useCreateInvitation, useDeleteInvitation } from '@/presentation/hooks/useInvitations';
 import { usePlansEnabled } from '@/presentation/hooks/usePlansEnabled';
+import { usePublicTriggersEnabled } from '@/presentation/hooks/usePublicTriggersEnabled';
 import { useTenants } from '@/presentation/hooks/useTenants';
 import {
   useGrantAccess,
@@ -180,6 +181,7 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
   const navigate = useNavigate();
   // The public event quota is a plan limit: not applied, so not offered, when plans are off.
   const { plansEnabled } = usePlansEnabled();
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const { format: formatDate } = useDateFormatter();
   const triggerId = trigger.id;
 
@@ -729,40 +731,69 @@ export const TriggerSettingsTab: React.FC<TriggerSettingsTabProps> = ({
                   )}
                 </div>
 
-                <div className="h-px bg-border" />
+                {(publicTriggersEnabled || trigger.visibility === 'public') && (
+                  <div className="h-px bg-border" />
+                )}
 
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-sm font-medium text-text-primary">
-                    {t('settings.visibility.level')}
-                  </p>
-                  <TriggerVisibilitySelector
-                    value={isPublic ? 'public' : 'private'}
-                    onChange={(value) => setIsPublic(value === 'public')}
-                    keyPrefix="settings.visibility"
-                  />
-                </div>
+                {publicTriggersEnabled ? (
+                  <div className="flex flex-col gap-1.5">
+                    <p className="text-sm font-medium text-text-primary">
+                      {t('settings.visibility.level')}
+                    </p>
+                    <TriggerVisibilitySelector
+                      value={isPublic ? 'public' : 'private'}
+                      onChange={(value) => setIsPublic(value === 'public')}
+                      keyPrefix="settings.visibility"
+                    />
+                  </div>
+                ) : (
+                  trigger.visibility === 'public' && (
+                    <div className="flex flex-col gap-2">
+                      <p className="text-xs text-text-secondary">
+                        {t('settings.visibility.disabledPublicNote')}
+                      </p>
+                      {isPublic ? (
+                        <div>
+                          <Button
+                            variant="ghost"
+                            className="!px-3 !py-1.5 !text-sm"
+                            onClick={() => setIsPublic(false)}
+                          >
+                            {t('settings.visibility.makePrivate')}
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-xs font-medium text-text-primary">
+                          {t('settings.visibility.makePrivateDone')}
+                        </p>
+                      )}
+                    </div>
+                  )
+                )}
               </div>
             </SettingsSection>
 
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-text-primary">
-                  {t('settings.visibility.allowPublicEvents')}
-                </p>
-                <p className="text-xs text-text-secondary">
-                  {isPublic
-                    ? t('settings.visibility.allowPublicEventsDesc')
-                    : t('settings.visibility.allowPublicEventsPrivateHint')}
-                </p>
+            {publicTriggersEnabled && (
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-text-primary">
+                    {t('settings.visibility.allowPublicEvents')}
+                  </p>
+                  <p className="text-xs text-text-secondary">
+                    {isPublic
+                      ? t('settings.visibility.allowPublicEventsDesc')
+                      : t('settings.visibility.allowPublicEventsPrivateHint')}
+                  </p>
+                </div>
+                <Toggle
+                  checked={allowPublicEvents}
+                  onChange={setAllowPublicEvents}
+                  disabled={!isPublic}
+                />
               </div>
-              <Toggle
-                checked={allowPublicEvents}
-                onChange={setAllowPublicEvents}
-                disabled={!isPublic}
-              />
-            </div>
+            )}
 
-            {allowPublicEvents && plansEnabled && (
+            {publicTriggersEnabled && allowPublicEvents && plansEnabled && (
               <div className="flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-4">
                 <div>
                   <p className="text-sm font-medium text-text-primary">

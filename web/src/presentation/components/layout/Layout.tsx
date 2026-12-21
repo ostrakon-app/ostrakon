@@ -2,6 +2,7 @@ import { Menu, Plus } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { usePublicTriggersEnabled } from '../../hooks/usePublicTriggersEnabled';
 import { useCreateTriggerModalStore } from '../../stores/createTriggerModalStore';
 import { useUIStore } from '../../stores/uiStore';
 import { Button } from '../ui/Button';
@@ -16,6 +17,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation('common');
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } = useUIStore();
   const openCreateTriggerModal = useCreateTriggerModalStore((state) => state.open);
 
@@ -58,12 +60,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               >
                 {t('nav.dashboard')}
               </button>
-              <button
-                onClick={() => navigate('/explore')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/explore') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
-              >
-                {t('nav.explore')}
-              </button>
+              {publicTriggersEnabled && (
+                <button
+                  onClick={() => navigate('/explore')}
+                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/explore') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
+                >
+                  {t('nav.explore')}
+                </button>
+              )}
               <button
                 onClick={() => navigate('/docs')}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${location.pathname.startsWith('/docs') ? 'bg-primary/20 text-primary-text' : 'text-text-secondary hover:text-text-primary'}`}
@@ -100,12 +104,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, hideHeader = false }) 
               >
                 {t('nav.dashboard')}
               </button>
-              <button
-                onClick={() => handleNavigation('/explore')}
-                className={`p-3 rounded-md text-left text-base font-medium ${isActive('/explore') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
-              >
-                {t('nav.explore')}
-              </button>
+              {publicTriggersEnabled && (
+                <button
+                  onClick={() => handleNavigation('/explore')}
+                  className={`p-3 rounded-md text-left text-base font-medium ${isActive('/explore') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}
+                >
+                  {t('nav.explore')}
+                </button>
+              )}
               <button
                 onClick={() => handleNavigation('/docs')}
                 className={`p-3 rounded-md text-left text-base font-medium ${location.pathname.startsWith('/docs') ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}

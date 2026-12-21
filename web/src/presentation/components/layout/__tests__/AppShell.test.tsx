@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => ({
   usePublicTrigger: vi.fn(),
   logout: vi.fn(),
   systemInfo: undefined as { plansEnabled: boolean } | undefined,
+  publicTriggersEnabled: true,
+}));
+
+vi.mock('@/presentation/hooks/usePublicTriggersEnabled', () => ({
+  usePublicTriggersEnabled: () => ({ publicTriggersEnabled: mocks.publicTriggersEnabled, ready: true }),
 }));
 
 vi.mock('@/presentation/hooks/useGroups', () => ({
@@ -145,6 +150,7 @@ describe('AppShell', () => {
     mocks.useTenantInvitations.mockReturnValue({ data: [] });
     mocks.usePublicTrigger.mockReturnValue({ data: undefined });
     mocks.systemInfo = undefined;
+    mocks.publicTriggersEnabled = true;
     useWorkspaceStore.setState({ activeWorkspaceId: PERSONAL_WORKSPACE_ID, chosen: true });
   });
 
@@ -376,6 +382,27 @@ describe('AppShell', () => {
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
     expect(options[1]).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('button', { name: /Manage organizations/i })).toBeInTheDocument();
+  });
+
+  describe('Explore link', () => {
+    const exploreLink = () => screen.queryAllByRole('link', { name: /^Explore$/ }).length +
+      screen.queryAllByRole('button', { name: /^Explore$/ }).length;
+
+    it('is shown when the instance serves public triggers', () => {
+      mocks.publicTriggersEnabled = true;
+
+      renderShell();
+
+      expect(exploreLink()).toBeGreaterThan(0);
+    });
+
+    it('is hidden when the instance disables public triggers', () => {
+      mocks.publicTriggersEnabled = false;
+
+      renderShell();
+
+      expect(exploreLink()).toBe(0);
+    });
   });
 
   describe('plan UI', () => {

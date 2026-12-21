@@ -1,3 +1,4 @@
+import { SystemFeatures } from '../../domain/entities/SystemFeatures';
 import { Edition, SystemInfo } from '../../domain/entities/SystemInfo';
 import { httpClient } from './httpClient';
 
@@ -19,6 +20,18 @@ interface SystemInfoResponse {
   timescaledb_version?: string;
 }
 
+interface SystemFeaturesResponse {
+  edition?: Edition;
+  public_triggers?: boolean;
+  signup?: boolean;
+}
+
+export const mapSystemFeaturesToDomain = (api: SystemFeaturesResponse): SystemFeatures => ({
+  edition: api.edition ?? 'saas',
+  publicTriggers: api.public_triggers ?? true,
+  signup: api.signup ?? true,
+});
+
 export const mapSystemInfoToDomain = (api: SystemInfoResponse): SystemInfo => ({
   version: api.version,
   commit: api.commit,
@@ -38,5 +51,11 @@ export const systemApi = {
   info: async (): Promise<SystemInfo> => {
     const response = await httpClient.get<SystemInfoResponse>('/system/info');
     return mapSystemInfoToDomain(response);
+  },
+  // Served without a session and shares the public rate limiter: no token sent,
+  // so a stale one can never trigger a refresh round-trip on this call.
+  features: async (): Promise<SystemFeatures> => {
+    const response = await httpClient.get<SystemFeaturesResponse>('/system/features', true);
+    return mapSystemFeaturesToDomain(response);
   },
 };

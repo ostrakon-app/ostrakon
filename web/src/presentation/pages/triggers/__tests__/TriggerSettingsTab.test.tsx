@@ -10,11 +10,18 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   useGrantCandidates: vi.fn(),
   plansEnabled: true,
+  publicTriggersEnabled: true,
   allowPublicEvents: false,
+  isPublic: false,
+  setIsPublic: vi.fn(),
 }));
 
 vi.mock('@/presentation/hooks/usePlansEnabled', () => ({
   usePlansEnabled: () => ({ plansEnabled: mocks.plansEnabled, ready: true }),
+}));
+
+vi.mock('@/presentation/hooks/usePublicTriggersEnabled', () => ({
+  usePublicTriggersEnabled: () => ({ publicTriggersEnabled: mocks.publicTriggersEnabled, ready: true }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -57,8 +64,8 @@ vi.mock('@/presentation/viewModels/useEditTriggerViewModel', () => ({
     reset: vi.fn(),
     isLoading: false,
     canSubmit: true,
-    isPublic: false,
-    setIsPublic: vi.fn(),
+    isPublic: mocks.isPublic,
+    setIsPublic: mocks.setIsPublic,
     allowPublicEvents: mocks.allowPublicEvents,
     setAllowPublicEvents: vi.fn(),
     hourlyLimit: undefined,
@@ -157,7 +164,10 @@ describe('TriggerSettingsTab', () => {
     mocks.toastError.mockReset();
     mocks.useGrantCandidates.mockReset();
     mocks.plansEnabled = true;
+    mocks.publicTriggersEnabled = true;
     mocks.allowPublicEvents = false;
+    mocks.isPublic = false;
+    mocks.setIsPublic.mockReset();
     mocks.useGrantCandidates.mockImplementation((enabled: boolean) => ({
       candidates: enabled ? candidates : [],
       isLoading: false,
@@ -299,6 +309,62 @@ describe('TriggerSettingsTab', () => {
       render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
 
       expect(screen.queryByText('settings.quota.title')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when the instance disables public triggers', () => {
+    beforeEach(() => {
+      mocks.publicTriggersEnabled = false;
+    });
+
+    it('offers the visibility selector when enabled', () => {
+      mocks.publicTriggersEnabled = true;
+
+      render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+      expect(screen.getByRole('radiogroup', { name: 'settings.visibility.title' })).toBeInTheDocument();
+    });
+
+    it('hides the visibility selector, the public events toggle and the quota', () => {
+      mocks.allowPublicEvents = true;
+
+      render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+      expect(screen.queryByRole('radiogroup', { name: 'settings.visibility.title' })).not.toBeInTheDocument();
+      expect(screen.queryByText('settings.visibility.allowPublicEvents')).not.toBeInTheDocument();
+      expect(screen.queryByText('settings.quota.title')).not.toBeInTheDocument();
+    });
+
+    it('says nothing for a private trigger', () => {
+      render(<TriggerSettingsTab trigger={trigger} canManageAccess />);
+
+      expect(screen.queryByText('settings.visibility.disabledPublicNote')).not.toBeInTheDocument();
+    });
+
+    it('notes that a trigger public in the database is inert', () => {
+      render(<TriggerSettingsTab trigger={{ ...trigger, visibility: 'public' }} canManageAccess />);
+
+      expect(screen.getByText('settings.visibility.disabledPublicNote')).toBeInTheDocument();
+    });
+
+    it('lets the owner of a legacy public trigger make it private, never public', () => {
+      mocks.isPublic = true;
+      render(<TriggerSettingsTab trigger={{ ...trigger, visibility: 'public' }} canManageAccess />);
+
+      expect(screen.queryByRole('radiogroup', { name: 'settings.visibility.title' })).not.toBeInTheDocument();
+      expect(screen.queryByText('settings.visibility.levels.public')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'settings.visibility.makePrivate' }));
+
+      expect(mocks.setIsPublic).toHaveBeenCalledTimes(1);
+      expect(mocks.setIsPublic).toHaveBeenCalledWith(false);
+    });
+
+    it('confirms the pending switch to private once chosen', () => {
+      mocks.isPublic = false;
+      render(<TriggerSettingsTab trigger={{ ...trigger, visibility: 'public' }} canManageAccess />);
+
+      expect(screen.queryByRole('button', { name: 'settings.visibility.makePrivate' })).not.toBeInTheDocument();
+      expect(screen.getByText('settings.visibility.makePrivateDone')).toBeInTheDocument();
     });
   });
 });

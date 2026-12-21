@@ -10,6 +10,12 @@ const mocks = vi.hoisted(() => ({
   useTriggers: vi.fn(),
   usePublicTrigger: vi.fn(),
   useTenant: vi.fn(),
+  publicTriggersEnabled: true,
+  featuresReady: true,
+}));
+
+vi.mock('@/presentation/hooks/usePublicTriggersEnabled', () => ({
+  usePublicTriggersEnabled: () => ({ publicTriggersEnabled: mocks.publicTriggersEnabled, ready: mocks.featuresReady }),
 }));
 
 vi.mock('@/presentation/hooks/useGroups', () => ({
@@ -44,6 +50,8 @@ describe('Breadcrumbs', () => {
     mocks.useTriggers.mockReturnValue({ data: [] });
     mocks.usePublicTrigger.mockReturnValue({ data: undefined });
     mocks.useTenant.mockReturnValue({ data: undefined });
+    mocks.publicTriggersEnabled = true;
+    mocks.featuresReady = true;
   });
 
   it('renders nothing on the dashboard', () => {
@@ -71,6 +79,22 @@ describe('Breadcrumbs', () => {
     expect(screen.getByText('Explore')).toBeInTheDocument();
     expect(screen.getByText('Global Clicker')).toBeInTheDocument();
     expect(screen.getByText('/')).toBeInTheDocument();
+  });
+
+  it('does not look up the public trigger when the instance disables public triggers', () => {
+    mocks.publicTriggersEnabled = false;
+
+    renderAt('/explore/trigger-1');
+
+    expect(mocks.usePublicTrigger).toHaveBeenLastCalledWith('');
+  });
+
+  it('does not look up the public trigger while the features are pending', () => {
+    mocks.featuresReady = false;
+
+    renderAt('/explore/trigger-1');
+
+    expect(mocks.usePublicTrigger).toHaveBeenLastCalledWith('');
   });
 
   it('shows the group name, and its settings sub-page', () => {

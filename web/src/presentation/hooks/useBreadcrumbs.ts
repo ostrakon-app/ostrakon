@@ -5,6 +5,7 @@ import { API_SECTIONS } from '@/shared/constants/docsNavigation';
 import { SETTINGS_NAVIGATION } from '@/shared/constants/settingsNavigation';
 import { useGroup, useGroups } from './useGroups';
 import { usePublicTrigger } from './usePublicTriggers';
+import { usePublicTriggersEnabled } from './usePublicTriggersEnabled';
 import { useTenant } from './useTenants';
 import { useTriggers } from './useTriggers';
 
@@ -47,7 +48,12 @@ export function useBreadcrumbs(): BreadcrumbItem[] {
   const { data: group } = useGroup(root === 'group' ? (param ?? '') : '');
   const { data: groups = [] } = useGroups();
   const { data: triggers = [] } = useTriggers();
-  const { data: publicTrigger } = usePublicTrigger(root === 'explore' ? (param ?? '') : '');
+  // The public route shows a disabled state when the instance turns the feature
+  // off, and none before the answer is known.
+  const { publicTriggersEnabled, ready: featuresReady } = usePublicTriggersEnabled();
+  const { data: publicTrigger } = usePublicTrigger(
+    root === 'explore' && featuresReady && publicTriggersEnabled ? (param ?? '') : '',
+  );
   const { data: tenant } = useTenant(root === 'orgs' ? (param ?? '') : '');
 
   const trigger = root === 'trigger' ? triggers.find((entry) => entry.id === param) : undefined;

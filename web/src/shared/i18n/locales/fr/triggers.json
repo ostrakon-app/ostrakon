@@ -421,7 +421,8 @@
       },
       "allowPublicEvents": "Autoriser les événements publics",
       "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger",
-      "allowPublicEventsPrivateHint": "Disponible uniquement sur les triggers publics"
+      "allowPublicEventsPrivateHint": "Disponible uniquement sur les triggers publics",
+      "disabledError": "Les triggers publics sont désactivés sur cette instance. Le trigger n'a pas été créé comme public."
     },
     "rateLimits": {
       "title": "Limites de débit (optionnel)",
@@ -572,6 +573,10 @@
       "allowPublicEvents": "Autoriser les événements publics",
       "allowPublicEventsDesc": "Tout le monde peut soumettre des événements à ce trigger",
       "allowPublicEventsPrivateHint": "Disponible uniquement sur les triggers publics",
+      "disabledPublicNote": "Ce trigger est public en base mais les triggers publics sont désactivés sur cette instance : il n'apparaît pas dans Explorer et n'accepte aucun événement public tant qu'un administrateur ne les réactive pas.",
+      "makePrivate": "Passer en privé",
+      "makePrivateDone": "Ce trigger sera privé une fois les modifications enregistrées.",
+      "disabledError": "Les triggers publics sont désactivés sur cette instance. Le trigger ne peut pas être rendu public.",
       "changeOwnership": "Changer de propriétaire"
     },
     "quota": {

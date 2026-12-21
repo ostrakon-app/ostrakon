@@ -11,6 +11,10 @@
     "staleChunk": "A new version is available. Reload to continue.",
     "reload": "Reload"
   },
+  "publicTriggersDisabled": {
+    "title": "Explore is disabled on this instance",
+    "description": "This instance does not publish public triggers."
+  },
   "notFound": {
     "code": "404",
     "title": "Not found",

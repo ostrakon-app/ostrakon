@@ -5,7 +5,10 @@ import { useEditTriggerViewModel } from '../useEditTriggerViewModel';
 const mocks = vi.hoisted(() => ({
   useTrigger: vi.fn(),
   mutateAsync: vi.fn(),
+  toastError: vi.fn(),
 }));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }));
 
 vi.mock('@/presentation/hooks/useTriggers', () => ({
   useTrigger: mocks.useTrigger,
@@ -46,6 +49,56 @@ const buildTrigger = (id: string, name: string): TriggerWithStats => ({
 describe('useEditTriggerViewModel', () => {
   beforeEach(() => {
     mocks.useTrigger.mockReset();
+    mocks.toastError.mockReset();
+  });
+
+  it('maps the public_triggers_disabled 403 to its own message', async () => {
+    mocks.mutateAsync.mockRejectedValue(
+      Object.assign(new Error('Public triggers are disabled'), {
+        status: 403,
+        data: { error: 'public_triggers_disabled' },
+      }),
+    );
+    mocks.useTrigger.mockReturnValue({ data: buildTrigger('trigger-1', 'Deploys'), isLoading: false });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith('settings.visibility.disabledError');
+  });
+
+  it('submits visibility private for a legacy public trigger made private', async () => {
+    mocks.mutateAsync.mockReset();
+    mocks.mutateAsync.mockResolvedValue({});
+    mocks.useTrigger.mockReturnValue({
+      data: { ...buildTrigger('trigger-1', 'Deploys'), visibility: 'public' },
+      isLoading: false,
+    });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+    expect(result.current.isPublic).toBe(true);
+
+    act(() => result.current.setIsPublic(false));
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ visibility: 'private' }) }),
+    );
+  });
+
+  it('keeps the generic message for any other failure', async () => {
+    mocks.mutateAsync.mockRejectedValue(new Error('boom'));
+    mocks.useTrigger.mockReturnValue({ data: buildTrigger('trigger-1', 'Deploys'), isLoading: false });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith('settings.updateError');
   });
 
   it('re-initializes the form when the trigger id changes', () => {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { docsUrl } from '@/shared/constants/project';
 import { events, track } from '../../../lib/umami';
+import { usePublicTriggersEnabled } from '../../hooks/usePublicTriggersEnabled';
 import { useThemeStore } from '../../stores/themeStore';
 import { Logo } from '../ui/Logo';
 
@@ -14,6 +15,7 @@ interface MarketingShellProps {
 export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation('common');
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const docsHref = docsUrl(i18n.language);
   const themeId = useThemeStore((state) => state.themeId);
   const setTheme = useThemeStore((state) => state.setTheme);
@@ -91,12 +93,14 @@ export const MarketingShell: React.FC<MarketingShellProps> = ({ children }) => {
           >
             {t('landing.footer.docs')}
           </a>
-          <button
-            onClick={() => navigate('/explore')}
-            className="text-text-secondary text-sm hover:text-text-primary transition-colors"
-          >
-            {t('landing.footer.explore')}
-          </button>
+          {publicTriggersEnabled && (
+            <button
+              onClick={() => navigate('/explore')}
+              className="text-text-secondary text-sm hover:text-text-primary transition-colors"
+            >
+              {t('landing.footer.explore')}
+            </button>
+          )}
         </div>
       </footer>
     </div>

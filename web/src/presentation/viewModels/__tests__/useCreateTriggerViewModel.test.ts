@@ -4,6 +4,7 @@ import { useCreateTriggerViewModel } from '../useCreateTriggerViewModel';
 
 const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
+  toastError: vi.fn(),
 }));
 
 vi.mock('@/presentation/hooks/useTriggers', () => ({
@@ -18,7 +19,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
 
 describe('useCreateTriggerViewModel', () => {
   beforeEach(() => {
@@ -130,5 +131,38 @@ describe('useCreateTriggerViewModel', () => {
     });
 
     expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ owner: 'tenant:org-1' }));
+  });
+
+  it('maps the public_triggers_disabled 403 to its own message', async () => {
+    mocks.mutateAsync.mockRejectedValue(
+      Object.assign(new Error('Public triggers are disabled'), {
+        status: 403,
+        data: { error: 'public_triggers_disabled' },
+      }),
+    );
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+    act(() => {
+      result.current.setName('Deploys');
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith('create.visibility.disabledError');
+  });
+
+  it('keeps the generic message for any other failure', async () => {
+    mocks.mutateAsync.mockRejectedValue(Object.assign(new Error('nope'), { status: 403, data: { error: 'limit' } }));
+    const { result } = renderHook(() => useCreateTriggerViewModel());
+    act(() => {
+      result.current.setName('Deploys');
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith('create.error');
   });
 });

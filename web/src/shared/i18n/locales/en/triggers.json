@@ -421,7 +421,8 @@
       },
       "allowPublicEvents": "Allow public events",
       "allowPublicEventsDesc": "Anyone can submit events to this trigger",
-      "allowPublicEventsPrivateHint": "Only available on public triggers"
+      "allowPublicEventsPrivateHint": "Only available on public triggers",
+      "disabledError": "Public triggers are disabled on this instance. The trigger was not created as public."
     },
     "rateLimits": {
       "title": "Rate Limits (optional)",
@@ -572,6 +573,10 @@
       "allowPublicEvents": "Allow public events",
       "allowPublicEventsDesc": "Anyone can submit events to this trigger",
       "allowPublicEventsPrivateHint": "Only available on public triggers",
+      "disabledPublicNote": "This trigger is public in the database but public triggers are disabled on this instance: it is not shown in Explore and accepts no public events until an administrator enables them.",
+      "makePrivate": "Make private",
+      "makePrivateDone": "This trigger will be private once you save.",
+      "disabledError": "Public triggers are disabled on this instance. The trigger cannot be made public.",
       "changeOwnership": "Change in Ownership"
     },
     "quota": {

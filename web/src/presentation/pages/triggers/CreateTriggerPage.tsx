@@ -10,6 +10,7 @@ import { Modal } from '@/presentation/components/ui/Modal';
 import { Toggle } from '@/presentation/components/ui/Toggle';
 import { useColorOptions } from '@/presentation/hooks/useColorOptions';
 import { useGroups } from '@/presentation/hooks/useGroups';
+import { usePublicTriggersEnabled } from '@/presentation/hooks/usePublicTriggersEnabled';
 import { useCreateTriggerModalStore } from '@/presentation/stores/createTriggerModalStore';
 import { useCreateTriggerViewModel } from '@/presentation/viewModels/useCreateTriggerViewModel';
 import { resolveChartColor } from '@/shared/utils/chartColor';
@@ -27,6 +28,7 @@ const getApiBaseUrl = (): string => {
 export const CreateTriggerModal: React.FC = () => {
   const { t } = useTranslation('triggers');
   const colorOptions = useColorOptions();
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const { isOpen, close } = useCreateTriggerModalStore();
   const { data: groups, isLoading: groupsLoading } = useGroups();
   const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
@@ -291,34 +293,38 @@ export const CreateTriggerModal: React.FC = () => {
               </label>
             )}
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-text-primary">
-                {t('create.visibility.title')}
-              </span>
-              <TriggerVisibilitySelector
-                value={isPublic ? 'public' : 'private'}
-                onChange={(value) => setIsPublic(value === 'public')}
-                keyPrefix="create.visibility"
-              />
-            </div>
+            {publicTriggersEnabled && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-text-primary">
+                    {t('create.visibility.title')}
+                  </span>
+                  <TriggerVisibilitySelector
+                    value={isPublic ? 'public' : 'private'}
+                    onChange={(value) => setIsPublic(value === 'public')}
+                    keyPrefix="create.visibility"
+                  />
+                </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-text-primary">
-                  {t('create.visibility.allowPublicEvents')}
-                </p>
-                <p className="text-xs text-text-secondary">
-                  {isPublic
-                    ? t('create.visibility.allowPublicEventsDesc')
-                    : t('create.visibility.allowPublicEventsPrivateHint')}
-                </p>
-              </div>
-              <Toggle
-                checked={allowPublicEvents}
-                onChange={setAllowPublicEvents}
-                disabled={!isPublic}
-              />
-            </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-text-primary">
+                      {t('create.visibility.allowPublicEvents')}
+                    </p>
+                    <p className="text-xs text-text-secondary">
+                      {isPublic
+                        ? t('create.visibility.allowPublicEventsDesc')
+                        : t('create.visibility.allowPublicEventsPrivateHint')}
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={allowPublicEvents}
+                    onChange={setAllowPublicEvents}
+                    disabled={!isPublic}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex min-w-[280px] flex-1 flex-col gap-3 border-t border-border bg-surface p-4 sm:border-t-0 sm:border-l">

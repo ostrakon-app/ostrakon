@@ -5,6 +5,7 @@ import { AppShell } from './presentation/components/layout/AppShell';
 import { PublicShell } from './presentation/components/layout/PublicShell';
 import { PrivateRoute } from './presentation/components/routing/PrivateRoute';
 import { PublicRoute } from './presentation/components/routing/PublicRoute';
+import { PublicTriggersRoute } from './presentation/components/routing/PublicTriggersRoute';
 import { ToastProvider, ConfirmModal, CommandPalette, ErrorBoundary, Spinner, toastError } from './presentation/components/ui';
 import { useAuthListener } from './presentation/hooks/useAuth';
 import { QueryProvider } from './presentation/providers/QueryProvider';
@@ -150,8 +151,8 @@ function App() {
             <Route path="/auth/generate" element={<PublicRoute><Lazy><AuthPage mode="register" /></Lazy></PublicRoute>} />
 
             {/* Public pages: AppShell for auth users, MarketingShell (guest header and footer) for guests */}
-            <Route path="/explore" element={<PublicShell><Lazy><ExplorePage /></Lazy></PublicShell>} />
-            <Route path="/explore/:id" element={<PublicShell><Lazy><PublicTriggerDetailsPage /></Lazy></PublicShell>} />
+            <Route path="/explore" element={<PublicShell><PublicTriggersRoute><Lazy><ExplorePage /></Lazy></PublicTriggersRoute></PublicShell>} />
+            <Route path="/explore/:id" element={<PublicShell><PublicTriggersRoute><Lazy><PublicTriggerDetailsPage /></Lazy></PublicTriggersRoute></PublicShell>} />
             <Route path="/docs/*" element={<PublicShell><Lazy><DocsPage /></Lazy></PublicShell>} />
 
             {/* Protected Routes with AppShell */}

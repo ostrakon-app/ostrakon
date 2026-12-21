@@ -10,6 +10,7 @@ import { API_SECTIONS } from '@/shared/constants/docsNavigation';
 import { docsUrl } from '@/shared/constants/project';
 import { events, track } from '../../../../lib/umami';
 import { useLanguage } from '../../../hooks/useLanguage';
+import { usePublicTriggersEnabled } from '../../../hooks/usePublicTriggersEnabled';
 import { useTheme } from '../../../hooks/useTheme';
 import { useCommandPaletteStore } from '../../../stores/commandPaletteStore';
 import { useCreateTriggerModalStore } from '../../../stores/createTriggerModalStore';
@@ -34,6 +35,7 @@ export const CommandPalette: React.FC = () => {
   const navigate = useNavigate();
   const { availableThemes, setTheme, themeId } = useTheme();
   const { setLanguage, language } = useLanguage();
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const openCreateTrigger = useCreateTriggerModalStore((s) => s.open);
 
   useEffect(() => {
@@ -67,13 +69,17 @@ export const CommandPalette: React.FC = () => {
           action: () => navigate('/dashboard'),
           keywords: ['home', 'accueil'],
         },
-        {
-          id: 'explore',
-          name: t('commands.explore'),
-          icon: <Compass className="w-5 h-5" />,
-          action: () => navigate('/explore'),
-          keywords: ['browse', 'parcourir'],
-        },
+        ...(publicTriggersEnabled
+          ? [
+              {
+                id: 'explore',
+                name: t('commands.explore'),
+                icon: <Compass className="w-5 h-5" />,
+                action: () => navigate('/explore'),
+                keywords: ['browse', 'parcourir'],
+              },
+            ]
+          : []),
         {
           id: 'settings',
           name: t('commands.settings'),
