@@ -240,6 +240,11 @@
     },
     "loading": "Loading events…",
     "noValues": "No values for this dimension.",
+    "public": {
+      "rateLimited": "Too many requests, try again in a moment.",
+      "invalidWindow": "Public panes only show the last 30 days.",
+      "error": "This pane could not be loaded."
+    },
     "emptyTitle": "Nothing to explore yet",
     "emptyDescription": "Events will show up here once this trigger starts receiving them.",
     "panes": {
@@ -248,6 +253,15 @@
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane updated",
       "updateError": "Could not update the pane",
+      "updateForbidden": "Only someone who can manage this trigger can make a pane public or change a public pane.",
+      "updateInvalidPublic": "This pane cannot be made public right now.",
+      "updateMadePrivate": "Pane updated. It is now private: its config uses a key visitors cannot read ({{key}}).",
+      "public": {
+        "label": "Show on the public page",
+        "unpublishOnly": "You can no longer publish this pane from here, but you can make it private.",
+        "note": "The name and the whole config of this pane, filter values included, become public.",
+        "blocked": "Not available: this pane uses a server-generated key ({{key}}) that visitors cannot read."
+      },
       "delete": "Delete",
       "deleteTitle": "Delete pane",
       "deleteMessage": "Delete \"{{name}}\"? This cannot be undone.",

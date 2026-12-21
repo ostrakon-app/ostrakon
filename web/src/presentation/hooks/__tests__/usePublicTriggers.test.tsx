@@ -4,12 +4,13 @@ import React from 'react';
 import type { TriggerEventsResponse } from '@/domain/entities/Event';
 import type { StatsResponse } from '@/domain/entities/Stats';
 import type { PublicTrigger, PublicTriggerListResponse, PublicTriggerWithStats } from '@/domain/entities/Trigger';
-import { publicTriggerRepository } from '@/infrastructure/repositories';
+import { publicTriggerRepository, systemRepository } from '@/infrastructure/repositories';
 import type { PublicTriggersWithPagination } from '@/shared/useCases/publicTriggers';
 import {
   useCreatePublicEvent,
   usePublicTrigger,
   usePublicTriggerEvents,
+  usePublicTriggerPanes,
   usePublicTriggerStats,
   usePublicTriggers,
 } from '../usePublicTriggers';
@@ -21,8 +22,10 @@ vi.mock('@/infrastructure/repositories', () => ({
     getStats: vi.fn(),
     getScopedStats: vi.fn(),
     getEvents: vi.fn(),
+    getPanes: vi.fn(),
     createEvent: vi.fn(),
   },
+  systemRepository: { getFeatures: vi.fn() },
 }));
 
 const createWrapper = () => {
@@ -258,5 +261,50 @@ describe('useCreatePublicEvent', () => {
     // with the pre-event total because the ingest flush has not run yet.
     expect(entry?.[1]?.pages[0].triggers[0].totalEvents).toBe(23);
     expect(publicTriggerRepository.getAll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('usePublicTriggerPanes', () => {
+  const features = (publicTriggers: boolean) => ({
+    edition: 'community' as const,
+    publicTriggers,
+    signup: true,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(publicTriggerRepository.getPanes).mockResolvedValue([]);
+  });
+
+  it('lists the public panes once the instance allows public triggers', async () => {
+    vi.mocked(systemRepository.getFeatures).mockResolvedValue(features(true));
+
+    const { result } = renderHook(() => usePublicTriggerPanes('trigger-1'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toEqual([]));
+    expect(publicTriggerRepository.getPanes).toHaveBeenCalledWith('trigger-1');
+  });
+
+  it('calls nothing when the instance disables public triggers', async () => {
+    vi.mocked(systemRepository.getFeatures).mockResolvedValue(features(false));
+    const wrapper = createWrapper();
+
+    renderHook(() => usePublicTriggerPanes('trigger-1'), { wrapper });
+    await waitFor(() => expect(systemRepository.getFeatures).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(publicTriggerRepository.getPanes).not.toHaveBeenCalled();
+  });
+
+  it('calls nothing while the instance switch is still unknown', () => {
+    vi.mocked(systemRepository.getFeatures).mockReturnValue(new Promise(() => {}));
+
+    renderHook(() => usePublicTriggerPanes('trigger-1'), { wrapper: createWrapper() });
+
+    expect(publicTriggerRepository.getPanes).not.toHaveBeenCalled();
   });
 });

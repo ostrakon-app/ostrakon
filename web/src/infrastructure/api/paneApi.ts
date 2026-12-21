@@ -6,6 +6,7 @@ import {
   PaneScopeType,
   PaneViz,
   PaneWidth,
+  PublicPane,
   CreatePaneRequest,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
@@ -31,6 +32,7 @@ interface APIPaneResponse {
   config: APIPaneConfig;
   position: number;
   width: PaneWidth;
+  public: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +48,7 @@ interface APIUpdatePaneRequest {
   name?: string;
   config?: APIPaneConfig;
   width?: PaneWidth;
+  public?: boolean;
 }
 
 // The config fields already share their names with the backend; only the
@@ -82,8 +85,26 @@ export const mapApiPaneToDomain = (api: APIPaneResponse): Pane => ({
   config: mapApiPaneConfigToDomain(api.config),
   position: api.position,
   width: api.width,
+  public: api.public ?? false,
   createdAt: api.created_at,
   updatedAt: api.updated_at,
+});
+
+// A public pane as GET /public/triggers/:id/panes lists it.
+export interface APIPublicPaneResponse {
+  id: string;
+  name: string;
+  config: APIPaneConfig;
+  position: number;
+  width: PaneWidth;
+}
+
+export const mapApiPublicPaneToDomain = (api: APIPublicPaneResponse): PublicPane => ({
+  id: api.id,
+  name: api.name,
+  config: mapApiPaneConfigToDomain(api.config),
+  position: api.position,
+  width: api.width,
 });
 
 export const paneApi = {
@@ -118,6 +139,7 @@ export const paneApi = {
     if (data.name !== undefined) body.name = data.name;
     if (data.config !== undefined) body.config = mapPaneConfigToApi(data.config);
     if (data.width !== undefined) body.width = data.width;
+    if (data.public !== undefined) body.public = data.public;
     const response = await httpClient.patch<APIPaneResponse>(`/panes/${id}`, body);
     return mapApiPaneToDomain(response);
   },

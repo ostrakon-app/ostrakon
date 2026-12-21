@@ -10,6 +10,7 @@ import { SSEConnectionState } from '../../../domain/entities/SSEEvent';
 import { formatBucketLabel } from '../../../domain/models/statsModel';
 import { ChartControls } from '../../components/features/ChartControls';
 import { CodeBlock } from '../../components/features/docs/CodeBlock';
+import { PublicPanes } from '../../components/features/PublicPanes';
 import {
   Badge,
   Button,
@@ -219,6 +220,9 @@ export const PublicTriggerDetailsPage: React.FC = () => {
           <AreaChart data={chartData} color={triggerColor} height={150} />
         )}
       </section>
+
+      {/* Public panes the owner chose to show */}
+      <PublicPanes triggerId={trigger.id} color={triggerColor} pageWindow={controls.queryParams} />
 
       {/* Recent events + snippet */}
       <div className="grid gap-3 md:grid-cols-2">

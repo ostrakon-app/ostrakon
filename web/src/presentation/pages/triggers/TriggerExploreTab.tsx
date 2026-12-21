@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { MetadataSchemaResponse, TriggerEvent } from '@/domain/entities/Event';
 import {
   measureSumKey,
+  publicPaneBlockedKey,
   sumMeasure,
   type Pane,
   type PaneConfig,
@@ -151,6 +152,8 @@ interface TriggerExploreTabProps {
    * `{ type: 'group', id }` so the same builder saves group-scoped panes.
    */
   scope?: { type: PaneScopeType; id: string };
+  /** The trigger is public and the account can manage it: an edited pane can be published. */
+  canMakePublic?: boolean;
 }
 
 export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
@@ -160,6 +163,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   isLoading,
   timeRange,
   scope,
+  canMakePublic = false,
 }) => {
   const { t } = useTranslation(['triggers', 'common']);
   const { id: routeId } = useParams<{ id: string }>();
@@ -183,6 +187,8 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   const [legacy, setLegacy] = useState<LegacyKind | null>(null);
   const [activePaneId, setActivePaneId] = useState<string | null>(null);
   const [appliedConfig, setAppliedConfig] = useState<PaneConfig | null>(null);
+  // The "Show on the public page" choice of the pane being edited.
+  const [isPublic, setIsPublic] = useState(false);
   // The requested pane that could not be loaded (deleted, or no longer visible).
   const [paneUnavailable, setPaneUnavailable] = useState(false);
   const loadedPaneIdRef = useRef<string | null>(null);
@@ -277,6 +283,13 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
 
   const isEditing = activePane !== null;
   const isEditMode = !!requestedPaneId && isEditing;
+  // A key visitors cannot read keeps the pane private (the API refuses it too).
+  const publicBlockedKey = publicPaneBlockedKey(chartConfig);
+  const showPublicOption = canMakePublic && scopeType === 'trigger' && isEditMode;
+  // A public pane can always be made private (the API asks no manage right for it),
+  // even when publishing is not offered any more: the box then only unchecks.
+  const unpublishOnly = !showPublicOption && isEditMode && !!activePane?.public;
+  const showPublicControl = showPublicOption || unpublishOnly;
 
   const dimensionLabel = (key: string) => {
     const labelKey = dimensionLabelKey(key);
@@ -317,14 +330,36 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
   // Edit mode only: a free exploration is pinned, never saved on its own.
   const handleSave = () => {
     if (!activePane) return;
+    const makePublic = isPublic && publicBlockedKey === null;
     updatePane.mutate(
-      { id: activePane.id, data: { name: paneTitle, config: chartConfig } },
+      {
+        id: activePane.id,
+        data: {
+          name: paneTitle,
+          config: chartConfig,
+          ...(showPublicOption || (unpublishOnly && !makePublic) ? { public: makePublic } : {}),
+        },
+      },
       {
         onSuccess: () => {
-          toast.success(t('explore.panes.updateSuccess'));
+          // A public pane saved private only because its config is now blocked.
+          toast.success(
+            activePane.public && isPublic && publicBlockedKey !== null
+              ? t('explore.panes.updateMadePrivate', { key: publicBlockedKey })
+              : t('explore.panes.updateSuccess'),
+          );
           goToOverview();
         },
-        onError: () => toast.error(t('explore.panes.updateError')),
+        onError: (error) => {
+          const status = (error as { status?: number }).status;
+          toast.error(
+            status === 403
+              ? t('explore.panes.updateForbidden')
+              : status === 400 && makePublic
+                ? t('explore.panes.updateInvalidPublic')
+                : t('explore.panes.updateError'),
+          );
+        },
       },
     );
   };
@@ -361,6 +396,7 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
     setBreakdownOpen(!!config.cross);
     setMeasure(measureSumKey(config.measure) ? (config.measure ?? null) : null);
     setPaneName(pane.name);
+    setIsPublic(pane.public);
     setNameEdited(true);
     setVisualization(VIZ_TO_VISUALIZATION[config.viz]);
     setRangeOverride(config.range ?? null);
@@ -729,6 +765,29 @@ export const TriggerExploreTab: React.FC<TriggerExploreTabProps> = ({
                 </button>
               )}
             </label>
+
+            {showPublicControl && (
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2 text-sm text-text-primary">
+                  <input
+                    type="checkbox"
+                    checked={isPublic && publicBlockedKey === null}
+                    disabled={publicBlockedKey !== null || (unpublishOnly && !isPublic)}
+                    onChange={(event) => setIsPublic(event.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  {t('explore.panes.public.label')}
+                </label>
+                {publicBlockedKey !== null && (
+                  <p className="text-xs text-warning">
+                    {t('explore.panes.public.blocked', { key: publicBlockedKey })}
+                  </p>
+                )}
+                <p className="text-xs text-text-secondary">
+                  {unpublishOnly ? t('explore.panes.public.unpublishOnly') : t('explore.panes.public.note')}
+                </p>
+              </div>
+            )}
           </div>
         </section>
 

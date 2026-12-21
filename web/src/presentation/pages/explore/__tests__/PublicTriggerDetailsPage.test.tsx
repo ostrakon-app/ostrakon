@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   usePublicTrigger: vi.fn(),
   usePublicTriggerStats: vi.fn(),
   usePublicTriggerEvents: vi.fn(),
+  usePublicTriggerPanes: vi.fn(),
   mutateAsync: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock('@/presentation/hooks/usePublicTriggers', () => ({
   usePublicTrigger: mocks.usePublicTrigger,
   usePublicTriggerStats: mocks.usePublicTriggerStats,
   usePublicTriggerEvents: mocks.usePublicTriggerEvents,
+  usePublicTriggerPanes: mocks.usePublicTriggerPanes,
   useCreatePublicEvent: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
@@ -30,6 +32,17 @@ vi.mock('@/presentation/components/ui/charts', () => ({
   Bars: () => <div data-testid="bar-chart" />,
   LineChart: () => <div data-testid="line-chart" />,
   AreaChart: () => <div data-testid="area-chart" />,
+}));
+
+vi.mock('@/presentation/components/features/PaneChart', () => ({
+  PaneChart: ({ source }: { source?: { type: string; paneId: string; triggerId: string } }) => (
+    <div
+      data-testid="pane-chart"
+      data-source={source?.type}
+      data-pane={source?.paneId}
+      data-trigger={source?.triggerId}
+    />
+  ),
 }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -81,18 +94,21 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
-describe('PublicTriggerDetailsPage', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.usePublicTrigger.mockReturnValue({
-      data: trigger,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-    mocks.usePublicTriggerStats.mockReturnValue({ data: stats, isLoading: false });
-    mocks.usePublicTriggerEvents.mockReturnValue({ data: events });
+const setDefaults = () => {
+  vi.clearAllMocks();
+  mocks.usePublicTrigger.mockReturnValue({
+    data: trigger,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
   });
+  mocks.usePublicTriggerStats.mockReturnValue({ data: stats, isLoading: false });
+  mocks.usePublicTriggerEvents.mockReturnValue({ data: events });
+  mocks.usePublicTriggerPanes.mockReturnValue({ data: [], error: null, isError: false });
+};
+
+describe('PublicTriggerDetailsPage', () => {
+  beforeEach(setDefaults);
 
   it('renders the public hero, badges, KPIs and recent events', () => {
     renderPage();
@@ -212,4 +228,96 @@ describe('summarizeEventMetadata', () => {
   it('returns a dash when only private metadata is present', () => {
     expect(summarizeEventMetadata({ _source_ip: '10.0.0.1' })).toBe('—');
   });
+});
+
+describe('PublicTriggerDetailsPage public panes', () => {
+  beforeEach(setDefaults);
+
+    const publicPane = (id: string, name: string, width: 'half' | 'full', position: number) => ({
+      id,
+      name,
+      width,
+      position,
+      config: { viz: 'bars' as const, dimension: 'env', interval: '1h' as const },
+    });
+
+    it('shows the public panes read-only, in order, with their width and a public source', () => {
+      mocks.usePublicTriggerPanes.mockReturnValue({
+        data: [
+          publicPane('pane-a', 'By env', 'full', 0),
+          publicPane('pane-b', 'By region', 'half', 1),
+        ],
+        error: null,
+        isError: false,
+      });
+
+      renderPage();
+
+      const headings = screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent)
+        .filter((text) => text === 'By env' || text === 'By region');
+      expect(headings).toEqual(['By env', 'By region']);
+      expect(mocks.usePublicTriggerPanes).toHaveBeenCalledWith('trigger-1');
+
+      const cards = screen.getByTestId('public-panes').querySelectorAll('section');
+      expect(cards[0]).toHaveAttribute('data-width', 'full');
+      expect(cards[0]).toHaveClass('sm:col-span-2');
+      expect(cards[1]).toHaveAttribute('data-width', 'half');
+      expect(cards[1]).not.toHaveClass('sm:col-span-2');
+
+      const charts = screen.getAllByTestId('pane-chart');
+      expect(charts.map((chart) => chart.getAttribute('data-pane'))).toEqual(['pane-a', 'pane-b']);
+      charts.forEach((chart) => {
+        expect(chart).toHaveAttribute('data-source', 'public');
+        expect(chart).toHaveAttribute('data-trigger', 'trigger-1');
+      });
+
+      const panes = screen.getByTestId('public-panes');
+      expect(panes.querySelector('button')).toBeNull();
+      expect(screen.getByText(/at most the last 30 days/i)).toBeInTheDocument();
+    });
+
+    it('shows nothing extra when no pane is public', () => {
+      renderPage();
+
+      expect(screen.queryByTestId('public-panes')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('pane-chart')).not.toBeInTheDocument();
+      expect(screen.queryByText(/panes of this trigger/i)).not.toBeInTheDocument();
+    });
+
+    it('shows nothing while the panes load', () => {
+      mocks.usePublicTriggerPanes.mockReturnValue({ data: undefined, error: null, isError: false });
+
+      renderPage();
+
+      expect(screen.queryByTestId('public-panes')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Global Clicker' })).toBeInTheDocument();
+    });
+
+    it('notes a 429 and keeps the rest of the page', () => {
+      mocks.usePublicTriggerPanes.mockReturnValue({
+        data: undefined,
+        error: Object.assign(new Error('Too many'), { status: 429 }),
+        isError: true,
+      });
+
+      renderPage();
+
+      expect(screen.getByText(/too many requests/i)).toBeInTheDocument();
+      expect(screen.getByText('Recent events')).toBeInTheDocument();
+    });
+
+    it('notes any other failure and keeps the rest of the page', () => {
+      mocks.usePublicTriggerPanes.mockReturnValue({
+        data: undefined,
+        error: Object.assign(new Error('boom'), { status: 500 }),
+        isError: true,
+      });
+
+      renderPage();
+
+      expect(screen.getByText('The panes of this trigger could not be loaded.')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Global Clicker' })).toBeInTheDocument();
+    });
 });

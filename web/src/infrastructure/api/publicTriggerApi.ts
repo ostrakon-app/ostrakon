@@ -1,4 +1,6 @@
 import {
+  BreakdownParams,
+  ScopedBreakdown,
   TriggerEventsResponse,
   TriggerEventsParams,
   TriggerEvent,
@@ -6,6 +8,8 @@ import {
   MetadataSchemaResponse,
   MetadataFieldType,
 } from '../../domain/entities/Event';
+import { GeoParams, GeoStats } from '../../domain/entities/Geo';
+import { PublicPane } from '../../domain/entities/Pane';
 import { StatsResponse, BucketResponse, ScopedStats } from '../../domain/entities/Stats';
 import {
   PublicTrigger,
@@ -14,8 +18,18 @@ import {
   CreateEventRequest,
 } from '../../domain/entities/Trigger';
 import { StatsParams } from '../../domain/repositories/EventRepository';
-import { APIScopedStatsResponse, mapScopedStatsResponse, statsQueryParams } from './eventApi';
+import {
+  APIGeoResponse,
+  APIScopedBreakdownResponse,
+  APIScopedStatsResponse,
+  geoQueryString,
+  mapGeoResponse,
+  mapScopedBreakdownResponse,
+  mapScopedStatsResponse,
+  statsQueryParams,
+} from './eventApi';
 import { httpClient } from './httpClient';
+import { APIPublicPaneResponse, mapApiPublicPaneToDomain } from './paneApi';
 
 // API response types (snake_case from backend)
 interface APIPublicTriggerResponse {
@@ -157,6 +171,33 @@ export const publicTriggerApi = {
 
     const response = await httpClient.get<APIScopedStatsResponse>(`/public/stats?${queryParams.toString()}`, true);
     return mapScopedStatsResponse(response);
+  },
+
+  // Public panes of a public trigger, in display order.
+  getPanes: async (id: string): Promise<PublicPane[]> => {
+    const response = await httpClient.get<APIPublicPaneResponse[]>(`/public/triggers/${id}/panes`, true);
+    return response.map(mapApiPublicPaneToDomain);
+  },
+
+  // The figures of a public pane: the API reads its stored config, the caller only
+  // picks the window and the time zone of the hour and weekday axes.
+  getPaneData: async (
+    paneId: string,
+    params: Pick<BreakdownParams, 'from' | 'to' | 'tz'>,
+  ): Promise<ScopedBreakdown> => {
+    const queryParams = new URLSearchParams();
+    if (params.from) queryParams.append('from', params.from);
+    if (params.to) queryParams.append('to', params.to);
+    if (params.tz) queryParams.append('tz', params.tz);
+
+    const query = queryParams.toString() ? `?${queryParams.toString()}` : '';
+    const response = await httpClient.get<APIScopedBreakdownResponse>(`/public/panes/${paneId}/data${query}`, true);
+    return mapScopedBreakdownResponse(response);
+  },
+
+  getGeo: async (id: string, params?: GeoParams): Promise<GeoStats> => {
+    const response = await httpClient.get<APIGeoResponse>(`/public/triggers/${id}/geo${geoQueryString(params)}`, true);
+    return mapGeoResponse(response);
   },
 
   createEvent: async (id: string, data?: CreateEventRequest): Promise<void> => {

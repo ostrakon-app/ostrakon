@@ -70,9 +70,39 @@ export interface Pane {
   /** Display order inside its scope, ascending. */
   position: number;
   width: PaneWidth;
+  /** Published on the public page of its (public) trigger: name and whole config included. */
+  public: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+/** A public pane as the public page reads it: no owner, scope or timestamps. */
+export interface PublicPane {
+  id: string;
+  name: string;
+  config: PaneConfig;
+  position: number;
+  width: PaneWidth;
+}
+
+/**
+ * The first key of the config a public pane cannot read, or null when the pane may
+ * be public. Mirrors the API rule: server-generated keys (`_` prefix) in the axis,
+ * cross axis, measure or filter, and `@country` (it reads `_geo_country`) unless it
+ * is an axis of a map, whose data comes from the geo endpoint.
+ */
+export const publicPaneBlockedKey = (config: PaneConfig): string | null => {
+  const isSystemKey = (key: string) => key.startsWith('_');
+  for (const key of Object.keys(config.filters ?? {})) {
+    if (isSystemKey(key)) return key;
+  }
+  for (const axis of [config.dimension, config.cross]) {
+    if (!axis) continue;
+    if (axis === '@country' ? config.viz !== 'map' : isSystemKey(axis)) return axis;
+  }
+  const sumKey = measureSumKey(config.measure);
+  return sumKey !== null && isSystemKey(sumKey) ? sumKey : null;
+};
 
 export interface CreatePaneRequest {
   scopeType: PaneScopeType;
@@ -85,4 +115,5 @@ export interface UpdatePaneRequest {
   name?: string;
   config?: PaneConfig;
   width?: PaneWidth;
+  public?: boolean;
 }

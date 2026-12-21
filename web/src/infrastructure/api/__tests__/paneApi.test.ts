@@ -32,6 +32,7 @@ const apiPane = {
   },
   position: 2,
   width: 'full' as const,
+  public: true,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-02T00:00:00Z',
 };
@@ -52,6 +53,7 @@ const domainPane = {
   },
   position: 2,
   width: 'full',
+  public: true,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-02T00:00:00Z',
 };
@@ -187,6 +189,25 @@ describe('paneApi', () => {
       name: 'Renamed',
       config: { viz: 'donut', dimension: 'weekday', range: '30d', interval: '1d' },
     });
+  });
+
+  it('sends the public flag of an update, false included', async () => {
+    mockPatch.mockResolvedValue(apiPane);
+
+    await paneApi.update('pane-1', { public: true });
+    await paneApi.update('pane-1', { public: false });
+
+    expect(mockPatch).toHaveBeenNthCalledWith(1, '/panes/pane-1', { public: true });
+    expect(mockPatch).toHaveBeenNthCalledWith(2, '/panes/pane-1', { public: false });
+  });
+
+  it('treats a pane without the public flag (older API) as private', async () => {
+    const { public: _public, ...withoutFlag } = apiPane;
+    mockGet.mockResolvedValue([withoutFlag]);
+
+    const [pane] = await paneApi.listByTrigger('trig-1');
+
+    expect(pane.public).toBe(false);
   });
 
   it('sends the width of an update', async () => {

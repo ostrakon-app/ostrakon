@@ -6,6 +6,9 @@ import { TriggerDetailsPage } from '../TriggerDetailsPage';
 
 const mocks = vi.hoisted(() => ({
   fire: vi.fn(),
+  search: new URLSearchParams(),
+  hasManagePermission: false,
+  publicTriggersEnabled: true,
   trigger: {
     id: 'trigger-1',
     name: 'Deploys',
@@ -38,14 +41,14 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'trigger-1' }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => [mocks.search, vi.fn()],
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
     <a href={to}>{children}</a>
   ),
 }));
 
 vi.mock('@/presentation/hooks/usePermissions', () => ({
-  useHasManagePermission: () => ({ hasManagePermission: false }),
+  useHasManagePermission: () => ({ hasManagePermission: mocks.hasManagePermission }),
 }));
 
 vi.mock('@/shared/utils/dateFormatter', () => ({
@@ -88,7 +91,17 @@ vi.mock('@/presentation/components/ui/LiveStatusBubble', () => ({
 
 vi.mock('../TriggerOverviewTab', () => ({ TriggerOverviewTab: () => <div /> }));
 vi.mock('../TriggerEventsTab', () => ({ TriggerEventsTab: () => <div /> }));
-vi.mock('../TriggerExploreTab', () => ({ TriggerExploreTab: () => <div /> }));
+vi.mock('../TriggerExploreTab', () => ({
+  TriggerExploreTab: ({ canMakePublic }: { canMakePublic?: boolean }) => (
+    <div data-testid="explore-tab" data-can-make-public={String(canMakePublic)} />
+  ),
+}));
+vi.mock('@/presentation/hooks/usePublicTriggersEnabled', () => ({
+  usePublicTriggersEnabled: () => ({
+    publicTriggersEnabled: mocks.publicTriggersEnabled,
+    ready: true,
+  }),
+}));
 vi.mock('../TriggerIntegrateTab', () => ({ TriggerIntegrateTab: () => <div /> }));
 vi.mock('../TriggerSettingsTab', () => ({ TriggerSettingsTab: () => <div /> }));
 
@@ -184,5 +197,43 @@ describe('TriggerDetailsPage header', () => {
       mocks.trigger.eventMode = originalMode;
       mocks.trigger.maxBatchSize = originalMaxBatchSize;
     }
+  });
+});
+
+describe('TriggerDetailsPage explore tab', () => {
+  const canMakePublic = (options: {
+    visibility: 'public' | 'private';
+    manage: boolean;
+    enabled?: boolean;
+  }) => {
+    mocks.search = new URLSearchParams('tab=explore');
+    mocks.trigger.visibility = options.visibility;
+    mocks.hasManagePermission = options.manage;
+    mocks.publicTriggersEnabled = options.enabled ?? true;
+    render(<TriggerDetailsPage />);
+    return screen.getByTestId('explore-tab').getAttribute('data-can-make-public');
+  };
+
+  afterEach(() => {
+    mocks.search = new URLSearchParams();
+    mocks.trigger.visibility = undefined;
+    mocks.hasManagePermission = false;
+    mocks.publicTriggersEnabled = true;
+  });
+
+  it('lets a manager of a public trigger publish panes', () => {
+    expect(canMakePublic({ visibility: 'public', manage: true })).toBe('true');
+  });
+
+  it('does not offer it on a private trigger', () => {
+    expect(canMakePublic({ visibility: 'private', manage: true })).toBe('false');
+  });
+
+  it('does not offer it without the manage right', () => {
+    expect(canMakePublic({ visibility: 'public', manage: false })).toBe('false');
+  });
+
+  it('does not offer it when public triggers are disabled on the instance', () => {
+    expect(canMakePublic({ visibility: 'public', manage: true, enabled: false })).toBe('false');
   });
 });

@@ -69,10 +69,13 @@ vi.mock('@/presentation/components/ui/charts', () => ({
 }));
 
 const geoMocks = vi.hoisted(() => ({ useGeoStats: vi.fn() }));
-const paneMocks = vi.hoisted(() => ({ usePaneBreakdown: vi.fn() }));
+const paneMocks = vi.hoisted(() => ({ usePaneBreakdown: vi.fn(), usePublicPaneBreakdown: vi.fn() }));
 
 vi.mock('@/presentation/hooks/useGeoStats', () => ({ useGeoStats: geoMocks.useGeoStats }));
-vi.mock('@/presentation/hooks/usePanes', () => ({ usePaneBreakdown: paneMocks.usePaneBreakdown }));
+vi.mock('@/presentation/hooks/usePanes', () => ({
+  usePaneBreakdown: paneMocks.usePaneBreakdown,
+  usePublicPaneBreakdown: paneMocks.usePublicPaneBreakdown,
+}));
 
 vi.mock('@/presentation/components/features/GeoMap', () => ({
   GeoMap: () => <div data-testid="geo-map" />,
@@ -127,6 +130,13 @@ const scope = { type: 'group' as const, id: 'g1' };
 describe('PaneChart', () => {
   beforeEach(() => {
     paneMocks.usePaneBreakdown.mockReset();
+    paneMocks.usePublicPaneBreakdown.mockReset();
+    paneMocks.usePublicPaneBreakdown.mockReturnValue({
+      breakdown: undefined,
+      isLoading: false,
+      error: null,
+    });
+    geoMocks.useGeoStats.mockReset();
     serve(envs);
   });
 
@@ -328,10 +338,12 @@ describe('PaneChart', () => {
         />,
       );
       expect(screen.getByTestId('geo-map')).toBeInTheDocument();
-      expect(geoMocks.useGeoStats).toHaveBeenCalledWith('trigger', 't1', {
-        from: 'now-168h',
-        filter: '{"env":"prod"}',
-      });
+      expect(geoMocks.useGeoStats).toHaveBeenCalledWith(
+        'trigger',
+        't1',
+        { from: 'now-168h', filter: '{"env":"prod"}' },
+        false,
+      );
     });
 
     it('reads the map over the page window unless the pane has its own range', () => {
@@ -343,10 +355,12 @@ describe('PaneChart', () => {
           pageWindow={pageWindow}
         />,
       );
-      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith('trigger', 't1', {
-        ...pageWindow,
-        filter: undefined,
-      });
+      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith(
+        'trigger',
+        't1',
+        { ...pageWindow, filter: undefined },
+        false,
+      );
       rerender(
         <PaneChart
           config={config({ viz: 'map', range: '1h' })}
@@ -354,18 +368,22 @@ describe('PaneChart', () => {
           pageWindow={pageWindow}
         />,
       );
-      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith('trigger', 't1', {
-        from: 'now-1h',
-        filter: undefined,
-      });
+      expect(geoMocks.useGeoStats).toHaveBeenLastCalledWith(
+        'trigger',
+        't1',
+        { from: 'now-1h', filter: undefined },
+        false,
+      );
     });
 
     it('queries the group geo scope for a group pane', () => {
       render(<PaneChart config={config({ viz: 'map' })} scope={{ type: 'group', id: 'g1' }} />);
-      expect(geoMocks.useGeoStats).toHaveBeenCalledWith('group', 'g1', {
-        from: 'now-24h',
-        filter: undefined,
-      });
+      expect(geoMocks.useGeoStats).toHaveBeenCalledWith(
+        'group',
+        'g1',
+        { from: 'now-24h', filter: undefined },
+        false,
+      );
     });
   });
 
@@ -403,6 +421,100 @@ describe('PaneChart', () => {
       const donut = screen.getByTestId('donut');
       expect(donut).toHaveAttribute('data-center', '0.425');
       expect(donut).toHaveAttribute('data-count', '2');
+    });
+  });
+
+  describe('public source', () => {
+    const publicSource = { type: 'public' as const, paneId: 'pane-9', triggerId: 'trigger-9' };
+
+    it('reads the public pane data and never the signed-in breakdown', () => {
+      paneMocks.usePublicPaneBreakdown.mockReturnValue({
+        breakdown: breakdown([{ key: 'staging', count: 5 }]),
+        isLoading: false,
+        error: null,
+      });
+      const paneConfig = config({ viz: 'bars' });
+      const pageWindow = { from: 'now-168h' };
+
+      render(<PaneChart config={paneConfig} source={publicSource} pageWindow={pageWindow} />);
+
+      expect(paneMocks.usePublicPaneBreakdown).toHaveBeenCalledWith('pane-9', paneConfig, pageWindow);
+      expect(paneMocks.usePaneBreakdown).toHaveBeenCalledWith(undefined, paneConfig, pageWindow);
+      expect(screen.getByTestId('bars')).toHaveAttribute('data-labels', '["staging"]');
+    });
+
+    it('keeps the public hook idle on the signed-in source', () => {
+      render(<PaneChart config={config({ viz: 'bars' })} scope={scope} />);
+
+      expect(paneMocks.usePublicPaneBreakdown).toHaveBeenCalledWith(
+        undefined,
+        expect.anything(),
+        undefined,
+      );
+      expect(screen.getByTestId('bars')).toBeInTheDocument();
+    });
+
+    it('reads the map of a public pane from the public geo endpoint of its trigger', () => {
+      geoMocks.useGeoStats.mockReturnValue({
+        data: { countries: { FR: 1 }, cities: [] },
+        error: null,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <PaneChart
+          config={config({ viz: 'map', dimension: '@country' })}
+          source={publicSource}
+          pageWindow={{ from: 'now-24h' }}
+        />,
+      );
+
+      expect(screen.getByTestId('geo-map')).toBeInTheDocument();
+      expect(geoMocks.useGeoStats).toHaveBeenCalledWith(
+        'trigger',
+        'trigger-9',
+        expect.objectContaining({ from: 'now-24h' }),
+        true,
+      );
+    });
+
+    it('says so when the per-IP limit answers 429', () => {
+      paneMocks.usePublicPaneBreakdown.mockReturnValue({
+        breakdown: undefined,
+        isLoading: false,
+        error: Object.assign(new Error('Too many'), { status: 429 }),
+      });
+
+      render(<PaneChart config={config({ viz: 'bars' })} source={publicSource} />);
+
+      expect(screen.getByText('explore.public.rateLimited')).toBeInTheDocument();
+      expect(screen.queryByText('explore.noValues')).not.toBeInTheDocument();
+    });
+
+    it('explains the 30-day limit when the API refuses the window with a 400', () => {
+      paneMocks.usePublicPaneBreakdown.mockReturnValue({
+        breakdown: undefined,
+        isLoading: false,
+        error: Object.assign(new Error('bad window'), { status: 400 }),
+      });
+
+      render(<PaneChart config={config({ viz: 'bars' })} source={publicSource} />);
+
+      expect(screen.getByText('explore.public.invalidWindow')).toBeInTheDocument();
+      expect(screen.queryByText('explore.public.error')).not.toBeInTheDocument();
+    });
+
+    it('shows a plain error for any other failure', () => {
+      paneMocks.usePublicPaneBreakdown.mockReturnValue({
+        breakdown: undefined,
+        isLoading: false,
+        error: Object.assign(new Error('boom'), { status: 500 }),
+      });
+
+      render(<PaneChart config={config({ viz: 'bars' })} source={publicSource} />);
+
+      expect(screen.getByText('explore.public.error')).toBeInTheDocument();
     });
   });
 });

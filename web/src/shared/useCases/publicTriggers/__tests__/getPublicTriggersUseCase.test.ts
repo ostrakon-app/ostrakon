@@ -24,6 +24,9 @@ const makeRepo = (
   getStats: vi.fn(),
   getScopedStats: vi.fn(),
   getEvents: vi.fn(),
+  getPanes: vi.fn(),
+  getPaneData: vi.fn(),
+  getGeo: vi.fn(),
   createEvent: vi.fn(),
   ...overrides,
 });

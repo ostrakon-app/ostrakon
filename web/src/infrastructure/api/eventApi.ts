@@ -180,7 +180,7 @@ const mapScopedFacetsResponse = (api: APIScopedFacetsResponse): ScopedMetadataFa
 });
 
 // API response of GET /events/breakdown
-interface APIScopedBreakdownResponse {
+export interface APIScopedBreakdownResponse {
   dimension: string;
   cross?: string;
   measure?: string;
@@ -192,7 +192,7 @@ interface APIScopedBreakdownResponse {
   truncated: boolean;
 }
 
-const mapScopedBreakdownResponse = (api: APIScopedBreakdownResponse): ScopedBreakdown => ({
+export const mapScopedBreakdownResponse = (api: APIScopedBreakdownResponse): ScopedBreakdown => ({
   dimension: api.dimension,
   cross: api.cross ?? null,
   measure: api.measure ?? 'count',

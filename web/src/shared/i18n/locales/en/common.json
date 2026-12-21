@@ -209,6 +209,9 @@
     "noRecentEvents": "No recent events yet",
     "readAnywhere": "Read it from anywhere",
     "noApiKeyNeeded": "No API key needed for public triggers.",
+    "panesRateLimited": "Too many requests, the panes of this trigger will load again in a moment.",
+    "panesError": "The panes of this trigger could not be loaded.",
+    "panesWindowHint": "Public panes cover at most the last 30 days.",
     "backToExplore": "Back to Explore",
     "publicTriggerInfo": "Public trigger — anyone can view stats and submit events.",
     "publicTriggerInfoViewOnly": "Public trigger — anyone can view its stats."

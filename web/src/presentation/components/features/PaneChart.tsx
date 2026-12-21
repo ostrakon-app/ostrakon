@@ -23,7 +23,7 @@ import {
   type StackedSeries,
 } from '@/presentation/components/ui/charts';
 import { CHART_SERIES_COLORS } from '@/presentation/components/ui/charts/chartTheme';
-import { usePaneBreakdown } from '@/presentation/hooks/usePanes';
+import { usePaneBreakdown, usePublicPaneBreakdown } from '@/presentation/hooks/usePanes';
 import {
   bucketsFromBreakdown,
   buildPunchcardRows,
@@ -42,6 +42,18 @@ interface PaneChartProps {
   scope?: { type: PaneScopeType; id: string };
   /** Window of the page the pane sits on; used when the config has no range of its own. */
   pageWindow?: PaneWindow;
+  /**
+   * Where the figures come from. Absent: the signed-in endpoints, read through `scope`.
+   * `public`: a public pane of a public trigger, read with no session
+   * (`/public/panes/:id/data`, the map from `/public/triggers/:id/geo`).
+   */
+  source?: PaneChartPublicSource;
+}
+
+export interface PaneChartPublicSource {
+  type: 'public';
+  paneId: string;
+  triggerId: string;
 }
 
 // The API resolves at most this many triggers of a scope (MaxScopeTriggers).
@@ -71,9 +83,14 @@ export const PaneChart: React.FC<PaneChartProps> = ({
   height = 260,
   scope,
   pageWindow,
+  source,
 }) => {
   const { t, i18n } = useTranslation('triggers');
-  const { breakdown, isLoading } = usePaneBreakdown(scope, config, pageWindow);
+  const isPublic = source?.type === 'public';
+  // Only the hook of the active source fetches: the other one gets nothing to read.
+  const authenticated = usePaneBreakdown(isPublic ? undefined : scope, config, pageWindow);
+  const publicPane = usePublicPaneBreakdown(isPublic ? source.paneId : undefined, config, pageWindow);
+  const { breakdown, isLoading } = isPublic ? publicPane : authenticated;
   // With a sum the figures are not whole numbers: format them, and name the measure.
   const sumKey = measureSumKey(config.measure);
   const formatValue = useMemo(() => {
@@ -231,7 +248,8 @@ export const PaneChart: React.FC<PaneChartProps> = ({
     return (
       <GeoStatsMap
         scopeType={scope?.type ?? 'trigger'}
-        scopeId={scope?.id}
+        scopeId={isPublic ? source.triggerId : scope?.id}
+        isPublic={isPublic}
         params={{ ...resolvePaneWindow(config, pageWindow), filter: mapFilter }}
       />
     );
@@ -239,6 +257,19 @@ export const PaneChart: React.FC<PaneChartProps> = ({
 
   if (isLoading) {
     return <p className="py-10 text-center text-sm text-text-secondary">{t('explore.loading')}</p>;
+  }
+
+  if (isPublic && !breakdown && publicPane.error) {
+    const status = (publicPane.error as { status?: number }).status;
+    return (
+      <p role="status" className="py-10 text-center text-sm text-text-secondary">
+        {status === 429
+          ? t('explore.public.rateLimited')
+          : status === 400
+            ? t('explore.public.invalidWindow')
+            : t('explore.public.error')}
+      </p>
+    );
   }
 
   const isEmpty = hasCross ? (breakdown?.pairs.length ?? 0) === 0 : buckets.length === 0;

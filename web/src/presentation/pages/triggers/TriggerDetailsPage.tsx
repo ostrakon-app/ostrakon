@@ -13,6 +13,7 @@ import { useBatchedTriggerEvent } from '@/presentation/hooks/useBatchedTriggerEv
 import { useGroups } from '@/presentation/hooks/useGroups';
 import { useMetadataSchema } from '@/presentation/hooks/useMetadataSchema';
 import { useHasManagePermission } from '@/presentation/hooks/usePermissions';
+import { usePublicTriggersEnabled } from '@/presentation/hooks/usePublicTriggersEnabled';
 import { useSSETriggerEvents } from '@/presentation/hooks/useSSE';
 import { useTenants } from '@/presentation/hooks/useTenants';
 import { useTriggerEvents } from '@/presentation/hooks/useTriggerEvents';
@@ -34,6 +35,7 @@ export const TriggerDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { hasManagePermission, isOwner } = useHasManagePermission(id || '');
+  const { publicTriggersEnabled } = usePublicTriggersEnabled();
   const { format: formatDate } = useDateFormatter();
   const { data: groups } = useGroups();
   const { data: tenants = [] } = useTenants();
@@ -167,6 +169,9 @@ export const TriggerDetailsPage: React.FC = () => {
           color={resolveChartColor(trigger.color).cssVar}
           isLoading={isLoadingEvents}
           timeRange={controls.timeRange}
+          canMakePublic={
+            hasManagePermission && publicTriggersEnabled && trigger.visibility === 'public'
+          }
         />
       ),
     },

@@ -240,6 +240,11 @@
     },
     "loading": "Chargement des événements…",
     "noValues": "Aucune valeur pour cette dimension.",
+    "public": {
+      "rateLimited": "Trop de requêtes, réessaie dans un instant.",
+      "invalidWindow": "Les panes publics n'affichent que les 30 derniers jours.",
+      "error": "Ce pane n'a pas pu être chargé."
+    },
     "emptyTitle": "Rien à explorer pour l'instant",
     "emptyDescription": "Les événements apparaîtront ici dès que ce trigger en recevra.",
     "panes": {
@@ -248,6 +253,15 @@
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane mis à jour",
       "updateError": "Impossible de mettre à jour le pane",
+      "updateForbidden": "Seul quelqu'un qui peut gérer ce trigger peut rendre un pane public ou modifier un pane public.",
+      "updateInvalidPublic": "Ce pane ne peut pas être rendu public pour le moment.",
+      "updateMadePrivate": "Pane mis à jour. Il est maintenant privé : sa config utilise une clé que les visiteurs ne peuvent pas lire ({{key}}).",
+      "public": {
+        "label": "Afficher sur la page publique",
+        "unpublishOnly": "Tu ne peux plus publier ce pane d'ici, mais tu peux le rendre privé.",
+        "note": "Le nom et toute la config de ce pane, valeurs des filtres comprises, deviennent publics.",
+        "blocked": "Indisponible : ce pane utilise une clé générée par le serveur ({{key}}) que les visiteurs ne peuvent pas lire."
+      },
       "delete": "Supprimer",
       "deleteTitle": "Supprimer le pane",
       "deleteMessage": "Supprimer « {{name}} » ? Cette action est irréversible.",

@@ -10,7 +10,7 @@ import {
   resolvePaneWindow,
   UpdatePaneRequest,
 } from '../../domain/entities/Pane';
-import { eventRepository, paneRepository } from '../../infrastructure/repositories';
+import { eventRepository, paneRepository, publicTriggerRepository } from '../../infrastructure/repositories';
 import { getScopedBreakdownUseCase } from '../../shared/useCases/events';
 
 export const PANES_QUERY_KEY = ['panes'];
@@ -221,4 +221,61 @@ export function usePaneBreakdown(
     enabled: !!scope && config.viz !== 'map',
   });
   return { breakdown: query.data, isLoading: query.isLoading };
+}
+
+// The API lets one IP run 2 public pane reads at once (publicStatsLimiter); more get a 429.
+const MAX_PUBLIC_PANE_REQUESTS = 2;
+const MAX_PUBLIC_PANE_RETRIES = 3;
+let publicPaneInFlight = 0;
+const publicPaneQueue: Array<() => void> = [];
+
+/** Runs `task` once a slot is free: never more than MAX_PUBLIC_PANE_REQUESTS at a time. */
+async function withPublicPaneSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (publicPaneInFlight >= MAX_PUBLIC_PANE_REQUESTS) {
+    await new Promise<void>((resolve) => publicPaneQueue.push(resolve));
+  } else {
+    publicPaneInFlight += 1;
+  }
+  try {
+    return await task();
+  } finally {
+    // Hand the slot straight to the next waiter, or free it.
+    const next = publicPaneQueue.shift();
+    if (next) next();
+    else publicPaneInFlight -= 1;
+  }
+}
+
+const isRateLimited = (error: unknown): boolean => (error as { status?: number } | null)?.status === 429;
+
+// Exponential backoff with jitter: about 1 s, 2 s, 4 s.
+const publicPaneRetryDelay = (attempt: number): number =>
+  1000 * 2 ** attempt + Math.random() * 500;
+
+/**
+ * Figures of a public pane (`GET /public/panes/:id/data`), no session needed. The
+ * API computes them from the stored config: only the window and the time zone are
+ * sent, and it clamps the window to the last 30 days. The map reads the public geo
+ * endpoint instead. Reads share a small limiter (the API allows 2 at once per IP)
+ * and only a 429 is retried, with backoff; other errors are final.
+ */
+export function usePublicPaneBreakdown(
+  paneId: string | undefined,
+  config: PaneConfig,
+  pageWindow?: PaneWindow,
+): { breakdown: ScopedBreakdown | undefined; isLoading: boolean; error: unknown } {
+  const { from, to } = resolvePaneWindow(config, pageWindow);
+  const tz = browserTimeZone();
+  const query = useQuery({
+    queryKey: ['public-pane-data', paneId, from, to, tz],
+    queryFn: () =>
+      withPublicPaneSlot(() =>
+        publicTriggerRepository.getPaneData(paneId as string, { from, to, tz }),
+      ),
+    enabled: !!paneId && config.viz !== 'map',
+    retry: (failureCount, error) => isRateLimited(error) && failureCount < MAX_PUBLIC_PANE_RETRIES,
+    retryDelay: publicPaneRetryDelay,
+    refetchOnWindowFocus: false,
+  });
+  return { breakdown: query.data, isLoading: query.isLoading, error: query.error };
 }

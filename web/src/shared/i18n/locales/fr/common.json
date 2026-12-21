@@ -209,6 +209,9 @@
     "noRecentEvents": "Aucun événement récent",
     "readAnywhere": "Lisez-le depuis n'importe où",
     "noApiKeyNeeded": "Aucune clé API requise pour les triggers publics.",
+    "panesRateLimited": "Trop de requêtes, les panes de ce trigger se rechargeront dans un instant.",
+    "panesError": "Les panes de ce trigger n'ont pas pu être chargés.",
+    "panesWindowHint": "Les panes publics couvrent au plus les 30 derniers jours.",
     "backToExplore": "Retour à Explorer",
     "publicTriggerInfo": "Trigger public — n'importe qui peut voir les stats et soumettre des événements.",
     "publicTriggerInfoViewOnly": "Trigger public — n'importe qui peut voir ses stats."

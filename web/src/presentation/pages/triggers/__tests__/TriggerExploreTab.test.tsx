@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import type { Pane } from '@/domain/entities/Pane';
+import { toast } from '@/presentation/components/ui';
 import { TriggerExploreTab } from '../TriggerExploreTab';
 
 const mocks = vi.hoisted(() => ({
@@ -106,6 +107,7 @@ const pane: Pane = {
   },
   position: 0,
   width: 'half',
+  public: false,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
@@ -119,7 +121,9 @@ const renderTab = ({
   timeRange = '24h',
   fields = { env: 'string' },
   stats,
+  canMakePublic,
 }: {
+  canMakePublic?: boolean;
   events?: typeof events;
   timeRange?: '24h' | '7d' | 'custom';
   fields?: Record<string, 'string' | 'number'>;
@@ -132,6 +136,7 @@ const renderTab = ({
       color="var(--color-primary)"
       isLoading={false}
       timeRange={timeRange}
+      canMakePublic={canMakePublic}
     />,
   );
 
@@ -943,5 +948,196 @@ describe('TriggerExploreTab edit and legacy views (BEC-361)', () => {
     expect(screen.getByText('explore.panes.delete')).toBeInTheDocument();
     expect(screen.getByText('explore.panes.update')).toBeInTheDocument();
     expect(screen.queryByText('explore.panes.pin')).toBeNull();
+  });
+});
+
+describe('TriggerExploreTab public option', () => {
+  const publicBox = () => screen.getByRole('checkbox', { name: 'explore.panes.public.label' });
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'explore.panes.update' }));
+  const withConfig = (config: Partial<Pane['config']>, extra: Partial<Pane> = {}): Pane => ({
+    ...pane,
+    config: { ...pane.config, ...config },
+    ...extra,
+  });
+  const servePane = (served: Pane) =>
+    mocks.usePanes.mockReturnValue({ data: [served], isLoading: false });
+
+  beforeEach(() => {
+    mocks.searchParams = new URLSearchParams('tab=explore&pane=pane-1');
+  });
+
+  it('is hidden when the trigger is not public or the account cannot manage it', () => {
+    renderTab();
+
+    expect(
+      screen.queryByRole('checkbox', { name: 'explore.panes.public.label' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('explore.panes.public.note')).not.toBeInTheDocument();
+    save();
+    expect(mocks.updateMutate.mock.calls[0][0].data).not.toHaveProperty('public');
+  });
+
+  it('is hidden in a free exploration', () => {
+    mocks.searchParams = new URLSearchParams('tab=explore');
+    renderTab({ canMakePublic: true });
+
+    expect(
+      screen.queryByRole('checkbox', { name: 'explore.panes.public.label' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows an unchecked, enabled checkbox with the note when the pane can be public', () => {
+    renderTab({ canMakePublic: true });
+
+    expect(publicBox()).not.toBeChecked();
+    expect(publicBox()).toBeEnabled();
+    expect(screen.getByText('explore.panes.public.note')).toBeInTheDocument();
+  });
+
+  it('sends public: true once checked', () => {
+    renderTab({ canMakePublic: true });
+
+    fireEvent.click(publicBox());
+    save();
+
+    expect(mocks.updateMutate).toHaveBeenCalledWith(
+      { id: 'pane-1', data: { name: 'Line pane', config: pane.config, public: true } },
+      expect.anything(),
+    );
+  });
+
+  it('starts checked on a public pane and sends public: false once unchecked', () => {
+    servePane(withConfig({}, { public: true }));
+    renderTab({ canMakePublic: true });
+
+    expect(publicBox()).toBeChecked();
+    fireEvent.click(publicBox());
+    save();
+
+    expect(mocks.updateMutate.mock.calls[0][0].data.public).toBe(false);
+  });
+
+  it('sends public: false for a pane that stays private', () => {
+    renderTab({ canMakePublic: true });
+
+    save();
+
+    expect(mocks.updateMutate.mock.calls[0][0].data.public).toBe(false);
+  });
+
+  it.each([
+    ['a filter key', { filters: { _source_ip: '1.2.3.4' } }],
+    ['the axis', { dimension: '_geo_city' }],
+    ['the cross axis', { cross: '_user_agent' }],
+    ['the measure', { measure: 'sum:_size' }],
+    ['@country outside a map', { viz: 'bars' as const, dimension: '@country', cross: undefined }],
+  ])('is disabled with its reason when %s is a server-generated key', (_label, config) => {
+    servePane(withConfig(config));
+    renderTab({ canMakePublic: true });
+
+    expect(publicBox()).toBeDisabled();
+    expect(publicBox()).not.toBeChecked();
+    expect(screen.getByText('explore.panes.public.blocked')).toBeInTheDocument();
+    expect(screen.getByText('explore.panes.public.note')).toBeInTheDocument();
+  });
+
+  it('keeps a public pane private on save once its config uses a server-generated key', () => {
+    servePane(withConfig({ filters: { _source_ip: '1.2.3.4' } }, { public: true }));
+    renderTab({ canMakePublic: true });
+
+    expect(publicBox()).toBeDisabled();
+    expect(publicBox()).not.toBeChecked();
+    save();
+
+    expect(mocks.updateMutate.mock.calls[0][0].data.public).toBe(false);
+  });
+
+  it('allows @country as the axis of a map pane', () => {
+    servePane({ ...mapPane, id: 'pane-1' });
+    renderTab({ canMakePublic: true });
+
+    expect(publicBox()).toBeEnabled();
+  });
+
+  it.each([
+    [403, 'explore.panes.updateForbidden'],
+    [400, 'explore.panes.updateInvalidPublic'],
+    [500, 'explore.panes.updateError'],
+  ])('maps a %s answer to a readable message', (status, message) => {
+    mocks.updateMutate.mockImplementation((_data, options) =>
+      options.onError(Object.assign(new Error('failed'), { status })),
+    );
+    renderTab({ canMakePublic: true });
+
+    fireEvent.click(publicBox());
+    save();
+
+    expect(toast.error).toHaveBeenCalledWith(message);
+  });
+
+  describe('when publishing is not offered any more', () => {
+    it.each([
+      ['no manage right, private trigger or switch off', undefined],
+      ['explicitly refused', false],
+    ])('lets a public pane be made private (%s)', (_label, canMakePublic) => {
+      servePane(withConfig({}, { public: true }));
+      renderTab({ canMakePublic });
+
+      expect(publicBox()).toBeChecked();
+      expect(publicBox()).toBeEnabled();
+      expect(screen.getByText('explore.panes.public.unpublishOnly')).toBeInTheDocument();
+      expect(screen.queryByText('explore.panes.public.note')).not.toBeInTheDocument();
+
+      fireEvent.click(publicBox());
+      save();
+
+      expect(mocks.updateMutate.mock.calls[0][0].data.public).toBe(false);
+    });
+
+    it('never offers to publish again once unchecked, and leaves public untouched when kept', () => {
+      servePane(withConfig({}, { public: true }));
+      renderTab({ canMakePublic: false });
+
+      save();
+      expect(mocks.updateMutate.mock.calls[0][0].data).not.toHaveProperty('public');
+
+      fireEvent.click(publicBox());
+      expect(publicBox()).not.toBeChecked();
+      expect(publicBox()).toBeDisabled();
+    });
+
+    it('shows nothing for a private pane', () => {
+      renderTab({ canMakePublic: false });
+
+      expect(
+        screen.queryByRole('checkbox', { name: 'explore.panes.public.label' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('success message', () => {
+    beforeEach(() => {
+      mocks.updateMutate.mockImplementation((_data, options) => options.onSuccess());
+    });
+
+    it('says the pane is now private when its config became blocked', () => {
+      servePane(withConfig({ filters: { _source_ip: '1.2.3.4' } }, { public: true }));
+      renderTab({ canMakePublic: true });
+
+      save();
+
+      expect(mocks.updateMutate.mock.calls[0][0].data.public).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('explore.panes.updateMadePrivate');
+    });
+
+    it('keeps the plain message when the user unchecks the box', () => {
+      servePane(withConfig({}, { public: true }));
+      renderTab({ canMakePublic: true });
+
+      fireEvent.click(publicBox());
+      save();
+
+      expect(toast.success).toHaveBeenCalledWith('explore.panes.updateSuccess');
+    });
   });
 });

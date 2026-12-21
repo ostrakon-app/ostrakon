@@ -8,6 +8,7 @@ import { PublicTriggersWithPagination,
   getPublicTriggersUseCase,
   getPublicTriggerStatsUseCase,
   createPublicEventUseCase } from '../../shared/useCases/publicTriggers';
+import { usePublicTriggersEnabled } from './usePublicTriggersEnabled';
 
 export const PUBLIC_TRIGGERS_QUERY_KEY = ['publicTriggers'];
 export const PUBLIC_TRIGGER_EVENTS_QUERY_KEY = ['publicTriggerEvents'];
@@ -55,6 +56,21 @@ export function usePublicTrigger(id: string) {
     queryKey: ['publicTrigger', id],
     queryFn: () => publicTriggerRepository.getById(id),
     enabled: !!id,
+  });
+}
+
+/**
+ * Public panes of a public trigger. Nothing is requested while the instance switch
+ * is unknown or off (the endpoint answers 404 then). No retry: a 429 would feed itself.
+ */
+export function usePublicTriggerPanes(id: string) {
+  const { publicTriggersEnabled, ready } = usePublicTriggersEnabled();
+
+  return useQuery({
+    queryKey: ['publicTriggerPanes', id],
+    queryFn: () => publicTriggerRepository.getPanes(id),
+    enabled: !!id && ready && publicTriggersEnabled,
+    retry: false,
   });
 }
 

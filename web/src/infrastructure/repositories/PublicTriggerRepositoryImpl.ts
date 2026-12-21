@@ -1,4 +1,6 @@
-import { TriggerEventsParams, TriggerEventsResponse } from '../../domain/entities/Event';
+import { BreakdownParams, ScopedBreakdown, TriggerEventsParams, TriggerEventsResponse } from '../../domain/entities/Event';
+import { GeoParams, GeoStats } from '../../domain/entities/Geo';
+import { PublicPane } from '../../domain/entities/Pane';
 import { ScopedStats, StatsResponse } from '../../domain/entities/Stats';
 import {
   PublicTrigger,
@@ -39,6 +41,21 @@ export class PublicTriggerRepositoryImpl implements PublicTriggerRepository {
 
   async getEvents(id: string, params?: TriggerEventsParams): Promise<TriggerEventsResponse> {
     return publicTriggerApi.getEvents(id, params);
+  }
+
+  async getPanes(id: string): Promise<PublicPane[]> {
+    return publicTriggerApi.getPanes(id);
+  }
+
+  async getPaneData(
+    paneId: string,
+    params: Pick<BreakdownParams, 'from' | 'to' | 'tz'>,
+  ): Promise<ScopedBreakdown> {
+    return publicTriggerApi.getPaneData(paneId, params);
+  }
+
+  async getGeo(id: string, params?: GeoParams): Promise<GeoStats> {
+    return publicTriggerApi.getGeo(id, params);
   }
 
   async createEvent(id: string, data?: CreateEventRequest): Promise<void> {

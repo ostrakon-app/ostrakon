@@ -9,6 +9,8 @@ interface GeoStatsMapProps {
   scopeType: PaneScopeType;
   scopeId: string | undefined;
   params: GeoParams;
+  /** Read the public endpoint of a public trigger (no session). */
+  isPublic?: boolean;
 }
 
 // A trigger or group that is gone (or no longer readable) answers 404/403: that is
@@ -19,9 +21,9 @@ const isScopeGone = (error: unknown): boolean => {
 };
 
 /** Loads the geo breakdown of a trigger or group and renders it as a map. */
-export const GeoStatsMap: React.FC<GeoStatsMapProps> = ({ scopeType, scopeId, params }) => {
+export const GeoStatsMap: React.FC<GeoStatsMapProps> = ({ scopeType, scopeId, params, isPublic }) => {
   const { t } = useTranslation('triggers');
-  const { data, error, isLoading, isError } = useGeoStats(scopeType, scopeId, params);
+  const { data, error, isLoading, isError } = useGeoStats(scopeType, scopeId, params, isPublic);
 
   if (isLoading) {
     return <p className="py-10 text-center text-sm text-text-secondary">{t('geo.loading')}</p>;
