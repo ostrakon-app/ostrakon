@@ -3,6 +3,14 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.12.0] - 2026-12-21
+
+### Features
+- Add an instance switch for public triggers (573db4f)
+- Hide public triggers when the instance disables them (cea67d0)
+- Let a trigger manager make a pane public (3c53238)
+- Show public panes on the public trigger page (8f9c437)
+
 ## [0.11.0] - 2026-12-15
 
 ### Bug Fixes
