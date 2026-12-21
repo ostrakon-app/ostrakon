@@ -244,7 +244,7 @@ func (h *TriggerHandler) listAll(c *fiber.Ctx, auth *domain.AuthContext) error {
 // @Success      201      {object}  dto.TriggerResponse       "Trigger created"
 // @Failure      400      {object}  dto.ErrorResponse         "Invalid request"
 // @Failure      401      {object}  dto.ErrorResponse         "Unauthorized"
-// @Failure      403      {object}  dto.ErrorResponse         "Limit reached, not a tenant member or insufficient permissions"
+// @Failure      403      {object}  dto.ErrorResponse         "Limit reached, not a tenant member, insufficient permissions or public triggers disabled (public_triggers_disabled)"
 // @Failure      409      {object}  dto.ErrorResponse         "Trigger name or slug already exists"
 // @Failure      500      {object}  dto.ErrorResponse         "Erreur interne"
 // @Router       /triggers [post]
@@ -357,6 +357,12 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "visibility must be one of: private, public",
+			})
+		}
+		if errors.Is(err, service.ErrPublicTriggersDisabled) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "public_triggers_disabled",
+				Message: "public triggers are disabled on this instance",
 			})
 		}
 		if errors.Is(err, service.ErrMaxBatchSizeInvalid) {
@@ -589,6 +595,12 @@ func (h *TriggerHandler) Update(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
 				Message: "visibility must be one of: private, public",
+			})
+		}
+		if errors.Is(err, service.ErrPublicTriggersDisabled) {
+			return c.Status(fiber.StatusForbidden).JSON(dto.ErrorResponse{
+				Error:   "public_triggers_disabled",
+				Message: "public triggers are disabled on this instance",
 			})
 		}
 		if errors.Is(err, service.ErrMaxBatchSizeInvalid) {

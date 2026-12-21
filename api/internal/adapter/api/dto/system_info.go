@@ -49,3 +49,14 @@ func NewSystemInfoResponse(info *domain.SystemInfo, admin bool) *SystemInfoRespo
 	resp.TimescaleDBVersion = info.TimescaleDBVersion
 	return resp
 }
+
+// SystemFeaturesResponse lists the switches of the instance the front needs
+// before any login.
+type SystemFeaturesResponse struct {
+	// Edition is "community" or "saas".
+	Edition string `json:"edition" example:"community"`
+	// PublicTriggers tells whether triggers can be public and /public/* is served.
+	PublicTriggers bool `json:"public_triggers" example:"false"`
+	// Signup tells whether POST /auth/register creates accounts.
+	Signup bool `json:"signup" example:"true"`
+}

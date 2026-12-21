@@ -10,10 +10,14 @@ off.
 |-----|--------|---------|
 | `edition` | `community`, `saas` | `community` |
 | `plans.enabled` | `true`, `false`, unset | unset |
+| `public_triggers.enabled` | `true`, `false`, unset | unset |
 
 `plans.enabled` unset follows the edition (`community`: off, `saas`: on). An explicit value always wins. Details,
 env vars and prod notes: [Configuration](../configuration.md#edition-and-plans-bec-316). The effective values are
 returned by `GET /api/v1/system/info` as `edition` and `plans_enabled`.
+
+`public_triggers.enabled` follows the edition the same way (`community`: off, `saas`: on) and is independent of
+`plans.enabled`. See [Public triggers](#public-triggers).
 
 ## What "plans disabled" lifts
 
@@ -41,6 +45,17 @@ readable) but are not applied while plans are disabled.
 
 The account `plan` column is untouched. A community instance still stores `free` or `admin`, it just means nothing.
 Turning plans on later applies the stored plans again.
+
+## Public triggers
+
+A community instance is private by default: nobody gets an anonymous view of a trigger unless the admin turns
+`public_triggers.enabled` on. With it off, `visibility=public` is refused (`403 public_triggers_disabled`), every
+`/public/*` route answers `404`, and triggers already public in the database stay as they are but read as private for
+everyone except their owner, organization members and grantees. Nothing is migrated, so switching back on restores
+them. Details: [Configuration](../configuration.md#public-triggers).
+
+`GET /api/v1/system/features` (no auth, per-IP rate limited) returns `{"edition", "public_triggers", "signup"}` so a
+client can adapt before login.
 
 ## Front
 

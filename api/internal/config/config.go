@@ -23,23 +23,24 @@ const (
 
 type Config struct {
 	// Edition is "community" (default) or "saas". It only sets the default of
-	// plans.enabled and what GET /system/info reports.
-	Edition   string          `koanf:"edition"`
-	Plans     PlansConfig     `koanf:"plans"`
-	Signup    SignupConfig    `koanf:"signup"`
-	Server    ServerConfig    `koanf:"server"`
-	Database  DatabaseConfig  `koanf:"database"`
-	Redis     RedisConfig     `koanf:"redis"`
-	Auth      AuthConfig      `koanf:"auth"`
-	Buffer    BufferConfig    `koanf:"buffer"`
-	GeoIP     GeoIPConfig     `koanf:"geoip"`
-	SSE       SSEConfig       `koanf:"sse"`
-	CORS      CORSConfig      `koanf:"cors"`
-	Cookie    CookieConfig    `koanf:"cookie"`
-	Log       LogConfig       `koanf:"log"`
-	Metrics   MetricsConfig   `koanf:"metrics"`
-	Retention RetentionConfig `koanf:"retention"`
-	Stats     StatsConfig     `koanf:"stats"`
+	// plans.enabled and public_triggers.enabled, and what GET /system/info reports.
+	Edition        string               `koanf:"edition"`
+	Plans          PlansConfig          `koanf:"plans"`
+	Signup         SignupConfig         `koanf:"signup"`
+	PublicTriggers PublicTriggersConfig `koanf:"public_triggers"`
+	Server         ServerConfig         `koanf:"server"`
+	Database       DatabaseConfig       `koanf:"database"`
+	Redis          RedisConfig          `koanf:"redis"`
+	Auth           AuthConfig           `koanf:"auth"`
+	Buffer         BufferConfig         `koanf:"buffer"`
+	GeoIP          GeoIPConfig          `koanf:"geoip"`
+	SSE            SSEConfig            `koanf:"sse"`
+	CORS           CORSConfig           `koanf:"cors"`
+	Cookie         CookieConfig         `koanf:"cookie"`
+	Log            LogConfig            `koanf:"log"`
+	Metrics        MetricsConfig        `koanf:"metrics"`
+	Retention      RetentionConfig      `koanf:"retention"`
+	Stats          StatsConfig          `koanf:"stats"`
 }
 
 type PlansConfig struct {
@@ -54,6 +55,24 @@ type PlansConfig struct {
 func (c *Config) PlansEnabled() bool {
 	if c.Plans.Enabled != nil {
 		return *c.Plans.Enabled
+	}
+	return c.Edition == EditionSaaS
+}
+
+type PublicTriggersConfig struct {
+	// Enabled lets triggers be public and serves the /public/* routes. Unset
+	// (nil) follows the edition: off for community, on for saas. An explicit
+	// value always wins. It is a pointer so unset and an explicit false stay
+	// distinguishable.
+	Enabled *bool `koanf:"enabled"`
+}
+
+// PublicTriggersEnabled reports whether public triggers are served:
+// public_triggers.enabled when set, otherwise true for the saas edition and
+// false for community.
+func (c *Config) PublicTriggersEnabled() bool {
+	if c.PublicTriggers.Enabled != nil {
+		return *c.PublicTriggers.Enabled
 	}
 	return c.Edition == EditionSaaS
 }

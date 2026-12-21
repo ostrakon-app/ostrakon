@@ -1715,6 +1715,26 @@ definitions:
     required:
     - success
     type: object
+  dto.SystemFeaturesResponse:
+    properties:
+      edition:
+        description: Edition is "community" or "saas".
+        example: community
+        type: string
+      public_triggers:
+        description: PublicTriggers tells whether triggers can be public and /public/*
+          is served.
+        example: false
+        type: boolean
+      signup:
+        description: Signup tells whether POST /auth/register creates accounts.
+        example: true
+        type: boolean
+    required:
+    - edition
+    - public_triggers
+    - signup
+    type: object
   dto.SystemInfoResponse:
     properties:
       build_date:
@@ -5345,6 +5365,24 @@ paths:
       summary: Statistics of a set of triggers, per trigger
       tags:
       - Events
+  /system/features:
+    get:
+      description: Returns the edition and the switches of this instance (public triggers,
+        signup). No authentication, rate limited per IP.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Instance features
+          schema:
+            $ref: '#/definitions/dto.SystemFeaturesResponse'
+        "429":
+          description: Too many requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Instance features
+      tags:
+      - System
   /system/info:
     get:
       description: Returns the version, the edition (community or saas) and whether
@@ -6091,7 +6129,8 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "403":
-          description: Limit reached, not a tenant member or insufficient permissions
+          description: Limit reached, not a tenant member, insufficient permissions
+            or public triggers disabled (public_triggers_disabled)
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "409":

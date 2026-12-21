@@ -55,7 +55,7 @@ func TestValidateRefusesUnknownEditionWithoutEchoingIt(t *testing.T) {
 func loadEdition(t *testing.T, body string, env map[string]string) (*config.Config, error) {
 	t.Helper()
 	for _, k := range []string{
-		"OSTRAKON_EDITION", "OSTRAKON_PLANS_ENABLED", "OSTRAKON_DATABASE_AUTO_MIGRATE",
+		"OSTRAKON_EDITION", "OSTRAKON_PLANS_ENABLED", "OSTRAKON_PUBLIC_TRIGGERS_ENABLED", "OSTRAKON_DATABASE_AUTO_MIGRATE",
 	} {
 		t.Setenv(k, "")
 		require.NoError(t, os.Unsetenv(k))
@@ -120,4 +120,53 @@ func TestSignupEnabledByDefaultAndSwitchable(t *testing.T) {
 	cfg, err = loadEdition(t, "", map[string]string{"OSTRAKON_SIGNUP_ENABLED": "false"})
 	require.NoError(t, err)
 	assert.False(t, cfg.Signup.Enabled)
+}
+
+func TestPublicTriggersEnabledFollowsEditionUnlessExplicit(t *testing.T) {
+	tests := []struct {
+		name    string
+		edition string
+		public  *bool
+		want    bool
+	}{
+		{"community unset", config.EditionCommunity, nil, false},
+		{"saas unset", config.EditionSaaS, nil, true},
+		{"community explicit true", config.EditionCommunity, boolPtr(true), true},
+		{"saas explicit false", config.EditionSaaS, boolPtr(false), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.Edition = tt.edition
+			cfg.PublicTriggers.Enabled = tt.public
+			assert.Equal(t, tt.want, cfg.PublicTriggersEnabled())
+		})
+	}
+}
+
+func TestLoadPublicTriggersFromYAMLAndEnv(t *testing.T) {
+	cfg, err := loadEdition(t, "", nil)
+	require.NoError(t, err)
+	assert.Nil(t, cfg.PublicTriggers.Enabled)
+	assert.False(t, cfg.PublicTriggersEnabled())
+
+	cfg, err = loadEdition(t, "edition: saas\n", nil)
+	require.NoError(t, err)
+	assert.True(t, cfg.PublicTriggersEnabled())
+
+	cfg, err = loadEdition(t, "public_triggers:\n  enabled: true\n", nil)
+	require.NoError(t, err)
+	assert.True(t, cfg.PublicTriggersEnabled())
+
+	// The env beats the yaml and the edition default, and is independent of plans.
+	cfg, err = loadEdition(t, "edition: saas\npublic_triggers:\n  enabled: true\n",
+		map[string]string{"OSTRAKON_PUBLIC_TRIGGERS_ENABLED": "false"})
+	require.NoError(t, err)
+	assert.False(t, cfg.PublicTriggersEnabled())
+	assert.True(t, cfg.PlansEnabled())
+
+	cfg, err = loadEdition(t, "", map[string]string{"OSTRAKON_PUBLIC_TRIGGERS_ENABLED": "true"})
+	require.NoError(t, err)
+	assert.True(t, cfg.PublicTriggersEnabled())
+	assert.False(t, cfg.PlansEnabled())
 }

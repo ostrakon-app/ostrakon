@@ -215,7 +215,13 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/public/events/stream/:id` — Stream public trigger events
 - `GET /api/v1/public/events/stream/trigger/:slug` — Stream public trigger events by slug
 
+Every `/api/v1/public/*` route above answers `404` when the instance has public triggers disabled
+(`public_triggers.enabled`, off by default on the community edition). In that case `visibility=public` is also refused
+on trigger create and update with `403 public_triggers_disabled`, and triggers already public in the database are
+treated as private (see [configuration](./configuration.md#public-triggers)).
+
 ### System
+- `GET /api/v1/system/features`: no auth, per-IP rate limited. `{"edition", "public_triggers", "signup"}`: whether public triggers are served and whether registrations are open
 - `GET /health` — Health check
 - `GET /metrics` — Prometheus metrics (optionally auth-protected)
 - `GET /swagger/*` — Swagger UI documentation

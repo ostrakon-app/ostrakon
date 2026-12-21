@@ -93,6 +93,7 @@ this stack passes through. To set another one, add it to `.env` and to the `envi
 | `OSTRAKON_ACME_EMAIL` | empty | Optional contact address for the certificate authority (mode b) |
 | `OSTRAKON_COOKIE_SECURE` | `true` | `.env.example` sets `false` for mode a |
 | `OSTRAKON_SIGNUP_ENABLED` | `true` | `false` closes registrations |
+| `OSTRAKON_PUBLIC_TRIGGERS_ENABLED` | empty (off) | `true` allows public triggers and serves `/api/v1/public/*` |
 | `OSTRAKON_GEOIP_ENABLED` | `false` | See GeoIP |
 | `OSTRAKON_AUTH_OIDC_PROVIDERS` / `OSTRAKON_AUTH_OIDC_REDIRECT_BASE_URL` | empty | OIDC login, see below |
 | `OSTRAKON_TRUSTED_PROXIES` | empty | Another proxy in front of Caddy |

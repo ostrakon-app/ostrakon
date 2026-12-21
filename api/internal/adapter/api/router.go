@@ -52,6 +52,8 @@ type Router struct {
 	oidcHandler         *handler.OIDCHandler
 	deviceHandler       *handler.DeviceHandler
 	systemInfoHandler   *handler.SystemInfoHandler
+	featuresHandler     *handler.SystemFeaturesHandler
+	publicTriggersOff   bool
 	corsOrigins         string
 	cookieConfig        config.CookieConfig
 	failsafeStopCh      chan struct{}
@@ -80,11 +82,13 @@ type RouterConfig struct {
 	OIDCHandler         *handler.OIDCHandler   // Optional: nil without a provider or without Redis
 	DeviceHandler       *handler.DeviceHandler // Optional: nil without Redis or without a public base URL
 	SystemInfoHandler   *handler.SystemInfoHandler
-	GeoIPResolver       middleware.GeoIPResolver // Optional: enriches ingest events with geo metadata
-	CORSOrigins         string                   // Comma-separated list of allowed origins
-	SwaggerHost         string                   // Host for Swagger UI (e.g., "api.example.com")
-	TrustedProxies      []string                 // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
-	ProxyHeader         string                   // Header carrying the client IP, honoured only from TrustedProxies (empty = RemoteAddr only)
+	FeaturesHandler     *handler.SystemFeaturesHandler // Optional: GET /system/features
+	PublicTriggersOff   bool                           // public_triggers.enabled=false: every /public/* route answers 404
+	GeoIPResolver       middleware.GeoIPResolver       // Optional: enriches ingest events with geo metadata
+	CORSOrigins         string                         // Comma-separated list of allowed origins
+	SwaggerHost         string                         // Host for Swagger UI (e.g., "api.example.com")
+	TrustedProxies      []string                       // CIDR ranges or IPs trusted for proxy headers (X-Forwarded-For)
+	ProxyHeader         string                         // Header carrying the client IP, honoured only from TrustedProxies (empty = RemoteAddr only)
 	CookieConfig        config.CookieConfig
 }
 
@@ -137,6 +141,8 @@ func NewRouter(cfg RouterConfig) *Router {
 		oidcHandler:         cfg.OIDCHandler,
 		deviceHandler:       cfg.DeviceHandler,
 		systemInfoHandler:   cfg.SystemInfoHandler,
+		featuresHandler:     cfg.FeaturesHandler,
+		publicTriggersOff:   cfg.PublicTriggersOff,
 		corsOrigins:         cfg.CORSOrigins,
 		cookieConfig:        cfg.CookieConfig,
 		failsafeStopCh:      make(chan struct{}),
@@ -294,6 +300,11 @@ func (r *Router) setupRoutes() {
 		v1.Get("/system/info", r.authMiddleware.Required(), r.rateLimiter.Middleware(), r.systemInfoHandler.Get)
 	}
 
+	// Instance feature switches (no auth): the front reads them before login
+	if r.featuresHandler != nil {
+		v1.Get("/system/features", r.publicLimiterMiddleware(), r.featuresHandler.Get)
+	}
+
 	// API Keys routes (JWT auth required - API Keys cannot manage API Keys to prevent privilege escalation)
 	keys := v1.Group("/keys", r.authMiddleware.RequireJWTOnly(), r.rateLimiter.Middleware())
 	keys.Get("/", r.apiKeyHandler.List)
@@ -424,7 +435,8 @@ func (r *Router) setupRoutes() {
 	}
 
 	// Public routes (no auth required, IP-based rate limiting)
-	public := v1.Group("/public")
+	// public_triggers.enabled=false: the group answers 404 before any handler or limiter.
+	public := v1.Group("/public", r.publicTriggersGuard())
 	plm := r.publicLimiterMiddleware()           // general rate limit
 	plmStats := r.publicLimiterStatsMiddleware() // stats rate limit
 
@@ -479,6 +491,20 @@ func (r *Router) Stop() {
 	}
 	if r.publicRateLimiter != nil {
 		r.publicRateLimiter.Stop()
+	}
+}
+
+// publicTriggersGuard answers 404 on every /public/* route when the instance
+// has public triggers disabled (public_triggers.enabled=false).
+func (r *Router) publicTriggersGuard() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		if r.publicTriggersOff {
+			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
+				Error:   "not_found",
+				Message: "public triggers are disabled on this instance",
+			})
+		}
+		return c.Next()
 	}
 }
 

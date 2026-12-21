@@ -74,6 +74,16 @@ type ScopeResolver struct {
 	triggerAccessRepo port.TriggerAccessRepository
 	tenantMemberRepo  port.TenantMemberRepository
 	groupRepo         port.GroupRepository
+	// publicTriggersDisabled ignores the public visibility of the triggers
+	// (public_triggers.enabled=false).
+	publicTriggersDisabled bool
+}
+
+// WithPublicTriggersDisabled makes a public trigger readable only through
+// ownership, membership or a grant, like AuthorizationService does.
+func (r *ScopeResolver) WithPublicTriggersDisabled() *ScopeResolver {
+	r.publicTriggersDisabled = true
+	return r
 }
 
 // NewScopeResolver creates a ScopeResolver. tenantMemberRepo and groupRepo may be
@@ -395,6 +405,7 @@ func (st *scopeState) prepare(ctx context.Context, candidates []*domain.Trigger)
 func (st *scopeState) allowed(t *domain.Trigger) (ok, publicOnly bool) {
 	lookups := accessLookups{
 		tenantsAvailable: st.r.tenantMemberRepo != nil,
+		publicDisabled:   st.r.publicTriggersDisabled,
 		member: func() *domain.TenantMember {
 			return st.members[t.OwnerID]
 		},

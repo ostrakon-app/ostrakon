@@ -24,6 +24,7 @@ var (
 	ErrPublicEventsRequiresPublic = errors.New("cannot enable public events on private trigger")
 	ErrInvalidEventMode           = errors.New("invalid event mode")
 	ErrInvalidVisibility          = errors.New("invalid visibility")
+	ErrPublicTriggersDisabled     = errors.New("public triggers are disabled on this instance")
 	ErrMaxBatchSizeInvalid        = errors.New("max_batch_size must be positive and <= 100")
 	ErrSlugExists                 = errors.New("slug already exists")
 	ErrTriggerStale               = errors.New("trigger was modified since it was read")
@@ -56,6 +57,8 @@ type TriggerService struct {
 	streams           port.StreamRegistry
 	scopeResolver     *ScopeResolver
 	plansDisabled     bool
+	// publicTriggersDisabled refuses visibility=public (public_triggers.enabled=false).
+	publicTriggersDisabled bool
 }
 
 // NewTriggerService creates a new trigger service
@@ -97,6 +100,13 @@ func (s *TriggerService) validateGroupOwnership(ctx context.Context, trigger *do
 // WithPlansDisabled lifts the per-plan trigger count limit (community edition).
 func (s *TriggerService) WithPlansDisabled() *TriggerService {
 	s.plansDisabled = true
+	return s
+}
+
+// WithPublicTriggersDisabled refuses visibility=public on create and update
+// (public_triggers.enabled=false).
+func (s *TriggerService) WithPublicTriggersDisabled() *TriggerService {
+	s.publicTriggersDisabled = true
 	return s
 }
 
@@ -242,6 +252,9 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 			return nil, ErrInvalidVisibility
 		}
 		vis = domain.TriggerVisibility(*visibility)
+	}
+	if vis == domain.VisibilityPublic && s.publicTriggersDisabled {
+		return nil, ErrPublicTriggersDisabled
 	}
 
 	// Public events only make sense on a public trigger
@@ -555,6 +568,11 @@ func (s *TriggerService) UpdateIfUnmodified(ctx context.Context, accountID uuid.
 	if visibility != nil {
 		if !domain.ValidateTriggerVisibility(*visibility) {
 			return nil, ErrInvalidVisibility
+		}
+		// Only a switch to public is refused: a trigger already public in the
+		// database can still be edited (it stays inert, see AuthorizationService).
+		if !wasPublic && domain.TriggerVisibility(*visibility) == domain.VisibilityPublic && s.publicTriggersDisabled {
+			return nil, ErrPublicTriggersDisabled
 		}
 		trigger.Visibility = domain.TriggerVisibility(*visibility)
 		if !trigger.IsPublic() {

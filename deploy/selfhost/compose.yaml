@@ -24,6 +24,8 @@ services:
       OSTRAKON_AUTH_JWT_SECRET: ${OSTRAKON_AUTH_JWT_SECRET:?OSTRAKON_AUTH_JWT_SECRET is required, set it in .env (openssl rand -base64 48)}
       # No OSTRAKON_EDITION on purpose: community is the API default.
       OSTRAKON_SIGNUP_ENABLED: ${OSTRAKON_SIGNUP_ENABLED:-true}
+      # Empty means unset: public triggers follow the edition (off for community).
+      OSTRAKON_PUBLIC_TRIGGERS_ENABLED: ${OSTRAKON_PUBLIC_TRIGGERS_ENABLED:-}
       OSTRAKON_COOKIE_SECURE: ${OSTRAKON_COOKIE_SECURE:-true}
       OSTRAKON_GEOIP_ENABLED: ${OSTRAKON_GEOIP_ENABLED:-false}
       OSTRAKON_GEOIP_DATABASE: /data/GeoLite2-City.mmdb

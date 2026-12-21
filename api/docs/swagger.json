@@ -4476,6 +4476,32 @@
                 }
             }
         },
+        "/system/features": {
+            "get": {
+                "description": "Returns the edition and the switches of this instance (public triggers, signup). No authentication, rate limited per IP.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Instance features",
+                "responses": {
+                    "200": {
+                        "description": "Instance features",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SystemFeaturesResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/system/info": {
             "get": {
                 "security": [
@@ -5609,7 +5635,7 @@
                         }
                     },
                     "403": {
-                        "description": "Limit reached, not a tenant member or insufficient permissions",
+                        "description": "Limit reached, not a tenant member, insufficient permissions or public triggers disabled (public_triggers_disabled)",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -9431,6 +9457,31 @@
                     "example": "Operation completed successfully"
                 },
                 "success": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "dto.SystemFeaturesResponse": {
+            "type": "object",
+            "required": [
+                "edition",
+                "public_triggers",
+                "signup"
+            ],
+            "properties": {
+                "edition": {
+                    "description": "Edition is \"community\" or \"saas\".",
+                    "type": "string",
+                    "example": "community"
+                },
+                "public_triggers": {
+                    "description": "PublicTriggers tells whether triggers can be public and /public/* is served.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "signup": {
+                    "description": "Signup tells whether POST /auth/register creates accounts.",
                     "type": "boolean",
                     "example": true
                 }

@@ -46,6 +46,7 @@ cd api && go test ./internal/config -run TestConfigurationDocKeyTable -update
 | `edition` | `OSTRAKON_EDITION` | string | `community` |
 | `plans.enabled` | `OSTRAKON_PLANS_ENABLED` | boolean | (empty) |
 | `signup.enabled` | `OSTRAKON_SIGNUP_ENABLED` | boolean | `true` |
+| `public_triggers.enabled` | `OSTRAKON_PUBLIC_TRIGGERS_ENABLED` | boolean | (empty) |
 | `server.host` | `OSTRAKON_SERVER_HOST` | string | `0.0.0.0` |
 | `server.port` | `OSTRAKON_SERVER_PORT` | integer | `3000` |
 | `server.read_timeout` | `OSTRAKON_SERVER_READ_TIMEOUT` | duration | `5s` |
@@ -124,6 +125,9 @@ list of what plans disabled lifts and the front behaviour are in [Editions](./fe
 - An unknown `edition` stops startup with `edition must be one of: community, saas`. The offending value is not
   echoed. An empty value in the config file is refused too; an empty environment variable counts as unset.
 - Env vars: `OSTRAKON_EDITION`, `OSTRAKON_PLANS_ENABLED` (same rules as every other key).
+- `public_triggers.enabled` (`OSTRAKON_PUBLIC_TRIGGERS_ENABLED`) is a tri-state `*bool` too and follows the edition the
+  same way, independently of `plans.enabled`: unset is off for `community`, on for `saas`. See
+  [Public triggers](#public-triggers) below.
 - The effective value is logged at startup (`edition`, `plans.enabled`) and returned by `GET /api/v1/system/info`.
 - A community instance has no crippled feature: the same code runs, the plan limits and quotas are simply not applied.
 
@@ -144,6 +148,26 @@ list of what plans disabled lifts and the front behaviour are in [Editions](./fe
 The hosted instance sets `edition: saas` and `plans.enabled: true` in its own configuration (or
 `OSTRAKON_EDITION=saas`, `OSTRAKON_PLANS_ENABLED=true`). Without it the instance would start as a community one and
 lift every limit.
+
+### Public triggers
+
+`public_triggers.enabled` (`OSTRAKON_PUBLIC_TRIGGERS_ENABLED`, `true`, `false` or unset) switches the public triggers
+of the instance. Unset follows the edition: off for `community`, on for `saas`. An explicit value always wins.
+
+With the switch off:
+
+- every `/api/v1/public/*` route answers `404 not_found` (list, detail, stats, events, metadata, geo, ingestion by id
+  and by slug, the public SSE streams), before the per-IP limiter;
+- `visibility=public` is refused with `403 public_triggers_disabled` on `POST /triggers` and when
+  `PATCH /triggers/:id` switches a trigger to public. A trigger that is already public stays editable, and can be made
+  private;
+- no data is migrated: triggers already `public` in the database are kept, but they read as private. Another signed-in
+  account gets no read or stats access through `/triggers/:id` and its sub-routes, or through the scoped routes
+  (`/events/breakdown`, `/events/schema`, `/events/facets`, scoped stats and metadata). Owners, organization members and
+  grantees keep their access. Turning the switch back on makes them public again.
+
+The effective value is logged at startup and returned, with the edition and the signup switch, by the unauthenticated
+`GET /api/v1/system/features` (`{"edition", "public_triggers", "signup"}`).
 
 ### Rate limits without plans
 

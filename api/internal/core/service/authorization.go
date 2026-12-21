@@ -83,6 +83,9 @@ type AuthorizationService struct {
 	triggerRepo       port.TriggerRepository
 	triggerAccessRepo port.TriggerAccessRepository
 	tenantMemberRepo  port.TenantMemberRepository
+	// publicTriggersDisabled makes the public visibility grant nothing
+	// (public_triggers.enabled=false): a public trigger reads as a private one.
+	publicTriggersDisabled bool
 }
 
 // NewAuthorizationService creates a new AuthorizationService
@@ -99,6 +102,14 @@ func NewAuthorizationService(
 // WithTenantMemberRepo sets the tenant member repository for tenant-based authorization
 func (s *AuthorizationService) WithTenantMemberRepo(repo port.TenantMemberRepository) *AuthorizationService {
 	s.tenantMemberRepo = repo
+	return s
+}
+
+// WithPublicTriggersDisabled stops the public visibility of a trigger from
+// granting access to anyone but its owner, tenant members and grantees
+// (public_triggers.enabled=false). The triggers stay public in the database.
+func (s *AuthorizationService) WithPublicTriggersDisabled() *AuthorizationService {
+	s.publicTriggersDisabled = true
 	return s
 }
 
@@ -176,6 +187,7 @@ func (s *AuthorizationService) evalAccess(
 ) (allowed, publicOnly bool) {
 	lookups := accessLookups{
 		tenantsAvailable: s.tenantMemberRepo != nil,
+		publicDisabled:   s.publicTriggersDisabled,
 		member: func() *domain.TenantMember {
 			member, err := s.tenantMemberRepo.GetMembership(ctx, trigger.OwnerID, subject.AccountID)
 			if err != nil {
@@ -200,6 +212,9 @@ func (s *AuthorizationService) evalAccess(
 type accessLookups struct {
 	// tenantsAvailable is false when no tenant repository is wired.
 	tenantsAvailable bool
+	// publicDisabled ignores the public visibility of the trigger
+	// (public_triggers.enabled=false).
+	publicDisabled bool
 	// member returns the caller's membership of the trigger's tenant, or nil.
 	member func() *domain.TenantMember
 	// grant returns the caller's grant on the trigger (nil when none); false
@@ -232,6 +247,9 @@ func evalTriggerAccessVia(
 ) (allowed, publicOnly bool) {
 	// 1. Check public access for public triggers
 	if subject.Type == "public" {
+		if lookups.publicDisabled {
+			return false, false
+		}
 		ok := checkPublicAccess(trigger, action)
 		return ok, ok
 	}
@@ -298,7 +316,7 @@ func evalTriggerAccessVia(
 	}
 
 	// 6. Check public trigger visibility for authenticated users
-	if trigger.IsPublic() {
+	if trigger.IsPublic() && !lookups.publicDisabled {
 		ok := checkPublicAccess(trigger, action)
 		return ok, ok
 	}
@@ -502,7 +520,7 @@ func (s *AuthorizationService) GetEffectivePermissions(
 	}
 
 	// Public trigger permissions
-	if trigger.IsPublic() {
+	if trigger.IsPublic() && !s.publicTriggersDisabled {
 		if !containsAction(actions, domain.ActionRead) {
 			actions = append(actions, domain.ActionRead, domain.ActionStats)
 		}

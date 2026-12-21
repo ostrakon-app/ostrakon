@@ -84,6 +84,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 		"server.port", cfg.Server.Port,
 		"edition", cfg.Edition,
 		"plans.enabled", cfg.PlansEnabled(),
+		"public_triggers.enabled", cfg.PublicTriggersEnabled(),
 	)
 	if !cfg.PlansEnabled() {
 		slog.Warn("plans are disabled: no plan limits and no quotas are applied; set edition: saas or plans.enabled: true for a hosted instance",
@@ -198,7 +199,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 	triggerService.WithGroupRepo(groupRepo)
 	triggerService.WithTenantMemberRepo(tenantMemberRepo)
 	triggerService.WithTenantRepo(tenantRepo)
-	triggerService.WithScopeResolver(service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo))
+	scopeResolver := service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo)
+	triggerService.WithScopeResolver(scopeResolver)
 	eventService := service.NewEventService(ingestWorker, triggerRepo, accountRepo, eventRepo, quotaRepo)
 	eventService.WithTriggerAccessRepo(triggerAccessRepo)
 	eventService.WithTenantRepo(tenantRepo)
@@ -232,6 +234,15 @@ func runServe(cmd *cobra.Command, args []string) error {
 	authorizationService := service.NewAuthorizationService(triggerRepo, triggerAccessRepo)
 	authorizationService.WithTenantMemberRepo(tenantMemberRepo)
 
+	// Public triggers disabled: visibility=public is refused, and a trigger already
+	// public in the database reads as a private one (the /public/* routes are off
+	// in the router).
+	if !cfg.PublicTriggersEnabled() {
+		triggerService.WithPublicTriggersDisabled()
+		authorizationService.WithPublicTriggersDisabled()
+		scopeResolver.WithPublicTriggersDisabled()
+	}
+
 	// Wire authorization service to trigger service for enhanced permission checks
 	triggerService.WithAuthorizationService(authorizationService)
 
@@ -239,7 +250,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	// Wire authorization service to event, permission, and API key services
 	eventService.WithAuthorizationService(authorizationService)
-	eventService.WithScopeResolver(service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo))
+	eventService.WithScopeResolver(scopeResolver)
 	permissionService.WithAuthorizationService(authorizationService)
 	apiKeyService.WithAuthorizationService(authorizationService)
 
@@ -414,9 +425,9 @@ func runServe(cmd *cobra.Command, args []string) error {
 	}
 	eventHandler := handler.NewEventHandler(eventService)
 	scopedStatsHandler := handler.NewScopedStatsHandler(service.NewScopedStatsService(
-		service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo), eventRepo, triggerRepo))
+		scopeResolver, eventRepo, triggerRepo))
 	scopedMetaHandler := handler.NewScopedMetadataHandler(service.NewScopedMetadataService(
-		service.NewScopeResolver(triggerRepo, triggerAccessRepo, tenantMemberRepo, groupRepo), eventRepo))
+		scopeResolver, eventRepo))
 	sharingHandler := handler.NewSharingHandler(permissionService)
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
@@ -432,6 +443,8 @@ func runServe(cmd *cobra.Command, args []string) error {
 		AuthMiddleware:      authMiddleware,
 		RateLimiter:         rateLimiter,
 		PublicRateLimiter:   publicRateLimiter,
+		PublicTriggersOff:   !cfg.PublicTriggersEnabled(),
+		FeaturesHandler:     handler.NewSystemFeaturesHandler(cfg.Edition, cfg.PublicTriggersEnabled(), cfg.Signup.Enabled),
 		Metrics:             metrics,
 		MetricsSecret:       cfg.Server.MetricsSecret,
 		AuthHandler:         authHandler,
