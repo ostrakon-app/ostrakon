@@ -45,6 +45,7 @@ type Router struct {
 	sseHandler          *handler.SSEHandler
 	groupHandler        *handler.GroupHandler
 	paneHandler         *handler.PaneHandler
+	publicPaneHandler   *handler.PublicPaneHandler
 	geoIPResolver       middleware.GeoIPResolver
 	clientIP            fiber.Handler
 	sessionHandler      *handler.SessionHandler
@@ -77,6 +78,7 @@ type RouterConfig struct {
 	SSEHandler          *handler.SSEHandler
 	GroupHandler        *handler.GroupHandler
 	PaneHandler         *handler.PaneHandler
+	PublicPaneHandler   *handler.PublicPaneHandler // Optional: nil leaves the public pane routes unregistered
 	SessionHandler      *handler.SessionHandler
 	LoginHistoryHandler *handler.LoginHistoryHandler
 	OIDCHandler         *handler.OIDCHandler   // Optional: nil without a provider or without Redis
@@ -134,6 +136,7 @@ func NewRouter(cfg RouterConfig) *Router {
 		sseHandler:          cfg.SSEHandler,
 		groupHandler:        cfg.GroupHandler,
 		paneHandler:         cfg.PaneHandler,
+		publicPaneHandler:   cfg.PublicPaneHandler,
 		geoIPResolver:       cfg.GeoIPResolver,
 		clientIP:            middleware.ClientIP(cfg.ProxyHeader, trustedProxies),
 		sessionHandler:      cfg.SessionHandler,
@@ -448,6 +451,10 @@ func (r *Router) setupRoutes() {
 	public.Get("/triggers/:id/events", plmStats, r.eventHandler.GetEventsPublic)
 	public.Get("/triggers/:id/metadata", plmStats, r.eventHandler.GetMetadataSchemaPublic)
 	public.Get("/triggers/:id/geo", plmStats, r.eventHandler.GetGeoPublic)
+	if r.publicPaneHandler != nil {
+		public.Get("/triggers/:id/panes", plm, r.publicPaneHandler.ListByTrigger)
+		public.Get("/panes/:id/data", plmStats, r.publicPaneHandler.GetData)
+	}
 	public.Post("/triggers/:id/events", plm, geo, r.eventHandler.CreatePublic)
 	public.Post("/triggers/:id/events/batch", plm, geo, r.eventHandler.CreatePublicBatch)
 

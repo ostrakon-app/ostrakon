@@ -21,6 +21,10 @@ type UpdatePaneRequest struct {
 	Name   *string            `json:"name,omitempty" example:"Hourly activity"`
 	Config *domain.PaneConfig `json:"config,omitempty"`
 	Width  *string            `json:"width,omitempty" enums:"half,full" example:"full"`
+	// Public shows the pane to anonymous visitors of its trigger: its name and its whole config,
+	// filter values included, are published. Only a pane of a trigger the account can manage, with
+	// no server-generated ("_") key in its config (axes, measure and filter, map panes included).
+	Public *bool `json:"public,omitempty" example:"true"`
 }
 
 // ReorderPanesRequest represents the reorder request body: the pane ids of the
@@ -39,6 +43,7 @@ type PaneResponse struct {
 	Config    domain.PaneConfig `json:"config"`
 	Position  int               `json:"position" example:"0"`
 	Width     string            `json:"width" enums:"half,full" example:"half"`
+	Public    bool              `json:"public" example:"false"`
 	CreatedAt time.Time         `json:"created_at" format:"date-time"`
 	UpdatedAt time.Time         `json:"updated_at" format:"date-time"`
 }
@@ -54,7 +59,28 @@ func NewPaneResponse(pane *domain.Pane) *PaneResponse {
 		Config:    pane.Config,
 		Position:  pane.Position,
 		Width:     string(pane.Width),
+		Public:    pane.Public,
 		CreatedAt: pane.CreatedAt,
 		UpdatedAt: pane.UpdatedAt,
+	}
+}
+
+// PublicPaneResponse is a pane shown to anonymous visitors: no owner, no scope.
+type PublicPaneResponse struct {
+	ID       uuid.UUID         `json:"id" example:"3fa85f64-5717-4562-b3fc-2c963f66afa6" format:"uuid"`
+	Name     string            `json:"name" example:"Hourly activity"`
+	Config   domain.PaneConfig `json:"config"`
+	Position int               `json:"position" example:"0"`
+	Width    string            `json:"width" enums:"half,full" example:"half"`
+}
+
+// NewPublicPaneResponse creates a public pane response from domain
+func NewPublicPaneResponse(pane *domain.Pane) *PublicPaneResponse {
+	return &PublicPaneResponse{
+		ID:       pane.ID,
+		Name:     pane.Name,
+		Config:   pane.Config,
+		Position: pane.Position,
+		Width:    string(pane.Width),
 	}
 }

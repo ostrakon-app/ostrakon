@@ -14,7 +14,7 @@ import (
 	"github.com/ostrakon-app/ostrakon/api/internal/core/port"
 )
 
-const paneColumns = `id, account_id, scope_type, scope_id, name, config, position, width, created_at, updated_at`
+const paneColumns = `id, account_id, scope_type, scope_id, name, config, position, width, public, created_at, updated_at`
 
 // PaneRepository implements port.PaneRepository.
 type PaneRepository struct {
@@ -33,7 +33,7 @@ func scanPane(row interface{ Scan(...any) error }) (*domain.Pane, error) {
 	)
 	err := row.Scan(
 		&pane.ID, &pane.AccountID, &pane.ScopeType, &pane.ScopeID,
-		&pane.Name, &raw, &pane.Position, &pane.Width, &pane.CreatedAt, &pane.UpdatedAt,
+		&pane.Name, &raw, &pane.Position, &pane.Width, &pane.Public, &pane.CreatedAt, &pane.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -98,6 +98,29 @@ func (r *PaneRepository) ListByScope(ctx context.Context, accountID uuid.UUID, s
 	return panes, nil
 }
 
+func (r *PaneRepository) ListPublicByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.Pane, error) {
+	query := `SELECT ` + paneColumns + ` FROM panes WHERE scope_type = 'trigger' AND scope_id = $1 AND public ORDER BY position ASC, created_at ASC`
+
+	rows, err := r.db.Pool.Query(ctx, query, triggerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query public panes: %w", err)
+	}
+	defer rows.Close()
+
+	var panes []*domain.Pane
+	for rows.Next() {
+		pane, err := scanPane(rows)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan pane: %w", err)
+		}
+		panes = append(panes, pane)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating public panes: %w", err)
+	}
+	return panes, nil
+}
+
 func (r *PaneRepository) Get(ctx context.Context, id uuid.UUID) (*domain.Pane, error) {
 	query := `SELECT ` + paneColumns + ` FROM panes WHERE id = $1`
 
@@ -112,8 +135,8 @@ func (r *PaneRepository) Get(ctx context.Context, id uuid.UUID) (*domain.Pane, e
 }
 
 func (r *PaneRepository) Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update port.PaneUpdate) (*domain.Pane, error) {
-	set := make([]string, 0, 3)
-	args := make([]any, 0, 5)
+	set := make([]string, 0, 4)
+	args := make([]any, 0, 6)
 	placeholder := 1
 
 	if update.Name != nil {
@@ -133,6 +156,11 @@ func (r *PaneRepository) Update(ctx context.Context, id uuid.UUID, accountID uui
 	if update.Width != nil {
 		set = append(set, fmt.Sprintf("width = $%d", placeholder))
 		args = append(args, *update.Width)
+		placeholder++
+	}
+	if update.Public != nil {
+		set = append(set, fmt.Sprintf("public = $%d", placeholder))
+		args = append(args, *update.Public)
 		placeholder++
 	}
 

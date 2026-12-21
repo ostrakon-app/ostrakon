@@ -25,6 +25,7 @@ type MockPaneRepository struct {
 	// Error injection
 	CreateErr             error
 	ListByScopeErr        error
+	ListPublicErr         error
 	GetErr                error
 	UpdateErr             error
 	DeleteErr             error
@@ -81,6 +82,27 @@ func (m *MockPaneRepository) ListByScope(ctx context.Context, accountID uuid.UUI
 	return result, nil
 }
 
+func (m *MockPaneRepository) ListPublicByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.Pane, error) {
+	if m.ListPublicErr != nil {
+		return nil, m.ListPublicErr
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	result := make([]*domain.Pane, 0)
+	for _, pane := range m.panes {
+		if pane.ScopeType == domain.PaneScopeTrigger && pane.ScopeID == triggerID && pane.Public {
+			result = append(result, clonePane(pane))
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Position != result[j].Position {
+			return result[i].Position < result[j].Position
+		}
+		return result[i].CreatedAt.Before(result[j].CreatedAt)
+	})
+	return result, nil
+}
+
 func (m *MockPaneRepository) Get(ctx context.Context, id uuid.UUID) (*domain.Pane, error) {
 	if m.GetErr != nil {
 		return nil, m.GetErr
@@ -114,6 +136,9 @@ func (m *MockPaneRepository) Update(ctx context.Context, id uuid.UUID, accountID
 	}
 	if update.Width != nil {
 		updated.Width = *update.Width
+	}
+	if update.Public != nil {
+		updated.Public = *update.Public
 	}
 	m.panes[id] = updated
 	return clonePane(updated), nil
@@ -173,6 +198,7 @@ func (m *MockPaneRepository) Reset() {
 	m.ApplyDefaultsErr = nil
 	m.CreateErr = nil
 	m.ListByScopeErr = nil
+	m.ListPublicErr = nil
 	m.GetErr = nil
 	m.UpdateErr = nil
 	m.DeleteErr = nil

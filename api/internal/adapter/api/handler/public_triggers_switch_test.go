@@ -19,7 +19,7 @@ import (
 )
 
 // publicRoutes lists every /public/* route of the router: list, detail, stats,
-// events, metadata, geo, ingest by id and by slug.
+// events, metadata, geo, panes, pane data, ingest by id and by slug.
 var publicRoutes = []struct {
 	method, path string
 }{
@@ -30,6 +30,8 @@ var publicRoutes = []struct {
 	{http.MethodGet, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/events"},
 	{http.MethodGet, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/metadata"},
 	{http.MethodGet, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/geo"},
+	{http.MethodGet, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/panes"},
+	{http.MethodGet, "/api/v1/public/panes/00000000-0000-0000-0000-000000000001/data"},
 	{http.MethodPost, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/events"},
 	{http.MethodPost, "/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/events/batch"},
 	{http.MethodGet, "/api/v1/public/trigger/some-slug"},
@@ -39,8 +41,11 @@ var publicRoutes = []struct {
 
 func newPublicSwitchRouter(off bool) *api.Router {
 	triggerService := service.NewTriggerService(mock.NewMockTriggerRepository(), mock.NewMockAccountRepository())
+	publicPanes := service.NewPublicPaneService(mock.NewMockPaneRepository(), mock.NewMockTriggerRepository(),
+		service.NewScopedMetadataService(nil, mock.NewMockScopedMetadataRepository()))
 	return api.NewRouter(api.RouterConfig{
 		TriggerHandler:    handler.NewTriggerHandler(triggerService, mock.NewMockEventRepository()),
+		PublicPaneHandler: handler.NewPublicPaneHandler(publicPanes),
 		PublicTriggersOff: off,
 		FeaturesHandler:   handler.NewSystemFeaturesHandler("community", !off, true),
 	})
@@ -68,6 +73,27 @@ func TestPublicRoutes_ServedWhenPublicTriggersEnabled(t *testing.T) {
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	testutil.AssertStatus(t, http.StatusOK, resp)
+}
+
+// The pane routes are registered: with the switch on they reach their handler (a
+// public trigger or pane that does not exist is a handler 404 with a JSON body),
+// with it off the guard answers first.
+func TestPublicPaneRoutes_ReachHandlerWhenPublicTriggersEnabled(t *testing.T) {
+	router := newPublicSwitchRouter(false)
+	defer router.Stop()
+
+	for _, path := range []string{
+		"/api/v1/public/triggers/00000000-0000-0000-0000-000000000001/panes",
+		"/api/v1/public/panes/00000000-0000-0000-0000-000000000001/data",
+	} {
+		t.Run(path, func(t *testing.T) {
+			resp, err := router.App().Test(testutil.NewGetRequest(path), -1)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			testutil.AssertStatus(t, http.StatusNotFound, resp)
+			testutil.AssertErrorResponse(t, resp, "not_found")
+		})
+	}
 }
 
 func TestSystemFeaturesRoute(t *testing.T) {

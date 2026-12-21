@@ -214,8 +214,11 @@ type Pane struct {
 	Name      string        `json:"name"`
 	Config    PaneConfig    `json:"config"`
 	// Position orders the panes of a scope, ascending (ties fall back on CreatedAt).
-	Position  int       `json:"position"`
-	Width     PaneWidth `json:"width"`
+	Position int       `json:"position"`
+	Width    PaneWidth `json:"width"`
+	// Public shows the pane to anonymous visitors of its trigger when the trigger is
+	// public. Opt-in, trigger-scoped panes only; false by default.
+	Public    bool      `json:"public"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

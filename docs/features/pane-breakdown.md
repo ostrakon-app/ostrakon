@@ -81,6 +81,11 @@ rollup would be the next step (it would need a migration).
 - `hour` and `weekday` (without `filter`, whole-hour zones) are read from the hourly aggregate
   `events_hourly` plus the raw edges of the window: same figures, see `events-hourly-aggregate.md`.
 - Same per-account concurrency cap and timeout as schema and facets.
+- Public panes (OST-427): a manager of a trigger can set `public` on a pane of it
+  (`PATCH /panes/:id`, refused when the config uses a `_` key or `@country`, except
+  the map). `GET /public/panes/:id/data` runs this same breakdown on the trigger of
+  the pane from its stored config, as an anonymous reader (public-only rule above),
+  with a per-IP concurrency cap copied from `GET /public/stats`.
 
 ## Web
 

@@ -342,7 +342,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		require.NoError(t, paneRepo.Create(context.Background(), pane))
 		name := "Hijacked"
 
-		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil)
+		_, err := svc.Update(context.Background(), intruder.ID, pane.ID, &name, nil, nil, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneNotFound)
@@ -369,7 +369,7 @@ func TestPaneService_Ownership(t *testing.T) {
 		bad := validPaneConfig()
 		bad.Viz = domain.PaneViz("scatter")
 
-		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil)
+		_, err := svc.Update(context.Background(), owner.ID, pane.ID, nil, &bad, nil, nil)
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrPaneInvalidConfig)
@@ -383,7 +383,7 @@ func TestPaneService_UpdatePersists(t *testing.T) {
 	require.NoError(t, paneRepo.Create(context.Background(), pane))
 	name := "New"
 
-	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil)
+	_, err := svc.Update(context.Background(), owner.ID, pane.ID, &name, nil, nil, nil)
 	require.NoError(t, err)
 
 	stored, err := svc.Get(context.Background(), owner.ID, pane.ID)
@@ -597,7 +597,7 @@ func TestPaneService_Width(t *testing.T) {
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
 
-		updated, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &full)
+		updated, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &full, nil)
 
 		require.NoError(t, err)
 		assert.Equal(t, full, updated.Width)
@@ -611,7 +611,7 @@ func TestPaneService_Width(t *testing.T) {
 		trigger := seedOwnedTrigger(t, triggerRepo, owner.ID)
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, trigger.ID, "a")
 
-		_, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &bad)
+		_, err := svc.Update(ctx, owner.ID, panes[0].ID, nil, nil, &bad, nil)
 
 		assert.ErrorIs(t, err, ErrPaneInvalidWidth)
 	})
@@ -622,7 +622,7 @@ func TestPaneService_Width(t *testing.T) {
 		intruder := factory.ValidAccount()
 		panes := seedOrderedPanes(t, paneRepo, owner.ID, uuid.New(), "a")
 
-		_, err := svc.Update(ctx, intruder.ID, panes[0].ID, nil, nil, &full)
+		_, err := svc.Update(ctx, intruder.ID, panes[0].ID, nil, nil, &full, nil)
 
 		assert.ErrorIs(t, err, ErrPaneNotFound)
 	})

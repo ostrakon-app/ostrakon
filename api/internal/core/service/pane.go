@@ -20,6 +20,10 @@ var (
 	ErrPaneInvalidConfig    = errors.New("invalid pane config")
 	ErrPaneInvalidWidth     = errors.New("invalid pane width")
 	ErrPaneInvalidOrder     = errors.New("invalid pane order")
+	// ErrPanePublicScope rejects a public pane that is not attached to a trigger.
+	ErrPanePublicScope = errors.New("only a pane of a trigger can be public")
+	// ErrPanePublicSystemKey rejects a public pane that reads a server-generated ("_") key.
+	ErrPanePublicSystemKey = errors.New("a public pane cannot use a server-generated key")
 )
 
 // PaneService handles Explore pane CRUD and scope authorization.
@@ -123,8 +127,14 @@ func (s *PaneService) Get(ctx context.Context, accountID uuid.UUID, paneID uuid.
 	return pane, nil
 }
 
-// Update partially updates a pane's name, config, or width. Only the
+// Update partially updates a pane's name, config, width, or public flag. Only the
 // provided fields are written, so concurrent PATCHes do not clobber each other.
+//
+// Making a pane public needs a trigger-scoped pane and the manage right on that
+// trigger, and a config free of server-generated keys (see validatePublicPane); the
+// same config rule applies to a config change on a pane that is already public.
+// Any change to a pane that is public (name, config, width) asks for the manage right
+// too, not only the flip. Making it private again asks for nothing.
 func (s *PaneService) Update(
 	ctx context.Context,
 	accountID uuid.UUID,
@@ -132,6 +142,7 @@ func (s *PaneService) Update(
 	name *string,
 	config *domain.PaneConfig,
 	width *domain.PaneWidth,
+	public *bool,
 ) (*domain.Pane, error) {
 	if width != nil && !domain.ValidatePaneWidth(string(*width)) {
 		return nil, fmt.Errorf("%w: %q", ErrPaneInvalidWidth, *width)
@@ -147,14 +158,27 @@ func (s *PaneService) Update(
 		}
 	}
 
-	if name == nil && config == nil && width == nil {
+	if name == nil && config == nil && width == nil && public == nil {
 		return s.Get(ctx, accountID, paneID)
+	}
+
+	// Everything but a request that only makes the pane private is checked: the name,
+	// the config and the width are all published by a public pane.
+	if public == nil || *public {
+		current, err := s.Get(ctx, accountID, paneID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.checkPublicChange(ctx, accountID, current, config, public); err != nil {
+			return nil, err
+		}
 	}
 
 	pane, err := s.paneRepo.Update(ctx, paneID, accountID, port.PaneUpdate{
 		Name:   name,
 		Config: config,
 		Width:  width,
+		Public: public,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("pane.Update: %w", err)
@@ -163,6 +187,64 @@ func (s *PaneService) Update(
 		return nil, ErrPaneNotFound
 	}
 	return pane, nil
+}
+
+// checkPublicChange applies the public rules to an update of the pane current: the
+// pane as it will be after the update must be allowed to be public if it is.
+func (s *PaneService) checkPublicChange(ctx context.Context, accountID uuid.UUID, current *domain.Pane, config *domain.PaneConfig, public *bool) error {
+	willBePublic := current.Public
+	if public != nil {
+		willBePublic = *public
+	}
+	if !willBePublic {
+		return nil
+	}
+	if current.ScopeType != domain.PaneScopeTrigger {
+		return ErrPanePublicScope
+	}
+	subject := &AuthSubject{Type: "account", AccountID: accountID}
+	can, err := s.authz.CanAccessTrigger(ctx, subject, current.ScopeID, domain.ActionManage)
+	if err != nil {
+		if errors.Is(err, ErrResourceNotFound) {
+			return ErrPaneForbidden
+		}
+		return fmt.Errorf("pane.checkPublicChange: %w", err)
+	}
+	if !can {
+		return ErrPaneForbidden
+	}
+	effective := current.Config
+	if config != nil {
+		effective = *config
+	}
+	return validatePublicPane(effective)
+}
+
+// validatePublicPane refuses a config a visitor must not read: an axis, the cross
+// axis, a filter or the measure on a server-generated key (_source_ip, _user_agent,
+// _geo_*), the rule GetScopedBreakdown applies to a public trigger. The list publishes
+// the whole config, so every pane type is checked. @country is such a key (it reads
+// _geo_country), except as an axis of the map, whose data comes from the geo endpoint.
+func validatePublicPane(config domain.PaneConfig) error {
+	if err := validatePublicFilter(config.Filters); err != nil {
+		return fmt.Errorf("%w: filter", ErrPanePublicSystemKey)
+	}
+	for _, axis := range []string{config.Dimension, config.Cross} {
+		if config.Viz == domain.PaneVizMap && axis == CountryDimension {
+			continue
+		}
+		if domain.IsSystemMetadataKey(breakdownAxis(axis)) {
+			return fmt.Errorf("%w: %q", ErrPanePublicSystemKey, axis)
+		}
+	}
+	sumKey, err := ParseMeasure(config.Measure)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrPaneInvalidConfig, err)
+	}
+	if domain.IsSystemMetadataKey(sumKey) {
+		return fmt.Errorf("%w: %q", ErrPanePublicSystemKey, config.Measure)
+	}
+	return nil
 }
 
 // Reorder sets the display order of the account's panes of a scope: ids are the

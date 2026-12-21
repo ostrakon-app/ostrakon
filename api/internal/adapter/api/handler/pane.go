@@ -236,7 +236,7 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/panes/:id
 // @Summary      Update a pane
-// @Description  Updates a pane's name, config, or width (half or full)
+// @Description  Updates a pane's name, config, width (half or full), or public flag. public=true shows the pane to anonymous visitors of its trigger (GET /public/triggers/{id}/panes): it needs a pane of a trigger the account can manage (403 otherwise) and a config with no axis, cross axis, filter or measure key starting with _ (400); a map pane is allowed. public=false always works. The same config rule applies to a config change on a pane that is already public.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -246,6 +246,7 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 // @Success      200      {object}  dto.PaneResponse       "Pane updated"
 // @Failure      400      {object}  dto.ErrorResponse      "Invalid request or config"
 // @Failure      401      {object}  dto.ErrorResponse      "Unauthorized"
+// @Failure      403      {object}  dto.ErrorResponse      "No right to manage the trigger of the pane"
 // @Failure      404      {object}  dto.ErrorResponse      "Pane not found"
 // @Failure      500      {object}  dto.ErrorResponse      "Internal error"
 // @Router       /panes/{id} [patch]
@@ -267,10 +268,10 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 	if err := bindJSON(c, &req); err != nil {
 		return bindError(c, err)
 	}
-	if req.Name == nil && req.Config == nil && req.Width == nil {
+	if req.Name == nil && req.Config == nil && req.Width == nil && req.Public == nil {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
-			Message: "at least one field (name, config, width) is required",
+			Message: "at least one field (name, config, width, public) is required",
 		})
 	}
 	var width *domain.PaneWidth
@@ -279,7 +280,7 @@ func (h *PaneHandler) Update(c *fiber.Ctx) error {
 		width = &w
 	}
 
-	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, width)
+	pane, err := h.paneService.Update(c.Context(), auth.AccountID, id, req.Name, req.Config, width, req.Public)
 	if err != nil {
 		return paneErrorResponse(c, err)
 	}
@@ -343,7 +344,9 @@ func paneErrorResponse(c *fiber.Ctx, err error) error {
 		errors.Is(err, service.ErrPaneInvalidWidth),
 		errors.Is(err, service.ErrPaneInvalidOrder),
 		errors.Is(err, service.ErrPaneInvalidName),
-		errors.Is(err, service.ErrPaneInvalidConfig):
+		errors.Is(err, service.ErrPaneInvalidConfig),
+		errors.Is(err, service.ErrPanePublicScope),
+		errors.Is(err, service.ErrPanePublicSystemKey):
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "invalid_request",
 			Message: err.Error(),

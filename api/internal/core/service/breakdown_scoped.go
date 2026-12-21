@@ -62,6 +62,36 @@ func isBuiltinAxis(axis string) bool {
 // anonymous visitor: no filter on, and no axis or measure key of, server-generated
 // metadata. measure is count (or empty) or sum:<key>, see ParseMeasure.
 func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject *AuthSubject, spec ScopeSpec, dimension, cross, tz, measure, from, to string, filter map[string]interface{}, limit *int) (*ScopedBreakdown, error) {
+	plan, err := newBreakdownPlan(dimension, cross, tz, measure, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, resolved, release, err := s.begin(ctx, subject, spec)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
+	if len(resolved.PublicOnly) > 0 {
+		if err := plan.checkPublic(filter); err != nil {
+			return nil, err
+		}
+	}
+	return s.runBreakdown(ctx, plan, scopeTriggerIDs(resolved), filter, resolved.SkippedTriggerIDs, resolved.Truncated)
+}
+
+// breakdownPlan is a validated breakdown request: the axes, the measure key, the
+// time zone, the window (clamped to MaxScopedMetadataLookback) and the value limit.
+type breakdownPlan struct {
+	dimension, cross, tz string
+	axes                 []string
+	sumKey               string
+	from, to             time.Time
+	topLimit             int
+}
+
+func newBreakdownPlan(dimension, cross, tz, measure, from, to string, limit *int) (*breakdownPlan, error) {
 	sumKey, err := ParseMeasure(measure)
 	if err != nil {
 		return nil, err
@@ -95,49 +125,67 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 	if limit != nil && *limit > 0 {
 		topLimit = min(*limit, MaxBreakdownLimit)
 	}
+	return &breakdownPlan{
+		dimension: dimension, cross: cross, tz: tz, axes: axes, sumKey: sumKey,
+		from: fromTime, to: toTime, topLimit: topLimit,
+	}, nil
+}
 
-	ctx, resolved, release, err := s.begin(ctx, subject, spec)
-	if err != nil {
-		return nil, err
+// clampToRecent bounds the window to the MaxScopedMetadataLookback before now, on top
+// of the bound on its length: from moves up to now-30d, and a window that ends before
+// that is ErrInvalidTimeRange. The public pane path uses it so a visitor cannot page
+// through the whole history with a 30-day window dated far back.
+func (p *breakdownPlan) clampToRecent(now time.Time) error {
+	oldest := now.Add(-MaxScopedMetadataLookback)
+	if p.to.Before(oldest) {
+		return ErrInvalidTimeRange
 	}
-	defer release()
+	if p.from.Before(oldest) {
+		p.from = oldest
+	}
+	return nil
+}
 
-	if len(resolved.PublicOnly) > 0 {
-		if err := validatePublicFilter(filter); err != nil {
-			return nil, err
-		}
-		for _, axis := range axes {
-			if domain.IsSystemMetadataKey(breakdownAxis(axis)) {
-				return nil, ErrInvalidFacetField
-			}
-		}
-		if domain.IsSystemMetadataKey(sumKey) {
-			return nil, ErrInvalidMeasure
+// checkPublic applies the rules of a read through public visibility alone: no
+// filter on, and no axis or measure key of, server-generated metadata.
+func (p *breakdownPlan) checkPublic(filter map[string]interface{}) error {
+	if err := validatePublicFilter(filter); err != nil {
+		return err
+	}
+	for _, axis := range p.axes {
+		if domain.IsSystemMetadataKey(breakdownAxis(axis)) {
+			return ErrInvalidFacetField
 		}
 	}
+	if domain.IsSystemMetadataKey(p.sumKey) {
+		return ErrInvalidMeasure
+	}
+	return nil
+}
 
+// runBreakdown reads the breakdown of a validated plan over the triggers ids.
+func (s *ScopedMetadataService) runBreakdown(ctx context.Context, plan *breakdownPlan, ids []uuid.UUID, filter map[string]interface{}, skipped []uuid.UUID, truncated bool) (*ScopedBreakdown, error) {
 	out := &ScopedBreakdown{
-		Dimension:         dimension,
-		Cross:             cross,
-		Measure:           measureName(sumKey),
-		From:              fromTime,
-		To:                toTime,
+		Dimension:         plan.dimension,
+		Cross:             plan.cross,
+		Measure:           measureName(plan.sumKey),
+		From:              plan.from,
+		To:                plan.to,
 		Result:            &port.ScopedBreakdownResult{},
-		SkippedTriggerIDs: resolved.SkippedTriggerIDs,
-		Truncated:         resolved.Truncated,
+		SkippedTriggerIDs: skipped,
+		Truncated:         truncated,
 	}
-	if len(resolved.Triggers) == 0 {
+	if len(ids) == 0 {
 		return out, nil
 	}
-	ids := scopeTriggerIDs(resolved)
 
 	// Server-injected keys are readable only when the merged schema exposes them,
 	// like facets; a pane on a key no event of the scope carries is simply empty.
-	keys := make([]string, 0, len(axes)+1)
-	for _, axis := range axes {
+	keys := make([]string, 0, len(plan.axes)+1)
+	for _, axis := range plan.axes {
 		keys = append(keys, breakdownAxis(axis))
 	}
-	keys = append(keys, sumKey)
+	keys = append(keys, plan.sumKey)
 	for _, key := range keys {
 		if domain.IsSystemMetadataKey(key) {
 			exposed, err := s.exposes(ctx, ids, key)
@@ -152,14 +200,14 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 
 	res, err := s.repo.GetScopedBreakdown(ctx, port.ScopedBreakdownQuery{
 		TriggerIDs: ids,
-		Dimension:  breakdownAxis(dimension),
-		Cross:      breakdownAxis(cross),
-		From:       fromTime.UTC().Format(time.RFC3339Nano),
-		To:         toTime.UTC().Format(time.RFC3339Nano),
+		Dimension:  breakdownAxis(plan.dimension),
+		Cross:      breakdownAxis(plan.cross),
+		From:       plan.from.UTC().Format(time.RFC3339Nano),
+		To:         plan.to.UTC().Format(time.RFC3339Nano),
 		Filter:     filter,
-		Timezone:   tz,
-		Limit:      topLimit,
-		SumKey:     sumKey,
+		Timezone:   plan.tz,
+		Limit:      plan.topLimit,
+		SumKey:     plan.sumKey,
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {

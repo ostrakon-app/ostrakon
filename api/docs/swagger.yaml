@@ -1178,6 +1178,9 @@ definitions:
       position:
         example: 0
         type: integer
+      public:
+        example: false
+        type: boolean
       scope_id:
         example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
         format: uuid
@@ -1201,9 +1204,37 @@ definitions:
     - id
     - name
     - position
+    - public
     - scope_id
     - scope_type
     - updated_at
+    - width
+    type: object
+  dto.PublicPaneResponse:
+    properties:
+      config:
+        $ref: '#/definitions/domain.PaneConfig'
+      id:
+        example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        format: uuid
+        type: string
+      name:
+        example: Hourly activity
+        type: string
+      position:
+        example: 0
+        type: integer
+      width:
+        enum:
+        - half
+        - full
+        example: half
+        type: string
+    required:
+    - config
+    - id
+    - name
+    - position
     - width
     type: object
   dto.PublicQuotaRequest:
@@ -2149,6 +2180,13 @@ definitions:
       name:
         example: Hourly activity
         type: string
+      public:
+        description: |-
+          Public shows the pane to anonymous visitors of its trigger: its name and its whole config,
+          filter values included, are published. Only a pane of a trigger the account can manage, with
+          no server-generated ("_") key in its config (axes, measure and filter, map panes included).
+        example: true
+        type: boolean
       width:
         enum:
         - half
@@ -4637,7 +4675,13 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Updates a pane's name, config, or width (half or full)
+      description: 'Updates a pane''s name, config, width (half or full), or public
+        flag. public=true shows the pane to anonymous visitors of its trigger (GET
+        /public/triggers/{id}/panes): it needs a pane of a trigger the account can
+        manage (403 otherwise) and a config with no axis, cross axis, filter or measure
+        key starting with _ (400); a map pane is allowed. public=false always works.
+        The same config rule applies to a config change on a pane that is already
+        public.'
       parameters:
       - description: Pane ID (UUID)
         in: path
@@ -4663,6 +4707,10 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: No right to manage the trigger of the pane
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "404":
@@ -4739,6 +4787,71 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Stream public events by slug
+      tags:
+      - Public
+  /public/panes/{id}/data:
+    get:
+      consumes:
+      - application/json
+      description: 'Computes the breakdown of a public pane of a public trigger from
+        its stored config (axis, cross axis, measure and filter): the visitor passes
+        none of them, same response as GET /events/breakdown. The window is the pane
+        range when it has one, otherwise from and to (default: the last 24 hours);
+        in both cases it is bounded to the last 30 days before now: from is moved
+        up to now-30d when older, and a window that ends before that is 400. tz is
+        the time zone of the hour and weekday axes (default UTC). A map pane has no
+        breakdown (400): it reads GET /public/triggers/{id}/geo. A visitor IP runs
+        at most 2 of these calls at once (429 beyond), all visitors 16. 404 when the
+        pane is not public, its trigger is not public, or public triggers are disabled
+        on the instance.'
+      parameters:
+      - description: Pane ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Start, for a pane without range (default: now-24h). Supports
+          relative time: now-1h'
+        in: query
+        name: from
+        type: string
+      - description: 'End, for a pane without range (default: now). Supports relative
+          time'
+        in: query
+        name: to
+        type: string
+      - description: 'IANA time zone for hour and weekday (default: UTC)'
+        in: query
+        name: tz
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Breakdown
+          schema:
+            $ref: '#/definitions/dto.ScopedBreakdownResponse'
+        "400":
+          description: Invalid request, or map pane
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Pane not found or not public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too many concurrent calls
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Data of a public pane
       tags:
       - Public
   /public/stats:
@@ -5219,6 +5332,47 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Get public event metadata schema
+      tags:
+      - Public
+  /public/triggers/{id}/panes:
+    get:
+      consumes:
+      - application/json
+      description: Returns the panes the managers of a public trigger made public,
+        in display order (position), without authentication. A pane carries no owner,
+        but its name and its whole config (axes, measure, filter values included)
+        are published as stored. A pane whose stored config reads a server-generated
+        key is left out. Each pane is read through GET /public/panes/{id}/data, except
+        a map pane, which reads GET /public/triggers/{id}/geo. 404 when the trigger
+        is private or unknown, or when public triggers are disabled on the instance.
+      parameters:
+      - description: Trigger ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Public panes
+          schema:
+            items:
+              $ref: '#/definitions/dto.PublicPaneResponse'
+            type: array
+        "400":
+          description: Invalid trigger ID
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Trigger not found or not public
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Public panes of a public trigger
       tags:
       - Public
   /public/triggers/{id}/stats:

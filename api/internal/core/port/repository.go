@@ -578,6 +578,7 @@ type PaneUpdate struct {
 	Name   *string
 	Config *domain.PaneConfig
 	Width  *domain.PaneWidth
+	Public *bool
 }
 
 // PaneRepository defines the interface for Explore pane persistence
@@ -588,6 +589,9 @@ type PaneRepository interface {
 	// Update applies only the provided fields and returns the updated pane, or
 	// nil when the pane does not exist or is not owned by accountID.
 	Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update PaneUpdate) (*domain.Pane, error)
+	// ListPublicByTrigger returns the public panes of a trigger, whatever their
+	// account, in display order (position, then creation).
+	ListPublicByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.Pane, error)
 	// Delete removes a pane owned by accountID.
 	Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error
 	// ListByAccount returns every pane of the account, most recently updated first.
