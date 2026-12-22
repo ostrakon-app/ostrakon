@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -42,6 +43,10 @@ type ScopedFacetQuery struct {
 	To     string
 	Filter map[string]interface{}
 	Limit  int // Top values, already bounded by the service; 0 skips them
+	// BoundedTriggerIDs are the triggers of the query whose events older than
+	// BoundedSince are left out; the others keep the whole window.
+	BoundedTriggerIDs []uuid.UUID
+	BoundedSince      time.Time
 }
 
 // ScopedMetadataRepository reads the metadata schema and facets of many triggers
@@ -86,6 +91,10 @@ type ScopedBreakdownQuery struct {
 	// every event: only the events whose value is a JSON number are read, always
 	// from raw events (never the hourly aggregate), and values are ranked by sum.
 	SumKey string
+	// BoundedTriggerIDs are the triggers of the query whose events older than
+	// BoundedSince are left out; the others keep the whole window.
+	BoundedTriggerIDs []uuid.UUID
+	BoundedSince      time.Time
 }
 
 // BreakdownBucket is the count of events for one value of the dimension. Value is

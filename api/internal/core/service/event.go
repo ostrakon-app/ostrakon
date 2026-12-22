@@ -641,6 +641,49 @@ func boundPublicEvents(query port.EventsQuery) (bounded port.EventsQuery, empty 
 	return query, false, nil
 }
 
+// limitedIDs returns the triggers of ids that are in limited (see ResolvedScope.Limited).
+func limitedIDs(ids []uuid.UUID, limited map[uuid.UUID]bool) []uuid.UUID {
+	var out []uuid.UUID
+	for _, id := range ids {
+		if limited[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// scopeBound is how the age bound of boundPublicEvents applies to an aggregate over
+// several triggers.
+type scopeBound struct {
+	// from is the start of the window, raised when every trigger is limited.
+	from time.Time
+	// ids are the limited triggers of a mixed scope, whose rows older than since the
+	// query leaves out.
+	ids   []uuid.UUID
+	since time.Time
+	// empty is true when every trigger is limited and the window ends before the bound.
+	empty bool
+}
+
+// boundScope bounds a read of [from, to] over the triggers ids, the limited ones alone.
+func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time) scopeBound {
+	out := scopeBound{from: from}
+	bounded := limitedIDs(ids, limited)
+	if len(bounded) == 0 {
+		return out
+	}
+	since := time.Now().Add(-MaxScopedMetadataLookback)
+	switch {
+	case len(bounded) < len(ids):
+		out.ids, out.since = bounded, since
+	case to.Before(since):
+		out.empty = true
+	case from.Before(since):
+		out.from = since
+	}
+	return out
+}
+
 // stripEventsResult returns a copy of result without server-generated metadata keys
 // (_source_ip, _user_agent, _geo_*), so the repository-owned result stays untouched.
 func stripEventsResult(result *port.EventsResult) *port.EventsResult {
@@ -1075,10 +1118,10 @@ func (e *EventsExport) Close() {
 // under ExportTimeout and a cancellable context: any error from fn cancels the
 // query instead of letting the database finish the scan.
 func (e *EventsExport) Stream(ctx context.Context, fn func(*domain.Event) error) error {
+	defer e.Close()
 	if e.empty {
 		return nil
 	}
-	defer e.Close()
 
 	ctx, cancel := context.WithTimeout(ctx, ExportTimeout)
 	defer cancel()
@@ -1245,6 +1288,22 @@ func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUI
 		}
 	}
 
+	// A public-only reader has the window of an anonymous one.
+	if publicOnly {
+		bounded, empty, err := boundPublicEvents(port.EventsQuery{From: from, To: to})
+		if err != nil {
+			return nil, err
+		}
+		if empty {
+			fromTime, toTime, err := port.ParseTimeRange(from, to)
+			if err != nil {
+				return nil, ErrInvalidTimeRange
+			}
+			return &port.FacetResult{From: fromTime, To: toTime, Top: []port.FacetValue{}}, nil
+		}
+		from = bounded.From
+	}
+
 	result, err := s.eventRepo.GetMetadataFacets(ctx, port.FacetQuery{
 		TriggerID: triggerID,
 		Field:     field,
@@ -1382,13 +1441,18 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 		Cursor:    cursor,
 	}
 	// The triggers read through their public visibility alone are bounded to what
-	// an anonymous visitor reads; the others keep the whole window.
-	if len(resolved.Limited) > 0 {
-		for _, id := range triggerIDs {
-			if resolved.Limited[id] {
-				query.BoundedTriggerIDs = append(query.BoundedTriggerIDs, id)
-			}
+	// an anonymous visitor reads; the others keep the whole window. When they are all
+	// bounded the window itself is moved, so that no older row is scanned.
+	if bounded := limitedIDs(triggerIDs, resolved.Limited); len(bounded) == len(triggerIDs) {
+		var empty bool
+		if query, empty, err = boundPublicEvents(query); err != nil {
+			return nil, err
 		}
+		if empty {
+			return result, nil
+		}
+	} else if len(bounded) > 0 {
+		query.BoundedTriggerIDs = bounded
 		query.BoundedSince = time.Now().Add(-MaxScopedMetadataLookback)
 	}
 	page, err := s.eventRepo.GetEvents(ctx, query)

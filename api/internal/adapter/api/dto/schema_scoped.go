@@ -47,8 +47,9 @@ type ScopedSchemaResponse struct {
 	// with several types keeps the smallest one in alphabetical order.
 	Fields map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,count:number"`
 	// FieldStats maps each key of fields to its coverage and cardinality over the
-	// same sampled events as total_events_analyzed.
-	FieldStats map[string]ScopedFieldStats `json:"field_stats"`
+	// same sampled events as total_events_analyzed. Absent when the scope holds a
+	// trigger read only because it is public.
+	FieldStats map[string]ScopedFieldStats `json:"field_stats" validate:"optional"`
 	// TotalEventsAnalyzed is the number of events sampled (at most 1000 per trigger,
 	// last 30 days), not the number of events of the triggers.
 	TotalEventsAnalyzed int64 `json:"total_events_analyzed" example:"15234"`

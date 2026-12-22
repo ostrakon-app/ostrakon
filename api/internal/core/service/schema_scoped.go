@@ -105,7 +105,8 @@ func (s *ScopedMetadataService) GetScopedSchema(ctx context.Context, subject *Au
 // metadata field over every event of the scope within the range and filter, with
 // the semantics of GET /triggers/:id/metadata/facets: limit nil is the default,
 // above the maximum is capped, 0 skips the top values; the range is clamped to
-// its last 30 days. Counts are exact sums over the scope.
+// its last 30 days. The triggers in ResolvedScope.Limited are only read for the
+// last 30 days before now. Counts are exact sums over the scope.
 func (s *ScopedMetadataService) GetScopedFacets(ctx context.Context, subject *AuthSubject, spec ScopeSpec, field, from, to string, filter map[string]interface{}, limit *int) (*ScopedFacets, error) {
 	if !validFacetField(field) {
 		return nil, ErrInvalidFacetField
@@ -165,14 +166,21 @@ func (s *ScopedMetadataService) GetScopedFacets(ctx context.Context, subject *Au
 		}
 	}
 
+	bound := boundScope(ids, resolved.Limited, fromTime, toTime)
+	if bound.empty {
+		return result, nil
+	}
+
 	facets, err := s.repo.GetScopedMetadataFacets(ctx, port.ScopedFacetQuery{
 		TriggerIDs: ids,
 		Field:      field,
 		// Absolute bounds so the repository queries exactly the window validated here.
-		From:   fromTime.UTC().Format(time.RFC3339Nano),
-		To:     toTime.UTC().Format(time.RFC3339Nano),
-		Filter: filter,
-		Limit:  topLimit,
+		From:              bound.from.UTC().Format(time.RFC3339Nano),
+		To:                toTime.UTC().Format(time.RFC3339Nano),
+		Filter:            filter,
+		Limit:             topLimit,
+		BoundedTriggerIDs: bound.ids,
+		BoundedSince:      bound.since,
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {

@@ -60,7 +60,8 @@ func isBuiltinAxis(axis string) bool {
 // (an IANA name, UTC when empty); the range is clamped to its last 30 days. A
 // scope holding a trigger read through public visibility alone reads like an
 // anonymous visitor: no filter on, and no axis or measure key of, server-generated
-// metadata. measure is count (or empty) or sum:<key>, see ParseMeasure.
+// metadata, and the triggers in ResolvedScope.Limited are only read for the last
+// 30 days before now. measure is count (or empty) or sum:<key>, see ParseMeasure.
 func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject *AuthSubject, spec ScopeSpec, dimension, cross, tz, measure, from, to string, filter map[string]interface{}, limit *int) (*ScopedBreakdown, error) {
 	plan, err := newBreakdownPlan(dimension, cross, tz, measure, from, to, limit)
 	if err != nil {
@@ -78,7 +79,13 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 			return nil, err
 		}
 	}
-	return s.runBreakdown(ctx, plan, scopeTriggerIDs(resolved), filter, resolved.SkippedTriggerIDs, resolved.Truncated)
+	ids := scopeTriggerIDs(resolved)
+	bound := boundScope(ids, resolved.Limited, plan.from, plan.to)
+	if bound.empty {
+		ids = nil
+	}
+	plan.from, plan.boundedIDs, plan.boundedSince = bound.from, bound.ids, bound.since
+	return s.runBreakdown(ctx, plan, ids, filter, resolved.SkippedTriggerIDs, resolved.Truncated)
 }
 
 // breakdownPlan is a validated breakdown request: the axes, the measure key, the
@@ -89,6 +96,9 @@ type breakdownPlan struct {
 	sumKey               string
 	from, to             time.Time
 	topLimit             int
+	// boundedIDs are the triggers only read since boundedSince, see boundScope.
+	boundedIDs   []uuid.UUID
+	boundedSince time.Time
 }
 
 func newBreakdownPlan(dimension, cross, tz, measure, from, to string, limit *int) (*breakdownPlan, error) {
@@ -208,6 +218,9 @@ func (s *ScopedMetadataService) runBreakdown(ctx context.Context, plan *breakdow
 		Timezone:   plan.tz,
 		Limit:      plan.topLimit,
 		SumKey:     plan.sumKey,
+
+		BoundedTriggerIDs: plan.boundedIDs,
+		BoundedSince:      plan.boundedSince,
 	})
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {

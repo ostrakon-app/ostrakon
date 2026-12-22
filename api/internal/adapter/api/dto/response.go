@@ -429,7 +429,8 @@ type MetadataSchemaResponse struct {
 	Fields    map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
 	// FieldStats maps each key of fields to its coverage and cardinality over the
 	// 1000 most recent events sampled for the types.
-	FieldStats          map[string]ScopedFieldStats `json:"field_stats"`
+	// Absent for a public-only reader.
+	FieldStats          map[string]ScopedFieldStats `json:"field_stats" validate:"optional"`
 	TotalEventsAnalyzed int64                       `json:"total_events_analyzed" example:"15234"`
 }
 

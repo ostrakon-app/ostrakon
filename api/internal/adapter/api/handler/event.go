@@ -1624,7 +1624,7 @@ func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
 
 // GetMetadataFacets handles GET /api/v1/triggers/:id/metadata/facets
 // @Summary      Get metadata field facets
-// @Description  Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected "_" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*
+// @Description  Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected "_" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*. A caller who reads the trigger only because it is public (not its owner, a tenant member or a grantee) only gets the events of the last 30 days before now: an older from is moved to that bound and a range that ends before it gives an empty result
 // @Tags         Events
 // @Accept       json
 // @Produce      json

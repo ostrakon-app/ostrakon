@@ -50,6 +50,11 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 		}
 		filterClause = " AND metadata @> " + arg(filterJSON)
 	}
+	bounded := len(query.BoundedTriggerIDs) > 0
+	if bounded {
+		filterClause += boundedCond(len(args)+1, len(args)+2)
+		args = append(args, query.BoundedSince, query.BoundedTriggerIDs)
+	}
 	// The zone is bound only when an axis reads the time: an unused parameter
 	// fails type inference.
 	tz := ""
@@ -61,9 +66,10 @@ func (r *EventRepository) GetScopedBreakdown(ctx context.Context, query port.Sco
 	}
 
 	// Hour and weekday requests without filter read the hourly aggregate for
-	// the whole hours of the window and raw events for its two ragged edges.
+	// the whole hours of the window and raw events for its two ragged edges. A
+	// per-trigger bound falls inside an hour, so it reads raw events only.
 	aggFrom, aggTo, useAgg := aggregateRange(query, from, to)
-	useAgg = useAgg && !r.rawBreakdown && query.SumKey == ""
+	useAgg = useAgg && !r.rawBreakdown && query.SumKey == "" && !bounded
 	timeCol := "time"
 	if useAgg {
 		timeCol = "t"

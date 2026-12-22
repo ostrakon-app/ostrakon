@@ -35,6 +35,11 @@ func (r *EventRepository) GetScopedMetadataFacets(ctx context.Context, query por
 		filterClause = " AND metadata @> $5"
 		args = append(args, filterJSON)
 	}
+	// filterClause is part of both statements, so is the per-trigger bound.
+	if len(query.BoundedTriggerIDs) > 0 {
+		filterClause += boundedCond(len(args)+1, len(args)+2)
+		args = append(args, query.BoundedSince, query.BoundedTriggerIDs)
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, facetTimeout)
 	defer cancel()

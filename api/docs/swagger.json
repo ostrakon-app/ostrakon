@@ -1772,7 +1772,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. measure=sum:\u003ckey\u003e (default count) gives the sum of a numeric metadata key per value instead of the number of events: each bucket and pair then carries value (the sum) next to count (the events summed), total_value is the sum behind total, and values are ranked by descending sum; it reads raw events only, ignores the events whose key is missing or not a JSON number, and an invalid measure or key (empty, over 128 characters, control characters, or a _ key for a public trigger of someone else) is rejected (400). Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400).",
+                "description": "Counts the events of the WHOLE scope and the whole window by the value of one axis (dimension), or by pair of values of two axes (cross): this is what the panels show (donut, bars, table, heatmap, punchcard, stacked). dimension and cross are hour (0-23), weekday (1 Monday to 7 Sunday), @country (sender country, server key _geo_country) or a metadata key; hour and weekday are read in the tz time zone (IANA name, default UTC, otherwise 400). Without cross, buckets lists the first limit values (default 20, max 50; natural order for hour and weekday, otherwise by descending count then value) and total counts every event carrying the dimension: total minus the sum of the buckets is what limit cut off. With cross, pairs lists the pairs of the first limit dimension values; a null cross_key groups the cross values beyond limit; events missing either value are not counted. Only scalar values (non-empty string, number, boolean) form a bucket. measure=sum:\u003ckey\u003e (default count) gives the sum of a numeric metadata key per value instead of the number of events: each bucket and pair then carries value (the sum) next to count (the events summed), total_value is the sum behind total, and values are ranked by descending sum; it reads raw events only, ignores the events whose key is missing or not a JSON number, and an invalid measure or key (empty, over 128 characters, control characters, or a _ key for a public trigger of someone else) is rejected (400). Counts are exact: values are grouped over the whole scope before cutting, in a single SQL query. Window bounded to the last 30 days (from defaults to now-1h), same scope rules as GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a dimension, a cross or a filter on a _ key (including @country) is rejected (400). The triggers read only because they are public only count their events of the last 30 days before now; the other triggers of the call keep the whole window.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1914,7 +1914,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns the most frequent values, the coverage (present out of total_events) and the numeric min/max of a field over ALL events of the window and filter, for the whole scope. Counts are exact: values are grouped over the whole scope before keeping the top N (this is not a merge of per-trigger tops). Same parameters and rules as GET /triggers/{id}/metadata/facets (field required, limit default 5, max 50, 0 without values, window bounded to the last 30 days, from defaults to now-1h), with the scope rules of GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a field or a filter on a _ key is rejected (400). A _ key is only accepted if the merged schema exposes it.",
+                "description": "Returns the most frequent values, the coverage (present out of total_events) and the numeric min/max of a field over ALL events of the window and filter, for the whole scope. Counts are exact: values are grouped over the whole scope before keeping the top N (this is not a merge of per-trigger tops). Same parameters and rules as GET /triggers/{id}/metadata/facets (field required, limit default 5, max 50, 0 without values, window bounded to the last 30 days, from defaults to now-1h), with the scope rules of GET /events: exactly one of owner, scope=all, group_id or trigger_ids (50 max); unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids); inaccessible owner or group: 404; API key with trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope is only readable through its public visibility (other owner), a field or a filter on a _ key is rejected (400). A _ key is only accepted if the merged schema exposes it. The triggers read only because they are public only count their events of the last 30 days before now; the other triggers of the call keep the whole window.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6914,7 +6914,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected \"_\" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*",
+                "description": "Returns the top values, coverage (present vs total events) and numeric min/max of one metadata field over ALL events of the range and filter. The range is clamped to the last 30 days. Server-injected \"_\" keys are accepted only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*. A caller who reads the trigger only because it is public (not its owner, a tenant member or a grantee) only gets the events of the last 30 days before now: an older from is moved to that bound and a range that ends before it gives an empty result",
                 "consumes": [
                     "application/json"
                 ],
@@ -8812,14 +8812,13 @@
         "dto.MetadataSchemaResponse": {
             "type": "object",
             "required": [
-                "field_stats",
                 "fields",
                 "total_events_analyzed",
                 "trigger_id"
             ],
             "properties": {
                 "field_stats": {
-                    "description": "FieldStats maps each key of fields to its coverage and cardinality over the\n1000 most recent events sampled for the types.",
+                    "description": "FieldStats maps each key of fields to its coverage and cardinality over the\n1000 most recent events sampled for the types.\nAbsent for a public-only reader.",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/dto.ScopedFieldStats"
@@ -9472,7 +9471,6 @@
         "dto.ScopedSchemaResponse": {
             "type": "object",
             "required": [
-                "field_stats",
                 "fields",
                 "skipped_trigger_ids",
                 "total_events_analyzed",
@@ -9480,7 +9478,7 @@
             ],
             "properties": {
                 "field_stats": {
-                    "description": "FieldStats maps each key of fields to its coverage and cardinality over the\nsame sampled events as total_events_analyzed.",
+                    "description": "FieldStats maps each key of fields to its coverage and cardinality over the\nsame sampled events as total_events_analyzed. Absent when the scope holds a\ntrigger read only because it is public.",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/dto.ScopedFieldStats"

@@ -247,3 +247,18 @@ func TestEventHandler_ListEvents_BoundsPublicOnlyTriggersAlone(t *testing.T) {
 		})
 	}
 }
+
+// An empty export must still give its slot back.
+func TestEventService_EmptyExportReleasesItsSlot(t *testing.T) {
+	app := testutil.NewTestApp()
+	trigger := publicTriggerOf(t, app, uuid.New())
+	viewer := uuid.New()
+	events := service.NewEventService(nil, app.TriggerRepo, app.AccountRepo, app.EventRepo, nil).
+		WithAuthorizationService(testAuthz(app))
+
+	for range 10 {
+		export, err := events.PrepareEventsExport(context.Background(), viewer, trigger.ID, ago(60*day), ago(40*day), nil)
+		require.NoError(t, err)
+		require.NoError(t, export.Stream(context.Background(), func(*domain.Event) error { return nil }))
+	}
+}

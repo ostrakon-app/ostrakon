@@ -1097,6 +1097,7 @@ definitions:
         description: |-
           FieldStats maps each key of fields to its coverage and cardinality over the
           1000 most recent events sampled for the types.
+          Absent for a public-only reader.
         type: object
       fields:
         additionalProperties:
@@ -1114,7 +1115,6 @@ definitions:
         format: uuid
         type: string
     required:
-    - field_stats
     - fields
     - total_events_analyzed
     - trigger_id
@@ -1608,7 +1608,8 @@ definitions:
           $ref: '#/definitions/dto.ScopedFieldStats'
         description: |-
           FieldStats maps each key of fields to its coverage and cardinality over the
-          same sampled events as total_events_analyzed.
+          same sampled events as total_events_analyzed. Absent when the scope holds a
+          trigger read only because it is public.
         type: object
       fields:
         additionalProperties:
@@ -1643,7 +1644,6 @@ definitions:
         example: false
         type: boolean
     required:
-    - field_stats
     - fields
     - skipped_trigger_ids
     - total_events_analyzed
@@ -3596,7 +3596,9 @@ paths:
         trigger:stats per trigger and tenant:read:{id} for an organization; truncated=true
         beyond 10000 triggers (scope=all) or 500 (others). If a trigger of the scope
         is only readable through its public visibility (other owner), a dimension,
-        a cross or a filter on a _ key (including @country) is rejected (400).'
+        a cross or a filter on a _ key (including @country) is rejected (400). The
+        triggers read only because they are public only count their events of the
+        last 30 days before now; the other triggers of the call keep the whole window.'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query
@@ -3704,7 +3706,9 @@ paths:
         for an organization; truncated=true beyond 10000 triggers (scope=all) or 500
         (others). If a trigger of the scope is only readable through its public visibility
         (other owner), a field or a filter on a _ key is rejected (400). A _ key is
-        only accepted if the merged schema exposes it.'
+        only accepted if the merged schema exposes it. The triggers read only because
+        they are public only count their events of the last 30 days before now; the
+        other triggers of the call keep the whole window.'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query
@@ -7074,10 +7078,14 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns the top values, coverage (present vs total events) and
+      description: 'Returns the top values, coverage (present vs total events) and
         numeric min/max of one metadata field over ALL events of the range and filter.
         The range is clamped to the last 30 days. Server-injected "_" keys are accepted
-        only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*
+        only when exposed by the metadata schema. Requires trigger:stats:{id} or trigger:stats:*.
+        A caller who reads the trigger only because it is public (not its owner, a
+        tenant member or a grantee) only gets the events of the last 30 days before
+        now: an older from is moved to that bound and a range that ends before it
+        gives an empty result'
       parameters:
       - description: Trigger ID (UUID)
         in: path

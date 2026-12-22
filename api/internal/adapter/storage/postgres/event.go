@@ -381,11 +381,17 @@ func buildEventsSelectFor(query port.EventsQuery, from, to time.Time, withID boo
 	// Per-trigger lower bound, on the rows themselves so that neither from nor a
 	// cursor can reach behind it.
 	if len(query.BoundedTriggerIDs) > 0 {
-		baseQuery += fmt.Sprintf(" AND (time >= $%d OR trigger_id <> ALL($%d))", argIndex, argIndex+1)
+		baseQuery += boundedCond(argIndex, argIndex+1)
 		args = append(args, query.BoundedSince, query.BoundedTriggerIDs)
 	}
 
 	return baseQuery, args, nil
+}
+
+// boundedCond leaves out the events of some triggers older than a time: since and
+// ids are the numbers of the parameters holding that time and those triggers.
+func boundedCond(since, ids int) string {
+	return fmt.Sprintf(" AND (time >= $%d OR trigger_id <> ALL($%d))", since, ids)
 }
 
 // ExportEvents streams every event matching the query in ascending time order,
