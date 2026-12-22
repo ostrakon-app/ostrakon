@@ -271,12 +271,12 @@ export const PublicTriggerDetailsPage: React.FC = () => {
                 <StatsErrorBar message={t('events:table.error')} onRetry={() => refetchEvents()} />
               </div>
             ) : (
-              <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
+              <p role="status" className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
                 {t('triggers:explore.loading')}
               </p>
             )
           ) : recentEvents.length === 0 ? (
-            <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
+            <p role="status" className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
               {t(emptyEventsKey(controls.timeRange, controls.customRange))}
             </p>
           ) : (

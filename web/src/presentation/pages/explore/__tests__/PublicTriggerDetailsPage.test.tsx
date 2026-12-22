@@ -94,6 +94,26 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
+// Local noon, so the date inputs, read as local dates, mean the same day in every timezone.
+const NOW = new Date(2026, 5, 15, 12);
+
+const day = (daysAgo: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+// Only Date is faked, timers stay real.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const setDefaults = () => {
   vi.clearAllMocks();
   mocks.usePublicTrigger.mockReturnValue({
@@ -325,7 +345,6 @@ describe('PublicTriggerDetailsPage public panes', () => {
 describe('PublicTriggerDetailsPage recent events window', () => {
   beforeEach(setDefaults);
 
-  const DAY_MS = 86_400_000;
   const emptyNote = 'No events in the last 30 days. The list does not go further back.';
   const listNote = 'The list only covers the last 30 days.';
 
@@ -342,8 +361,8 @@ describe('PublicTriggerDetailsPage recent events window', () => {
   const pickCustomFrom = (daysAgo: number) => {
     openRange();
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
-    const from = new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: from } });
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: day(daysAgo) } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: day(0) } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
   };
 
@@ -409,15 +428,11 @@ describe('PublicTriggerDetailsPage recent events window', () => {
 describe('PublicTriggerDetailsPage recent events range', () => {
   beforeEach(setDefaults);
 
-  const DAY_MS = 86_400_000;
   const inRangeNote = 'No events in this range';
   const overlapNote =
     'No events in this range over the last 30 days. The list does not go further back.';
   const tooOldNote = 'The list only goes back 30 days, so it cannot show this range.';
   const last30Note = 'No events in the last 30 days. The list does not go further back.';
-
-  const day = (daysAgo: number) =>
-    new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
 
   const pickCustom = (fromDaysAgo: number, toDaysAgo: number) => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
@@ -493,7 +508,7 @@ describe('PublicTriggerDetailsPage recent events range', () => {
     listResult({ data: undefined, isError: false });
     renderPage();
 
-    expect(screen.getByText('Loading events…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading events…');
     expect(screen.queryByText('No recent events yet')).not.toBeInTheDocument();
   });
 
@@ -520,7 +535,7 @@ describe('PublicTriggerDetailsPage recent events range', () => {
     emptyList();
     renderPage();
 
-    expect(screen.getByText('No recent events yet')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No recent events yet');
     expect(screen.queryByText('Loading events…')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
