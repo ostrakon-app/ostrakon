@@ -319,3 +319,36 @@ func TestEventHandler_Facets_EmptyWindowIsClampedTo30Days(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(-60*day), out.To, 5*time.Second)
 	assert.Equal(t, service.MaxScopedMetadataLookback, out.To.Sub(out.From))
 }
+
+// A view of exactly 30 days starts a moment before the bound, which is computed
+// after the request: a mixed scope still keeps the hourly aggregate. Older than
+// the grace it is bounded, and an all-bounded scope gets the exact bound.
+func TestScopedAggregates_ThirtyDayWindow(t *testing.T) {
+	for _, read := range aggregateReads()[1:] {
+		t.Run(read.name, func(t *testing.T) {
+			app, _, mine, theirs := mixedScope(t, false)
+			repo := publicOnlyAggregateRoutes(app, testAuthz(app), app.TriggerAccessRepo)
+			both := mine.ID.String() + "," + theirs.ID.String()
+			call := func(ids, from, to string) (time.Time, []uuid.UUID) {
+				status, body := getBody(t, app, read.path(uuid.Nil), aggregateParams(ids, from, to))
+				require.Equal(t, http.StatusOK, status, body)
+				got, bounded, ran := read.query(t, app, repo)
+				require.True(t, ran)
+				return parseQueryTime(t, got), bounded
+			}
+
+			for _, from := range []string{"now-30d", ago(30*day + 5*time.Second)} {
+				_, bounded := call(both, from, "now")
+				assert.Empty(t, bounded, from)
+			}
+
+			// to is in the past: with to=now the width clamp would raise from first.
+			_, bounded := call(both, ago(30*day+2*time.Minute), ago(day))
+			assert.Equal(t, []uuid.UUID{theirs.ID}, bounded)
+
+			got, bounded := call(theirs.ID.String(), "now-30d", "now")
+			assert.Empty(t, bounded)
+			assertAtPublicBound(t, got)
+		})
+	}
+}

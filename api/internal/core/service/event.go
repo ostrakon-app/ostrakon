@@ -665,9 +665,14 @@ type scopeBound struct {
 	empty bool
 }
 
+// mixedBoundGrace lets a mixed scope take a window of exactly 30 days as recent: its
+// from is computed before the bound is, so it always falls just short of it.
+const mixedBoundGrace = time.Minute
+
 // boundScope bounds a read of [from, to] over the triggers ids, the limited ones alone.
-// In a mixed scope a window starting after the bound gets no condition on the rows,
-// which would turn off the hourly aggregate. An absent from keeps it.
+// In a mixed scope a window starting after the bound, or at most mixedBoundGrace before
+// it, gets no condition on the rows, which would turn off the hourly aggregate. An
+// absent from keeps it.
 func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time, absentFrom bool) scopeBound {
 	out := scopeBound{from: from}
 	bounded := limitedIDs(ids, limited)
@@ -677,7 +682,7 @@ func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time,
 	since := time.Now().Add(-MaxScopedMetadataLookback)
 	switch {
 	case len(bounded) < len(ids):
-		if absentFrom || from.Before(since) {
+		if absentFrom || from.Before(since.Add(-mixedBoundGrace)) {
 			out.ids, out.since = bounded, since
 		}
 	case to.Before(since):
