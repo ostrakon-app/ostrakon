@@ -3,6 +3,36 @@
 All notable changes to Ostrakon are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## [0.13.0] - 2026-12-22
+
+### Bug Fixes
+- Drop queued public pane reads once their pane is gone (28af90d)
+- Skip the seeded trigger in the public triggers warning (89f32b7)
+- Bound public trigger events to the last 30 days (29698eb)
+- Drop field_stats from the public metadata schema (c20efba)
+- Create default panes only with the manage right (d7bf3ff)
+- Say the public events list stops at 30 days (e26e14d)
+- Hide trigger owner fields from public-only readers (60e709e)
+- Bound public-only readers to the last 30 days of events (9e0fe45)
+- Make trigger owner ids optional and guard the owner badge (d3b995f)
+- Bound public-only facets and breakdown to the last 30 days (a6df7cd)
+- Bound the public events list to the chart range (39f8551)
+- Announce list states and pin the clock in tests (1c80552)
+- Keep the hourly aggregate for recent mixed breakdowns (3048610)
+- Keep the local day in date range inputs (42152aa)
+- Say that a trigger slug is already taken (daabe75)
+
+### Features
+- Warn on public triggers left off and refuse public events (3966c6c)
+- Let managers take down public panes of a trigger (e845244)
+
+### Performance
+- Keep the hourly aggregate for 30-day mixed breakdowns (0ab2337)
+
+### Tests
+- Expect no default panes for a tenant viewer (a81d78d)
+- Raise the vitest test timeout to 30 s (9f9057a)
+
 ## [0.12.0] - 2026-12-21
 
 ### Features
