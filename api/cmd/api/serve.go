@@ -234,6 +234,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 	authorizationService := service.NewAuthorizationService(triggerRepo, triggerAccessRepo)
 	authorizationService.WithTenantMemberRepo(tenantMemberRepo)
 
+	// Warn at startup when the switch is off and public triggers are left in the database.
+	warnCtx, warnCancel := context.WithTimeout(ctx, 5*time.Second)
+	warnPublicTriggersDisabled(warnCtx, slog.Default(), cfg.PublicTriggersEnabled(), triggerRepo)
+	warnCancel()
+
 	// Public triggers disabled: visibility=public is refused, and a trigger already
 	// public in the database reads as a private one (the /public/* routes are off
 	// in the router).
@@ -562,4 +567,28 @@ func runtimeEnvironment() string {
 		return env
 	}
 	return "prod"
+}
+
+// publicTriggerCounter is the slice of the trigger repository the startup warning needs.
+type publicTriggerCounter interface {
+	CountPublic(ctx context.Context) (int, error)
+}
+
+// warnPublicTriggersDisabled logs a warning when public triggers are off while
+// the database still holds triggers with visibility=public (a community instance
+// upgraded from a version where they were always on). They read as private until
+// the switch is turned back on. A count error is logged and never stops startup.
+func warnPublicTriggersDisabled(ctx context.Context, log *slog.Logger, enabled bool, repo publicTriggerCounter) {
+	if enabled {
+		return
+	}
+	count, err := repo.CountPublic(ctx)
+	if err != nil {
+		log.Warn("could not count public triggers to check the public_triggers.enabled switch", "error", err)
+		return
+	}
+	if count > 0 {
+		log.Warn("public triggers are disabled but triggers with visibility=public exist: they read as private and /public/* answers 404; set OSTRAKON_PUBLIC_TRIGGERS_ENABLED=true to serve them again",
+			"count", count, "variable", "OSTRAKON_PUBLIC_TRIGGERS_ENABLED")
+	}
 }

@@ -83,6 +83,74 @@ func TestTriggerService_PublicTriggersDisabled(t *testing.T) {
 		assert.Equal(t, domain.VisibilityPrivate, updated.Visibility)
 	})
 
+	t.Run("create with allow_public_events is refused whatever the visibility", func(t *testing.T) {
+		svc, triggerRepo, account := setup(t)
+		for _, vis := range []*string{nil, &private, &public} {
+			_, err := svc.Create(context.Background(), account.ID, nil, "ape",
+				nil, nil, nil, nil, vis, true, nil, nil, nil, nil)
+			require.ErrorIs(t, err, ErrPublicTriggersDisabled)
+		}
+		stored, err := triggerRepo.GetByAccountID(context.Background(), account.ID)
+		require.NoError(t, err)
+		assert.Empty(t, stored)
+	})
+
+	t.Run("update allow_public_events true is refused even on an already public trigger", func(t *testing.T) {
+		svc, triggerRepo, account := setup(t)
+		trigger := factory.PublicTrigger(account.ID)
+		trigger.AllowPublicEvents = false
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		yes := true
+		_, err := svc.Update(context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil, nil, &yes, nil, nil, nil, nil)
+		require.ErrorIs(t, err, ErrPublicTriggersDisabled)
+
+		stored, err := triggerRepo.GetByID(context.Background(), trigger.ID)
+		require.NoError(t, err)
+		assert.False(t, stored.AllowPublicEvents)
+	})
+
+	t.Run("update keeps allow_public_events true already stored, a rename passes", func(t *testing.T) {
+		svc, triggerRepo, account := setup(t)
+		trigger := factory.PublicTrigger(account.ID)
+		trigger.AllowPublicEvents = true
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		name := "renamed"
+		yes := true
+		updated, err := svc.Update(context.Background(), account.ID, trigger.ID,
+			&name, nil, nil, nil, nil, nil, &yes, nil, nil, nil, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "renamed", updated.Name)
+		assert.True(t, updated.AllowPublicEvents)
+	})
+
+	t.Run("going private with allow_public_events true resent is a 400, never a private trigger with public events", func(t *testing.T) {
+		svc, triggerRepo, account := setup(t)
+		trigger := factory.PublicTrigger(account.ID)
+		trigger.AllowPublicEvents = true
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		yes := true
+		_, err := svc.Update(context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil, &private, &yes, nil, nil, nil, nil)
+		require.ErrorIs(t, err, ErrPublicEventsRequiresPublic)
+	})
+
+	t.Run("update allow_public_events false always passes", func(t *testing.T) {
+		svc, triggerRepo, account := setup(t)
+		trigger := factory.PublicTrigger(account.ID)
+		trigger.AllowPublicEvents = true
+		require.NoError(t, triggerRepo.Create(context.Background(), trigger))
+
+		no := false
+		updated, err := svc.Update(context.Background(), account.ID, trigger.ID,
+			nil, nil, nil, nil, nil, nil, &no, nil, nil, nil, nil)
+		require.NoError(t, err)
+		assert.False(t, updated.AllowPublicEvents)
+	})
+
 	t.Run("enabled by default", func(t *testing.T) {
 		triggerRepo := mock.NewMockTriggerRepository()
 		accountRepo := mock.NewMockAccountRepository()

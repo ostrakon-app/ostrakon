@@ -161,10 +161,17 @@ With the switch off:
 - `visibility=public` is refused with `403 public_triggers_disabled` on `POST /triggers` and when
   `PATCH /triggers/:id` switches a trigger to public. A trigger that is already public stays editable, and can be made
   private;
+- turning `allow_public_events` on is refused with the same `403 public_triggers_disabled`: `true` on create, and a
+  change from off to on on update. A trigger that already has it on stays editable, and `allow_public_events=false`
+  always passes;
 - no data is migrated: triggers already `public` in the database are kept, but they read as private. Another signed-in
   account gets no read or stats access through `/triggers/:id` and its sub-routes, or through the scoped routes
   (`/events/breakdown`, `/events/schema`, `/events/facets`, scoped stats and metadata). Owners, organization members and
   grantees keep their access. Turning the switch back on makes them public again.
+
+Upgrade note: a community instance with public triggers must set `OSTRAKON_PUBLIC_TRIGGERS_ENABLED=true` to keep
+them. Otherwise they read as private (`404` on `/public/*`), no data is removed, and turning it back on restores them.
+At startup the API logs a warning (with the count of public triggers) when the switch is off and some exist.
 
 The effective value is logged at startup and returned, with the edition and the signup switch, by the unauthenticated
 `GET /api/v1/system/features` (`{"edition", "public_triggers", "signup"}`).

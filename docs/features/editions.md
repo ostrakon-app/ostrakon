@@ -54,6 +54,15 @@ A community instance is private by default: nobody gets an anonymous view of a t
 everyone except their owner, organization members and grantees. Nothing is migrated, so switching back on restores
 them. Details: [Configuration](../configuration.md#public-triggers).
 
+Turning `allow_public_events` on is refused with the same `403 public_triggers_disabled` while the switch is off:
+`true` on create, and a change from off to on on update. A trigger that already has it on stays editable, and
+`allow_public_events=false` always passes.
+
+**Upgrade note.** A community instance that already has public triggers must set
+`OSTRAKON_PUBLIC_TRIGGERS_ENABLED=true` to keep serving them. Otherwise they read as private (`404` on `/public/*`).
+No data is removed, and turning the switch back on restores them. At startup the API logs a warning with the count
+when the switch is off and public triggers exist.
+
 `GET /api/v1/system/features` (no auth, per-IP rate limited) returns `{"edition", "public_triggers", "signup"}` so a
 client can adapt before login.
 

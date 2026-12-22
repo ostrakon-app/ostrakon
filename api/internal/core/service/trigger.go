@@ -257,6 +257,11 @@ func (s *TriggerService) Create(ctx context.Context, accountID uuid.UUID, owner 
 		return nil, ErrPublicTriggersDisabled
 	}
 
+	// Public events are part of the public surface: refused when it is off
+	if allowPublicEvents && s.publicTriggersDisabled {
+		return nil, ErrPublicTriggersDisabled
+	}
+
 	// Public events only make sense on a public trigger
 	if allowPublicEvents && vis != domain.VisibilityPublic {
 		return nil, ErrPublicEventsRequiresPublic
@@ -565,6 +570,7 @@ func (s *TriggerService) UpdateIfUnmodified(ctx context.Context, accountID uuid.
 	// Update visibility if provided. Going private resets allow_public_events in
 	// the same write: the table check forbids public events on a private trigger.
 	wasPublic := trigger.IsPublic()
+	wasAllowPublicEvents := trigger.AllowPublicEvents
 	if visibility != nil {
 		if !domain.ValidateTriggerVisibility(*visibility) {
 			return nil, ErrInvalidVisibility
@@ -592,6 +598,12 @@ func (s *TriggerService) UpdateIfUnmodified(ctx context.Context, accountID uuid.
 
 	// Update allowPublicEvents if provided
 	if allowPublicEvents != nil {
+		// Turning public events on (from off) is refused when the public surface is
+		// off. A trigger that already has them keeps them (the web form resends the
+		// stored value), and disabling always passes.
+		if *allowPublicEvents && !wasAllowPublicEvents && s.publicTriggersDisabled {
+			return nil, ErrPublicTriggersDisabled
+		}
 		// Can only enable public events if trigger is public
 		if *allowPublicEvents && !trigger.IsPublic() {
 			return nil, ErrPublicEventsRequiresPublic
