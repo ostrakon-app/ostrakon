@@ -286,7 +286,8 @@ func TestTriggerHandler_Get(t *testing.T) {
 		assert.Equal(t, trigger.ID, result.ID)
 		assert.Equal(t, trigger.Name, result.Name)
 		assert.Equal(t, "account", result.OwnerType)
-		assert.Equal(t, account.ID, result.OwnerID)
+		require.NotNil(t, result.OwnerID)
+		assert.Equal(t, account.ID, *result.OwnerID)
 		assert.Equal(t, "private", result.Visibility)
 	})
 
@@ -360,7 +361,8 @@ func TestTriggerHandler_Create(t *testing.T) {
 		testutil.ParseJSONResponse(t, resp, &result)
 
 		assert.Equal(t, "my-trigger", result.Name)
-		assert.Equal(t, account.ID, result.AccountID)
+		require.NotNil(t, result.AccountID)
+		assert.Equal(t, account.ID, *result.AccountID)
 	})
 
 	t.Run("returns 400 when name is missing", func(t *testing.T) {
@@ -555,8 +557,10 @@ func TestTriggerHandler_Create_Tenant(t *testing.T) {
 
 		assert.Equal(t, "tenant-trigger", result.Name)
 		assert.Equal(t, "tenant", result.OwnerType)
-		assert.Equal(t, tenantID, result.OwnerID)
-		assert.Equal(t, uuid.Nil, result.AccountID)
+		require.NotNil(t, result.OwnerID)
+		assert.Equal(t, tenantID, *result.OwnerID)
+		require.NotNil(t, result.AccountID)
+		assert.Equal(t, uuid.Nil, *result.AccountID)
 	})
 
 	t.Run("non-member gets 403", func(t *testing.T) {
@@ -611,8 +615,10 @@ func TestTriggerHandler_Create_Tenant(t *testing.T) {
 
 		var result dto.TriggerResponse
 		testutil.ParseJSONResponse(t, resp, &result)
-		assert.Equal(t, tenantID, result.OwnerID)
-		assert.Equal(t, uuid.Nil, result.AccountID)
+		require.NotNil(t, result.OwnerID)
+		assert.Equal(t, tenantID, *result.OwnerID)
+		require.NotNil(t, result.AccountID)
+		assert.Equal(t, uuid.Nil, *result.AccountID)
 	})
 }
 

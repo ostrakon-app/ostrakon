@@ -447,6 +447,28 @@ func (s *TriggerService) ListByOwner(ctx context.Context, accountID uuid.UUID, f
 	return triggers, nil
 }
 
+// CanSeeOwnerFields reports whether a caller who may read the trigger is tied to
+// it (owner, tenant member or grantee) and may see who owns it: account, owner,
+// group and public quota. A caller reading it through its public visibility alone
+// sees no more than an anonymous visitor. A failed lookup hides them.
+func (s *TriggerService) CanSeeOwnerFields(ctx context.Context, accountID uuid.UUID, trigger *domain.Trigger) bool {
+	// Without an AuthorizationService there is no public path.
+	if s.authzService == nil {
+		return true
+	}
+	// The account's relationship is what counts, also through an API key: its
+	// scopes were checked to read the trigger, and grants are held by accounts.
+	subject := &AuthSubject{Type: "account", AccountID: accountID}
+	// Any grant is a relationship: the trigger list already shows these callers
+	// the whole trigger.
+	for _, action := range []domain.Action{domain.ActionRead, domain.ActionStats, domain.ActionHit} {
+		if s.authzService.HasPrivilegedAccess(ctx, subject, trigger, action) {
+			return true
+		}
+	}
+	return false
+}
+
 // GetByID returns a trigger by ID
 func (s *TriggerService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error) {
 	trigger, err := s.triggerRepo.GetByID(ctx, id)

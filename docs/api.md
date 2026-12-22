@@ -55,6 +55,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
   - `owner=all`: everything the caller sees, the same set as `scope=all` of `GET /events` (read access instead of stats): personal triggers, triggers of every organization it is a member of (any role, a viewer included) and triggers shared by grant. Third-party public triggers are NOT included. A left organization is absent. API key: an organization's triggers only with `tenant:read:<id>`; grants to the account are not a key's. `tags` applies (a trigger with at least one of them, after the cap). Same response fields as today (`public_quota`, `total_events`), plus `owner_name` (organization name, empty for a personal trigger). Order `(created_at, id)`, capped at 10000: past the cap the list is cut and the response carries the header `X-Truncated: true`. The body stays a JSON array like the other values; a header avoids a wrapper only this value would have. An invalid `owner` is `400`.
 - `POST /api/v1/triggers` — Create trigger
 - `GET /api/v1/triggers/:id` — Get trigger
+  - A caller who reads the trigger only because it is public (not its owner, not a member of its organization, not a grantee) gets no `account_id`, `owner_id`, `group_id` nor `public_quota`, like an anonymous visitor. The fields are absent, the rest of the response is the same. They are also absent when the caller's rights cannot be looked up.
 - `PATCH /api/v1/triggers/:id` — Update trigger
 - `DELETE /api/v1/triggers/:id` — Delete trigger
 

@@ -159,7 +159,8 @@ func TestTriggerHandler_ListOwnerAll(t *testing.T) {
 			byID[tr.ID] = tr
 		}
 		assert.Equal(t, "tenant", byID[f.inA.ID].OwnerType)
-		assert.Equal(t, f.orgA, byID[f.inA.ID].OwnerID)
+		require.NotNil(t, byID[f.inA.ID].OwnerID)
+		assert.Equal(t, f.orgA, *byID[f.inA.ID].OwnerID)
 		assert.Equal(t, "Acme", byID[f.inA.ID].OwnerName)
 		assert.Equal(t, "account", byID[f.personal.ID].OwnerType)
 		assert.Empty(t, byID[f.personal.ID].OwnerName)

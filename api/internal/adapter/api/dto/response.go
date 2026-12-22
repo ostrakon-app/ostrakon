@@ -135,9 +135,9 @@ func NewPublicQuotaResponse(quota *domain.PublicEventQuota) *PublicQuotaResponse
 // TriggerResponse represents a trigger response
 type TriggerResponse struct {
 	ID                uuid.UUID            `json:"id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
-	AccountID         uuid.UUID            `json:"account_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	AccountID         *uuid.UUID           `json:"account_id,omitempty" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	OwnerType         string               `json:"owner_type" enums:"account,tenant,system" example:"account"`
-	OwnerID           uuid.UUID            `json:"owner_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	OwnerID           *uuid.UUID           `json:"owner_id,omitempty" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
 	Visibility        string               `json:"visibility" enums:"private,public" example:"private"`
 	Name              string               `json:"name" example:"user-signups"`
 	Slug              *string              `json:"slug,omitempty" example:"user-signups"`
@@ -163,9 +163,9 @@ func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota,
 	}
 	return &TriggerResponse{
 		ID:                trigger.ID,
-		AccountID:         trigger.AccountID,
+		AccountID:         &trigger.AccountID,
 		OwnerType:         string(trigger.OwnerType),
-		OwnerID:           trigger.OwnerID,
+		OwnerID:           &trigger.OwnerID,
 		Visibility:        string(trigger.Visibility),
 		Name:              trigger.Name,
 		Slug:              trigger.Slug,
@@ -181,6 +181,12 @@ func NewTriggerResponse(trigger *domain.Trigger, quota *domain.PublicEventQuota,
 		CreatedAt:         trigger.CreatedAt,
 		UpdatedAt:         trigger.UpdatedAt,
 	}
+}
+
+// HideOwnerFields removes who owns the trigger and how it is managed, for a
+// caller who reads it through its public visibility alone.
+func (r *TriggerResponse) HideOwnerFields() {
+	r.AccountID, r.OwnerID, r.GroupID, r.PublicQuota = nil, nil, nil, nil
 }
 
 // PublicTriggerResponse represents a public trigger (without sensitive account info)

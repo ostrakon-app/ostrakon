@@ -53,7 +53,8 @@ func TestNewTriggerResponse_ExposesOwnershipAndVisibility(t *testing.T) {
 
 			require.NotNil(t, resp)
 			assert.Equal(t, tt.wantOwnerType, resp.OwnerType)
-			assert.Equal(t, tt.wantOwnerID, resp.OwnerID)
+			require.NotNil(t, resp.OwnerID)
+			assert.Equal(t, tt.wantOwnerID, *resp.OwnerID)
 			assert.Equal(t, tt.wantVisibility, resp.Visibility)
 		})
 	}

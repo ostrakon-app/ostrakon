@@ -5810,7 +5810,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Returns the details of a specific trigger",
+                "description": "Returns the details of a specific trigger. A caller who reads it only because it is public (not its owner, a tenant member or a grantee) gets no account_id, owner_id, group_id nor public_quota, like an anonymous visitor.",
                 "consumes": [
                     "application/json"
                 ],
@@ -10083,13 +10083,11 @@ const docTemplate = `{
         "dto.TriggerResponse": {
             "type": "object",
             "required": [
-                "account_id",
                 "allow_public_events",
                 "created_at",
                 "event_mode",
                 "id",
                 "name",
-                "owner_id",
                 "owner_type",
                 "tags",
                 "updated_at",

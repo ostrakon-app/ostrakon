@@ -405,7 +405,7 @@ func (h *TriggerHandler) Create(c *fiber.Ctx) error {
 
 // Get handles GET /api/v1/triggers/:id
 // @Summary      Get a trigger
-// @Description  Returns the details of a specific trigger
+// @Description  Returns the details of a specific trigger. A caller who reads it only because it is public (not its owner, a tenant member or a grantee) gets no account_id, owner_id, group_id nor public_quota, like an anonymous visitor.
 // @Tags         Triggers
 // @Accept       json
 // @Produce      json
@@ -456,7 +456,11 @@ func (h *TriggerHandler) Get(c *fiber.Ctx) error {
 	// Fetch total event count
 	totalEvents, _ := h.eventRepo.CountByTriggerID(c.Context(), trigger.ID)
 
-	return c.JSON(dto.NewTriggerResponse(trigger, quota, &totalEvents))
+	response := dto.NewTriggerResponse(trigger, quota, &totalEvents)
+	if !h.triggerService.CanSeeOwnerFields(c.Context(), auth.AccountID, trigger) {
+		response.HideOwnerFields()
+	}
+	return c.JSON(response)
 }
 
 // Update handles PATCH /api/v1/triggers/:id
