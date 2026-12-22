@@ -253,7 +253,7 @@
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane updated",
       "updateError": "Could not update the pane",
-      "updateForbidden": "Only someone who can manage this trigger can make a pane public or change a public pane.",
+      "updateForbidden": "Only someone who can manage this trigger can make a pane public or change a public pane. You can always make the pane private: untick \"Show on the public page\".",
       "updateInvalidPublic": "This pane cannot be made public right now.",
       "updateMadePrivate": "Pane updated. It is now private: its config uses a key visitors cannot read ({{key}}).",
       "public": {

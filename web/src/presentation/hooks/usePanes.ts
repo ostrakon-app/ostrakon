@@ -229,14 +229,33 @@ const MAX_PUBLIC_PANE_RETRIES = 3;
 let publicPaneInFlight = 0;
 const publicPaneQueue: Array<() => void> = [];
 
-/** Runs `task` once a slot is free: never more than MAX_PUBLIC_PANE_REQUESTS at a time. */
-async function withPublicPaneSlot<T>(task: () => Promise<T>): Promise<T> {
+/**
+ * Runs `task` once a slot is free: never more than MAX_PUBLIC_PANE_REQUESTS at a time.
+ * A read aborted while it waits leaves the queue and its task never runs.
+ * A read already sent is not aborted: the API does not cancel its work when the
+ * client disconnects and keeps counting it until it finishes, so freeing its slot
+ * early would only get the next read a 429.
+ */
+async function withPublicPaneSlot<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
   if (publicPaneInFlight >= MAX_PUBLIC_PANE_REQUESTS) {
-    await new Promise<void>((resolve) => publicPaneQueue.push(resolve));
+    await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        signal.removeEventListener('abort', leave);
+        resolve();
+      };
+      const leave = () => {
+        publicPaneQueue.splice(publicPaneQueue.indexOf(start), 1);
+        reject(signal.reason);
+      };
+      publicPaneQueue.push(start);
+      signal.addEventListener('abort', leave, { once: true });
+    });
   } else {
     publicPaneInFlight += 1;
   }
   try {
+    // The abort may land between the slot being handed over and this line.
+    signal.throwIfAborted();
     return await task();
   } finally {
     // Hand the slot straight to the next waiter, or free it.
@@ -268,8 +287,9 @@ export function usePublicPaneBreakdown(
   const tz = browserTimeZone();
   const query = useQuery({
     queryKey: ['public-pane-data', paneId, from, to, tz],
-    queryFn: () =>
-      withPublicPaneSlot(() =>
+    // Reading `signal` lets React Query drop a still queued read once no pane observes it.
+    queryFn: ({ signal }) =>
+      withPublicPaneSlot(signal, () =>
         publicTriggerRepository.getPaneData(paneId as string, { from, to, tz }),
       ),
     enabled: !!paneId && config.viz !== 'map',

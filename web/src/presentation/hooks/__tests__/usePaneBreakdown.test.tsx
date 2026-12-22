@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { PaneConfig } from '@/domain/entities/Pane';
 import { eventRepository, publicTriggerRepository } from '@/infrastructure/repositories';
@@ -248,5 +248,143 @@ describe('usePublicPaneBreakdown', () => {
     await waitFor(() => expect(result.current.every((pane) => pane.breakdown)).toBe(true));
     expect(publicTriggerRepository.getPaneData).toHaveBeenCalledTimes(4);
     expect(maxInFlight).toBe(2);
+  });
+});
+
+describe('usePublicPaneBreakdown limiter and cancellation', () => {
+  const getPaneData = vi.mocked(publicTriggerRepository.getPaneData);
+
+  type Read = { resolve: () => void; reject: (error: unknown) => void };
+
+  let reads: Read[] = [];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getPaneData.mockReset();
+    reads = [];
+  });
+
+  // The limiter is module state: drop the queued reads, then settle the sent ones.
+  afterEach(async () => {
+    vi.useRealTimers();
+    cleanup();
+    await act(async () => reads.forEach((read) => read.resolve()));
+  });
+
+  // Every read stays pending until the test settles it. Like fetch, it would also
+  // end on abort if a signal were handed to it.
+  const holdReads = () => {
+    getPaneData.mockImplementation(
+      (...args: unknown[]) =>
+        new Promise((resolve, reject) => {
+          const signal = args[2] as AbortSignal | undefined;
+          signal?.addEventListener('abort', () => reject(signal.reason));
+          reads.push({ resolve: () => resolve(breakdown), reject });
+        }),
+    );
+  };
+
+  const sentPanes = () => getPaneData.mock.calls.map(([paneId]) => paneId);
+
+  const renderPane = (paneId: string, wrapper: ReturnType<typeof createWrapper>) =>
+    renderHook(() => usePublicPaneBreakdown(paneId, config()), { wrapper });
+
+  it('frees the slot of a failed read for the queued one', async () => {
+    holdReads();
+    const wrapper = createWrapper();
+    const panes = ['a', 'b', 'c'].map((id) => renderPane(id, wrapper));
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b']));
+
+    reads[0].reject(Object.assign(new Error('Bad window'), { status: 400 }));
+
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b', 'c']));
+    reads[1].resolve();
+    reads[2].resolve();
+    await waitFor(() => expect(panes[2].result.current.breakdown).toEqual(breakdown));
+  });
+
+  it('gives up after 3 retries of a 429', async () => {
+    vi.useFakeTimers();
+    const limited = Object.assign(new Error('Too many'), { status: 429 });
+    getPaneData.mockRejectedValue(limited);
+
+    const { result } = renderPane('a', createWrapper());
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(getPaneData).toHaveBeenCalledTimes(4);
+    expect(result.current.error).toBe(limited);
+  });
+
+  it('never sends a queued read whose pane unmounted, and leaves the queue', async () => {
+    holdReads();
+    const wrapper = createWrapper();
+    renderPane('a', wrapper);
+    renderPane('b', wrapper);
+    const gone = renderPane('c', wrapper);
+    renderPane('d', wrapper);
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b']));
+
+    gone.unmount();
+    reads[0].resolve();
+    reads[1].resolve();
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b', 'd']));
+    await act(async () => reads[2].resolve());
+
+    // Both slots are still there for the next reads.
+    renderPane('e', wrapper);
+    renderPane('f', wrapper);
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b', 'd', 'e', 'f']));
+  });
+
+  it.each(['unmounts', 'changes window'])(
+    'holds the slot of an in-flight read until it settles when its pane %s',
+    async (change) => {
+      holdReads();
+      const wrapper = createWrapper();
+      const first = renderHook(
+        ({ from }) => usePublicPaneBreakdown('a', config({ range: undefined }), { from }),
+        { wrapper, initialProps: { from: 'now-24h' } },
+      );
+      renderPane('b', wrapper);
+      renderPane('c', wrapper);
+      await waitFor(() => expect(sentPanes()).toEqual(['a', 'b']));
+
+      if (change === 'unmounts') first.unmount();
+      else first.rerender({ from: 'now-720h' });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+      expect(sentPanes()).toEqual(['a', 'b']);
+      reads[0].resolve();
+      await waitFor(() => expect(sentPanes()).toEqual(['a', 'b', 'c']));
+    },
+  );
+
+  it('keeps a shared queued read while one of its panes is still mounted', async () => {
+    holdReads();
+    const wrapper = createWrapper();
+    renderPane('a', wrapper);
+    renderPane('b', wrapper);
+    const first = renderPane('c', wrapper);
+    const second = renderPane('c', wrapper);
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b']));
+
+    first.unmount();
+    reads[0].resolve();
+
+    await waitFor(() => expect(sentPanes()).toEqual(['a', 'b', 'c']));
+    reads[2].resolve();
+    await waitFor(() => expect(second.result.current.breakdown).toEqual(breakdown));
+  });
+
+  it('does not retry a read whose pane unmounted during the 429 backoff', async () => {
+    vi.useFakeTimers();
+    getPaneData.mockRejectedValue(Object.assign(new Error('Too many'), { status: 429 }));
+
+    const pane = renderPane('a', createWrapper());
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    pane.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(getPaneData).toHaveBeenCalledTimes(1);
   });
 });

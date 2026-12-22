@@ -253,7 +253,7 @@
       "summary": "{{dimension}} · {{viz}} · {{range}}",
       "updateSuccess": "Pane mis à jour",
       "updateError": "Impossible de mettre à jour le pane",
-      "updateForbidden": "Seul quelqu'un qui peut gérer ce trigger peut rendre un pane public ou modifier un pane public.",
+      "updateForbidden": "Seul quelqu'un qui peut gérer ce trigger peut rendre un pane public ou modifier un pane public. Tu peux toujours rendre le pane privé : décoche « Afficher sur la page publique ».",
       "updateInvalidPublic": "Ce pane ne peut pas être rendu public pour le moment.",
       "updateMadePrivate": "Pane mis à jour. Il est maintenant privé : sa config utilise une clé que les visiteurs ne peuvent pas lire ({{key}}).",
       "public": {
