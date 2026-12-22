@@ -1,5 +1,5 @@
 import { TIME_RANGE_TO_FROM, TimeRange } from '../../shared/constants/config';
-import { CustomDateRange, formatDateForApi } from '../../shared/types/dateRange';
+import { CustomDateRange, formatDateForApi, formatDateForInput } from '../../shared/types/dateRange';
 import type { PaneWindow } from '../entities/Pane';
 
 /** Presets of the page range picker; the API caps a window at 30 days. */
@@ -18,11 +18,8 @@ export interface PageRange {
 
 export type CustomRangeError = 'invalid' | 'order' | 'tooLong';
 
-const pad = (value: number): string => String(value).padStart(2, '0');
-
 /** `YYYY-MM-DD` of the local calendar day (the day the user picked). */
-export const formatDay = (date: Date): string =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const formatDay = formatDateForInput;
 
 const parseDay = (value: string | null): Date | null => {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;

@@ -23,8 +23,11 @@ export function formatDateForApi(date: Date): string {
   return date.toISOString();
 }
 
+const pad = (value: number): string => String(value).padStart(2, '0');
+
+/** `YYYY-MM-DD` of the local calendar day, the one `parseDateFromInput` reads back. */
 export function formatDateForInput(date: Date): string {
-  return date.toISOString().split('T')[0];
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function parseDateFromInput(dateString: string): Date {
