@@ -160,39 +160,6 @@ func TestPaneService_DefaultPanes(t *testing.T) {
 		assert.False(t, applied)
 	})
 
-	t.Run("an org viewer gets own defaults on a readable org trigger, a stranger none", func(t *testing.T) {
-		paneRepo := mock.NewMockPaneRepository()
-		triggerRepo := mock.NewMockTriggerRepository()
-		memberRepo := mock.NewMockTenantMemberRepository()
-		authz := NewAuthorizationService(triggerRepo, mock.NewMockTriggerAccessRepository()).WithTenantMemberRepo(memberRepo)
-		svc := NewPaneService(paneRepo, authz, mock.NewMockGroupRepository()).
-			WithDefaultPanes(mock.NewMockEventRepository(), triggerRepo)
-
-		tenantID := uuid.New()
-		owner := uuid.New()
-		viewer := uuid.New()
-		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, owner, domain.TenantRoleOwner)))
-		require.NoError(t, memberRepo.Create(ctx, factory.ValidTenantMember(tenantID, viewer, domain.TenantRoleViewer)))
-		trigger := factory.ValidTrigger(owner)
-		trigger.OwnerType = domain.OwnerTypeTenant
-		trigger.OwnerID = tenantID
-		require.NoError(t, triggerRepo.Create(ctx, trigger))
-
-		panes, err := svc.ListByScope(ctx, viewer, domain.PaneScopeTrigger, trigger.ID)
-		require.NoError(t, err)
-		assert.Equal(t, []string{"map:@country", "punchcard:hour"}, paneShape(panes))
-		assert.Equal(t, viewer, panes[0].AccountID)
-
-		ownerPanes, err := svc.ListByScope(ctx, owner, domain.PaneScopeTrigger, trigger.ID)
-		require.NoError(t, err)
-		assert.Len(t, ownerPanes, 2, "the owner gets a separate set")
-
-		stranger := uuid.New()
-		_, err = svc.ListByScope(ctx, stranger, domain.PaneScopeTrigger, trigger.ID)
-		assert.ErrorIs(t, err, ErrPaneForbidden)
-		applied, _ := paneRepo.HasDefaultsApplied(ctx, stranger, "trigger", trigger.ID)
-		assert.False(t, applied)
-	})
 }
 
 func TestPaneService_DefaultPanesFailures(t *testing.T) {
@@ -327,4 +294,205 @@ func TestPaneService_DefaultPanesLayout(t *testing.T) {
 	}
 	assert.Equal(t, []domain.PaneWidth{domain.PaneWidthFull, domain.PaneWidthHalf, domain.PaneWidthHalf, domain.PaneWidthHalf}, widths,
 		"the map spans the row, as it always did")
+}
+
+// failingMembers fails every membership lookup after the first okCalls ones, so
+// the read is authorized and the manage lookup that follows fails.
+type failingMembers struct {
+	*mock.MockTenantMemberRepository
+	okCalls int
+}
+
+func (m *failingMembers) GetMembership(ctx context.Context, tenantID, accountID uuid.UUID) (*domain.TenantMember, error) {
+	if m.okCalls == 0 {
+		return nil, errors.New("db down")
+	}
+	m.okCalls--
+	return m.MockTenantMemberRepository.GetMembership(ctx, tenantID, accountID)
+}
+
+// failingTriggers is failingMembers for the trigger lookup.
+type failingTriggers struct {
+	*mock.MockTriggerRepository
+	okCalls int
+}
+
+func (m *failingTriggers) GetByID(ctx context.Context, id uuid.UUID) (*domain.Trigger, error) {
+	if m.okCalls == 0 {
+		return nil, errors.New("db down")
+	}
+	m.okCalls--
+	return m.MockTriggerRepository.GetByID(ctx, id)
+}
+
+func TestPaneService_DefaultPanesNeedManage(t *testing.T) {
+	ctx := context.Background()
+
+	type env struct {
+		svc      *PaneService
+		panes    *mock.MockPaneRepository
+		triggers *mock.MockTriggerRepository
+		access   *mock.MockTriggerAccessRepository
+		groups   *mock.MockGroupRepository
+		members  *mock.MockTenantMemberRepository
+		tenantID uuid.UUID
+	}
+	setup := func() env {
+		e := env{
+			panes:    mock.NewMockPaneRepository(),
+			triggers: mock.NewMockTriggerRepository(),
+			access:   mock.NewMockTriggerAccessRepository(),
+			groups:   mock.NewMockGroupRepository(),
+			members:  mock.NewMockTenantMemberRepository(),
+			tenantID: uuid.New(),
+		}
+		authz := NewAuthorizationService(e.triggers, e.access).WithTenantMemberRepo(e.members)
+		e.svc = NewPaneService(e.panes, authz, e.groups).
+			WithTenantMemberRepo(e.members).
+			WithDefaultPanes(mock.NewMockEventRepository(), e.triggers)
+		return e
+	}
+	member := func(t *testing.T, e env, role domain.TenantRole) uuid.UUID {
+		t.Helper()
+		id := uuid.New()
+		require.NoError(t, e.members.Create(ctx, factory.ValidTenantMember(e.tenantID, id, role)))
+		return id
+	}
+	tenantTrigger := func(t *testing.T, e env) *domain.Trigger {
+		t.Helper()
+		trigger := factory.ValidTrigger(uuid.New())
+		trigger.OwnerType = domain.OwnerTypeTenant
+		trigger.OwnerID = e.tenantID
+		require.NoError(t, e.triggers.Create(ctx, trigger))
+		return trigger
+	}
+	publicTrigger := func(t *testing.T, e env) *domain.Trigger {
+		t.Helper()
+		trigger := factory.ValidTrigger(uuid.New())
+		trigger.Visibility = domain.VisibilityPublic
+		require.NoError(t, e.triggers.Create(ctx, trigger))
+		return trigger
+	}
+	grant := func(t *testing.T, e env, triggerID uuid.UUID, perms ...string) uuid.UUID {
+		t.Helper()
+		id := uuid.New()
+		require.NoError(t, e.access.Grant(ctx, &domain.TriggerAccess{
+			ID:          uuid.New(),
+			TriggerID:   triggerID,
+			SubjectType: domain.SubjectTypeAccount,
+			SubjectID:   id,
+			Permissions: perms,
+		}))
+		return id
+	}
+	tenantGroup := func(t *testing.T, e env) *domain.Group {
+		t.Helper()
+		group := domain.NewGroup(uuid.New(), "Group", "#a855f7", "bot")
+		group.OwnerType = domain.OwnerTypeTenant
+		group.OwnerID = e.tenantID
+		require.NoError(t, e.groups.Create(ctx, group))
+		return group
+	}
+	// requireDefaults lists the scope and expects the default set.
+	requireDefaults := func(t *testing.T, e env, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) {
+		t.Helper()
+		panes, err := e.svc.ListByScope(ctx, accountID, scopeType, scopeID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"map:@country", "punchcard:hour"}, paneShape(panes))
+		for _, pane := range panes {
+			assert.Equal(t, accountID, pane.AccountID)
+		}
+	}
+	// requireNoWrite expects an empty list, then the reader's own pane and
+	// nothing else, with no row or trace written by the reads.
+	requireNoWrite := func(t *testing.T, e env, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) {
+		t.Helper()
+		panes, err := e.svc.ListByScope(ctx, accountID, scopeType, scopeID)
+		require.NoError(t, err)
+		assert.NotNil(t, panes)
+		assert.Empty(t, panes)
+
+		own := domain.NewPane(accountID, scopeType, scopeID, "Mine", validPaneConfig())
+		require.NoError(t, e.panes.Create(ctx, own))
+		panes, err = e.svc.ListByScope(ctx, accountID, scopeType, scopeID)
+		require.NoError(t, err)
+		require.Len(t, panes, 1)
+		assert.Equal(t, own.ID, panes[0].ID)
+
+		stored, err := e.panes.ListByAccount(ctx, accountID)
+		require.NoError(t, err)
+		assert.Len(t, stored, 1)
+		applied, err := e.panes.HasDefaultsApplied(ctx, accountID, string(scopeType), scopeID)
+		require.NoError(t, err)
+		assert.False(t, applied)
+	}
+
+	for _, role := range []domain.TenantRole{domain.TenantRoleOwner, domain.TenantRoleAdmin, domain.TenantRoleMember} {
+		t.Run("tenant "+string(role)+" gets defaults on a trigger and a group", func(t *testing.T) {
+			e := setup()
+			account := member(t, e, role)
+			requireDefaults(t, e, account, domain.PaneScopeTrigger, tenantTrigger(t, e).ID)
+			requireDefaults(t, e, account, domain.PaneScopeGroup, tenantGroup(t, e).ID)
+		})
+	}
+
+	t.Run("a grantee with manage gets defaults", func(t *testing.T) {
+		e := setup()
+		trigger := publicTrigger(t, e)
+		account := grant(t, e, trigger.ID, string(domain.PermissionManage))
+		requireDefaults(t, e, account, domain.PaneScopeTrigger, trigger.ID)
+	})
+
+	t.Run("a tenant viewer gets none on a trigger or a group", func(t *testing.T) {
+		e := setup()
+		viewer := member(t, e, domain.TenantRoleViewer)
+		requireNoWrite(t, e, viewer, domain.PaneScopeTrigger, tenantTrigger(t, e).ID)
+		requireNoWrite(t, e, member(t, e, domain.TenantRoleViewer), domain.PaneScopeGroup, tenantGroup(t, e).ID)
+	})
+
+	t.Run("a grantee without manage gets none", func(t *testing.T) {
+		e := setup()
+		trigger := factory.ValidTrigger(uuid.New())
+		require.NoError(t, e.triggers.Create(ctx, trigger))
+		account := grant(t, e, trigger.ID, string(domain.PermissionRead))
+		requireNoWrite(t, e, account, domain.PaneScopeTrigger, trigger.ID)
+	})
+
+	t.Run("a public-only reader gets none", func(t *testing.T) {
+		e := setup()
+		requireNoWrite(t, e, uuid.New(), domain.PaneScopeTrigger, publicTrigger(t, e).ID)
+	})
+
+	// requireSkipped expects the existing panes, no insert and no trace.
+	requireSkipped := func(t *testing.T, e env, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) {
+		t.Helper()
+		own := domain.NewPane(accountID, scopeType, scopeID, "Mine", validPaneConfig())
+		require.NoError(t, e.panes.Create(ctx, own))
+
+		panes, err := e.svc.ListByScope(ctx, accountID, scopeType, scopeID)
+
+		require.NoError(t, err)
+		require.Len(t, panes, 1)
+		assert.Equal(t, own.ID, panes[0].ID)
+		applied, err := e.panes.HasDefaultsApplied(ctx, accountID, string(scopeType), scopeID)
+		require.NoError(t, err)
+		assert.False(t, applied)
+	}
+
+	t.Run("a failed trigger lookup inserts nothing and lists the panes", func(t *testing.T) {
+		e := setup()
+		account := uuid.New()
+		trigger := seedOwnedTrigger(t, e.triggers, account)
+		authz := NewAuthorizationService(&failingTriggers{e.triggers, 1}, e.access)
+		e.svc = NewPaneService(e.panes, authz, e.groups).WithDefaultPanes(mock.NewMockEventRepository(), e.triggers)
+		requireSkipped(t, e, account, domain.PaneScopeTrigger, trigger.ID)
+	})
+
+	t.Run("a failed membership lookup inserts nothing on a group", func(t *testing.T) {
+		e := setup()
+		account := member(t, e, domain.TenantRoleOwner)
+		group := tenantGroup(t, e)
+		e.svc.WithTenantMemberRepo(&failingMembers{e.members, 1})
+		requireSkipped(t, e, account, domain.PaneScopeGroup, group.ID)
+	})
 }

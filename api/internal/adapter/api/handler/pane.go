@@ -25,7 +25,7 @@ func NewPaneHandler(paneService *service.PaneService) *PaneHandler {
 
 // ListByTrigger handles GET /api/v1/triggers/:id/panes
 // @Summary      List trigger panes
-// @Description  Returns the authenticated account's Explore panes attached to a trigger. The first call of an account on a trigger it can read also creates its default panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated.
+// @Description  Returns the authenticated account's Explore panes attached to a trigger. The first call of an account with the manage right on the trigger also creates its default panes (country map, punch card, plus bars and heatmap when the trigger has metadata fields), once: panes deleted later are not recreated. Other readers get only the panes they already have, possibly none.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json
@@ -60,7 +60,7 @@ func (h *PaneHandler) ListByTrigger(c *fiber.Ctx) error {
 
 // ListByGroup handles GET /api/v1/groups/:id/panes
 // @Summary      List group panes
-// @Description  Returns the authenticated account's Explore panes attached to a group. The first call of an account on a group it can read also creates its default panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated.
+// @Description  Returns the authenticated account's Explore panes attached to a group. The first call of an account with the manage right on the group also creates its default panes (country map, punch card, plus bars and heatmap when the group has metadata fields), once: panes deleted later are not recreated. Other readers get only the panes they already have, possibly none.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json

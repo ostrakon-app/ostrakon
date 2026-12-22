@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -26,8 +27,10 @@ const (
 )
 
 // ensureDefaultPanes applies the default Overview panes once per
-// (account, scope). The caller has already authorized the scope. A trace row
-// remembers the application, so deleting every pane never brings them back.
+// (account, scope), only for an account with the manage right on the scope: a
+// read by anyone else writes nothing. The caller has already authorized the
+// scope. A trace row remembers the application, so deleting every pane never
+// brings them back.
 func (s *PaneService) ensureDefaultPanes(ctx context.Context, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) error {
 	if s.eventRepo == nil || s.triggerRepo == nil {
 		return nil
@@ -38,6 +41,17 @@ func (s *PaneService) ensureDefaultPanes(ctx context.Context, accountID uuid.UUI
 		return fmt.Errorf("pane.ensureDefaultPanes: %w", err)
 	}
 	if applied {
+		return nil
+	}
+
+	can, err := s.canManageScope(ctx, accountID, scopeType, scopeID)
+	if err != nil {
+		// Like the other failures below: nothing is written, the panes are listed.
+		slog.Warn("default panes skipped, rights lookup failed",
+			"scope_type", string(scopeType), "scope_id", scopeID, "account_id", accountID, "error", err)
+		return nil
+	}
+	if !can {
 		return nil
 	}
 
@@ -59,6 +73,32 @@ func (s *PaneService) ensureDefaultPanes(ctx context.Context, accountID uuid.UUI
 			"scope_type", string(scopeType), "scope_id", scopeID, "account_id", accountID, "error", err)
 	}
 	return nil
+}
+
+// canManageScope reports whether the account has the manage right on the trigger
+// or the group: its own personal one, a tenant one with a managing role (not
+// viewer), or a trigger grant with manage.
+func (s *PaneService) canManageScope(ctx context.Context, accountID uuid.UUID, scopeType domain.PaneScopeType, scopeID uuid.UUID) (bool, error) {
+	if scopeType == domain.PaneScopeTrigger {
+		trigger, err := s.authz.triggerRepo.GetByID(ctx, scopeID)
+		if err != nil || trigger == nil {
+			return false, err
+		}
+		return canManageTrigger(ctx, s.authz, accountID, trigger)
+	}
+
+	group, err := s.groupRepo.GetByID(ctx, scopeID)
+	if err != nil || group == nil {
+		return false, err
+	}
+	if group.OwnerType != domain.OwnerTypeTenant {
+		return group.OwnerType == domain.OwnerTypeAccount && group.OwnerID == accountID, nil
+	}
+	err = requireTenantManager(ctx, s.tenantMemberRepo, accountID, group.OwnerID)
+	if errors.Is(err, ErrTenantForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // buildDefaultPanes returns the default panes in display order: the country
