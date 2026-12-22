@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -56,7 +57,8 @@ func TestEventHandler_GetMetadataSchema_FieldStats(t *testing.T) {
 	}, body.FieldStats)
 }
 
-func TestEventHandler_GetMetadataSchemaPublic_FieldStatsWithoutSystemKeys(t *testing.T) {
+// OST-430: the public schema carries no field_stats.
+func TestEventHandler_GetMetadataSchemaPublic_NoFieldStats(t *testing.T) {
 	testApp := testutil.NewTestApp()
 	eventHandler := setupEventHandler(testApp)
 	trigger := factory.PublicTrigger(uuid.New())
@@ -66,12 +68,9 @@ func TestEventHandler_GetMetadataSchemaPublic_FieldStatsWithoutSystemKeys(t *tes
 
 	resp := testApp.PerformRequestNoError(testutil.NewGetRequest("/public/triggers/" + trigger.ID.String() + "/metadata"))
 	testutil.AssertStatus(t, http.StatusOK, resp)
-	var body metadataSchemaBody
+	var body map[string]json.RawMessage
 	testutil.ParseJSONResponse(t, resp, &body)
 
-	assert.Equal(t, map[string]string{"id": "string", "plan": "string"}, body.Fields)
-	assert.Equal(t, map[string]dto.ScopedFieldStats{
-		"id":   {Present: 1000, Distinct: 1000, DistinctCapped: true},
-		"plan": {Present: 12, Distinct: 3},
-	}, body.FieldStats)
+	assert.NotContains(t, body, "field_stats", "anonymous visitors do not learn the cardinality of the data")
+	assert.JSONEq(t, `{"id":"string","plan":"string"}`, string(body["fields"]))
 }

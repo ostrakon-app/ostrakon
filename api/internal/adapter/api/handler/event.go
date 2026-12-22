@@ -1724,15 +1724,15 @@ func (h *EventHandler) GetMetadataFacets(c *fiber.Ctx) error {
 
 // GetMetadataSchemaPublic handles GET /api/v1/public/triggers/:id/metadata
 // @Summary      Get public event metadata schema
-// @Description  Returns discovered metadata fields and their inferred types from events of a public trigger. field_stats gives, for each key of fields, present and distinct (capped at 1000 with distinct_capped=true) over the same sampled events; _* server fields are removed from fields and field_stats alike.
+// @Description  Returns discovered metadata fields and their inferred types from events of a public trigger. _* server fields are removed from fields.
 // @Tags         Public
 // @Accept       json
 // @Produce      json
-// @Param        id   path      string                      true  "Trigger ID (UUID)"
-// @Success      200  {object}  dto.MetadataSchemaResponse  "Metadata schema with field types"
-// @Failure      400  {object}  dto.ErrorResponse           "Invalid request"
-// @Failure      404  {object}  dto.ErrorResponse           "Trigger not found or not public"
-// @Failure      500  {object}  dto.ErrorResponse           "Internal error"
+// @Param        id   path      string                            true  "Trigger ID (UUID)"
+// @Success      200  {object}  dto.PublicMetadataSchemaResponse  "Metadata schema with field types"
+// @Failure      400  {object}  dto.ErrorResponse                 "Invalid request"
+// @Failure      404  {object}  dto.ErrorResponse                 "Trigger not found or not public"
+// @Failure      500  {object}  dto.ErrorResponse                 "Internal error"
 // @Router       /public/triggers/{id}/metadata [get]
 func (h *EventHandler) GetMetadataSchemaPublic(c *fiber.Ctx) error {
 	// Parse trigger ID
@@ -1767,5 +1767,5 @@ func (h *EventHandler) GetMetadataSchemaPublic(c *fiber.Ctx) error {
 		})
 	}
 
-	return c.JSON(dto.NewMetadataSchemaResponse(triggerID, fields, total))
+	return c.JSON(dto.NewPublicMetadataSchemaResponse(triggerID, fields, total))
 }

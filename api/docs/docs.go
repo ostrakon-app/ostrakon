@@ -4322,7 +4322,7 @@ const docTemplate = `{
         },
         "/public/triggers/{id}/metadata": {
             "get": {
-                "description": "Returns discovered metadata fields and their inferred types from events of a public trigger. field_stats gives, for each key of fields, present and distinct (capped at 1000 with distinct_capped=true) over the same sampled events; _* server fields are removed from fields and field_stats alike.",
+                "description": "Returns discovered metadata fields and their inferred types from events of a public trigger. _* server fields are removed from fields.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4346,7 +4346,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Metadata schema with field types",
                         "schema": {
-                            "$ref": "#/definitions/dto.MetadataSchemaResponse"
+                            "$ref": "#/definitions/dto.PublicMetadataSchemaResponse"
                         }
                     },
                     "400": {
@@ -8971,6 +8971,36 @@ const docTemplate = `{
                         "full"
                     ],
                     "example": "half"
+                }
+            }
+        },
+        "dto.PublicMetadataSchemaResponse": {
+            "type": "object",
+            "required": [
+                "fields",
+                "total_events_analyzed",
+                "trigger_id"
+            ],
+            "properties": {
+                "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "example": {
+                        "count": "number",
+                        "page": "string",
+                        "userId": "string"
+                    }
+                },
+                "total_events_analyzed": {
+                    "type": "integer",
+                    "example": 15234
+                },
+                "trigger_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 }
             }
         },

@@ -1210,6 +1210,28 @@ definitions:
     - updated_at
     - width
     type: object
+  dto.PublicMetadataSchemaResponse:
+    properties:
+      fields:
+        additionalProperties:
+          type: string
+        example:
+          count: number
+          page: string
+          userId: string
+        type: object
+      total_events_analyzed:
+        example: 15234
+        type: integer
+      trigger_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        format: uuid
+        type: string
+    required:
+    - fields
+    - total_events_analyzed
+    - trigger_id
+    type: object
   dto.PublicPaneResponse:
     properties:
       config:
@@ -5309,9 +5331,7 @@ paths:
       consumes:
       - application/json
       description: Returns discovered metadata fields and their inferred types from
-        events of a public trigger. field_stats gives, for each key of fields, present
-        and distinct (capped at 1000 with distinct_capped=true) over the same sampled
-        events; _* server fields are removed from fields and field_stats alike.
+        events of a public trigger. _* server fields are removed from fields.
       parameters:
       - description: Trigger ID (UUID)
         in: path
@@ -5324,7 +5344,7 @@ paths:
         "200":
           description: Metadata schema with field types
           schema:
-            $ref: '#/definitions/dto.MetadataSchemaResponse'
+            $ref: '#/definitions/dto.PublicMetadataSchemaResponse'
         "400":
           description: Invalid request
           schema:

@@ -893,8 +893,8 @@ func (s *EventService) GetMetadataSchemaPublic(ctx context.Context, triggerID uu
 		return nil, 0, ErrTriggerNotFound
 	}
 
-	// Get metadata schema from repository
-	fields, total, err := s.eventRepo.GetMetadataSchemaWithStats(ctx, triggerID)
+	// No stats: anonymous callers must not learn the cardinality of the data.
+	fields, total, err := s.eventRepo.GetMetadataSchema(ctx, triggerID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
 	}

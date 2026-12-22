@@ -427,6 +427,14 @@ type MetadataSchemaResponse struct {
 	TotalEventsAnalyzed int64                       `json:"total_events_analyzed" example:"15234"`
 }
 
+// PublicMetadataSchemaResponse is MetadataSchemaResponse for anonymous visitors: it
+// has no field_stats, which would tell them the cardinality of the data.
+type PublicMetadataSchemaResponse struct {
+	TriggerID           uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
+	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
+	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
+}
+
 // GeoStatsResponse represents event counts grouped by country and by city
 type GeoStatsResponse struct {
 	TriggerID uuid.UUID         `json:"trigger_id" example:"550e8400-e29b-41d4-a716-446655440000" format:"uuid"`
@@ -478,6 +486,19 @@ func NewMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField,
 		TriggerID:           triggerID,
 		Fields:              fieldMap,
 		FieldStats:          stats,
+		TotalEventsAnalyzed: total,
+	}
+}
+
+// NewPublicMetadataSchemaResponse creates a public metadata schema response from repository fields
+func NewPublicMetadataSchemaResponse(triggerID uuid.UUID, fields []port.MetadataField, total int64) *PublicMetadataSchemaResponse {
+	fieldMap := make(map[string]string, len(fields))
+	for _, f := range fields {
+		fieldMap[f.Key] = f.Type
+	}
+	return &PublicMetadataSchemaResponse{
+		TriggerID:           triggerID,
+		Fields:              fieldMap,
 		TotalEventsAnalyzed: total,
 	}
 }
