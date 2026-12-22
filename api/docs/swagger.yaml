@@ -5113,14 +5113,17 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns a paginated list of events for a public trigger (no authentication)
+      description: 'Returns a paginated list of events for a public trigger (no authentication).
+        Only the last 30 days before now are readable: an older from is moved to that
+        bound, so is an older cursor when ascending, and a window that ends before
+        it is an empty list.'
       parameters:
       - description: Trigger ID (UUID)
         in: path
         name: id
         required: true
         type: string
-      - description: 'Start (default: now-1h)'
+      - description: 'Start (default: now-1h, oldest: now-30d)'
         in: query
         name: from
         type: string

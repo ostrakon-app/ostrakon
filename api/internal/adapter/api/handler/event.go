@@ -1433,12 +1433,12 @@ func parseScopeSpec(c *fiber.Ctx, req *dto.ScopedEventsRequest, callerID uuid.UU
 
 // GetEventsPublic handles GET /api/v1/public/triggers/:id/events
 // @Summary      List public events
-// @Description  Returns a paginated list of events for a public trigger (no authentication)
+// @Description  Returns a paginated list of events for a public trigger (no authentication). Only the last 30 days before now are readable: an older from is moved to that bound, so is an older cursor when ascending, and a window that ends before it is an empty list.
 // @Tags         Public
 // @Accept       json
 // @Produce      json
 // @Param        id      path      string                    true   "Trigger ID (UUID)"
-// @Param        from    query     string                    false  "Start (default: now-1h)"
+// @Param        from    query     string                    false  "Start (default: now-1h, oldest: now-30d)"
 // @Param        to      query     string                    false  "End (default: now)"
 // @Param        filter  query     string                    false  "JSON filter on metadata (reserved _* keys rejected)"
 // @Param        sort    query     string                    false  "Sort order: asc or desc (default: desc)"
@@ -1520,6 +1520,12 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 	// Get events using public method
 	result, err := h.eventService.GetEventsPublic(c.Context(), triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid time range",
+			})
+		}
 		if errors.Is(err, service.ErrReservedMetadataFilter) {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",

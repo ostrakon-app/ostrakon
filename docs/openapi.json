@@ -4029,7 +4029,7 @@
         },
         "/public/triggers/{id}/events": {
             "get": {
-                "description": "Returns a paginated list of events for a public trigger (no authentication)",
+                "description": "Returns a paginated list of events for a public trigger (no authentication). Only the last 30 days before now are readable: an older from is moved to that bound, so is an older cursor when ascending, and a window that ends before it is an empty list.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4050,7 +4050,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Start (default: now-1h)",
+                        "description": "Start (default: now-1h, oldest: now-30d)",
                         "name": "from",
                         "in": "query"
                     },

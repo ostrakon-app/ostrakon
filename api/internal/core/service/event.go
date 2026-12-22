@@ -557,7 +557,10 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 	return result, nil
 }
 
-// GetEventsPublic returns a paginated list of events for a public trigger
+// GetEventsPublic returns a paginated list of events for a public trigger. It only
+// reads the last MaxScopedMetadataLookback (30 days) before now: an older from, and an
+// older ascending cursor, are moved up to that bound, and a window that ends before it
+// is an empty page. The handler defaults an absent from to now-1h.
 func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*port.EventsResult, error) {
 	if err := validatePublicFilter(filter); err != nil {
 		return nil, err
@@ -570,6 +573,24 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 	}
 	if trigger == nil {
 		return nil, ErrTriggerNotFound
+	}
+
+	fromTime, toTime, err := port.ParseTimeRange(from, to)
+	if err != nil {
+		return nil, ErrInvalidTimeRange
+	}
+	oldest := time.Now().Add(-MaxScopedMetadataLookback)
+	if toTime.Before(oldest) {
+		return &port.EventsResult{TriggerID: triggerID, Events: []*domain.Event{}}, nil
+	}
+	// An empty from parses as now: it is moved to the bound too, never left open.
+	if from == "" || fromTime.Before(oldest) {
+		from = oldest.UTC().Format(time.RFC3339Nano)
+	}
+	// The repository makes an ascending cursor the start of the window.
+	if sortOrder == "asc" && cursor != nil && cursor.Time.Before(oldest) {
+		id := int64(0)
+		cursor = &domain.EventCursor{Time: oldest, ID: &id}
 	}
 
 	// Build query
