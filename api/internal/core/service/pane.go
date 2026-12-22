@@ -134,7 +134,10 @@ func (s *PaneService) Get(ctx context.Context, accountID uuid.UUID, paneID uuid.
 // trigger, and a config free of server-generated keys (see validatePublicPane); the
 // same config rule applies to a config change on a pane that is already public.
 // Any change to a pane that is public (name, config, width) asks for the manage right
-// too, not only the flip. Making it private again asks for nothing.
+// too, not only the flip. Making it private again asks the owner for nothing.
+//
+// Another account can do one thing to a pane it does not own: take it down (see
+// takeDown), with a request whose only field is public=false.
 func (s *PaneService) Update(
 	ctx context.Context,
 	accountID uuid.UUID,
@@ -184,9 +187,61 @@ func (s *PaneService) Update(
 		return nil, fmt.Errorf("pane.Update: %w", err)
 	}
 	if pane == nil {
+		if name == nil && config == nil && width == nil && public != nil && !*public {
+			return s.takeDown(ctx, accountID, paneID)
+		}
 		return nil, ErrPaneNotFound
 	}
 	return pane, nil
+}
+
+// takeDown makes private a public pane of a trigger the account can manage,
+// whoever owns it. Every other case is ErrPaneNotFound, so a private pane of
+// another account is never revealed.
+func (s *PaneService) takeDown(ctx context.Context, accountID uuid.UUID, paneID uuid.UUID) (*domain.Pane, error) {
+	current, err := s.paneRepo.Get(ctx, paneID)
+	if err != nil {
+		return nil, fmt.Errorf("pane.takeDown: %w", err)
+	}
+	if current == nil || !current.Public || current.ScopeType != domain.PaneScopeTrigger {
+		return nil, ErrPaneNotFound
+	}
+	trigger, err := s.authz.triggerRepo.GetByID(ctx, current.ScopeID)
+	if err != nil {
+		return nil, fmt.Errorf("pane.takeDown: %w", err)
+	}
+	if trigger == nil {
+		return nil, ErrPaneNotFound
+	}
+	can, err := canManageTrigger(ctx, s.authz, accountID, trigger)
+	if err != nil {
+		return nil, fmt.Errorf("pane.takeDown: %w", err)
+	}
+	if !can {
+		return nil, ErrPaneNotFound
+	}
+	// Conditional write: nil when the owner made it private in the meantime.
+	pane, err := s.paneRepo.MakePrivate(ctx, paneID)
+	if err != nil {
+		return nil, fmt.Errorf("pane.takeDown: %w", err)
+	}
+	if pane == nil {
+		return nil, ErrPaneNotFound
+	}
+	return pane, nil
+}
+
+// canManageTrigger reports whether the account has the manage right on the
+// trigger. A canceled context is returned as an error.
+func canManageTrigger(ctx context.Context, authz *AuthorizationService, accountID uuid.UUID, trigger *domain.Trigger) (bool, error) {
+	subject := &AuthSubject{Type: "account", AccountID: accountID}
+	// Public visibility never grants manage, so this is the whole right.
+	can := authz.HasPrivilegedAccess(ctx, subject, trigger, domain.ActionManage)
+	// The membership and grant lookups deny on error: tell a timeout apart.
+	if !can && ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	return can, nil
 }
 
 // checkPublicChange applies the public rules to an update of the pane current: the

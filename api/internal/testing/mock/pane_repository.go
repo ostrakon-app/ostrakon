@@ -144,6 +144,22 @@ func (m *MockPaneRepository) Update(ctx context.Context, id uuid.UUID, accountID
 	return clonePane(updated), nil
 }
 
+func (m *MockPaneRepository) MakePrivate(ctx context.Context, id uuid.UUID) (*domain.Pane, error) {
+	if m.UpdateErr != nil {
+		return nil, m.UpdateErr
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored, ok := m.panes[id]
+	if !ok || !stored.Public || stored.ScopeType != domain.PaneScopeTrigger {
+		return nil, nil
+	}
+	updated := clonePane(stored)
+	updated.Public = false
+	m.panes[id] = updated
+	return clonePane(updated), nil
+}
+
 func (m *MockPaneRepository) Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error {
 	if m.DeleteErr != nil {
 		return m.DeleteErr

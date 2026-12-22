@@ -93,4 +93,21 @@ func TestPanePublic(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, updated.Public)
 	})
+
+	t.Run("make private works on a public trigger pane only, whatever the account", func(t *testing.T) {
+		updated, err := repo.MakePrivate(ctx, b1.ID)
+		require.NoError(t, err)
+		require.NotNil(t, updated)
+		assert.False(t, updated.Public)
+		assert.Equal(t, bob.ID, updated.AccountID)
+
+		for _, id := range []uuid.UUID{b1.ID, group.ID, uuid.New()} {
+			updated, err = repo.MakePrivate(ctx, id)
+			require.NoError(t, err)
+			assert.Nil(t, updated)
+		}
+		stored, err := repo.Get(ctx, group.ID)
+		require.NoError(t, err)
+		assert.True(t, stored.Public, "a group pane is not written")
+	})
 }

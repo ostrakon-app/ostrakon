@@ -589,6 +589,11 @@ type PaneRepository interface {
 	// Update applies only the provided fields and returns the updated pane, or
 	// nil when the pane does not exist or is not owned by accountID.
 	Update(ctx context.Context, id uuid.UUID, accountID uuid.UUID, update PaneUpdate) (*domain.Pane, error)
+	// MakePrivate turns off the public flag of a public trigger pane, whatever its
+	// account, and returns the updated pane. It returns nil and writes nothing when
+	// the pane does not exist, is already private or is not a trigger pane. The
+	// caller checks the manage right on the trigger.
+	MakePrivate(ctx context.Context, id uuid.UUID) (*domain.Pane, error)
 	// ListPublicByTrigger returns the public panes of a trigger, whatever their
 	// account, in display order (position, then creation).
 	ListPublicByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.Pane, error)

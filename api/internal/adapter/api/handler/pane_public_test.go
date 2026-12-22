@@ -108,13 +108,14 @@ func newPublicPaneEnv(t *testing.T) *publicPaneEnv {
 	env.trigger = factory.PublicTrigger(uuid.New())
 	require.NoError(t, env.triggers.Create(context.Background(), env.trigger))
 	env.handler = handler.NewPublicPaneHandler(service.NewPublicPaneService(
-		env.panes, env.triggers, service.NewScopedMetadataService(nil, env.meta)))
+		env.panes, env.triggers, service.NewScopedMetadataService(nil, env.meta),
+		service.NewAuthorizationService(env.triggers, mock.NewMockTriggerAccessRepository())))
 	return env
 }
 
 func (e *publicPaneEnv) addPane(t *testing.T, triggerID uuid.UUID, name string, public bool, config domain.PaneConfig) *domain.Pane {
 	t.Helper()
-	pane := domain.NewPane(uuid.New(), domain.PaneScopeTrigger, triggerID, name, config)
+	pane := domain.NewPane(e.trigger.OwnerID, domain.PaneScopeTrigger, triggerID, name, config)
 	pane.Public = public
 	require.NoError(t, e.panes.Create(context.Background(), pane))
 	return pane
@@ -254,4 +255,77 @@ func TestPublicPaneHandler_GetData(t *testing.T) {
 		defer resp.Body.Close()
 		testutil.AssertStatus(t, http.StatusBadRequest, resp)
 	})
+}
+
+func TestPaneHandler_TakeDown(t *testing.T) {
+	seed := func(t *testing.T, public bool) (*handler.PaneHandler, *mock.MockPaneRepository, uuid.UUID, *domain.Pane) {
+		t.Helper()
+		paneHandler, paneRepo, triggerRepo, _ := setupPaneHandler()
+		manager := uuid.New()
+		trigger := seedPaneTrigger(t, triggerRepo, manager)
+		pane := domain.NewPane(uuid.New(), domain.PaneScopeTrigger, trigger.ID, "P", testPaneConfig())
+		pane.Public = public
+		require.NoError(t, paneRepo.Create(context.Background(), pane))
+		return paneHandler, paneRepo, manager, pane
+	}
+	patch := func(t *testing.T, paneHandler *handler.PaneHandler, account, paneID uuid.UUID, body map[string]any) *http.Response {
+		t.Helper()
+		testApp := testutil.NewTestApp()
+		testApp.SetJWTAuth(account)
+		testApp.RegisterProtectedRoute(http.MethodPatch, "/panes/:id", paneHandler.Update)
+		return testApp.PerformRequestNoError(testutil.NewPatchRequest(t, "/panes/"+paneID.String(), body))
+	}
+
+	for _, tt := range []struct {
+		name    string
+		public  bool
+		manager bool
+		body    map[string]any
+		want    int
+	}{
+		{"manager takes a public pane down", true, true, map[string]any{"public": false}, http.StatusOK},
+		{"private pane", false, true, map[string]any{"public": false}, http.StatusNotFound},
+		{"another field", true, true, map[string]any{"public": false, "name": "x"}, http.StatusNotFound},
+		{"public true", true, true, map[string]any{"public": true}, http.StatusNotFound},
+		{"no manage right", true, false, map[string]any{"public": false}, http.StatusNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			paneHandler, paneRepo, manager, pane := seed(t, tt.public)
+			account := manager
+			if !tt.manager {
+				account = uuid.New()
+			}
+
+			resp := patch(t, paneHandler, account, pane.ID, tt.body)
+			defer resp.Body.Close()
+			testutil.AssertStatus(t, tt.want, resp)
+
+			stored, err := paneRepo.Get(context.Background(), pane.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.public && tt.want != http.StatusOK, stored.Public)
+			if tt.want == http.StatusOK {
+				var result dto.PaneResponse
+				testutil.ParseJSONResponse(t, resp, &result)
+				assert.False(t, result.Public)
+			}
+		})
+	}
+}
+
+func TestPublicPaneHandler_OwnerWithoutRight(t *testing.T) {
+	env := newPublicPaneEnv(t)
+	pane := domain.NewPane(uuid.New(), domain.PaneScopeTrigger, env.trigger.ID, "P", testPaneConfig())
+	pane.Public = true
+	require.NoError(t, env.panes.Create(context.Background(), pane))
+
+	list := env.get(t, "/public/triggers/"+env.trigger.ID.String()+"/panes")
+	defer list.Body.Close()
+	testutil.AssertStatus(t, http.StatusOK, list)
+	var panes []map[string]any
+	testutil.ParseJSONResponse(t, list, &panes)
+	assert.Empty(t, panes)
+
+	data := env.get(t, "/public/panes/"+pane.ID.String()+"/data")
+	defer data.Body.Close()
+	testutil.AssertStatus(t, http.StatusNotFound, data)
 }

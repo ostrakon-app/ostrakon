@@ -236,7 +236,7 @@ func (h *PaneHandler) Create(c *fiber.Ctx) error {
 
 // Update handles PATCH /api/v1/panes/:id
 // @Summary      Update a pane
-// @Description  Updates a pane's name, config, width (half or full), or public flag. public=true shows the pane to anonymous visitors of its trigger (GET /public/triggers/{id}/panes): it needs a pane of a trigger the account can manage (403 otherwise) and a config with no axis, cross axis, filter or measure key starting with _ (400); a map pane is allowed. public=false always works. The same config rule applies to a config change on a pane that is already public.
+// @Description  Updates a pane's name, config, width (half or full), or public flag. public=true shows the pane to anonymous visitors of its trigger (GET /public/triggers/{id}/panes): it needs a pane of a trigger the account can manage (403 otherwise) and a config with no axis, cross axis, filter or measure key starting with _ (400); a map pane is allowed. public=false always works for the owner. An account that does not own the pane but can manage its trigger may send public=false, as the only field (a field sent as null counts as absent), to take a public pane down; anything else on the pane of another account is 404. The same config rule applies to a config change on a pane that is already public.
 // @Tags         Panes
 // @Accept       json
 // @Produce      json

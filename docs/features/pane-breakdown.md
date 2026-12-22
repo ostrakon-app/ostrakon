@@ -86,6 +86,10 @@ rollup would be the next step (it would need a migration).
   the map). `GET /public/panes/:id/data` runs this same breakdown on the trigger of
   the pane from its stored config, as an anonymous reader (public-only rule above),
   with a per-IP concurrency cap copied from `GET /public/stats`.
+- Takedown and lost rights (OST-439): another manager of the trigger can send
+  `public: false` to a public pane they do not own. A pane whose owner no longer
+  has the manage right is hidden from visitors, checked at read time: nothing is
+  written, so it shows again if the right is given back.
 
 ## Web
 

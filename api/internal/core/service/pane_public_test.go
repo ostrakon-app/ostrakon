@@ -211,6 +211,10 @@ func TestPaneService_UpdatePublic(t *testing.T) {
 	})
 }
 
+func testPaneAuthz(triggers *mock.MockTriggerRepository) *AuthorizationService {
+	return NewAuthorizationService(triggers, mock.NewMockTriggerAccessRepository())
+}
+
 // publicPaneFixture is a public trigger with panes, served by a PublicPaneService
 // whose breakdown query hits a mock repository.
 type publicPaneFixture struct {
@@ -230,13 +234,13 @@ func newPublicPaneFixture(t *testing.T) *publicPaneFixture {
 	}
 	f.trigger = factory.PublicTrigger(uuid.New())
 	require.NoError(t, f.triggers.Create(context.Background(), f.trigger))
-	f.svc = NewPublicPaneService(f.panes, f.triggers, NewScopedMetadataService(nil, f.meta))
+	f.svc = NewPublicPaneService(f.panes, f.triggers, NewScopedMetadataService(nil, f.meta), testPaneAuthz(f.triggers))
 	return f
 }
 
 func (f *publicPaneFixture) addPane(t *testing.T, name string, public bool, config domain.PaneConfig) *domain.Pane {
 	t.Helper()
-	pane := domain.NewPane(uuid.New(), domain.PaneScopeTrigger, f.trigger.ID, name, config)
+	pane := domain.NewPane(f.trigger.OwnerID, domain.PaneScopeTrigger, f.trigger.ID, name, config)
 	pane.Public = public
 	require.NoError(t, f.panes.Create(context.Background(), pane))
 	stored, err := f.panes.Get(context.Background(), pane.ID)
@@ -530,7 +534,7 @@ func TestPublicPaneService_ConcurrencyCaps(t *testing.T) {
 			entered:                      make(chan struct{}, 64),
 			release:                      make(chan struct{}),
 		}
-		return NewPublicPaneService(f.panes, f.triggers, NewScopedMetadataService(nil, gate)), gate
+		return NewPublicPaneService(f.panes, f.triggers, NewScopedMetadataService(nil, gate), testPaneAuthz(f.triggers)), gate
 	}
 	call := func(svc *PublicPaneService, client string) error {
 		_, err := svc.GetData(ctx, client, pane.ID, "", "", "")

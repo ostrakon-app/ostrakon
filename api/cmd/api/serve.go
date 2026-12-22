@@ -437,7 +437,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	groupHandler := handler.NewGroupHandler(groupService, eventRepo)
 	paneHandler := handler.NewPaneHandler(paneService)
-	publicPaneHandler := handler.NewPublicPaneHandler(service.NewPublicPaneService(paneRepo, triggerRepo, scopedMetaService))
+	publicPaneHandler := handler.NewPublicPaneHandler(service.NewPublicPaneService(paneRepo, triggerRepo, scopedMetaService, authorizationService))
 	sessionHandler := handler.NewSessionHandler(sessionService)
 	sessionHandler.WithCookieConfig(cfg.Cookie)
 	loginHistoryHandler := handler.NewLoginHistoryHandler(loginEventService)

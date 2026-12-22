@@ -54,7 +54,8 @@ func newPublicSwitchRouter(t *testing.T, off bool) (*api.Router, *domain.Trigger
 
 	triggerService := service.NewTriggerService(triggerRepo, mock.NewMockAccountRepository())
 	publicPanes := service.NewPublicPaneService(mock.NewMockPaneRepository(), triggerRepo,
-		service.NewScopedMetadataService(nil, mock.NewMockScopedMetadataRepository()))
+		service.NewScopedMetadataService(nil, mock.NewMockScopedMetadataRepository()),
+		service.NewAuthorizationService(triggerRepo, mock.NewMockTriggerAccessRepository()))
 	return api.NewRouter(api.RouterConfig{
 		TriggerHandler:    handler.NewTriggerHandler(triggerService, mock.NewMockEventRepository()),
 		PublicPaneHandler: handler.NewPublicPaneHandler(publicPanes),

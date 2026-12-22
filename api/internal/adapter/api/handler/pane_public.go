@@ -24,7 +24,7 @@ func NewPublicPaneHandler(paneService *service.PublicPaneService) *PublicPaneHan
 
 // ListByTrigger handles GET /api/v1/public/triggers/:id/panes
 // @Summary      Public panes of a public trigger
-// @Description  Returns the panes the managers of a public trigger made public, in display order (position), without authentication. A pane carries no owner, but its name and its whole config (axes, measure, filter values included) are published as stored. A pane whose stored config reads a server-generated key is left out. Each pane is read through GET /public/panes/{id}/data, except a map pane, which reads GET /public/triggers/{id}/geo. 404 when the trigger is private or unknown, or when public triggers are disabled on the instance.
+// @Description  Returns the panes the managers of a public trigger made public, in display order (position), without authentication. A pane carries no owner, but its name and its whole config (axes, measure, filter values included) are published as stored. A pane whose stored config reads a server-generated key is left out, and so is a pane whose owner no longer can manage the trigger (it shows again if the right is given back). Each pane is read through GET /public/panes/{id}/data, except a map pane, which reads GET /public/triggers/{id}/geo. 404 when the trigger is private or unknown, or when public triggers are disabled on the instance.
 // @Tags         Public
 // @Accept       json
 // @Produce      json
@@ -66,7 +66,7 @@ func (h *PublicPaneHandler) ListByTrigger(c *fiber.Ctx) error {
 
 // GetData handles GET /api/v1/public/panes/:id/data
 // @Summary      Data of a public pane
-// @Description  Computes the breakdown of a public pane of a public trigger from its stored config (axis, cross axis, measure and filter): the visitor passes none of them, same response as GET /events/breakdown. The window is the pane range when it has one, otherwise from and to (default: the last 24 hours); in both cases it is bounded to the last 30 days before now: from is moved up to now-30d when older, and a window that ends before that is 400. tz is the time zone of the hour and weekday axes (default UTC). A map pane has no breakdown (400): it reads GET /public/triggers/{id}/geo. A visitor IP runs at most 2 of these calls at once (429 beyond), all visitors 16. 404 when the pane is not public, its trigger is not public, or public triggers are disabled on the instance.
+// @Description  Computes the breakdown of a public pane of a public trigger from its stored config (axis, cross axis, measure and filter): the visitor passes none of them, same response as GET /events/breakdown. The window is the pane range when it has one, otherwise from and to (default: the last 24 hours); in both cases it is bounded to the last 30 days before now: from is moved up to now-30d when older, and a window that ends before that is 400. tz is the time zone of the hour and weekday axes (default UTC). A map pane has no breakdown (400): it reads GET /public/triggers/{id}/geo. A visitor IP runs at most 2 of these calls at once (429 beyond), all visitors 16. 404 when the pane is not public, its trigger is not public, its owner can no longer manage the trigger, or public triggers are disabled on the instance.
 // @Tags         Public
 // @Accept       json
 // @Produce      json

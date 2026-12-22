@@ -27,16 +27,21 @@ type PublicPaneService struct {
 	paneRepo  port.PaneRepository
 	triggers  port.TriggerRepository
 	breakdown *ScopedMetadataService
+	authz     *AuthorizationService
 	public    publicStatsLimiter
 }
 
 // NewPublicPaneService creates a PublicPaneService.
-func NewPublicPaneService(paneRepo port.PaneRepository, triggers port.TriggerRepository, breakdown *ScopedMetadataService) *PublicPaneService {
-	return &PublicPaneService{paneRepo: paneRepo, triggers: triggers, breakdown: breakdown}
+func NewPublicPaneService(paneRepo port.PaneRepository, triggers port.TriggerRepository, breakdown *ScopedMetadataService, authz *AuthorizationService) *PublicPaneService {
+	return &PublicPaneService{paneRepo: paneRepo, triggers: triggers, breakdown: breakdown, authz: authz}
 }
 
 // ListByTrigger returns the public panes of a public trigger in display order.
 // A private or unknown trigger is ErrTriggerNotFound.
+//
+// A pane whose owner no longer has the manage right on the trigger is left out.
+// This is checked at read time and nothing is written: the pane shows again if the
+// right is given back.
 func (s *PublicPaneService) ListByTrigger(ctx context.Context, triggerID uuid.UUID) ([]*domain.Pane, error) {
 	trigger, err := s.triggers.GetPublicByID(ctx, triggerID)
 	if err != nil {
@@ -52,8 +57,20 @@ func (s *PublicPaneService) ListByTrigger(ctx context.Context, triggerID uuid.UU
 	// A config stored around the checks of PaneService.Update (concurrent PATCHes)
 	// must not be published: skip it rather than list a server-generated key.
 	safe := make([]*domain.Pane, 0, len(panes))
+	manages := make(map[uuid.UUID]bool)
 	for _, pane := range panes {
-		if validatePublicPane(pane.Config) == nil {
+		if validatePublicPane(pane.Config) != nil {
+			continue
+		}
+		can, seen := manages[pane.AccountID]
+		if !seen {
+			can, err = canManageTrigger(ctx, s.authz, pane.AccountID, trigger)
+			if err != nil {
+				return nil, fmt.Errorf("pane.public.ListByTrigger: %w", err)
+			}
+			manages[pane.AccountID] = can
+		}
+		if can {
 			safe = append(safe, pane)
 		}
 	}
@@ -62,8 +79,9 @@ func (s *PublicPaneService) ListByTrigger(ctx context.Context, triggerID uuid.UU
 
 // GetData returns the breakdown of a public pane of a public trigger, read as an
 // anonymous visitor (no filter on, and no axis or measure key of, server-generated
-// metadata). A pane that is private, a trigger that is private, or an unknown id is
-// ErrPaneNotFound, without telling which.
+// metadata). A pane that is private, a trigger that is private, a pane whose owner
+// no longer has the manage right on the trigger (see ListByTrigger), or an unknown
+// id is ErrPaneNotFound, without telling which.
 //
 // The window is the pane range when it has one, otherwise from and to (default: the
 // last 24 hours); either way it is clamped to the last MaxScopedMetadataLookback
@@ -93,6 +111,13 @@ func (s *PublicPaneService) GetData(ctx context.Context, clientKey string, paneI
 		return nil, publicPaneError("pane.public.GetData", err)
 	}
 	if trigger == nil {
+		return nil, ErrPaneNotFound
+	}
+	can, err := canManageTrigger(ctx, s.authz, pane.AccountID, trigger)
+	if err != nil {
+		return nil, publicPaneError("pane.public.GetData", err)
+	}
+	if !can {
 		return nil, ErrPaneNotFound
 	}
 

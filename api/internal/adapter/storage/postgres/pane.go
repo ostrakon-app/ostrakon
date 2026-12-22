@@ -183,6 +183,19 @@ func (r *PaneRepository) Update(ctx context.Context, id uuid.UUID, accountID uui
 	return pane, nil
 }
 
+func (r *PaneRepository) MakePrivate(ctx context.Context, id uuid.UUID) (*domain.Pane, error) {
+	query := `UPDATE panes SET public = false WHERE id = $1 AND public AND scope_type = 'trigger' RETURNING ` + paneColumns
+
+	pane, err := scanPane(r.db.Pool.QueryRow(ctx, query, id))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to make pane private: %w", err)
+	}
+	return pane, nil
+}
+
 func (r *PaneRepository) Delete(ctx context.Context, id uuid.UUID, accountID uuid.UUID) error {
 	query := `DELETE FROM panes WHERE id = $1 AND account_id = $2`
 
