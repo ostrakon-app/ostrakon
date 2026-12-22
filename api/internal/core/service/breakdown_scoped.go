@@ -80,7 +80,7 @@ func (s *ScopedMetadataService) GetScopedBreakdown(ctx context.Context, subject 
 		}
 	}
 	ids := scopeTriggerIDs(resolved)
-	bound := boundScope(ids, resolved.Limited, plan.from, plan.to)
+	bound := boundScope(ids, resolved.Limited, plan.from, plan.to, from == "")
 	if bound.empty {
 		ids = nil
 	}
@@ -184,6 +184,10 @@ func (s *ScopedMetadataService) runBreakdown(ctx context.Context, plan *breakdow
 		Result:            &port.ScopedBreakdownResult{},
 		SkippedTriggerIDs: skipped,
 		Truncated:         truncated,
+	}
+	// A sum over nothing is 0, as the repository answers it (pairs carry no total).
+	if plan.sumKey != "" && plan.cross == "" {
+		out.Result.TotalValue = new(float64)
 	}
 	if len(ids) == 0 {
 		return out, nil

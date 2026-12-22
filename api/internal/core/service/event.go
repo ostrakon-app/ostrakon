@@ -666,7 +666,9 @@ type scopeBound struct {
 }
 
 // boundScope bounds a read of [from, to] over the triggers ids, the limited ones alone.
-func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time) scopeBound {
+// In a mixed scope a window starting after the bound gets no condition on the rows,
+// which would turn off the hourly aggregate. An absent from keeps it.
+func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time, absentFrom bool) scopeBound {
 	out := scopeBound{from: from}
 	bounded := limitedIDs(ids, limited)
 	if len(bounded) == 0 {
@@ -675,7 +677,9 @@ func boundScope(ids []uuid.UUID, limited map[uuid.UUID]bool, from, to time.Time)
 	since := time.Now().Add(-MaxScopedMetadataLookback)
 	switch {
 	case len(bounded) < len(ids):
-		out.ids, out.since = bounded, since
+		if absentFrom || from.Before(since) {
+			out.ids, out.since = bounded, since
+		}
 	case to.Before(since):
 		out.empty = true
 	case from.Before(since):
@@ -1298,6 +1302,10 @@ func (s *EventService) GetMetadataFacets(ctx context.Context, accountID uuid.UUI
 			fromTime, toTime, err := port.ParseTimeRange(from, to)
 			if err != nil {
 				return nil, ErrInvalidTimeRange
+			}
+			// The width clamp of a non-empty answer.
+			if toTime.Sub(fromTime) > MaxScopedMetadataLookback {
+				fromTime = toTime.Add(-MaxScopedMetadataLookback)
 			}
 			return &port.FacetResult{From: fromTime, To: toTime, Top: []port.FacetValue{}}, nil
 		}

@@ -166,7 +166,7 @@ func (s *ScopedMetadataService) GetScopedFacets(ctx context.Context, subject *Au
 		}
 	}
 
-	bound := boundScope(ids, resolved.Limited, fromTime, toTime)
+	bound := boundScope(ids, resolved.Limited, fromTime, toTime, from == "")
 	if bound.empty {
 		return result, nil
 	}
