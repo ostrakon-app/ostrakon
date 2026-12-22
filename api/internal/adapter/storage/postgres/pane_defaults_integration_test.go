@@ -151,19 +151,37 @@ func TestPaneDefaults(t *testing.T) {
 		assert.Equal(t, 0, paneCount(t, stranger.ID, trigger.ID))
 	})
 
-	t.Run("an org viewer gets own defaults on a readable org trigger", func(t *testing.T) {
-		owner := newIntegrationAccount(t, accountRepo, "defaults-org-owner")
-		viewer := newIntegrationAccount(t, accountRepo, "defaults-org-viewer")
+	newOrgTrigger := func(t *testing.T, prefix string, role domain.TenantRole) (owner, member *domain.Account, trigger *domain.Trigger) {
+		t.Helper()
+		owner = newIntegrationAccount(t, accountRepo, prefix+"-owner")
+		member = newIntegrationAccount(t, accountRepo, prefix+"-member")
 		tenant := domain.NewTenant(owner.ID, "org", "org-"+uuid.NewString()[:8], nil)
 		require.NoError(t, tenantRepo.Create(ctx, tenant))
 		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, owner.ID, domain.TenantRoleOwner, nil)))
-		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, viewer.ID, domain.TenantRoleViewer, nil)))
-		trigger := newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, owner.ID, "org-t", domain.VisibilityPrivate)
+		require.NoError(t, memberRepo.Create(ctx, domain.NewTenantMember(tenant.ID, member.ID, role, nil)))
+		trigger = newIntegrationTrigger(t, triggerRepo, domain.OwnerTypeTenant, tenant.ID, uuid.Nil, owner.ID, "org-t", domain.VisibilityPrivate)
+		return owner, member, trigger
+	}
+
+	t.Run("an org viewer reads an org trigger and gets no default panes", func(t *testing.T) {
+		_, viewer, trigger := newOrgTrigger(t, "defaults-org-viewer", domain.TenantRoleViewer)
 
 		panes, err := svc.ListByScope(ctx, viewer.ID, domain.PaneScopeTrigger, trigger.ID)
 
 		require.NoError(t, err)
+		assert.Empty(t, panes)
+		assert.Equal(t, 0, paneCount(t, viewer.ID, trigger.ID))
+		assert.Equal(t, 0, traces(t, trigger.ID))
+	})
+
+	t.Run("an org admin gets own defaults on an org trigger", func(t *testing.T) {
+		owner, admin, trigger := newOrgTrigger(t, "defaults-org-admin", domain.TenantRoleAdmin)
+
+		panes, err := svc.ListByScope(ctx, admin.ID, domain.PaneScopeTrigger, trigger.ID)
+
+		require.NoError(t, err)
 		assert.Len(t, panes, 2)
+		assert.Equal(t, 2, paneCount(t, admin.ID, trigger.ID))
 		assert.Equal(t, 0, paneCount(t, owner.ID, trigger.ID), "the owner's set is created at their own first GET")
 		assert.Equal(t, 1, traces(t, trigger.ID))
 	})
