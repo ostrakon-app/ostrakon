@@ -21,6 +21,7 @@ import {
   LiveStatusBubble,
   NotFound,
   Skeleton,
+  StatsErrorBar,
 } from '../../components/ui';
 import { AreaChart, Bars, LineChart } from '../../components/ui/charts';
 import { useChartControls } from '../../hooks/useChartControls';
@@ -43,6 +44,19 @@ const startsBeforeEventsWindow = (timeRange: TimeRange, customRange: CustomDateR
   return !!customRange && customRange.from.getTime() < Date.now() - EVENTS_WINDOW_MS;
 };
 
+// The empty text has to hold for the range shown and for what the list can reach.
+const emptyEventsKey = (timeRange: TimeRange, customRange: CustomDateRange | null) => {
+  const isShorter = startsBeforeEventsWindow(timeRange, customRange);
+  if (timeRange !== 'custom' || !customRange) {
+    return isShorter ? 'explore.noEventsInListWindow' : 'explore.noRecentEvents';
+  }
+  const now = Date.now();
+  const end = customRange.to.getTime();
+  if (end < now - EVENTS_WINDOW_MS) return 'explore.rangeOlderThanList';
+  if (!isShorter) return 'events:table.empty';
+  return end < now ? 'explore.noEventsInRangeWindow' : 'explore.noEventsInListWindow';
+};
+
 export const PublicTriggerDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -61,10 +75,15 @@ export const PublicTriggerDetailsPage: React.FC = () => {
     id || '',
     controls.queryParams,
   );
-  const { data: eventsData } = usePublicTriggerEvents(id || '', {
+  const {
+    data: eventsData,
+    isError: eventsError,
+    refetch: refetchEvents,
+  } = usePublicTriggerEvents(id || '', {
     limit: RECENT_EVENTS_LIMIT,
     sort: 'desc',
     from: controls.queryParams.from,
+    to: controls.queryParams.to,
   });
   const createEventMutation = useCreatePublicEvent();
   const { connectionState, lastHeartbeat } = useSSEPublicTriggerEvents(id);
@@ -246,9 +265,19 @@ export const PublicTriggerDetailsPage: React.FC = () => {
             <span className="text-xs text-text-secondary">{t('explore.recentEventsHint')}</span>
           </div>
 
-          {recentEvents.length === 0 ? (
+          {!eventsData ? (
+            eventsError ? (
+              <div className="border-t border-border p-3">
+                <StatsErrorBar message={t('events:table.error')} onRetry={() => refetchEvents()} />
+              </div>
+            ) : (
+              <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
+                {t('triggers:explore.loading')}
+              </p>
+            )
+          ) : recentEvents.length === 0 ? (
             <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
-              {listIsShorter ? t('explore.noEventsInListWindow') : t('explore.noRecentEvents')}
+              {t(emptyEventsKey(controls.timeRange, controls.customRange))}
             </p>
           ) : (
             <ul className="divide-y divide-border border-t border-border">

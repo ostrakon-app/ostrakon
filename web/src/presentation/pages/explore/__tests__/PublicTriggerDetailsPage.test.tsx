@@ -405,3 +405,123 @@ describe('PublicTriggerDetailsPage recent events window', () => {
     expect(screen.getByText('host=sekai')).toBeInTheDocument();
   });
 });
+
+describe('PublicTriggerDetailsPage recent events range', () => {
+  beforeEach(setDefaults);
+
+  const DAY_MS = 86_400_000;
+  const inRangeNote = 'No events in this range';
+  const overlapNote =
+    'No events in this range over the last 30 days. The list does not go further back.';
+  const tooOldNote = 'The list only goes back 30 days, so it cannot show this range.';
+  const last30Note = 'No events in the last 30 days. The list does not go further back.';
+
+  const day = (daysAgo: number) =>
+    new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
+
+  const pickCustom = (fromDaysAgo: number, toDaysAgo: number) => {
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: day(fromDaysAgo) } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: day(toDaysAgo) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  };
+
+  const listResult = (result: Record<string, unknown>) =>
+    mocks.usePublicTriggerEvents.mockReturnValue(result);
+  const emptyList = () => listResult({ data: { ...events, events: [] } });
+  const listParams = () => mocks.usePublicTriggerEvents.mock.lastCall?.[1];
+  const statsParams = () => mocks.usePublicTriggerStats.mock.lastCall?.[1];
+
+  it('sends the end of a custom range to the list, the same as to the chart', () => {
+    renderPage();
+    pickCustom(20, 10);
+
+    const end = new Date(`${day(10)}T00:00:00`);
+    end.setHours(23, 59, 59, 999);
+    expect(listParams().to).toBe(end.toISOString());
+    expect(listParams().to).toBe(statsParams().to);
+    expect(listParams().from).toBe(statsParams().from);
+  });
+
+  it('keeps a relative period open up to now', () => {
+    renderPage();
+    pickCustom(20, 10);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
+    fireEvent.click(screen.getByRole('option', { name: '7d' }));
+
+    expect(listParams().from).toBe('now-168h');
+    expect(listParams().to).toBeUndefined();
+  });
+
+  it('says the list does not go back to a range ended more than 30 days ago', () => {
+    emptyList();
+    renderPage();
+    pickCustom(90, 45);
+
+    expect(screen.getByText(tooOldNote)).toBeInTheDocument();
+    expect(screen.queryByText(last30Note)).not.toBeInTheDocument();
+  });
+
+  it('speaks of the range when it overlaps the limit and ended in the past', () => {
+    emptyList();
+    renderPage();
+    pickCustom(60, 10);
+
+    expect(screen.getByText(overlapNote)).toBeInTheDocument();
+    expect(screen.queryByText(last30Note)).not.toBeInTheDocument();
+  });
+
+  it('keeps the 30 day text when the overlapping range reaches today', () => {
+    emptyList();
+    renderPage();
+    pickCustom(60, 0);
+
+    expect(screen.getByText(last30Note)).toBeInTheDocument();
+  });
+
+  it('speaks of the range for an empty custom range inside the last 30 days', () => {
+    emptyList();
+    renderPage();
+    pickCustom(20, 10);
+
+    expect(screen.getByText(inRangeNote)).toBeInTheDocument();
+    expect(screen.queryByText('No recent events yet')).not.toBeInTheDocument();
+  });
+
+  it('shows a loading text, not an empty one, while the list loads', () => {
+    listResult({ data: undefined, isError: false });
+    renderPage();
+
+    expect(screen.getByText('Loading events…')).toBeInTheDocument();
+    expect(screen.queryByText('No recent events yet')).not.toBeInTheDocument();
+  });
+
+  it('shows an error with a retry, not an empty text, when the list fails', () => {
+    const refetch = vi.fn();
+    listResult({ data: undefined, isError: true, refetch });
+    renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load events');
+    expect(screen.queryByText('No recent events yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the loaded list when a refresh fails', () => {
+    listResult({ data: events, isError: true });
+    renderPage();
+
+    expect(screen.getByText('host=sekai')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the empty text once the list has loaded empty', () => {
+    emptyList();
+    renderPage();
+
+    expect(screen.getByText('No recent events yet')).toBeInTheDocument();
+    expect(screen.queryByText('Loading events…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

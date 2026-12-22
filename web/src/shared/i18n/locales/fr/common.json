@@ -209,6 +209,8 @@
     "noRecentEvents": "Aucun événement récent",
     "noEventsInListWindow": "Aucun événement sur les 30 derniers jours. La liste ne remonte pas plus loin.",
     "recentEventsWindowHint": "La liste couvre seulement les 30 derniers jours.",
+    "noEventsInRangeWindow": "Aucun événement de cette période sur les 30 derniers jours. La liste ne remonte pas plus loin.",
+    "rangeOlderThanList": "La liste remonte seulement sur 30 jours, elle ne peut pas afficher cette période.",
     "readAnywhere": "Lisez-le depuis n'importe où",
     "noApiKeyNeeded": "Aucune clé API requise pour les triggers publics.",
     "panesRateLimited": "Trop de requêtes, les panes de ce trigger se rechargeront dans un instant.",
