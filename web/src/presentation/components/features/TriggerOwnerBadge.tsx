@@ -39,6 +39,9 @@ export const TriggerOwnerBadge: React.FC<TriggerOwnerBadgeProps> = ({ trigger, c
     ownerType === 'tenant' ? tenants.find((tenant) => tenant.id === ownerId)?.name : undefined;
   const resolvedTenant = tenantName ?? (isLoading ? undefined : ownerId);
 
+  // A public-only reader gets no owner id: an account badge has nothing else to say.
+  if (ownerType === 'account' && !ownerId) return null;
+
   let label: string;
   let ariaLabel: string;
   if (ownerType === 'tenant') {
@@ -53,7 +56,7 @@ export const TriggerOwnerBadge: React.FC<TriggerOwnerBadgeProps> = ({ trigger, c
     ariaLabel = t('settings.visibility.ownerTypes.systemAria');
   } else {
     label = t('settings.visibility.ownerTypes.accountWith', {
-      id: ownerId.slice(0, SHORT_ID_LENGTH),
+      id: ownerId!.slice(0, SHORT_ID_LENGTH),
     });
     ariaLabel = t('settings.visibility.ownerTypes.accountAria', { id: ownerId });
   }

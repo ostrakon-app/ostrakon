@@ -22,7 +22,8 @@ export interface Trigger {
   color: string | null;
   description?: string;
   tags: string[];
-  accountId: string;
+  // Absent, like ownerId, when the caller reads the trigger only because it is public.
+  accountId?: string;
   ownerType?: TriggerOwnerType;
   ownerId?: string;
   // Organization name, only set on the owner=all list (tenant-owned triggers).

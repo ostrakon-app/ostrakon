@@ -17,9 +17,10 @@ export interface APITriggerResponse {
   color: string | null;
   description?: string;
   tags: string[];
-  account_id: string;
+  // account_id and owner_id are absent for a public-only reader.
+  account_id?: string;
   owner_type: TriggerOwnerType;
-  owner_id: string;
+  owner_id?: string;
   owner_name?: string;
   visibility: TriggerVisibility;
   created_at: string;

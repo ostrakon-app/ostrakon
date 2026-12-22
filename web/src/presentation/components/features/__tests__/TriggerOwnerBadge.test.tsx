@@ -81,4 +81,19 @@ describe('TriggerOwnerBadge', () => {
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Owned by the system' })).toBeInTheDocument();
   });
+
+  // A caller who reads a trigger only because it is public gets no owner id.
+  it('renders nothing for an account owner without an id', () => {
+    const { container } = render(
+      <TriggerOwnerBadge trigger={{ ownerType: 'account' }} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the type alone for an organization without an id', () => {
+    render(<TriggerOwnerBadge trigger={{ ownerType: 'tenant' }} />);
+
+    expect(screen.getByRole('img', { name: 'Organization' })).toBeInTheDocument();
+  });
 });
