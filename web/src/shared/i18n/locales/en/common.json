@@ -207,6 +207,8 @@
     "recentEvents": "Recent events",
     "recentEventsHint": "System metadata is hidden",
     "noRecentEvents": "No recent events yet",
+    "noEventsInListWindow": "No events in the last 30 days. The list does not go further back.",
+    "recentEventsWindowHint": "The list only covers the last 30 days.",
     "readAnywhere": "Read it from anywhere",
     "noApiKeyNeeded": "No API key needed for public triggers.",
     "panesRateLimited": "Too many requests, the panes of this trigger will load again in a moment.",

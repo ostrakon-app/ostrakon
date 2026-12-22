@@ -3,6 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { TIME_RANGE_TO_MS, TimeRange } from '@/shared/constants/config';
+import type { CustomDateRange } from '@/shared/types/dateRange';
 import { getApiBaseUrl } from '@/shared/utils/apiBaseUrl';
 import { resolveChartColor } from '@/shared/utils/chartColor';
 import { useDateFormatter } from '@/shared/utils/dateFormatter';
@@ -33,6 +35,13 @@ import { useSSEPublicTriggerEvents } from '../../hooks/useSSE';
 import { summarizeEventMetadata } from './publicTriggerMetadata';
 
 const RECENT_EVENTS_LIMIT = 6;
+// The public events list only covers the last 30 days, whatever the chart shows.
+const EVENTS_WINDOW_MS = TIME_RANGE_TO_MS['30d'];
+
+const startsBeforeEventsWindow = (timeRange: TimeRange, customRange: CustomDateRange | null) => {
+  if (timeRange !== 'custom') return TIME_RANGE_TO_MS[timeRange] > EVENTS_WINDOW_MS;
+  return !!customRange && customRange.from.getTime() < Date.now() - EVENTS_WINDOW_MS;
+};
 
 export const PublicTriggerDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -72,6 +81,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
   const averageCount = stats?.buckets?.length ? Math.round(totalCount / stats.buckets.length) : 0;
   const recentEvents = (eventsData?.events ?? []).slice(0, RECENT_EVENTS_LIMIT);
 
+  const listIsShorter = startsBeforeEventsWindow(controls.timeRange, controls.customRange);
   const rangeLabel = controls.timeRange === 'custom' ? t('explore.custom') : controls.timeRange.toUpperCase();
   const chartParams = controls.queryParams.to
     ? `${controls.queryParams.from} → ${controls.queryParams.to} · ${controls.interval}`
@@ -238,7 +248,7 @@ export const PublicTriggerDetailsPage: React.FC = () => {
 
           {recentEvents.length === 0 ? (
             <p className="border-t border-border px-4 py-6 text-center text-sm text-text-secondary">
-              {t('explore.noRecentEvents')}
+              {listIsShorter ? t('explore.noEventsInListWindow') : t('explore.noRecentEvents')}
             </p>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
@@ -260,6 +270,12 @@ export const PublicTriggerDetailsPage: React.FC = () => {
                 );
               })}
             </ul>
+          )}
+
+          {listIsShorter && recentEvents.length > 0 && (
+            <p className="border-t border-border px-4 py-2 text-xs text-text-secondary">
+              {t('explore.recentEventsWindowHint')}
+            </p>
           )}
         </section>
 

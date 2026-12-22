@@ -321,3 +321,87 @@ describe('PublicTriggerDetailsPage public panes', () => {
       expect(screen.getByRole('heading', { name: 'Global Clicker' })).toBeInTheDocument();
     });
 });
+
+describe('PublicTriggerDetailsPage recent events window', () => {
+  beforeEach(setDefaults);
+
+  const DAY_MS = 86_400_000;
+  const emptyNote = 'No events in the last 30 days. The list does not go further back.';
+  const listNote = 'The list only covers the last 30 days.';
+
+  const emptyList = () =>
+    mocks.usePublicTriggerEvents.mockReturnValue({ data: { ...events, events: [] } });
+
+  const openRange = () => fireEvent.click(screen.getByRole('combobox', { name: 'Time range' }));
+
+  const pickPreset = (preset: string) => {
+    openRange();
+    fireEvent.click(screen.getByRole('option', { name: preset }));
+  };
+
+  const pickCustomFrom = (daysAgo: number) => {
+    openRange();
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    const from = new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: from } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  };
+
+  it.each(['24h', '30d'])('keeps the list texts for %s', (preset) => {
+    renderPage();
+    pickPreset(preset);
+
+    expect(screen.getByText('host=sekai')).toBeInTheDocument();
+    expect(screen.queryByText(listNote)).not.toBeInTheDocument();
+  });
+
+  it('keeps the empty text for a short period', () => {
+    emptyList();
+    renderPage();
+
+    expect(screen.getByText('No recent events yet')).toBeInTheDocument();
+    expect(screen.queryByText(emptyNote)).not.toBeInTheDocument();
+    expect(screen.queryByText(listNote)).not.toBeInTheDocument();
+  });
+
+  it.each(['90d', '6m', '1y'])('says the list stops at 30 days for %s', (preset) => {
+    renderPage();
+    pickPreset(preset);
+
+    expect(screen.getByText('host=sekai')).toBeInTheDocument();
+    expect(screen.getByText(listNote)).toBeInTheDocument();
+  });
+
+  it('says it in the empty state of a long preset', () => {
+    emptyList();
+    renderPage();
+    pickPreset('90d');
+
+    expect(screen.getByText(emptyNote)).toBeInTheDocument();
+    expect(screen.queryByText('No recent events yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(listNote)).not.toBeInTheDocument();
+  });
+
+  it('says it for a custom range starting more than 30 days ago', () => {
+    renderPage();
+    pickCustomFrom(45);
+
+    expect(screen.getByText(listNote)).toBeInTheDocument();
+  });
+
+  it('says it in the empty state of a long custom range', () => {
+    emptyList();
+    renderPage();
+    pickCustomFrom(45);
+
+    expect(screen.getByText(emptyNote)).toBeInTheDocument();
+  });
+
+  it('keeps the list texts for a recent custom range', () => {
+    renderPage();
+    pickCustomFrom(10);
+
+    expect(screen.queryByText(listNote)).not.toBeInTheDocument();
+    expect(screen.getByText('host=sekai')).toBeInTheDocument();
+  });
+});

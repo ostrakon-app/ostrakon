@@ -207,6 +207,8 @@
     "recentEvents": "Événements récents",
     "recentEventsHint": "Métadonnées système masquées",
     "noRecentEvents": "Aucun événement récent",
+    "noEventsInListWindow": "Aucun événement sur les 30 derniers jours. La liste ne remonte pas plus loin.",
+    "recentEventsWindowHint": "La liste couvre seulement les 30 derniers jours.",
     "readAnywhere": "Lisez-le depuis n'importe où",
     "noApiKeyNeeded": "Aucune clé API requise pour les triggers publics.",
     "panesRateLimited": "Trop de requêtes, les panes de ce trigger se rechargeront dans un instant.",
