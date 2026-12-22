@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EventMode } from '../../domain/entities/Trigger';
 import { AVAILABLE_COLORS, EVENT_MODES, MAX_BATCH_SIZE_MIN, MAX_BATCH_SIZE_MAX } from '../../shared/constants/config';
-import { isPublicTriggersDisabledError } from '../../shared/utils/apiErrors';
+import { isPublicTriggersDisabledError, isSlugExistsError } from '../../shared/utils/apiErrors';
 import { resolveChartColor } from '../../shared/utils/chartColor';
 import { useTrigger, useUpdateTrigger } from '../hooks/useTriggers';
 import { isValidSlug } from '../pages/triggers/triggerUtils';
@@ -155,11 +155,13 @@ export function useEditTriggerViewModel(
         navigate(`/trigger/${triggerId}?tab=settings`);
       }
     } catch (err) {
-      toast.error(
-        isPublicTriggersDisabledError(err)
-          ? t('settings.visibility.disabledError')
-          : t('settings.updateError'),
-      );
+      if (isPublicTriggersDisabledError(err)) {
+        toast.error(t('settings.visibility.disabledError'));
+      } else if (isSlugExistsError(err)) {
+        toast.error(t('settings.general.slugTakenError'));
+      } else {
+        toast.error(t('settings.updateError'));
+      }
     }
   };
 

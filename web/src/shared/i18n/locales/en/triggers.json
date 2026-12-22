@@ -545,6 +545,7 @@
       "slugPrefix": "/public/trigger/",
       "slugPlaceholder": "my-trigger",
       "slugError": "Use {{min}}-{{max}} lowercase letters, digits and single hyphens.",
+      "slugTakenError": "This slug is already taken on this instance. Choose another one.",
       "publicUrlNote": "public page",
       "tagsHint": "used for filtering and in Explore",
       "removeTag": "Remove tag {{tag}}",

@@ -89,6 +89,40 @@ describe('useEditTriggerViewModel', () => {
     );
   });
 
+  it('says that the slug is already taken on a 409 slug_exists', async () => {
+    mocks.mutateAsync.mockRejectedValue(
+      Object.assign(new Error('a trigger with this slug already exists'), {
+        status: 409,
+        data: { error: 'slug_exists' },
+      }),
+    );
+    mocks.useTrigger.mockReturnValue({ data: buildTrigger('trigger-1', 'Deploys'), isLoading: false });
+    const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledWith('settings.general.slugTakenError');
+  });
+
+  it.each(['name_exists', 'stale_update'])(
+    'keeps the generic message on a 409 %s',
+    async (error) => {
+      mocks.mutateAsync.mockRejectedValue(
+        Object.assign(new Error('conflict'), { status: 409, data: { error } }),
+      );
+      mocks.useTrigger.mockReturnValue({ data: buildTrigger('trigger-1', 'Deploys'), isLoading: false });
+      const { result } = renderHook(() => useEditTriggerViewModel('trigger-1', { onSuccess: vi.fn() }));
+
+      await act(async () => {
+        await result.current.handleSubmit();
+      });
+
+      expect(mocks.toastError).toHaveBeenCalledWith('settings.updateError');
+    },
+  );
+
   it('keeps the generic message for any other failure', async () => {
     mocks.mutateAsync.mockRejectedValue(new Error('boom'));
     mocks.useTrigger.mockReturnValue({ data: buildTrigger('trigger-1', 'Deploys'), isLoading: false });

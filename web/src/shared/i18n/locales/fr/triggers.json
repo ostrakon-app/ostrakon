@@ -545,6 +545,7 @@
       "slugPrefix": "/public/trigger/",
       "slugPlaceholder": "mon-trigger",
       "slugError": "Utilisez {{min}}-{{max}} lettres minuscules, chiffres et tirets simples.",
+      "slugTakenError": "Ce slug est déjà pris sur cette instance. Choisissez-en un autre.",
       "publicUrlNote": "page publique",
       "tagsHint": "utilisés pour le filtrage et dans Explorer",
       "removeTag": "Supprimer le tag {{tag}}",

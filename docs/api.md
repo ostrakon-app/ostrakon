@@ -57,6 +57,7 @@ Every route registered in `api/internal/adapter/api/router.go` is listed below (
 - `GET /api/v1/triggers/:id` — Get trigger
   - A caller who reads the trigger only because it is public (not its owner, not a member of its organization, not a grantee) gets no `account_id`, `owner_id`, `group_id` nor `public_quota`, like an anonymous visitor. The fields are absent, the rest of the response is the same. They are also absent when the caller's rights cannot be looked up.
 - `PATCH /api/v1/triggers/:id` — Update trigger
+  - A trigger `slug` is unique across the whole instance, private triggers included: `POST /api/v1/triggers` and this route answer `409` `slug_exists` for a slug that is already taken, without saying by whom.
 - `DELETE /api/v1/triggers/:id` — Delete trigger
 
 ### Events (nested under triggers)
