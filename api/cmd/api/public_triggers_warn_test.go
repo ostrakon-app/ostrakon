@@ -7,9 +7,11 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ostrakon-app/ostrakon/api/internal/core/domain"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/factory"
 	"github.com/ostrakon-app/ostrakon/api/internal/testing/mock"
 )
@@ -36,6 +38,32 @@ func TestWarnPublicTriggersDisabled(t *testing.T) {
 	})
 	t.Run("disabled without public triggers is silent", func(t *testing.T) {
 		assert.Empty(t, run(t, false, 0, nil))
+	})
+	// Migration 019 seeds Global Clicker in every database: the admin never made it.
+	t.Run("the seeded system trigger is not counted", func(t *testing.T) {
+		warn := func(t *testing.T, triggers ...*domain.Trigger) string {
+			t.Helper()
+			repo := mock.NewMockTriggerRepository()
+			for _, trigger := range triggers {
+				require.NoError(t, repo.Create(context.Background(), trigger))
+			}
+			var buf bytes.Buffer
+			warnPublicTriggersDisabled(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)), false, repo)
+			return buf.String()
+		}
+		slug := "global-clicker"
+		seeded := factory.NewTriggerBuilder().WithAccountID(uuid.Nil).
+			WithOwnerType(domain.OwnerTypeSystem).AsPublic().WithAllowPublicEvents(true).Build()
+		seeded.Slug = &slug
+		mine := factory.PublicTrigger(uuid.New())
+
+		assert.Empty(t, warn(t, seeded))
+		assert.Contains(t, warn(t, seeded, mine), "count=1")
+
+		// The same slug on an account trigger is the user's own: counted.
+		namesake := factory.PublicTrigger(uuid.New())
+		namesake.Slug = &slug
+		assert.Contains(t, warn(t, namesake), "count=1")
 	})
 	t.Run("enabled is silent", func(t *testing.T) {
 		assert.Empty(t, run(t, true, 2, nil))

@@ -61,7 +61,10 @@ Turning `allow_public_events` on is refused with the same `403 public_triggers_d
 **Upgrade note.** A community instance that already has public triggers must set
 `OSTRAKON_PUBLIC_TRIGGERS_ENABLED=true` to keep serving them. Otherwise they read as private (`404` on `/public/*`).
 No data is removed, and turning the switch back on restores them. At startup the API logs a warning with the count
-when the switch is off and public triggers exist.
+when the switch is off and public triggers exist, the seeded Global Clicker excluded.
+
+**Seeded trigger.** A database always contains the Global Clicker trigger seeded by migration `019` (system owner,
+public, open to anonymous events). With the switch off it can be neither read nor fed.
 
 `GET /api/v1/system/features` (no auth, per-IP rate limited) returns `{"edition", "public_triggers", "signup"}` so a
 client can adapt before login.

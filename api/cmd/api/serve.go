@@ -572,12 +572,14 @@ func runtimeEnvironment() string {
 // publicTriggerCounter is the slice of the trigger repository the startup warning needs.
 type publicTriggerCounter interface {
 	CountPublic(ctx context.Context) (int, error)
+	GetPublicBySlug(ctx context.Context, slug string) (*domain.Trigger, error)
 }
 
 // warnPublicTriggersDisabled logs a warning when public triggers are off while
 // the database still holds triggers with visibility=public (a community instance
 // upgraded from a version where they were always on). They read as private until
-// the switch is turned back on. A count error is logged and never stops startup.
+// the switch is turned back on. The Global Clicker seeded by migration 019 is not
+// counted: the admin never made it. A read error is logged and never stops startup.
 func warnPublicTriggersDisabled(ctx context.Context, log *slog.Logger, enabled bool, repo publicTriggerCounter) {
 	if enabled {
 		return
@@ -586,6 +588,15 @@ func warnPublicTriggersDisabled(ctx context.Context, log *slog.Logger, enabled b
 	if err != nil {
 		log.Warn("could not count public triggers to check the public_triggers.enabled switch", "error", err)
 		return
+	}
+	// System triggers come first on a slug.
+	seeded, err := repo.GetPublicBySlug(ctx, "global-clicker")
+	if err != nil {
+		log.Warn("could not read the seeded trigger to check the public_triggers.enabled switch", "error", err)
+		return
+	}
+	if seeded != nil && seeded.OwnerType == domain.OwnerTypeSystem {
+		count--
 	}
 	if count > 0 {
 		log.Warn("public triggers are disabled but triggers with visibility=public exist: they read as private and /public/* answers 404; set OSTRAKON_PUBLIC_TRIGGERS_ENABLED=true to serve them again",
