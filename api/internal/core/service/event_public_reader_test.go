@@ -102,7 +102,7 @@ func TestEventService_PublicOnlyReader_SchemaHidesSystemFields(t *testing.T) {
 	f := newPublicReaderFixture(t)
 	for _, r := range f.readers(t) {
 		t.Run(r.name, func(t *testing.T) {
-			fields, _, err := f.svc.GetMetadataSchema(context.Background(), r.account, f.trigger.ID)
+			fields, _, _, err := f.svc.GetMetadataSchema(context.Background(), r.account, f.trigger.ID)
 			require.NoError(t, err)
 			keys := []string{}
 			for _, fl := range fields {

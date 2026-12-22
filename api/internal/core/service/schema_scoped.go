@@ -42,6 +42,9 @@ type ScopedSchema struct {
 	SkippedTriggerIDs []uuid.UUID
 	// Truncated is true when the scope held more readable triggers than the cap.
 	Truncated bool
+	// PublicOnly is true when the scope holds a trigger read through its public
+	// visibility alone: the response then has no field stats.
+	PublicOnly bool
 }
 
 // ScopedFacets is the facets of one metadata field over a scope of triggers.
@@ -94,6 +97,7 @@ func (s *ScopedMetadataService) GetScopedSchema(ctx context.Context, subject *Au
 	if len(resolved.PublicOnly) > 0 {
 		result.Fields = dropSystemFields(result.Fields)
 	}
+	result.PublicOnly = len(resolved.Limited) > 0
 	return result, nil
 }
 

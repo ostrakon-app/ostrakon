@@ -23,7 +23,7 @@ func NewScopedMetadataHandler(metadataService *service.ScopedMetadataService) *S
 
 // GetScopedSchema handles GET /api/v1/events/schema
 // @Summary      Metadata schema of a set of triggers
-// @Description  Returns the merged metadata schema of several triggers in one call. Exactly one scope parameter: owner (personal or tenant:{id}, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max); none or several: 400. Same scope rules as GET /events: unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids), inaccessible owner or group: 404, API key with trigger:stats per trigger and tenant:read:{id} for an organization, truncated=true beyond 10000 triggers (scope=all) or 500 (others), never 400. For each trigger, the same 1000 recent events as GET /triggers/{id}/metadata, limited to the last 30 days; fields is the union of the fields, and a key seen with several types keeps the smallest in alphabetical order (array, boolean, null, number, object, string), as on a single trigger. total_events_analyzed is the number of sampled events. field_stats gives, for each key of fields and over those same sampled events, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), computed in the same single query. If a trigger of the scope is only readable through its public visibility (other owner), all _* server fields are removed from the schema.
+// @Description  Returns the merged metadata schema of several triggers in one call. Exactly one scope parameter: owner (personal or tenant:{id}, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max); none or several: 400. Same scope rules as GET /events: unreadable triggers are ignored (trigger_ids returns skipped_trigger_ids), inaccessible owner or group: 404, API key with trigger:stats per trigger and tenant:read:{id} for an organization, truncated=true beyond 10000 triggers (scope=all) or 500 (others), never 400. For each trigger, the same 1000 recent events as GET /triggers/{id}/metadata, limited to the last 30 days; fields is the union of the fields, and a key seen with several types keeps the smallest in alphabetical order (array, boolean, null, number, object, string), as on a single trigger. total_events_analyzed is the number of sampled events. field_stats gives, for each key of fields and over those same sampled events, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), computed in the same single query. If a trigger of the scope is only readable through its public visibility (other owner), all _* server fields are removed from the schema. field_stats is then absent.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
@@ -77,7 +77,11 @@ func (h *ScopedMetadataHandler) GetScopedSchema(c *fiber.Ctx) error {
 			Message: "failed to get metadata schema",
 		})
 	}
-	return c.JSON(dto.NewScopedSchemaResponse(result.Fields, result.SampledEvents, result.SkippedTriggerIDs, result.Truncated))
+	response := dto.NewScopedSchemaResponse(result.Fields, result.SampledEvents, result.SkippedTriggerIDs, result.Truncated)
+	if result.PublicOnly {
+		return c.JSON(dto.NewPublicScopedSchemaResponse(response))
+	}
+	return c.JSON(response)
 }
 
 // GetScopedFacets handles GET /api/v1/events/facets

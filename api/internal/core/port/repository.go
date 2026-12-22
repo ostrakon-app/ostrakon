@@ -367,6 +367,10 @@ type EventsQuery struct {
 	SortOrder  string                 // "asc" or "desc" (default: "desc")
 	Limit      int                    // Max events (default: 100, max: 1000)
 	Cursor     *domain.EventCursor    // Keyset pagination position (time, id)
+	// BoundedTriggerIDs are the triggers of the query whose events older than
+	// BoundedSince are left out; the others keep the whole window. GetEvents only.
+	BoundedTriggerIDs []uuid.UUID
+	BoundedSince      time.Time
 }
 
 // EventsResult represents a paginated list of events

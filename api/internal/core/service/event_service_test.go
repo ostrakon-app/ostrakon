@@ -179,7 +179,7 @@ func TestEventService_GetMetadataSchema_KeepsSystemFields(t *testing.T) {
 		{Key: "page", Type: "string"},
 	}
 
-	fields, _, err := svc.GetMetadataSchema(context.Background(), account.ID, trigger.ID)
+	fields, _, _, err := svc.GetMetadataSchema(context.Background(), account.ID, trigger.ID)
 	require.NoError(t, err)
 	assert.Equal(t, []port.MetadataField{
 		{Key: "_source_ip", Type: "string"},

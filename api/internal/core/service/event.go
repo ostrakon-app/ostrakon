@@ -508,7 +508,8 @@ func (s *EventService) GetGeoPublic(ctx context.Context, triggerID uuid.UUID, fr
 	return result, nil
 }
 
-// GetEvents returns a paginated list of events for a trigger (authenticated)
+// GetEvents returns a paginated list of events for a trigger (authenticated). A
+// public-only reader has the window of GetEventsPublic, see boundPublicEvents.
 func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID, from, to string, filter map[string]interface{}, sortOrder string, limit int, cursor *domain.EventCursor) (*port.EventsResult, error) {
 	// Verify trigger exists
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
@@ -544,6 +545,17 @@ func (s *EventService) GetEvents(ctx context.Context, accountID uuid.UUID, trigg
 		Cursor:    cursor,
 	}
 
+	if publicOnly {
+		bounded, empty, err := boundPublicEvents(query)
+		if err != nil {
+			return nil, err
+		}
+		if empty {
+			return &port.EventsResult{TriggerID: triggerID, Events: []*domain.Event{}}, nil
+		}
+		query = bounded
+	}
+
 	// Get events
 	result, err := s.eventRepo.GetEvents(ctx, query)
 	if err != nil {
@@ -575,24 +587,6 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 		return nil, ErrTriggerNotFound
 	}
 
-	fromTime, toTime, err := port.ParseTimeRange(from, to)
-	if err != nil {
-		return nil, ErrInvalidTimeRange
-	}
-	oldest := time.Now().Add(-MaxScopedMetadataLookback)
-	if toTime.Before(oldest) {
-		return &port.EventsResult{TriggerID: triggerID, Events: []*domain.Event{}}, nil
-	}
-	// An empty from parses as now: it is moved to the bound too, never left open.
-	if from == "" || fromTime.Before(oldest) {
-		from = oldest.UTC().Format(time.RFC3339Nano)
-	}
-	// The repository makes an ascending cursor the start of the window.
-	if sortOrder == "asc" && cursor != nil && cursor.Time.Before(oldest) {
-		id := int64(0)
-		cursor = &domain.EventCursor{Time: oldest, ID: &id}
-	}
-
 	// Build query
 	query := port.EventsQuery{
 		TriggerID: triggerID,
@@ -604,6 +598,14 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 		Cursor:    cursor,
 	}
 
+	query, empty, err := boundPublicEvents(query)
+	if err != nil {
+		return nil, err
+	}
+	if empty {
+		return &port.EventsResult{TriggerID: triggerID, Events: []*domain.Event{}}, nil
+	}
+
 	// Get events
 	result, err := s.eventRepo.GetEvents(ctx, query)
 	if err != nil {
@@ -612,6 +614,31 @@ func (s *EventService) GetEventsPublic(ctx context.Context, triggerID uuid.UUID,
 
 	// Anonymous callers must never see server-generated metadata (_source_ip, _user_agent, _geo_*).
 	return stripEventsResult(result), nil
+}
+
+// boundPublicEvents keeps an events query inside what an anonymous visitor reads,
+// the last MaxScopedMetadataLookback (30 days) before now: an older from, and an
+// older ascending cursor, are moved up to that bound. empty is true when the window
+// ends before it: there is nothing to query. An absent from parses as now, so it is
+// moved to the bound too, never left open.
+func boundPublicEvents(query port.EventsQuery) (bounded port.EventsQuery, empty bool, err error) {
+	fromTime, toTime, err := port.ParseTimeRange(query.From, query.To)
+	if err != nil {
+		return query, false, ErrInvalidTimeRange
+	}
+	oldest := time.Now().Add(-MaxScopedMetadataLookback)
+	if toTime.Before(oldest) {
+		return query, true, nil
+	}
+	if query.From == "" || fromTime.Before(oldest) {
+		query.From = oldest.UTC().Format(time.RFC3339Nano)
+	}
+	// The repository makes an ascending cursor the start of the window.
+	if query.SortOrder == "asc" && query.Cursor != nil && query.Cursor.Time.Before(oldest) {
+		id := int64(0)
+		query.Cursor = &domain.EventCursor{Time: oldest, ID: &id}
+	}
+	return query, false, nil
 }
 
 // stripEventsResult returns a copy of result without server-generated metadata keys
@@ -853,33 +880,36 @@ func (s *EventService) IngestPublicBatchBySlug(ctx context.Context, slug string,
 	return s.IngestPublicBatch(ctx, trigger.ID, events, opts)
 }
 
-// GetMetadataSchema returns discovered metadata fields and their types for a trigger's events (authenticated)
-func (s *EventService) GetMetadataSchema(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID) ([]port.MetadataField, int64, error) {
+// GetMetadataSchema returns discovered metadata fields and their types for a trigger's
+// events (authenticated). publicOnly tells the caller reads them like an anonymous
+// visitor: no server field, and the response must not carry the field stats.
+func (s *EventService) GetMetadataSchema(ctx context.Context, accountID uuid.UUID, triggerID uuid.UUID) (fields []port.MetadataField, total int64, publicOnly bool, err error) {
 	// Verify trigger exists
 	trigger, err := s.triggerRepo.GetByID(ctx, triggerID)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get trigger: %w", err)
+		return nil, 0, false, fmt.Errorf("failed to get trigger: %w", err)
 	}
 	if trigger == nil {
-		return nil, 0, ErrTriggerNotFound
+		return nil, 0, false, ErrTriggerNotFound
 	}
 
 	// Verify caller owns this trigger or has "stats" permission via sharing
 	if !s.canAccessTrigger(ctx, accountID, triggerID, domain.ActionStats) {
-		return nil, 0, ErrTriggerForbidden
+		return nil, 0, false, ErrTriggerForbidden
 	}
 
 	// Get metadata schema from repository
-	fields, total, err := s.eventRepo.GetMetadataSchemaWithStats(ctx, triggerID)
+	fields, total, err = s.eventRepo.GetMetadataSchemaWithStats(ctx, triggerID)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get metadata schema: %w", err)
+		return nil, 0, false, fmt.Errorf("failed to get metadata schema: %w", err)
 	}
 
-	if s.isPublicOnlyReader(ctx, accountID, trigger) {
+	publicOnly = s.isPublicOnlyReader(ctx, accountID, trigger)
+	if publicOnly {
 		fields = dropSystemFields(fields)
 	}
 
-	return fields, total, nil
+	return fields, total, publicOnly, nil
 }
 
 // GetMetadataSchemaPublic returns discovered metadata fields and their types for a public trigger's events
@@ -962,13 +992,15 @@ func (s *EventService) canAccessTrigger(ctx context.Context, accountID uuid.UUID
 }
 
 // isPublicOnlyReader reports whether the caller reads the trigger through its public
-// visibility alone (see AuthorizationService.IsPublicOnlyAccess). Call it after the
-// access check. Without an AuthorizationService there is no public path.
+// visibility alone: not owner, tenant member nor grantee. Call it after the access
+// check. It fails closed: a failed lookup is public-only (see
+// AuthorizationService.HasPrivilegedAccess). Without an AuthorizationService there
+// is no public path.
 func (s *EventService) isPublicOnlyReader(ctx context.Context, accountID uuid.UUID, trigger *domain.Trigger) bool {
 	if s.authzService == nil {
 		return false
 	}
-	return s.authzService.IsPublicOnlyAccess(ctx, &AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats)
+	return !s.authzService.HasPrivilegedAccess(ctx, &AuthSubject{Type: "account", AccountID: accountID}, trigger, domain.ActionStats)
 }
 
 // MaxExportRange is the widest time range a single CSV export may cover.
@@ -1029,7 +1061,9 @@ type EventsExport struct {
 	accountID uuid.UUID
 	// stripSystem hides server-generated metadata from a public-only reader.
 	stripSystem bool
-	once        sync.Once
+	// empty is a range the reader may see nothing of: no query runs.
+	empty bool
+	once  sync.Once
 }
 
 // Close releases the export slot. It is idempotent and also run by Stream.
@@ -1041,6 +1075,9 @@ func (e *EventsExport) Close() {
 // under ExportTimeout and a cancellable context: any error from fn cancels the
 // query instead of letting the database finish the scan.
 func (e *EventsExport) Stream(ctx context.Context, fn func(*domain.Event) error) error {
+	if e.empty {
+		return nil
+	}
 	defer e.Close()
 
 	ctx, cancel := context.WithTimeout(ctx, ExportTimeout)
@@ -1092,6 +1129,27 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 		return nil, ErrExportRangeTooLarge
 	}
 
+	// Absolute bounds so the repository queries exactly the range validated here.
+	query := port.EventsQuery{
+		TriggerID: triggerID,
+		From:      fromTime.UTC().Format(time.RFC3339Nano),
+		To:        toTime.UTC().Format(time.RFC3339Nano),
+		Filter:    filter,
+	}
+	// A public-only reader has the window of an anonymous one. A range entirely
+	// older than it exports the header alone.
+	empty := false
+	if publicOnly {
+		if query, empty, err = boundPublicEvents(query); err != nil {
+			return nil, err
+		}
+		if !empty {
+			if fromTime, _, err = port.ParseTimeRange(query.From, query.To); err != nil {
+				return nil, ErrInvalidTimeRange
+			}
+		}
+	}
+
 	if !s.exports.acquire(accountID) {
 		return nil, ErrTooManyExports
 	}
@@ -1104,13 +1162,8 @@ func (s *EventService) PrepareEventsExport(ctx context.Context, accountID uuid.U
 		limiter:     &s.exports,
 		accountID:   accountID,
 		stripSystem: publicOnly,
-		// Absolute bounds so the repository queries exactly the range validated here.
-		query: port.EventsQuery{
-			TriggerID: triggerID,
-			From:      fromTime.UTC().Format(time.RFC3339Nano),
-			To:        toTime.UTC().Format(time.RFC3339Nano),
-			Filter:    filter,
-		},
+		empty:       empty,
+		query:       query,
 	}, nil
 }
 
@@ -1318,7 +1371,7 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 	for i, t := range resolved.Triggers {
 		triggerIDs[i] = t.ID
 	}
-	page, err := s.eventRepo.GetEvents(ctx, port.EventsQuery{
+	query := port.EventsQuery{
 		TriggerIDs: triggerIDs,
 		// Absolute bounds so the repository queries exactly the window validated here.
 		From:      fromTime.UTC().Format(time.RFC3339Nano),
@@ -1327,7 +1380,18 @@ func (s *EventService) GetScopedEvents(ctx context.Context, subject *AuthSubject
 		SortOrder: sortOrder,
 		Limit:     limit,
 		Cursor:    cursor,
-	})
+	}
+	// The triggers read through their public visibility alone are bounded to what
+	// an anonymous visitor reads; the others keep the whole window.
+	if len(resolved.Limited) > 0 {
+		for _, id := range triggerIDs {
+			if resolved.Limited[id] {
+				query.BoundedTriggerIDs = append(query.BoundedTriggerIDs, id)
+			}
+		}
+		query.BoundedSince = time.Now().Add(-MaxScopedMetadataLookback)
+	}
+	page, err := s.eventRepo.GetEvents(ctx, query)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, ErrScopedEventsTimeout

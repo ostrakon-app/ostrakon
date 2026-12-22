@@ -33,7 +33,7 @@ const (
 
 // ExportEvents handles GET /api/v1/triggers/:id/events/export
 // @Summary      Export events as CSV
-// @Description  Streams the events of a trigger as CSV (columns: time, trigger_id, metadata as compact JSON). Same from/to/filter as the events list. Range is capped at 31 days. A failure after streaming started cannot change the 200: the connection is closed without terminating the body so clients see a network error. Cells starting with =, +, -, @, tab or CR are prefixed with ' to neutralize spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*
+// @Description  Streams the events of a trigger as CSV (columns: time, trigger_id, metadata as compact JSON). Same from/to/filter as the events list. Range is capped at 31 days. A failure after streaming started cannot change the 200: the connection is closed without terminating the body so clients see a network error. Cells starting with =, +, -, @, tab or CR are prefixed with ' to neutralize spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*. A caller who reads the trigger only because it is public (not its owner, a tenant member or a grantee) only exports the events of the last 30 days: an older from is moved to that bound and a range that ends before it gives the header alone
 // @Tags         Events
 // @Produce      text/csv
 // @Security     BearerAuth

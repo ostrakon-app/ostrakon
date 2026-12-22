@@ -114,3 +114,22 @@ func NewScopedFacetsResponse(field string, result *port.FacetResult, skipped []u
 		Truncated:         truncated,
 	}
 }
+
+// PublicScopedSchemaResponse is ScopedSchemaResponse for a scope holding a trigger
+// read through its public visibility alone: it has no field_stats.
+type PublicScopedSchemaResponse struct {
+	Fields              map[string]string `json:"fields" swaggertype:"object,string" example:"page:string,userId:string,count:number"`
+	TotalEventsAnalyzed int64             `json:"total_events_analyzed" example:"15234"`
+	SkippedTriggerIDs   []uuid.UUID       `json:"skipped_trigger_ids"`
+	Truncated           bool              `json:"truncated" example:"false"`
+}
+
+// NewPublicScopedSchemaResponse drops the field stats of a scoped schema response.
+func NewPublicScopedSchemaResponse(r *ScopedSchemaResponse) *PublicScopedSchemaResponse {
+	return &PublicScopedSchemaResponse{
+		Fields:              r.Fields,
+		TotalEventsAnalyzed: r.TotalEventsAnalyzed,
+		SkippedTriggerIDs:   r.SkippedTriggerIDs,
+		Truncated:           r.Truncated,
+	}
+}

@@ -3483,7 +3483,9 @@ paths:
         keys (_ prefix), as for an anonymous reader; a filter on a _ key is then rejected
         (400) for the whole call as soon as the scope contains one. With a cursor,
         the start of the window (asc) or its end (desc) is the cursor: a relative
-        from/to recomputed on each page does not lose any event.'
+        from/to recomputed on each page does not lose any event. Those triggers only
+        return the events of the last 30 days before now; the other triggers of the
+        call keep the whole window.'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query
@@ -3798,7 +3800,8 @@ paths:
         events, present (events holding the key) and distinct (distinct values, capped
         at 1000 with distinct_capped=true), computed in the same single query. If
         a trigger of the scope is only readable through its public visibility (other
-        owner), all _* server fields are removed from the schema.'
+        owner), all _* server fields are removed from the schema. field_stats is then
+        absent.'
       parameters:
       - description: 'Scope: personal or tenant:{id}'
         in: query
@@ -6584,8 +6587,12 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns a paginated list of events for a trigger. Requires trigger:read:{id}
-        or trigger:read:*
+      description: 'Returns a paginated list of events for a trigger. Requires trigger:read:{id}
+        or trigger:read:*. A caller who reads the trigger only because it is public
+        (not its owner, a tenant member or a grantee) gets the events of the last
+        30 days only, like an anonymous visitor: an older from (and an older cursor
+        when ascending) is moved to that bound, a window that ends before it is an
+        empty list and an unreadable from or to is 400'
       parameters:
       - description: Trigger ID (UUID)
         in: path
@@ -6783,7 +6790,11 @@ paths:
         capped at 31 days. A failure after streaming started cannot change the 200:
         the connection is closed without terminating the body so clients see a network
         error. Cells starting with =, +, -, @, tab or CR are prefixed with '' to neutralize
-        spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*'
+        spreadsheet formula injection. Requires trigger:stats:{id} or trigger:stats:*.
+        A caller who reads the trigger only because it is public (not its owner, a
+        tenant member or a grantee) only exports the events of the last 30 days: an
+        older from is moved to that bound and a range that ends before it gives the
+        header alone'
       parameters:
       - description: Trigger ID (UUID)
         in: path
@@ -7019,7 +7030,7 @@ paths:
         the key) and distinct (distinct values, capped at 1000 with distinct_capped=true),
         same computation as GET /events/schema. If the trigger is only readable through
         its public visibility (other owner), all _* server fields are removed from
-        fields and field_stats.
+        fields and field_stats. Such a caller also gets no field_stats.
       parameters:
       - description: Trigger ID (UUID)
         in: path

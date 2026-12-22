@@ -546,16 +546,13 @@ func TestScopedMetadataHandler_SchemaFieldStats(t *testing.T) {
 		assert.Equal(t, 1, env.repo.SchemaCalls)
 	})
 
-	t.Run("public trigger hides the _ keys from the stats too", func(t *testing.T) {
+	t.Run("public trigger of someone else has no stats", func(t *testing.T) {
 		env := newScopedMetaEnv(t, nil)
 		env.repo.Schema = statsSchema
 		pub := env.publicTrigger(t, uuid.New())
 		body := readSchema(t, env.schema("trigger_ids="+pub.ID.String()))
 		assert.Equal(t, map[string]string{"id": "string", "plan": "string"}, body.Fields)
-		assert.Equal(t, map[string]dto.ScopedFieldStats{
-			"id":   wantAll["id"],
-			"plan": wantAll["plan"],
-		}, body.FieldStats)
+		assert.Nil(t, body.FieldStats, "no cardinality for a public-only reader")
 	})
 
 	t.Run("absent key has no stats, empty scope still emits the object", func(t *testing.T) {

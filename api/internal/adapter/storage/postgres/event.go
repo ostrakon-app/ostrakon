@@ -375,6 +375,14 @@ func buildEventsSelectFor(query port.EventsQuery, from, to time.Time, withID boo
 			return "", nil, fmt.Errorf("invalid filter: %w", err)
 		}
 		args = append(args, filterJSON)
+		argIndex++
+	}
+
+	// Per-trigger lower bound, on the rows themselves so that neither from nor a
+	// cursor can reach behind it.
+	if len(query.BoundedTriggerIDs) > 0 {
+		baseQuery += fmt.Sprintf(" AND (time >= $%d OR trigger_id <> ALL($%d))", argIndex, argIndex+1)
+		args = append(args, query.BoundedSince, query.BoundedTriggerIDs)
 	}
 
 	return baseQuery, args, nil

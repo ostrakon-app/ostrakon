@@ -1120,7 +1120,7 @@ func (h *EventHandler) CreatePublicBatchBySlug(c *fiber.Ctx) error {
 
 // GetEvents handles GET /api/v1/triggers/:id/events
 // @Summary      List events
-// @Description  Returns a paginated list of events for a trigger. Requires trigger:read:{id} or trigger:read:*
+// @Description  Returns a paginated list of events for a trigger. Requires trigger:read:{id} or trigger:read:*. A caller who reads the trigger only because it is public (not its owner, a tenant member or a grantee) gets the events of the last 30 days only, like an anonymous visitor: an older from (and an older cursor when ascending) is moved to that bound, a window that ends before it is an empty list and an unreadable from or to is 400
 // @Tags         Events
 // @Accept       json
 // @Produce      json
@@ -1219,6 +1219,12 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 	// Get events
 	result, err := h.eventService.GetEvents(c.Context(), auth.AccountID, triggerID, req.From, req.To, filter, req.Sort, req.Limit, cursor)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidTimeRange) {
+			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
+				Error:   "invalid_request",
+				Message: "invalid from/to time range",
+			})
+		}
 		if errors.Is(err, service.ErrReservedMetadataFilter) {
 			return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 				Error:   "invalid_request",
@@ -1249,7 +1255,7 @@ func (h *EventHandler) GetEvents(c *fiber.Ctx) error {
 
 // ListEvents handles GET /api/v1/events
 // @Summary      List the events of a set of triggers
-// @Description  Returns a page of events from several triggers, in a global order (time, id). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Window bounded to 30 days (an older from is brought back to to - 30 days). Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers, stably from one call to the next. Public triggers of another owner, read only through their public visibility, are returned without the server-generated metadata keys (_ prefix), as for an anonymous reader; a filter on a _ key is then rejected (400) for the whole call as soon as the scope contains one. With a cursor, the start of the window (asc) or its end (desc) is the cursor: a relative from/to recomputed on each page does not lose any event.
+// @Description  Returns a page of events from several triggers, in a global order (time, id). Exactly one scope parameter: owner (personal or tenant:{id}, same triggers as GET /triggers?owner=, without triggers shared through access), scope=all (personal, organizations and shared triggers), group_id, or trigger_ids (50 max). No scope parameter, or several: 400. Triggers the caller cannot read are ignored; trigger_ids returns skipped_trigger_ids (nonexistent and forbidden cannot be told apart). An inaccessible owner or group: 404. An API key must carry trigger:stats on every trigger, and tenant:read:{id} for an organization's triggers. Window bounded to 30 days (an older from is brought back to to - 30 days). Beyond 10000 triggers (scope=all) or 500 (other scopes) the response carries truncated=true and covers the oldest triggers, stably from one call to the next. Public triggers of another owner, read only through their public visibility, are returned without the server-generated metadata keys (_ prefix), as for an anonymous reader; a filter on a _ key is then rejected (400) for the whole call as soon as the scope contains one. With a cursor, the start of the window (asc) or its end (desc) is the cursor: a relative from/to recomputed on each page does not lose any event. Those triggers only return the events of the last 30 days before now; the other triggers of the call keep the whole window.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
@@ -1556,7 +1562,7 @@ func (h *EventHandler) GetEventsPublic(c *fiber.Ctx) error {
 
 // GetMetadataSchema handles GET /api/v1/triggers/:id/metadata
 // @Summary      Get event metadata schema
-// @Description  Returns discovered metadata fields and their inferred types from events of a trigger. field_stats gives, for each key of fields and over the same 1000 most recent events sampled for the types, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), same computation as GET /events/schema. If the trigger is only readable through its public visibility (other owner), all _* server fields are removed from fields and field_stats.
+// @Description  Returns discovered metadata fields and their inferred types from events of a trigger. field_stats gives, for each key of fields and over the same 1000 most recent events sampled for the types, present (events holding the key) and distinct (distinct values, capped at 1000 with distinct_capped=true), same computation as GET /events/schema. If the trigger is only readable through its public visibility (other owner), all _* server fields are removed from fields and field_stats. Such a caller also gets no field_stats.
 // @Tags         Events
 // @Accept       json
 // @Produce      json
@@ -1589,7 +1595,7 @@ func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
 	}
 
 	// Get metadata schema
-	fields, total, err := h.eventService.GetMetadataSchema(c.Context(), auth.AccountID, triggerID)
+	fields, total, publicOnly, err := h.eventService.GetMetadataSchema(c.Context(), auth.AccountID, triggerID)
 	if err != nil {
 		if errors.Is(err, service.ErrTriggerNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(dto.ErrorResponse{
@@ -1610,6 +1616,9 @@ func (h *EventHandler) GetMetadataSchema(c *fiber.Ctx) error {
 		})
 	}
 
+	if publicOnly {
+		return c.JSON(dto.NewPublicMetadataSchemaResponse(triggerID, fields, total))
+	}
 	return c.JSON(dto.NewMetadataSchemaResponse(triggerID, fields, total))
 }
 

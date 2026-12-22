@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 
 	"github.com/google/uuid"
@@ -62,6 +63,10 @@ type ResolvedScope struct {
 	// server-generated metadata (_source_ip, _user_agent, _geo_*) stays hidden, as
 	// for an anonymous reader. Computed from the same lookups as access, no query.
 	PublicOnly map[uuid.UUID]bool
+	// Limited holds the PublicOnly triggers that also read like an anonymous
+	// visitor as to how much (event age, field stats): all of them, except those
+	// the account behind an API key holds a stats grant on. Resolve only.
+	Limited map[uuid.UUID]bool
 }
 
 // ScopeResolver turns a ScopeSpec into the triggers a subject may read the data
@@ -107,7 +112,33 @@ func NewScopeResolver(
 // is ErrScopeNotFound. Queries issued: scope=all 3 (memberships, grants,
 // triggers); owner 1 to 3; group 2 to 4; trigger_ids 1 to 3.
 func (r *ScopeResolver) Resolve(ctx context.Context, subject *AuthSubject, spec ScopeSpec) (*ResolvedScope, error) {
-	return r.resolve(ctx, subject, spec, domain.ActionStats)
+	resolved, err := r.resolve(ctx, subject, spec, domain.ActionStats)
+	if err != nil {
+		return nil, err
+	}
+	resolved.Limited = r.limited(ctx, subject, resolved.PublicOnly)
+	return resolved, nil
+}
+
+// limited returns the public-only triggers the account behind the subject has no
+// grant on. An API key does not use the grants of its account to reach a trigger,
+// but its account is still a grantee: on the single-trigger routes it keeps the
+// whole history, so it does here too. A failed lookup keeps them all limited.
+func (r *ScopeResolver) limited(ctx context.Context, subject *AuthSubject, publicOnly map[uuid.UUID]bool) map[uuid.UUID]bool {
+	if subject.Type != "api_key" || len(publicOnly) == 0 {
+		return publicOnly
+	}
+	accesses, err := r.triggerAccessRepo.GetBySubject(ctx, domain.SubjectTypeAccount, subject.AccountID)
+	if err != nil {
+		return publicOnly
+	}
+	limited := maps.Clone(publicOnly)
+	for _, a := range accesses {
+		if a.CanStats() || a.CanManage() {
+			delete(limited, a.TriggerID)
+		}
+	}
+	return limited
 }
 
 // ResolveAllReadable returns the triggers scope=all covers, filtered on read
