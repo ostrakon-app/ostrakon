@@ -58,6 +58,8 @@ export default defineConfig(({ mode }) => {
         setupFiles: ['./src/test/setup.ts'],
         include: ['src/**/*.{test,spec}.{ts,tsx}'],
         css: false,
+        // Tests that take 1-3 s alone pass 5 s on a loaded machine; 30 s still fails a hung one.
+        testTimeout: 30_000,
       },
     };
 });
